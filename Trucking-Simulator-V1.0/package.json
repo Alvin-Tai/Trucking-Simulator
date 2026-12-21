@@ -1,0 +1,16 @@
+{
+  "name": "trucking-simulator-v1",
+  "version": "1.0.0",
+  "private": true,
+  "description": "US Trucking Company Management & Dispatch Simulator (V1.0)",
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.js",
+    "test": "node tests/test_js_suite.mjs",
+    "test:db": "python3 tests/test_sqlite_migration.py",
+    "test:c": "gcc -std=c11 -Wall -Wextra -O2 -Icore/include core/src/cost.c core/src/allocation.c core/src/dispatch.c core/tests/test_core.c -o core/tests/test_core && ./core/tests/test_core"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

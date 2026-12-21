@@ -1,0 +1,89 @@
+[
+  {
+    "model_code": "TRAC-FL-CAS-2018-DC",
+    "category": "tractor",
+    "manufacturer": "Freightliner",
+    "model_name": "Cascadia Day Cab",
+    "year": 2018,
+    "compatible_trailer_types": ["Dry Van"],
+    "specs": {
+      "engine": "Detroit DD13 (12.8L Diesel)",
+      "horsepower_hp": 450,
+      "torque_lb_ft": 1850,
+      "transmission": "Detroit DT12 12-Speed Automated Manual",
+      "axle_configuration": "6x4 Tandem Axle (12,000 lb front / 40,000 lb rear)",
+      "gvwr_lbs": 52000,
+      "gcwr_lbs": 80000,
+      "fuel_tank_capacity_gal": 160,
+      "fuel_tank_detail": "Dual 80 gal aluminum tanks",
+      "mpg": 5.9,
+      "curb_weight_lbs": 16800,
+      "msrp_usd": 135000
+    },
+    "field_confidence": {
+      "engine": "Verified",
+      "horsepower_hp": "Verified",
+      "torque_lb_ft": "Verified",
+      "transmission": "Verified",
+      "axle_configuration": "Verified",
+      "fuel_tank_capacity_gal": "Verified",
+      "mpg": "Estimated (Fuelly 2018 Cascadia 10-vehicle fleet average; mixes sleeper/day cab)",
+      "curb_weight_lbs": "Estimated (typical Class 8 6x4 day cab with DD13; varies by wheelbase/options)",
+      "msrp_usd": "Estimated (2018 new Class 8 day cab factory list estimate; used 2026 market asking range $30,000-$49,500)"
+    },
+    "source_url": "https://truckradar.ai/specs/freightliner/cascadia/2018",
+    "secondary_sources": [
+      "https://www.fuelly.com/truck/freightliner/cascadia",
+      "https://www.tractorhouse.com/listings/freightliner-cascadia-heavy-duty-6x2-trucks-for-sale/?class=11&Category=16000&Manufacturer=FREIGHTLINER&ModelGroup=CASCADIA&Drive=6x2"
+    ],
+    "unit_system": "US Customary (lbs, hp, lb-ft, US gal, mi/gal, USD)",
+    "collected_at": "2026-12-21",
+    "confidence": "Verified / Estimated"
+  },
+  {
+    "model_code": "TRL-UTIL-4000DX-53-DV",
+    "category": "trailer",
+    "manufacturer": "Utility Trailer",
+    "model_name": "4000D-X Composite (53 ft Dry Van)",
+    "year": 2020,
+    "trailer_type": "Dry Van",
+    "specs": {
+      "trailer_type": "Dry Van",
+      "empty_weight_lbs": 12380,
+      "gvwr_lbs": 65000,
+      "max_payload_lbs": 52620,
+      "federal_bridge_note": "Actual tractor+trailer+cargo GCWR capped at 80,000 lbs on US Interstates.",
+      "overall_length_ft": 53.0,
+      "overall_width_in": 102.375,
+      "overall_height_ft": 13.5,
+      "inside_width_in": 101.0,
+      "inside_height_in": 110.5,
+      "volume_cuft": 4066,
+      "max_pallets_48x40": 26,
+      "msrp_usd": 42000
+    },
+    "field_confidence": {
+      "overall_length_ft": "Verified",
+      "overall_width_in": "Verified",
+      "overall_height_ft": "Verified",
+      "inside_width_in": "Verified",
+      "inside_height_in": "Verified",
+      "volume_cuft": "Verified",
+      "gvwr_lbs": "Verified",
+      "empty_weight_lbs": "Estimated (53ft 4000D-X Composite on aluminum dual wheels reference spec)",
+      "max_payload_lbs": "Estimated (calculated as GVWR 65,000 - empty_weight 12,380; brochure lists up to 55,000 lb rating)",
+      "max_pallets_48x40": "Estimated (standard 53 ft dry van single-layer 48x40 GMA pallet floor capacity)",
+      "msrp_usd": "Estimated (typical new 53ft composite dry van list range; manufacturer does not publish fixed MSRP)"
+    },
+    "model_note": "Utility's older 3000D-X sheet-and-post dry freight van (c. 2004) has been superseded by the modern 4000D-X Composite where full specifications are publicly documented.",
+    "source_url": "https://trailertechnician.com/2019/12/utility-4000d-x-composite-dry-van-trailer/",
+    "secondary_sources": [
+      "https://www.utilitytrailer.com/dry-vans/",
+      "https://www.trailer-bodybuilders.com/trailers/article/21724185/more-emphasis-on-less-weight",
+      "https://www.truckinginfo.com/news/utility-trailer-celebrates-90th-year"
+    ],
+    "unit_system": "US Customary (lbs, ft, in, cu ft, USD)",
+    "collected_at": "2026-12-21",
+    "confidence": "Verified / Estimated"
+  }
+]

@@ -1,0 +1,390 @@
+import { generateSimulatedVin } from '../services/vinService.js';
+
+const STORAGE_KEY = 'trucking_simulator_v1_state';
+const CURRENT_SCHEMA_VERSION = 2;
+
+export class StoreRepository {
+  constructor({ terminals, catalog, defaultSettings }) {
+    this.terminals = terminals;
+    this.catalog = catalog;
+    this.defaultSettings = defaultSettings;
+    this.state = null;
+  }
+
+  load() {
+    let saved = null;
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) saved = JSON.parse(raw);
+    } catch {
+      saved = null;
+    }
+
+    if (!saved) {
+      this.state = this.createInitialState();
+      this.save();
+    } else {
+      this.state = this.migrateIfNeeded(saved);
+      this.save();
+    }
+    return this.state;
+  }
+
+  createInitialState() {
+    const now = new Date().toISOString();
+    const tractorModel = this.catalog.find((m) => m.category === 'tractor');
+    const trailerModel = this.catalog.find((m) => m.category === 'trailer');
+
+    // Provide one starter tractor & one starter dry van at LA HQ so users can immediately test Operations
+    const starterUnits = [];
+    const starterHistory = [];
+
+    if (tractorModel) {
+      const unit = {
+        id: 1,
+        model_code: tractorModel.model_code,
+        category: 'tractor',
+        manufacturer: tractorModel.manufacturer,
+        model_name: tractorModel.model_name,
+        year: tractorModel.year,
+        unit_number: 'TRK-001',
+        simulated_vin: generateSimulatedVin('tractor', 1),
+        is_simulated_vin: true,
+        current_terminal: 'LA',
+        status: 'Available',
+        mpg: tractorModel.specs.mpg,
+        purchase_snapshot: structuredClone(tractorModel.specs),
+        acquired_at: now,
+        archived_at: null
+      };
+      starterUnits.push(unit);
+      starterHistory.push({
+        id: 1,
+        equipment_unit_id: unit.id,
+        unit_number: unit.unit_number,
+        consist_id: null,
+        from_terminal: null,
+        to_terminal: 'LA',
+        reason: 'acquired_hq',
+        notes: 'Initial starter tractor placed at Los Angeles HQ',
+        changed_at: now
+      });
+    }
+
+    if (trailerModel) {
+      const unit = {
+        id: 2,
+        model_code: trailerModel.model_code,
+        category: 'trailer',
+        manufacturer: trailerModel.manufacturer,
+        model_name: trailerModel.model_name,
+        year: trailerModel.year,
+        trailer_type: trailerModel.trailer_type,
+        unit_number: 'TRL-001',
+        simulated_vin: generateSimulatedVin('trailer', 2),
+        is_simulated_vin: true,
+        current_terminal: 'LA',
+        status: 'Available',
+        max_payload_lbs: trailerModel.specs.max_payload_lbs,
+        max_volume_cuft: trailerModel.specs.volume_cuft,
+        max_pallets: trailerModel.specs.max_pallets_48x40,
+        purchase_snapshot: structuredClone(trailerModel.specs),
+        acquired_at: now,
+        archived_at: null
+      };
+      starterUnits.push(unit);
+      starterHistory.push({
+        id: 2,
+        equipment_unit_id: unit.id,
+        unit_number: unit.unit_number,
+        consist_id: null,
+        from_terminal: null,
+        to_terminal: 'LA',
+        reason: 'acquired_hq',
+        notes: 'Initial starter Dry Van placed at Los Angeles HQ',
+        changed_at: now
+      });
+    }
+
+    return {
+      schema_version: CURRENT_SCHEMA_VERSION,
+      migrations: [
+        { version: 1, name: '001_initial_schema', applied_at: now },
+        { version: 2, name: '002_seed_ca_terminals', applied_at: now }
+      ],
+      settings: structuredClone(this.defaultSettings),
+      equipment_units: starterUnits,
+      consists: [],
+      location_history: starterHistory,
+      freight_orders: [],
+      dispatch_history: [],
+      next_ids: {
+        unit: starterUnits.length + 1,
+        history: starterHistory.length + 1,
+        order: 1,
+        consist: 1,
+        plan: 1
+      },
+      event_logs: [
+        { id: 1, level: 'INFO', module: 'init', message: 'Initialized Trucking Simulator V1.0 store', at: now }
+      ]
+    };
+  }
+
+  migrateIfNeeded(data) {
+    const now = new Date().toISOString();
+    const copy = structuredClone(data);
+    if (!copy.schema_version) copy.schema_version = 1;
+    if (!Array.isArray(copy.migrations)) copy.migrations = [];
+    if (!Array.isArray(copy.consists)) copy.consists = [];
+    if (!Array.isArray(copy.event_logs)) copy.event_logs = [];
+    if (!copy.next_ids) {
+      copy.next_ids = {
+        unit: (copy.equipment_units?.length || 0) + 1,
+        history: (copy.location_history?.length || 0) + 1,
+        order: (copy.freight_orders?.length || 0) + 1,
+        consist: (copy.consists?.length || 0) + 1,
+        plan: (copy.dispatch_history?.length || 0) + 1
+      };
+    }
+    if (copy.schema_version < 2) {
+      copy.migrations.push({ version: 2, name: '002_seed_ca_terminals', applied_at: now });
+      copy.schema_version = 2;
+    }
+    return copy;
+  }
+
+  save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));
+    } catch {
+      // Ignore quota errors in headless environments
+    }
+  }
+
+  updateSettings(patch) {
+    this.state.settings = { ...this.state.settings, ...patch };
+    this.save();
+    return this.state.settings;
+  }
+
+  acquireEquipment(model, customUnitNumber) {
+    const id = this.state.next_ids.unit++;
+    const unitNumber =
+      (customUnitNumber || '').trim() ||
+      `${model.category === 'tractor' ? 'TRK' : 'TRL'}-${String(id).padStart(3, '0')}`;
+
+    if (this.state.equipment_units.some((u) => u.unit_number === unitNumber)) {
+      throw new Error(`Unit number "${unitNumber}" already exists.`);
+    }
+
+    const hq = this.state.settings.hq_terminal_code || 'LA';
+    const now = new Date().toISOString();
+    const unit = {
+      id,
+      model_code: model.model_code,
+      category: model.category,
+      manufacturer: model.manufacturer,
+      model_name: model.model_name,
+      year: model.year,
+      trailer_type: model.trailer_type || null,
+      unit_number: unitNumber,
+      simulated_vin: generateSimulatedVin(model.category, id),
+      is_simulated_vin: true,
+      current_terminal: hq,
+      status: 'Available',
+      mpg: model.specs.mpg || null,
+      max_payload_lbs: model.specs.max_payload_lbs || null,
+      max_volume_cuft: model.specs.volume_cuft || null,
+      max_pallets: model.specs.max_pallets_48x40 || null,
+      purchase_snapshot: structuredClone(model.specs),
+      acquired_at: now,
+      archived_at: null
+    };
+
+    this.state.equipment_units.push(unit);
+    this.state.location_history.push({
+      id: this.state.next_ids.history++,
+      equipment_unit_id: unit.id,
+      unit_number: unit.unit_number,
+      consist_id: null,
+      from_terminal: null,
+      to_terminal: hq,
+      reason: 'acquired_hq',
+      notes: `Acquired from Dealer and placed at HQ (${hq})`,
+      changed_at: now
+    });
+    this.save();
+    return unit;
+  }
+
+  /**
+   * Manual Location Override (V1.0 allows free override with history logging).
+   * Enforces Consist rule: if a unit belongs to an active Consist, all members move together.
+   */
+  overrideUnitLocation(unitId, toTerminalCode, notes = '') {
+    const unit = this.state.equipment_units.find((u) => u.id === unitId);
+    if (!unit) throw new Error('Equipment unit not found.');
+    if (unit.status === 'Archived') throw new Error('Cannot move an archived unit.');
+    if (!this.terminals.some((t) => t.code === toTerminalCode)) {
+      throw new Error(`Invalid terminal code: ${toTerminalCode}`);
+    }
+
+    const activeConsist = this.state.consists.find(
+      (c) => c.status === 'Active' && c.member_ids.includes(unitId)
+    );
+    const unitsToMove = activeConsist
+      ? this.state.equipment_units.filter((u) => activeConsist.member_ids.includes(u.id))
+      : [unit];
+
+    const now = new Date().toISOString();
+    for (const u of unitsToMove) {
+      if (u.current_terminal === toTerminalCode) continue;
+      this.state.location_history.push({
+        id: this.state.next_ids.history++,
+        equipment_unit_id: u.id,
+        unit_number: u.unit_number,
+        consist_id: activeConsist ? activeConsist.id : null,
+        from_terminal: u.current_terminal,
+        to_terminal: toTerminalCode,
+        reason: 'manual_override',
+        notes: activeConsist
+          ? `Moved collectively as part of consist "${activeConsist.name}". ${notes}`.trim()
+          : notes || 'Manual location override in Fleet',
+        changed_at: now
+      });
+      u.current_terminal = toTerminalCode;
+    }
+    this.save();
+    return unitsToMove;
+  }
+
+  archiveUnit(unitId) {
+    const unit = this.state.equipment_units.find((u) => u.id === unitId);
+    if (!unit) throw new Error('Equipment unit not found.');
+    const activeConsist = this.state.consists.find(
+      (c) => c.status === 'Active' && c.member_ids.includes(unitId)
+    );
+    if (activeConsist) {
+      throw new Error(`Unit ${unit.unit_number} belongs to active consist "${activeConsist.name}". Disband consist first.`);
+    }
+    unit.status = 'Archived';
+    unit.archived_at = new Date().toISOString();
+    this.save();
+    return unit;
+  }
+
+  addOrder(orderInput) {
+    const id = this.state.next_ids.order++;
+    const loadId = (orderInput.load_id || '').trim() || `LD-${String(id).padStart(4, '0')}`;
+    if (this.state.freight_orders.some((o) => o.load_id === loadId)) {
+      throw new Error(`Load ID "${loadId}" already exists.`);
+    }
+    if (orderInput.origin_terminal === orderInput.destination_terminal) {
+      throw new Error('Origin and destination terminals must be different.');
+    }
+    const order = {
+      id,
+      load_id: loadId,
+      commodity: orderInput.commodity.trim() || 'General Freight',
+      required_trailer_type: orderInput.required_trailer_type || 'Dry Van',
+      weight_lbs: Number(orderInput.weight_lbs),
+      volume_cuft: Number(orderInput.volume_cuft),
+      pallet_count: Number(orderInput.pallet_count || 0),
+      origin_terminal: orderInput.origin_terminal,
+      destination_terminal: orderInput.destination_terminal,
+      road_distance_miles: Number(orderInput.road_distance_miles),
+      rate_per_lb_mile: Number(orderInput.rate_per_lb_mile),
+      revenue_usd: Number(orderInput.revenue_usd),
+      status: 'Open',
+      created_at: new Date().toISOString()
+    };
+    this.state.freight_orders.push(order);
+    this.save();
+    return order;
+  }
+
+  recordCompletedDispatch(planResult) {
+    const now = new Date().toISOString();
+    const planId = this.state.next_ids.plan++;
+    const planRecord = {
+      id: planId,
+      plan_code: `PLN-${String(planId).padStart(4, '0')}`,
+      ...structuredClone(planResult),
+      created_at: now
+    };
+    this.state.dispatch_history.unshift(planRecord);
+
+    // Update equipment positions and history logs
+    const dispatchedLoadIds = new Set();
+    for (const trip of planResult.trips) {
+      for (const lid of trip.order_ids || []) dispatchedLoadIds.add(lid);
+
+      const tractor = this.state.equipment_units.find((u) => u.id === trip.tractor_unit_id);
+      const trailer = this.state.equipment_units.find((u) => u.id === trip.trailer_unit_id);
+
+      if (tractor) {
+        this.state.location_history.push({
+          id: this.state.next_ids.history++,
+          equipment_unit_id: tractor.id,
+          unit_number: tractor.unit_number,
+          consist_id: null,
+          from_terminal: tractor.current_terminal,
+          to_terminal: trip.destination_terminal,
+          reason: 'dispatch',
+          notes: `Completed ${planRecord.plan_code} trip #${trip.sequence_no} (${trip.empty_miles} mi empty + ${trip.loaded_miles} mi loaded)`,
+          changed_at: now
+        });
+        tractor.current_terminal = trip.destination_terminal;
+        tractor.status = 'Available';
+      }
+
+      if (trailer) {
+        this.state.location_history.push({
+          id: this.state.next_ids.history++,
+          equipment_unit_id: trailer.id,
+          unit_number: trailer.unit_number,
+          consist_id: null,
+          from_terminal: trailer.current_terminal,
+          to_terminal: trip.destination_terminal,
+          reason: 'dispatch',
+          notes: `Completed ${planRecord.plan_code} trip #${trip.sequence_no} carrying ${(trip.order_ids || []).join(', ')}`,
+          changed_at: now
+        });
+        trailer.current_terminal = trip.destination_terminal;
+        trailer.status = 'Available';
+      }
+    }
+
+    for (const ord of this.state.freight_orders) {
+      if (dispatchedLoadIds.has(ord.load_id)) ord.status = 'Completed';
+    }
+
+    this.save();
+    return planRecord;
+  }
+
+  exportBackupJson() {
+    return JSON.stringify(
+      {
+        app: 'Trucking Simulator V1.0',
+        exported_at: new Date().toISOString(),
+        schema_version: this.state.schema_version,
+        data: this.state
+      },
+      null,
+      2
+    );
+  }
+
+  importBackupJson(rawJson) {
+    const parsed = JSON.parse(rawJson);
+    const payload = parsed.data || parsed;
+    if (!payload.settings || !Array.isArray(payload.equipment_units)) {
+      throw new Error('Invalid backup file structure.');
+    }
+    this.state = this.migrateIfNeeded(payload);
+    this.save();
+    return this.state;
+  }
+}

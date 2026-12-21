@@ -1,0 +1,151 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { RoutingService } from '../frontend/js/services/routingService.js';
+import {
+  calculateTripCost,
+  canLoadOrder,
+  allocateOrders,
+  evaluateDispatchSequence
+} from '../frontend/js/services/engineService.js';
+import { StoreRepository } from '../frontend/js/repositories/storeRepo.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT = path.resolve(__dirname, '..');
+
+const loadJson = (rel) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
+
+const terminals = loadJson('data/terminals_ca.json');
+const matrix = loadJson('data/mileage_ca_matrix.json');
+const catalog = loadJson('data/dealer_catalog.json');
+const defaultSettings = loadJson('data/default_settings.json');
+
+// Mock localStorage for Node.js tests
+globalThis.localStorage = {
+  _map: new Map(),
+  getItem(k) { return this._map.get(k) || null; },
+  setItem(k, v) { this._map.set(k, v); }
+};
+
+function testRoutingService() {
+  const routing = new RoutingService(matrix);
+  assert.equal(routing.getDistance('LA', 'SF').distance_miles, 383.5);
+  assert.equal(routing.getDistance('SF', 'LA').distance_miles, 383.5);
+  assert.equal(routing.getDistance('LA', 'SD').distance_miles, 120.8);
+  assert.equal(routing.getDistance('SAC', 'FRS').distance_miles, 169.6);
+  // Missing route must throw (NEVER silently substitute straight-line distance)
+  assert.throws(() => routing.getDistance('LA', 'NYC'), /Straight-line fallback is strictly disabled/);
+  console.log('[PASS] testRoutingService');
+}
+
+function testProfitAndSnapshotImmutability() {
+  const econ = calculateTripCost({
+    weight_lbs: 40000,
+    loaded_miles: 383.5,
+    empty_miles: 120.8,
+    rate_per_lb_mile: 0.00010,
+    driver_cpm: 0.65,
+    diesel_price: 3.80,
+    tractor_mpg: 5.9
+  });
+  const totalMiles = 504.3;
+  assert.equal(econ.revenue_usd, 1534);
+  assert.equal(econ.driver_cost_usd, Math.round(totalMiles * 0.65 * 100) / 100);
+  assert.equal(econ.fuel_cost_usd, Math.round((totalMiles / 5.9 * 3.80) * 100) / 100);
+  console.log('[PASS] testProfitAndSnapshotImmutability');
+}
+
+function testTrailerAllocationConstraints() {
+  const trailer = {
+    id: 2, unit_number: 'TRL-001', current_terminal: 'LA', status: 'Available',
+    trailer_type: 'Dry Van', max_payload_lbs: 52620, max_volume_cuft: 4066, max_pallets: 26,
+    used_weight_lbs: 0, used_volume_cuft: 0, used_pallets: 0
+  };
+  assert.equal(canLoadOrder(trailer, { origin_terminal: 'LA', required_trailer_type: 'Dry Van', weight_lbs: 20000, volume_cuft: 1000, pallet_count: 10 }).ok, true);
+  assert.equal(canLoadOrder(trailer, { origin_terminal: 'SF', required_trailer_type: 'Dry Van', weight_lbs: 1000, volume_cuft: 100, pallet_count: 1 }).ok, false);
+  assert.equal(canLoadOrder(trailer, { origin_terminal: 'LA', required_trailer_type: 'Reefer', weight_lbs: 1000, volume_cuft: 100, pallet_count: 1 }).ok, false);
+  assert.equal(canLoadOrder(trailer, { origin_terminal: 'LA', required_trailer_type: 'Dry Van', weight_lbs: 60000, volume_cuft: 1000, pallet_count: 10 }).ok, false);
+  assert.equal(canLoadOrder(trailer, { origin_terminal: 'LA', required_trailer_type: 'Dry Van', weight_lbs: 1000, volume_cuft: 4500, pallet_count: 10 }).ok, false);
+  assert.equal(canLoadOrder(trailer, { origin_terminal: 'LA', required_trailer_type: 'Dry Van', weight_lbs: 1000, volume_cuft: 1000, pallet_count: 27 }).ok, false);
+
+  // Multi-order consolidation on one trailer
+  const orders = [
+    { id: 1, load_id: 'LD-1', origin_terminal: 'LA', destination_terminal: 'SF', required_trailer_type: 'Dry Van', weight_lbs: 18000, volume_cuft: 1200, pallet_count: 8 },
+    { id: 2, load_id: 'LD-2', origin_terminal: 'LA', destination_terminal: 'SF', required_trailer_type: 'Dry Van', weight_lbs: 15000, volume_cuft: 1100, pallet_count: 8 }
+  ];
+  const allocRes = allocateOrders(orders, [trailer]);
+  assert.equal(allocRes.allocations.length, 2);
+  assert.equal(allocRes.allocations[0].trailer_unit_id, allocRes.allocations[1].trailer_unit_id);
+  console.log('[PASS] testTrailerAllocationConstraints');
+}
+
+function testFleetAndConsistCollectiveMove() {
+  const repo = new StoreRepository({ terminals, catalog, defaultSettings });
+  repo.load();
+  assert.equal(repo.state.equipment_units.length, 2);
+  assert.ok(repo.state.equipment_units[0].simulated_vin.startsWith('SIM-'));
+
+  // Create active consist linking TRK-001 (id=1) and TRL-001 (id=2)
+  repo.state.consists.push({ id: 1, name: 'Test-Consist-1', status: 'Active', member_ids: [1, 2] });
+  repo.overrideUnitLocation(1, 'SF', 'Test collective move');
+  assert.equal(repo.state.equipment_units.find((u) => u.id === 1).current_terminal, 'SF');
+  assert.equal(repo.state.equipment_units.find((u) => u.id === 2).current_terminal, 'SF');
+  // Cannot archive member of active consist
+  assert.throws(() => repo.archiveUnit(1), /Disband consist first/);
+  console.log('[PASS] testFleetAndConsistCollectiveMove');
+}
+
+function testDispatchAndHistorySnapshot() {
+  globalThis.localStorage._map.clear();
+  const routing = new RoutingService(matrix);
+  const repo = new StoreRepository({ terminals, catalog, defaultSettings });
+  repo.load();
+
+  const ord = repo.addOrder({
+    load_id: 'LD-TEST-1',
+    commodity: 'Electronics',
+    required_trailer_type: 'Dry Van',
+    origin_terminal: 'LA',
+    destination_terminal: 'SF',
+    weight_lbs: 30000,
+    volume_cuft: 1800,
+    pallet_count: 14,
+    road_distance_miles: 383.5,
+    rate_per_lb_mile: 0.00010,
+    revenue_usd: 1150.50
+  });
+
+  const plan = evaluateDispatchSequence({
+    orders: [ord],
+    tractorsInput: repo.state.equipment_units.filter((u) => u.category === 'tractor'),
+    trailersInput: repo.state.equipment_units.filter((u) => u.category === 'trailer'),
+    distanceLookup: (a, b) => routing.getDistance(a, b),
+    settings: repo.state.settings
+  });
+  const saved = repo.recordCompletedDispatch(plan);
+
+  // Verify equipment positions updated to SF
+  assert.equal(repo.state.equipment_units.find((u) => u.category === 'tractor').current_terminal, 'SF');
+  assert.equal(repo.state.equipment_units.find((u) => u.category === 'trailer').current_terminal, 'SF');
+
+  // Changing settings later must NOT alter saved dispatch snapshot
+  const oldProfit = saved.total_estimated_profit_usd;
+  repo.updateSettings({ diesel_price_usd_per_gal: 9.99, driver_cpm_usd: 5.00 });
+  assert.equal(repo.state.dispatch_history[0].total_estimated_profit_usd, oldProfit);
+
+  // Backup export & re-import roundtrip
+  const backup = repo.exportBackupJson();
+  const repo2 = new StoreRepository({ terminals, catalog, defaultSettings });
+  repo2.importBackupJson(backup);
+  assert.equal(repo2.state.dispatch_history[0].total_estimated_profit_usd, oldProfit);
+  console.log('[PASS] testDispatchAndHistorySnapshot');
+}
+
+testRoutingService();
+testProfitAndSnapshotImmutability();
+testTrailerAllocationConstraints();
+testFleetAndConsistCollectiveMove();
+testDispatchAndHistorySnapshot();
+console.log('All JS integration tests passed.');

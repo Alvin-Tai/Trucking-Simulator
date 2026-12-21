@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trucking Simulator V1.0</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <!-- Optional Leaflet CDN for online OSM tiles; offline GeoJSON map renders automatically if unreachable -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-badge">TS</div>
+      <div>
+        <h1>Trucking Simulator <span class="version-pill">V1.0</span></h1>
+        <p class="subtitle">US Trucking Management &amp; Dispatch Simulator · Lower 48 / California Hub Network</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span id="runtimeStatus" class="status-chip">Initializing…</span>
+      <button id="exportBackupBtn" class="btn btn-secondary">Export Backup</button>
+      <label class="btn btn-secondary file-label">
+        Import Backup
+        <input id="importBackupInput" type="file" accept=".json" hidden />
+      </label>
+    </div>
+  </header>
+
+  <nav class="tab-nav" role="tablist">
+    <button class="tab-btn active" data-tab="operations">Operations</button>
+    <button class="tab-btn" data-tab="fleet">Fleet</button>
+    <button class="tab-btn" data-tab="dealer">Dealer</button>
+    <button class="tab-btn" data-tab="settings">Settings</button>
+  </nav>
+
+  <main id="appMain" class="app-main">
+    <div id="bannerArea"></div>
+    <section id="tab-operations" class="tab-panel active"></section>
+    <section id="tab-fleet" class="tab-panel"></section>
+    <section id="tab-dealer" class="tab-panel"></section>
+    <section id="tab-settings" class="tab-panel"></section>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

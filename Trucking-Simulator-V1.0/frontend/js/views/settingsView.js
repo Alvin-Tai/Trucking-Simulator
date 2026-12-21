@@ -1,0 +1,68 @@
+export function renderSettingsView(container, ctx) {
+  const s = ctx.repo.state.settings;
+  const terminalOptions = ctx.terminals
+    .map((t) => `<option value="${t.code}" ${s.hq_terminal_code === t.code ? 'selected' : ''}>${t.code} — ${t.name}</option>`)
+    .join('');
+
+  container.innerHTML = `
+    <div class="card">
+      <h2>Company &amp; Economic Settings</h2>
+      <p class="muted">USDOT and KYU are company profile fields only. Changing default fuel/CPM/rate never alters historical dispatch snapshots.</p>
+      <form id="settingsForm" class="form-grid">
+        <label class="field">Username
+          <input name="username" value="${escapeHtml(s.username)}" required />
+        </label>
+        <label class="field">Company Name
+          <input name="company_name" value="${escapeHtml(s.company_name)}" required />
+        </label>
+        <label class="field">USDOT Number
+          <input name="usdot" value="${escapeHtml(s.usdot || '')}" />
+        </label>
+        <label class="field">KYU Number (Optional)
+          <input name="kyu" value="${escapeHtml(s.kyu || '')}" />
+        </label>
+        <label class="field">Headquarters Terminal
+          <select name="hq_terminal_code">${terminalOptions}</select>
+        </label>
+        <label class="field">Diesel Price ($ / US gal)
+          <input name="diesel_price_usd_per_gal" type="number" step="0.01" min="0" value="${s.diesel_price_usd_per_gal}" required />
+        </label>
+        <label class="field">Driver Cost Per Mile ($ / mi)
+          <input name="driver_cpm_usd" type="number" step="0.01" min="0" value="${s.driver_cpm_usd}" required />
+        </label>
+        <label class="field">Default Rate ($ / lb / mi)
+          <input name="default_rate_per_lb_mile" type="number" step="0.00001" min="0" value="${s.default_rate_per_lb_mile}" required />
+        </label>
+        <div style="grid-column: 1 / -1; margin-top: 6px;">
+          <button type="submit" class="btn btn-primary">Save Settings</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h3>Schema &amp; Migration Status</h3>
+      <p class="muted">Schema Version: <strong>v${ctx.repo.state.schema_version}</strong> · Applied Migrations: ${ctx.repo.state.migrations.map((m) => m.name).join(', ')}</p>
+    </div>
+  `;
+
+  container.querySelector('#settingsForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    ctx.repo.updateSettings({
+      username: String(fd.get('username') || '').trim(),
+      company_name: String(fd.get('company_name') || '').trim(),
+      usdot: String(fd.get('usdot') || '').trim(),
+      kyu: String(fd.get('kyu') || '').trim(),
+      hq_terminal_code: String(fd.get('hq_terminal_code') || 'LA'),
+      diesel_price_usd_per_gal: Number(fd.get('diesel_price_usd_per_gal')),
+      driver_cpm_usd: Number(fd.get('driver_cpm_usd')),
+      default_rate_per_lb_mile: Number(fd.get('default_rate_per_lb_mile'))
+    });
+    ctx.showBanner('Settings saved. Historical dispatch snapshots remain unchanged.', 'success');
+    ctx.renderAll();
+  });
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+}

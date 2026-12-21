@@ -1,0 +1,18 @@
+# 忽略用户数据、本地数据库与备份文件（防止误提交到公开仓库）
+user-data/*
+!user-data/.gitkeep
+backups/*
+!backups/.gitkeep
+
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.db-journal
+
+# 构建与系统临时产物
+node_modules/
+wasm/*.wasm
+wasm/trucking_core.js
+.DS_Store
+*.log

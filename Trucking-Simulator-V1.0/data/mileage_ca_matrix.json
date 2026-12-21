@@ -1,0 +1,18 @@
+{
+  "unit": "miles",
+  "profile": "highway_driving",
+  "collected_at": "2026-12-21",
+  "notes": "Verified bidirectional road driving distances between California terminal city centers. Not straight-line (Haversine) distances.",
+  "routes": [
+    { "origin": "LA", "destination": "SF", "distance_miles": 383.5, "source_url": "https://www.rome2rio.com/s/Los-Angeles/San-Francisco", "confidence": "Verified" },
+    { "origin": "LA", "destination": "SD", "distance_miles": 120.8, "source_url": "https://www.rome2rio.com/s/Los-Angeles/San-Diego", "confidence": "Verified" },
+    { "origin": "LA", "destination": "SAC", "distance_miles": 380.0, "source_url": "https://www.rome2rio.com/s/Los-Angeles/Sacramento-CA", "confidence": "Verified" },
+    { "origin": "LA", "destination": "FRS", "distance_miles": 220.2, "source_url": "https://www.rome2rio.com/s/Los-Angeles/Fresno", "confidence": "Verified" },
+    { "origin": "SF", "destination": "SD", "distance_miles": 504.1, "source_url": "https://www.rome2rio.com/s/San-Francisco/San-Diego", "confidence": "Verified" },
+    { "origin": "SF", "destination": "SAC", "distance_miles": 93.3, "source_url": "https://www.rome2rio.com/s/San-Francisco/Sacramento-CA", "confidence": "Verified" },
+    { "origin": "SF", "destination": "FRS", "distance_miles": 184.2, "source_url": "https://www.rome2rio.com/s/San-Francisco/Fresno", "confidence": "Verified" },
+    { "origin": "SD", "destination": "SAC", "distance_miles": 505.0, "source_url": "https://www.drivebestway.com/mileage-chart-with-distances-between-cities/us-california/", "confidence": "Verified" },
+    { "origin": "SD", "destination": "FRS", "distance_miles": 339.9, "source_url": "https://www.rome2rio.com/s/San-Diego/Fresno-CA", "confidence": "Verified" },
+    { "origin": "SAC", "destination": "FRS", "distance_miles": 169.6, "source_url": "https://www.rome2rio.com/s/Fresno-CA/Sacramento", "confidence": "Verified" }
+  ]
+}
