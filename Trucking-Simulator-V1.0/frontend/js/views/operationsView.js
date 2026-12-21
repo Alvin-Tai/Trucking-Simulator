@@ -17,6 +17,7 @@ export function renderOperationsView(container, ctx) {
         <td>${o.origin_terminal} → ${o.destination_terminal} (${o.road_distance_miles} mi)</td>
         <td>${o.weight_lbs.toLocaleString()} lbs · ${o.volume_cuft.toLocaleString()} cu ft · ${o.pallet_count} plt</td>
         <td>$${o.revenue_usd.toFixed(2)}</td>
+        <td><button class="btn btn-danger btn-sm delete-order-btn" data-id="${o.id}">Delete</button></td>
       </tr>`
     )
     .join('');
@@ -94,8 +95,8 @@ export function renderOperationsView(container, ctx) {
       </div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Load ID</th><th>Commodity</th><th>Route (Road Miles)</th><th>Cargo</th><th>Est. Revenue</th></tr></thead>
-          <tbody>${orderRows || '<tr><td colspan="5" class="muted">No open orders yet.</td></tr>'}</tbody>
+          <thead><tr><th>Load ID</th><th>Commodity</th><th>Route (Road Miles)</th><th>Cargo</th><th>Est. Revenue</th><th>Action</th></tr></thead>
+          <tbody>${orderRows || '<tr><td colspan="6" class="muted">No open orders yet.</td></tr>'}</tbody>
         </table>
       </div>
     </div>
@@ -146,6 +147,23 @@ export function renderOperationsView(container, ctx) {
     } catch (err) {
       ctx.showBanner(err.message, 'error');
     }
+  });
+
+  container.querySelectorAll('.delete-order-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = Number(btn.dataset.id);
+      try {
+        const removed = ctx.repo.deleteOrder(id);
+        if (currentPlan) {
+          const referencesOrder = currentPlan.allocations?.some((a) => a.load_id === removed.load_id);
+          if (referencesOrder) currentPlan = null;
+        }
+        ctx.showBanner(`Deleted open order ${removed.load_id}.`, 'success');
+        ctx.renderAll();
+      } catch (err) {
+        ctx.showBanner(err.message, 'error');
+      }
+    });
   });
 
   const runBtn = container.querySelector('#runDispatchBtn');

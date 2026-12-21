@@ -18,7 +18,6 @@ export function renderDealerView(container, ctx) {
               <span class="badge badge-warn">${m.confidence}</span>
             </div>
             <div class="row-actions">
-              <input type="text" class="unit-num-input" data-model="${m.model_code}" placeholder="Unit # (optional)" style="width:140px;" />
               <button class="btn btn-primary btn-sm acquire-btn" data-model="${m.model_code}">Acquire to HQ (${ctx.repo.state.settings.hq_terminal_code})</button>
             </div>
           </div>
@@ -33,7 +32,7 @@ export function renderDealerView(container, ctx) {
   container.innerHTML = `
     <div class="card">
       <h2>Dealer Catalog</h2>
-      <p class="muted">V1.0 supports Tractor &amp; Dry Van acquisition with no financial deduction. Newly acquired units are placed at Headquarters with a clearly marked <strong>SIMULATED VIN</strong>.</p>
+      <p class="muted">V1.0 supports Tractor &amp; Dry Van acquisition with no financial deduction. Units are placed at Headquarters with a default fleet number and <strong>SIMULATED VIN</strong>; rename Unit Numbers anytime in <strong>Fleet</strong>.</p>
     </div>
     <div class="grid-auto">${cards}</div>
   `;
@@ -42,10 +41,9 @@ export function renderDealerView(container, ctx) {
     btn.addEventListener('click', () => {
       const code = btn.dataset.model;
       const model = ctx.catalog.find((m) => m.model_code === code);
-      const input = container.querySelector(`.unit-num-input[data-model="${code}"]`);
       try {
-        const unit = ctx.repo.acquireEquipment(model, input?.value || '');
-        ctx.showBanner(`Acquired ${unit.unit_number} (${unit.simulated_vin}) at ${unit.current_terminal}.`, 'success');
+        const unit = ctx.repo.acquireEquipment(model);
+        ctx.showBanner(`Acquired ${unit.unit_number} (${unit.simulated_vin}) at ${unit.current_terminal}. You can edit its Unit # in Fleet.`, 'success');
         ctx.renderAll();
       } catch (err) {
         ctx.showBanner(err.message, 'error');

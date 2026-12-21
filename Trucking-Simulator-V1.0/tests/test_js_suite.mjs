@@ -87,7 +87,13 @@ function testFleetAndConsistCollectiveMove() {
   assert.equal(repo.state.equipment_units.length, 2);
   assert.ok(repo.state.equipment_units[0].simulated_vin.startsWith('SIM-'));
 
-  // Create active consist linking TRK-001 (id=1) and TRL-001 (id=2)
+  // Rename Unit # in Fleet (unique & non-empty enforced)
+  const renamed = repo.updateUnitNumber(1, 'CA-101');
+  assert.equal(renamed.unit_number, 'CA-101');
+  assert.throws(() => repo.updateUnitNumber(2, 'CA-101'), /already in use/);
+  assert.throws(() => repo.updateUnitNumber(2, '   '), /cannot be empty/);
+
+  // Create active consist linking unit id=1 and TRL-001 (id=2)
   repo.state.consists.push({ id: 1, name: 'Test-Consist-1', status: 'Active', member_ids: [1, 2] });
   repo.overrideUnitLocation(1, 'SF', 'Test collective move');
   assert.equal(repo.state.equipment_units.find((u) => u.id === 1).current_terminal, 'SF');
@@ -95,6 +101,47 @@ function testFleetAndConsistCollectiveMove() {
   // Cannot archive member of active consist
   assert.throws(() => repo.archiveUnit(1), /Disband consist first/);
   console.log('[PASS] testFleetAndConsistCollectiveMove');
+}
+
+function testDeleteOpenOrderAndBlockCompleted() {
+  globalThis.localStorage._map.clear();
+  const repo = new StoreRepository({ terminals, catalog, defaultSettings });
+  repo.load();
+
+  const overCap = repo.addOrder({
+    load_id: 'LD-OVERCAP',
+    commodity: 'Overweight Steel',
+    required_trailer_type: 'Dry Van',
+    origin_terminal: 'LA',
+    destination_terminal: 'SF',
+    weight_lbs: 90000,
+    volume_cuft: 1000,
+    pallet_count: 10,
+    road_distance_miles: 383.5,
+    rate_per_lb_mile: 0.00010,
+    revenue_usd: 3451.50
+  });
+  const removed = repo.deleteOrder(overCap.id);
+  assert.equal(removed.load_id, 'LD-OVERCAP');
+  assert.equal(repo.state.freight_orders.length, 0);
+
+  // Completed orders cannot be deleted
+  const doneOrd = repo.addOrder({
+    load_id: 'LD-DONE',
+    commodity: 'Boxes',
+    required_trailer_type: 'Dry Van',
+    origin_terminal: 'LA',
+    destination_terminal: 'SD',
+    weight_lbs: 5000,
+    volume_cuft: 300,
+    pallet_count: 2,
+    road_distance_miles: 120.8,
+    rate_per_lb_mile: 0.00010,
+    revenue_usd: 60.40
+  });
+  doneOrd.status = 'Completed';
+  assert.throws(() => repo.deleteOrder(doneOrd.id), /Only Open orders can be removed/);
+  console.log('[PASS] testDeleteOpenOrderAndBlockCompleted');
 }
 
 function testDispatchAndHistorySnapshot() {
@@ -147,5 +194,6 @@ testRoutingService();
 testProfitAndSnapshotImmutability();
 testTrailerAllocationConstraints();
 testFleetAndConsistCollectiveMove();
+testDeleteOpenOrderAndBlockCompleted();
 testDispatchAndHistorySnapshot();
 console.log('All JS integration tests passed.');

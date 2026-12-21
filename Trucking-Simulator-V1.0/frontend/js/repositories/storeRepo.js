@@ -168,7 +168,7 @@ export class StoreRepository {
     return this.state.settings;
   }
 
-  acquireEquipment(model, customUnitNumber) {
+  acquireEquipment(model, customUnitNumber = '') {
     const id = this.state.next_ids.unit++;
     const unitNumber =
       (customUnitNumber || '').trim() ||
@@ -213,6 +213,33 @@ export class StoreRepository {
       reason: 'acquired_hq',
       notes: `Acquired from Dealer and placed at HQ (${hq})`,
       changed_at: now
+    });
+    this.save();
+    return unit;
+  }
+
+  /**
+   * Updates an equipment unit's fleet Unit Number at any time from Fleet view.
+   * Keeps uniqueness enforced across all units (including archived) to avoid ID confusion.
+   */
+  updateUnitNumber(unitId, newUnitNumber) {
+    const trimmed = String(newUnitNumber || '').trim();
+    if (!trimmed) {
+      throw new Error('Unit number cannot be empty.');
+    }
+    const unit = this.state.equipment_units.find((u) => u.id === unitId);
+    if (!unit) throw new Error('Equipment unit not found.');
+    if (this.state.equipment_units.some((u) => u.id !== unitId && u.unit_number === trimmed)) {
+      throw new Error(`Unit number "${trimmed}" is already in use.`);
+    }
+    const oldNumber = unit.unit_number;
+    unit.unit_number = trimmed;
+    this.state.event_logs.push({
+      id: (this.state.event_logs.length || 0) + 1,
+      level: 'INFO',
+      module: 'fleet',
+      message: `Renamed unit ${oldNumber} -> ${trimmed}`,
+      at: new Date().toISOString()
     });
     this.save();
     return unit;
@@ -300,6 +327,22 @@ export class StoreRepository {
       created_at: new Date().toISOString()
     };
     this.state.freight_orders.push(order);
+    this.save();
+    return order;
+  }
+
+  /**
+   * Deletes an Open freight order so users can remove unfeasible/over-capacity orders.
+   * Completed orders are preserved for historical dispatch audit integrity.
+   */
+  deleteOrder(orderId) {
+    const idx = this.state.freight_orders.findIndex((o) => o.id === orderId);
+    if (idx === -1) throw new Error('Order not found.');
+    const order = this.state.freight_orders[idx];
+    if (order.status !== 'Open') {
+      throw new Error(`Cannot delete order ${order.load_id} with status "${order.status}". Only Open orders can be removed.`);
+    }
+    this.state.freight_orders.splice(idx, 1);
     this.save();
     return order;
   }

@@ -2,6 +2,13 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [1.0.1] - 2026-12-21
+### Fixed & Improved
+- **Operations**: Added **Delete** button for Open freight orders in `operationsView.js` and `deleteOrder()` in `storeRepo.js` so over-capacity or mistaken orders can be removed without blocking dispatch. Automatically clears stale preview plans if a referenced order is removed. Completed orders remain protected.
+- **Dealer / Fleet**: Removed the Unit # input field from `dealerView.js` (acquire directly with default auto-numbered ID). Added inline Unit # editing (`Save #`) in `fleetView.js` and `updateUnitNumber()` in `storeRepo.js` with non-empty and uniqueness validation.
+- **Tests**: Added `testDeleteOpenOrderAndBlockCompleted` and rename assertions in `tests/test_js_suite.mjs`.
+- **Docs**: Updated `README.md` with V1.0.1 behavior and macOS Gatekeeper launch tip.
+
 ## [1.0.0] - 2026-12-21
 ### Added
 - Independent standalone `Trucking-Simulator-V1.0` project structure.

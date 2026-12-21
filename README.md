@@ -1,6 +1,6 @@
 # Trucking Simulator V1.0
 
-**US Trucking Company Management & Dispatch Simulator** — 独立 V1.0 完整可运行版本。
+**US Trucking Company Management & Dispatch Simulator** — 独立 V1.0 完整可运行版本（当前补丁：**V1.0.1**）。
 
 ## 1. 项目介绍
 Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理与物流调度模拟软件。第一版围绕 **Settings、Dealer、Fleet、Operations** 四大核心模块展开，采用加州 5 个枢纽（`LA`、`SF`、`SD`、`SAC`、`FRS`）与已核验的双向公路里程矩阵，支持多订单拼箱（Trailer Allocation）、Web Worker 异步启发式调度优化、设备独立位置与历史记录管理、不可变成本利润快照，以及用户数据导入/导出备份。
@@ -33,8 +33,12 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 - **Emscripten (`emsdk`)**（可选，仅在需要将 C 核心编译为 `wasm/trucking_core.wasm` 时需要）
 
 ## 5. 启动方式（严禁直接双击 `file://` 打开）
-### 方式 A：macOS 双击启动
-在 Finder 中双击 `start.command`（如首次提示权限不足，在终端运行 `chmod +x start.command`），脚本会启动本地 HTTP 服务并自动打开 `http://localhost:8000/frontend/`。
+### 方式 A：macOS 终端 / 双击启动
+若从浏览器下载解压后遇到 macOS Gatekeeper 拦截，可先在项目目录执行：
+```bash
+bash start.command
+```
+（或移除隔离属性一次：`xattr -d com.apple.quarantine start.command && chmod +x start.command`，之后即可双击启动。）
 
 ### 方式 B：Node.js 启动
 ```bash
@@ -47,12 +51,14 @@ npm start
 - 点击顶部 **Export Backup** 可将全部设置、车队、位置历史、订单与不可变调度快照导出为 `.json` 备份文件，建议保存到 `user-data/` 或 `backups/` 目录。
 - 点击 **Import Backup** 可恢复历史备份，系统会自动校验结构并执行必要的版本迁移，不会丢失历史记录。
 
-## 7. 功能说明与初始数据
+## 7. 功能说明与初始数据（含 V1.0.1 更新）
+- **Dealer**：直接点击 **Acquire to HQ** 获取车辆（自动分配默认编号并生成 `SIM-` 模拟 VIN），不再需要在 Dealer 中提前填写编号。
+- **Fleet**：每辆设备的 **Unit #** 均可直接在列表中编辑并点击 **Save #** 随时修改（自动校验非空与唯一性）；支持位置手动调整与历史记录、归档（不物理删除）。
+- **Operations**：待调度订单（Open Orders）列表新增 **Delete** 按钮，可随时移除超运力或录入错误的待调度订单（已完成订单仍受保护不可删除）；删除被当前预览方案引用的订单时自动清空旧方案。
 - **初始车型**：
   - Tractor：`2018 Freightliner Cascadia Day Cab`（Detroit DD13 450 HP / DT12 / 6x4 / 双 80 gal，MPG `5.9` 为 Fuelly 估算，Curb Weight `16,800 lbs` 与 MSRP `$135,000` 明确标记为 `Estimated`）
   - Trailer：`Utility 4000D-X Composite (53 ft Dry Van)`（注：Utility 早期 `3000D-X` 为 2000 年代旧款干货厢，现已由官网提供完整规格的 `4000D-X Composite` 替代；空重 `12,380 lbs`、容积 `4,066 cu ft`、估算 `26` 个 48×40 托盘位）
 - **默认经济参数**（可在 Settings 随时修改，不影响历史调度快照）：柴油 `$3.80 / gal`、Driver CPM `$0.65 / mi`、Rate `$0.00010 / lb / mi`。
-- **VIN 规则**：所有车辆均使用 `SIM-` 前缀模拟 VIN，界面明确标注 `SIMULATED VIN`。
 
 ## 8. 测试命令
 ```bash

@@ -15,7 +15,13 @@ export function renderFleetView(container, ctx) {
 
       return `
         <tr>
-          <td><strong>${u.unit_number}</strong><div class="muted">${u.year} ${u.manufacturer} ${u.model_name}</div></td>
+          <td>
+            <div class="row-actions" style="align-items:center;">
+              <input type="text" class="unit-rename-input" data-id="${u.id}" value="${escapeAttr(u.unit_number)}" style="width:120px;padding:4px 8px;" />
+              <button class="btn btn-secondary btn-sm rename-btn" data-id="${u.id}">Save #</button>
+            </div>
+            <div class="muted" style="margin-top:4px;">${u.year} ${u.manufacturer} ${u.model_name}</div>
+          </td>
           <td><span class="badge badge-info">${u.category}</span></td>
           <td><code>${u.simulated_vin}</code><div class="muted">SIMULATED VIN</div></td>
           <td>${cap}</td>
@@ -55,10 +61,10 @@ export function renderFleetView(container, ctx) {
   container.innerHTML = `
     <div class="card">
       <h2>Fleet Management</h2>
-      <p class="muted">Tractors and Trailers have independent locations and statuses. V1.0 allows free manual location overrides with full history logging. Deleting archives the unit to protect historical dispatch records.</p>
+      <p class="muted">Tractors and Trailers have independent locations and statuses. Edit any Unit # inline and click <strong>Save #</strong> anytime. V1.0 allows free manual location overrides with full history logging. Deleting archives the unit to protect historical dispatch records.</p>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Unit</th><th>Category</th><th>VIN (Simulated)</th><th>Capacity / MPG</th><th>Status</th><th>Terminal</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Unit # &amp; Model</th><th>Category</th><th>VIN (Simulated)</th><th>Capacity / MPG</th><th>Status</th><th>Terminal</th><th>Actions</th></tr></thead>
           <tbody>${rows || '<tr><td colspan="7" class="muted">No equipment acquired yet. Visit Dealer to add units.</td></tr>'}</tbody>
         </table>
       </div>
@@ -74,6 +80,20 @@ export function renderFleetView(container, ctx) {
       </div>
     </div>
   `;
+
+  container.querySelectorAll('.rename-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = Number(btn.dataset.id);
+      const input = container.querySelector(`.unit-rename-input[data-id="${id}"]`);
+      try {
+        const u = ctx.repo.updateUnitNumber(id, input?.value || '');
+        ctx.showBanner(`Updated Unit # to "${u.unit_number}".`, 'success');
+        ctx.renderAll();
+      } catch (err) {
+        ctx.showBanner(err.message, 'error');
+      }
+    });
+  });
 
   container.querySelectorAll('.move-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -101,4 +121,8 @@ export function renderFleetView(container, ctx) {
       }
     });
   });
+}
+
+function escapeAttr(str) {
+  return String(str).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 }
