@@ -17,21 +17,38 @@ Do not independently change approved product requirements.
 
 ## 2. Mandatory Initial Review
 
-Before every development task, inspect:
+Before every development task, inspect the following:
+
+### Project Documentation
 
 1. README.md
-2. project-docs/PROJECT_SPEC.md
-3. project-docs/ARCHITECTURE.md
-4. project-docs/CHANGELOG.md
-5. project-docs/SESSION_HANDOFF.md
-6. Current Git branch and working tree.
-7. Relevant source files and database schema.
+2. CHANGELOG.md
+3. project-docs/PROJECT_SPEC.md
+4. project-docs/ARCHITECTURE.md
+5. project-docs/AI_DEVELOPMENT_RULES.md
+6. project-docs/ROADMAP.md
+7. project-docs/SESSION_HANDOFF.md
+8. project-docs/LEARNING_PROGRESS.md
+9. project-docs/DATABASE_SCHEMA.md
+10. project-docs/DISPATCH_ALGORITHM.md
 
-If a required document does not exist, report it. Do not invent its contents.
+### Actual Project State
 
-Never assume the project is in the state described by an old conversation.
+1. Current Git branch and working tree.
+2. Latest commits and accepted changes.
+3. Actual project directory and source files.
+4. Existing database schema and migrations.
+5. Existing tests and known issues.
+
+If a required document or file does not exist, report it clearly. Do not invent its contents.
+
+Some planning documents may contain drafts or placeholders. Do not treat them as approved specifications.
+
+Before implementation, summarize the current project state, identify inconsistencies, and confirm the requested change scope.
 
 The actual files and Git history are the source of truth.
+
+Never start implementation based solely on an old conversation.
 
 ## 3. Change Scope
 
@@ -202,19 +219,28 @@ Never hide failing tests.
 
 ## 11. Documentation Requirements
 
-After every accepted development change, update applicable documentation.
+After every accepted development change:
 
-At minimum:
+1. Update the complete README.md.
+2. Update CHANGELOG.md with the accepted changes.
+3. Update SESSION_HANDOFF.md with the latest project status.
+4. Update additional documents when architecture, database schema, APIs, or algorithms change.
 
-- README.md
-- CHANGELOG.md
-- SESSION_HANDOFF.md
+### README Maintenance
 
-Update additional documents when architecture, database schema, APIs, or algorithms change.
+README.md is a continuously maintained project document.
 
-README.md must be maintained as a complete current document.
+- Preserve all valid existing content.
+- Incorporate new features, changes, and instructions.
+- Remove or correct outdated information.
+- Keep installation, configuration, usage, and upgrade instructions current.
+- Never replace the complete README with a short summary.
+- Provide the complete updated README.md with every accepted development update.
 
-Do not replace it with a short summary that discards valid previous instructions.
+Documentation must accurately reflect the actual implementation.
+
+Never document unimplemented features as completed.
+Never claim documentation or tests were updated unless they actually were.
 
 ## 12. Git and Version Control
 

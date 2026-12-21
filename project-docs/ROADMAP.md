@@ -2,6 +2,7 @@
 
 # Trucking Simulator — Development Roadmap
 
+
 ## Development Principles
 
 - Build a reliable foundation before implementing complex features.
@@ -165,5 +166,11 @@ Planned features:
 **Current phase:** Phase 0 — Project Foundation
 
 **Status:** Planning and documentation.
+
+**Document Status:** Draft — Pending Approval
+
+**Implementation Status:** Not Authorized
+
+Implementation must not begin until the project owner explicitly approves the project specification and architecture.
 
 No application implementation has been approved yet.

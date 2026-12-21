@@ -155,7 +155,7 @@ These are not automatically approved for immediate implementation.
 
 **Gemini Implementation:** Not started.
 
-**GitHub:** Repository created and cloned. Initial repository has no commits yet according to the last confirmed status.
+**GitHub:** Repository created and cloned. Initial project documentation has been committed and pushed to GitHub. Always inspect the actual repository and Git status before making further changes.
 
 Do not assume any subsequent progress without inspecting the actual repository.
 
@@ -169,7 +169,7 @@ Before implementation, inspect:
 - `project-docs/AI_DEVELOPMENT_RULES.md`
 - `project-docs/ROADMAP.md`
 - `project-docs/SESSION_HANDOFF.md`
-- `project-docs/CHANGELOG.md`
+- `CHANGELOG.md`
 - `project-docs/DATABASE_SCHEMA.md`
 - `project-docs/DISPATCH_ALGORITHM.md`
 - `project-docs/LEARNING_PROGRESS.md`
@@ -226,10 +226,12 @@ The project owner's explicit decisions take precedence over AI assumptions.
 Current recommended sequence:
 
 1. Complete and review initial project documentation.
-2. Create CHANGELOG.md and LEARNING_PROGRESS.md.
-3. Review and unify the project directory structure.
-4. Ask Gemini to inspect the project and propose a Phase 0 implementation plan.
-5. Review Gemini's architecture and database proposals.
-6. Obtain approval before implementation begins.
+2. Review and update existing project documentation.
+3. Create DATABASE_SCHEMA.md and DISPATCH_ALGORITHM.md as planning documents.
+4. Review and unify the project directory structure.
+5. Review Gemini's proposals and obtain approval before implementation.
+6. Ask Gemini to inspect the project and propose a Phase 0 implementation plan.
+7. Review Gemini's architecture and database proposals.
+8. Obtain approval before implementation begins.
 
 **Important:** The next AI session should continue from the actual repository state, not automatically assume that these steps have already been completed.
