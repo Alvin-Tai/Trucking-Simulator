@@ -2,6 +2,11 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [1.1.1] - 2026-12-22
+### Improved
+- **Joint Tractor + Trailer Selection (`engineService.js`)**: `buildPdpCandidate` now evaluates combined `(Bobtail: tractor → trailer) + (Empty: trailer → origin) + (Loaded: origin → destination)` distance across feasible `(tractor, trailer)` pairs when opening a new route, instead of picking a trailer by trailer-to-origin distance alone. Prefers idle tractors before reusing already-assigned ones.
+- **Tests**: Added `testJointTractorTrailerSelection` in `tests/test_js_suite.mjs` (13 / 13 passing).
+
 ## [1.1.0] - 2026-12-22
 ### Added & Improved
 - **Multi-Stop LTL Consolidation (`engineService.js`)**: Same-origin, different-destination orders can now be consolidated onto a single compatible trailer (comparing split runs vs. optimal drop-off sequences).

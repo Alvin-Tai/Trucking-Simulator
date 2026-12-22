@@ -246,6 +246,36 @@ function testPdpDropThenPickupFreesSpace() {
   console.log('[PASS] testPdpDropThenPickupFreesSpace');
 }
 
+
+function testJointTractorTrailerSelection() {
+  const routing = new RoutingService(matrix);
+  // Order: FRS -> SF (184.2 mi)
+  // Tractor T01 is at SD.
+  // Trailer D-CLOSE (at LA): Bobtail SD->LA (120.8) + Empty LA->FRS (220.2) = 341.0 mi
+  // Trailer D-FAR   (at SD): Bobtail SD->SD (0.0)   + Empty SD->FRS (339.9) = 339.9 mi
+  // Joint (tractor, trailer) selection picks D-FAR (SD) even though D-CLOSE (LA) is closer to FRS!
+  const orders = [
+    { id: 1, load_id: 'LD-JT', origin_terminal: 'FRS', destination_terminal: 'SF', required_trailer_type: 'Dry Van', weight_lbs: 20000, volume_cuft: 1200, pallet_count: 10, revenue_usd: 368.40 }
+  ];
+  const tractors = [
+    { id: 1, unit_number: 'T01', current_terminal: 'SD', status: 'Available', mpg: 5.9 }
+  ];
+  const trailers = [
+    { id: 2, unit_number: 'D-CLOSE', current_terminal: 'LA', status: 'Available', trailer_type: 'Dry Van', max_payload_lbs: 52620, max_volume_cuft: 4066, max_pallets: 26 },
+    { id: 3, unit_number: 'D-FAR', current_terminal: 'SD', status: 'Available', trailer_type: 'Dry Van', max_payload_lbs: 52620, max_volume_cuft: 4066, max_pallets: 26 }
+  ];
+  const plan = evaluateDispatchSequence({
+    orders, tractorsInput: tractors, trailersInput: trailers,
+    distanceLookup: (a, b) => routing.getDistance(a, b), settings: defaultSettings
+  });
+  assert.equal(plan.allocations[0].trailer_unit_number, 'D-FAR');
+  assert.equal(plan.trips.length, 2);
+  assert.equal(plan.trips[0].leg_type, 'Empty');
+  assert.equal(plan.trips[0].origin_terminal, 'SD');
+  assert.equal(plan.trips[0].destination_terminal, 'FRS');
+  console.log('[PASS] testJointTractorTrailerSelection');
+}
+
 function testDispatchAndHistorySnapshot() {
   globalThis.localStorage._map.clear();
   const routing = new RoutingService(matrix);
@@ -287,5 +317,6 @@ testEmptyTrailerRepositioningTwoLegs();
 testInboundTrailerReservationReuse();
 testPdpEnRoutePickupWhilePartiallyLoaded();
 testPdpDropThenPickupFreesSpace();
+testJointTractorTrailerSelection();
 testDispatchAndHistorySnapshot();
 console.log('All JS integration tests passed.');

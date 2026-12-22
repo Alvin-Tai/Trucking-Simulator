@@ -1,5 +1,5 @@
 /**
- * Pure JavaScript dispatch engine — Trucking Simulator V1.1.0:
+ * Pure JavaScript dispatch engine — Trucking Simulator V1.1.1:
  * 1. Explicit per-move leg reporting: Bobtail (tractor only), Empty (tractor + empty trailer),
  *    and Loaded (carrying cargo with exact Pick/Drop order lists).
  * 2. Same-origin Multi-Stop LTL consolidation (compares split runs vs. multi-stop routes).
@@ -610,9 +610,10 @@ function buildPdpCandidate({ orders, tractorsInput, trailersInput, distanceLooku
   const driver_cpm = settings.driver_cpm_usd;
   const diesel_price = settings.diesel_price_usd_per_gal;
 
-  // Build route chains per trailer using greedy insertion
-  const activeRoutes = []; // { trailer, stops, orders }
+  // Build route chains using greedy insertion with joint (tractor, trailer) selection
+  const activeRoutes = []; // { tractor, trailer, stops, orders }
   const usedTrailerIds = new Set();
+  const usedTractorIds = new Set();
 
   for (const order of orders) {
     let bestInsertion = null;
@@ -629,7 +630,8 @@ function buildPdpCandidate({ orders, tractorsInput, trailersInput, distanceLooku
       }
     }
 
-    // 2. Compare against opening a new trailer route (prefer trailer at order origin)
+    // 2. Compare against opening a new route using joint (tractor, trailer) selection
+    //    (Bobtail tractor->trailer + Empty trailer->origin + Loaded origin->destination)
     const freeTrailers = trailers.filter(
       (t) =>
         t.status === 'Available' &&
@@ -639,27 +641,35 @@ function buildPdpCandidate({ orders, tractorsInput, trailersInput, distanceLooku
         order.volume_cuft <= t.max_volume_cuft + 1e-6 &&
         (order.pallet_count || 0) <= t.max_pallets
     );
+    const availableTractors = tractors.filter((t) => t.status === 'Available');
+    const idleTractors = availableTractors.filter((t) => !usedTractorIds.has(t.id));
+    const candidateTractors = idleTractors.length > 0 ? idleTractors : availableTractors;
 
-    let bestNewTrailer = null;
+    let bestNewPair = null;
     if (freeTrailers.length > 0) {
       for (const ft of freeTrailers) {
         const emptyCost = distanceLookup(ft.current_terminal, order.origin_terminal).distance_miles;
         const loadedCost = distanceLookup(order.origin_terminal, order.destination_terminal).distance_miles;
-        const total = emptyCost + loadedCost;
-        if (!bestNewTrailer || total < bestNewTrailer.total) {
-          bestNewTrailer = { trailer: ft, total };
+        for (const trk of candidateTractors) {
+          const bobtailCost = distanceLookup(trk.current_terminal, ft.current_terminal).distance_miles;
+          const total = bobtailCost + emptyCost + loadedCost;
+          if (!bestNewPair || total < bestNewPair.total) {
+            bestNewPair = { tractor: trk, trailer: ft, total };
+          }
         }
       }
     }
 
-    // Choose insertion whenever it exists AND saves miles compared to dispatching a brand-new trailer
-    if (bestInsertion && (!bestNewTrailer || bestInsertion.deltaMiles <= bestNewTrailer.total + 1e-6)) {
+    // Choose insertion whenever it exists AND saves miles compared to dispatching the best (tractor, trailer) pair
+    if (bestInsertion && (!bestNewPair || bestInsertion.deltaMiles <= bestNewPair.total + 1e-6)) {
       bestInsertion.route.stops = bestInsertion.stops;
       bestInsertion.route.orders.push(order);
-    } else if (bestNewTrailer) {
-      const trl = bestNewTrailer.trailer;
+    } else if (bestNewPair) {
+      const trl = bestNewPair.trailer;
       usedTrailerIds.add(trl.id);
+      usedTractorIds.add(bestNewPair.tractor.id);
       activeRoutes.push({
+        tractor: bestNewPair.tractor,
         trailer: trl,
         orders: [order],
         stops: [

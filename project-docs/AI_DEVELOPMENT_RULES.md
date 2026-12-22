@@ -1,6 +1,6 @@
 # AI Development Rules — Trucking Simulator
 
-**Version:** 1.0.0  
+**Version:** 1.1.0  
 **Applies to:** Gemini and all AI development assistants
 
 ## 1. Role
@@ -66,6 +66,10 @@ Do not rewrite the entire application for a small feature.
 Do not replace working implementations without a clear technical reason.
 
 Do not silently remove existing functionality.
+
+Do not delete unrelated files in the project or documentation repository unless explicitly authorized (for example, leave `project-docs/1.` untouched).
+
+When multiple related requirements are still under discussion, hold off on editing code until the project owner confirms the full batch of requirements to implement together.
 
 ## 4. Data Protection
 
@@ -148,6 +152,7 @@ Always validate:
 - Trailer cargo compatibility.
 - Weight capacity.
 - Volume capacity.
+- Pallet capacity (pallet positions on every leg).
 - Cargo manifest consistency.
 - Consist membership.
 
@@ -156,6 +161,31 @@ A trailer at one terminal cannot be used at another terminal without a valid rep
 A completed trip must update the location of every participating equipment unit.
 
 Never assume a Consist contains exactly one tractor and one trailer.
+
+### Explicit Leg Modeling
+
+Every physical movement of any unit from terminal `X` to terminal `Y` must be recorded as its own explicit Trip Leg row:
+
+- `Bobtail`: tractor moving alone without a trailer.
+- `Empty`: tractor hauling an empty trailer (e.g., repositioning).
+- `Loaded`: tractor hauling a trailer with cargo (showing clear `Pick` / `Drop` order markers when multi-stop or PDP applies).
+
+For example, sending a tractor from `X` to `Y` to pick up an empty trailer and return to `X` must be output as two separate legs (`X → Y` `Bobtail`, then `Y → X` `Empty`).
+
+### Trailer Shortage & Reuse Logic
+
+Do not immediately fail when an order's origin terminal has no available trailer:
+
+1. Temporarily hold the order unassigned and check for inbound orders terminating at that terminal. If found, reserve that arriving trailer (`Reserved` marker visible to the user) and assign it after the inbound delivery finishes.
+2. Otherwise, consider dispatching the nearest available tractor to pull an available empty trailer from the nearest terminal (`Bobtail` + `Empty` reposition legs).
+3. Compare feasible options and favor the highest estimated profit. Only report an error if no compatible trailer can be supplied anywhere in the fleet.
+
+### Multi-Stop LTL & En-Route PDP (Pickup & Delivery)
+
+- Support same-origin Multi-Stop LTL consolidation and mid-route PDP (both picking up additional cargo while partially loaded and unloading before reloading at the same terminal to free capacity).
+- Enforce real-time per-leg weight, volume, and pallet limits.
+- Enforce pickup-before-dropoff precedence: each order's Pickup stop must appear strictly before its final Dropoff stop.
+- Evaluate candidate strategies (Point-to-Point, Multi-Stop LTL, PDP) and select the feasible plan with the highest estimated profit.
 
 ## 8. Real-World Data Requirements
 
@@ -194,7 +224,9 @@ Historical results must remain unchanged when default settings change.
 
 Clearly distinguish estimated profit from actual accounting profit.
 
-Never label heuristic solutions as mathematically optimal without proof.
+For multi-stop or PDP trips, attribute each order's revenue to the leg where that order is dropped off (avoiding double-counting).
+
+Never label heuristic solutions as mathematically optimal without proof (use `Feasible` / `Best Found`; reserve `Optimal` only for trivial single-order cases).
 
 ## 10. Testing Requirements
 
@@ -217,7 +249,7 @@ Never claim that tests passed if they were not executed.
 
 Never hide failing tests.
 
-## 11. Documentation Requirements
+## 11. Documentation and Versioning Requirements
 
 After every accepted development change:
 
@@ -242,6 +274,14 @@ Documentation must accurately reflect the actual implementation.
 Never document unimplemented features as completed.
 Never claim documentation or tests were updated unless they actually were.
 
+### Semantic Versioning
+
+Follow `MAJOR.MINOR.PATCH`:
+
+- `MAJOR`: breaking or incompatible architectural changes.
+- `MINOR`: backward-compatible new features or algorithm upgrades (related optimizations in the same batch may be combined under one `MINOR` version, e.g., `1.1.0`).
+- `PATCH`: bug fixes, minor UI tweaks, or small adjustments.
+
 ## 12. Git and Version Control
 
 Never commit or push to main without explicit authorization.
@@ -259,14 +299,26 @@ After changes:
 - Show git diff.
 - Explain modified files.
 - Report commit status accurately.
+- Always provide a ready-to-copy, single-line `git commit -m "..."` message summarizing the update.
 
 Do not create commits unless authorized.
 
-## 13. ZIP Release Requirements
+## 13. ZIP Release and Incremental Patch Requirements
 
 The first official release must be a complete ZIP package.
 
-Every official release must include:
+### Incremental Updates (Default for Ongoing Changes)
+
+Because the project owner maintains the base project locally and does not want full project overwrites:
+
+- Modify **only** files strictly related to the requested change. Do not touch unrelated files or `user-data/`.
+- Deliver **only** the modified or newly created files (e.g., as a `*-patch.zip` preserving exact relative paths), rather than re-sending the entire project.
+- Always provide exact relative file paths and step-by-step local apply instructions (e.g., `unzip -o <patch.zip> -d .`, confirm the local server `bash start.command` is running, and hard-refresh the browser with `Cmd + Shift + R` to avoid stale cache).
+- Deliver a full complete ZIP only for the first official release or when explicitly requested.
+
+### Complete Release Packages
+
+Every official complete release must include:
 
 - Complete project source.
 - Required configuration.
