@@ -3,6 +3,11 @@ let currentPlan = null;
 let dispatchWorker = null;
 let activeJobId = 0;
 
+function formatUsd(val) {
+  const num = Number(val) || 0;
+  return num < 0 ? `-$${Math.abs(num).toFixed(2)}` : `$${num.toFixed(2)}`;
+}
+
 export function renderOperationsView(container, ctx) {
   const s = ctx.repo.state.settings;
   const openOrders = ctx.repo.state.freight_orders.filter((o) => o.status === 'Open');
@@ -16,7 +21,7 @@ export function renderOperationsView(container, ctx) {
         <td>${o.commodity}</td>
         <td>${o.origin_terminal} → ${o.destination_terminal} (${o.road_distance_miles} mi)</td>
         <td>${o.weight_lbs.toLocaleString()} lbs · ${o.volume_cuft.toLocaleString()} cu ft · ${o.pallet_count} plt</td>
-        <td>$${o.revenue_usd.toFixed(2)}</td>
+        <td>${formatUsd(o.revenue_usd)}</td>
         <td><button class="btn btn-danger btn-sm delete-order-btn" data-id="${o.id}">Delete</button></td>
       </tr>`
     )
@@ -32,10 +37,10 @@ export function renderOperationsView(container, ctx) {
         <td><strong>${p.plan_code}</strong></td>
         <td><span class="badge badge-info">${p.solver_status}</span></td>
         <td>${p.trips.length}</td>
-        <td>$${p.total_revenue_usd.toFixed(2)}</td>
-        <td>$${p.total_driver_cost_usd.toFixed(2)}</td>
-        <td>$${p.total_fuel_cost_usd.toFixed(2)}</td>
-        <td><strong>$${p.total_estimated_profit_usd.toFixed(2)}</strong></td>
+        <td>${formatUsd(p.total_revenue_usd)}</td>
+        <td>${formatUsd(p.total_driver_cost_usd)}</td>
+        <td>${formatUsd(p.total_fuel_cost_usd)}</td>
+        <td><strong>${formatUsd(p.total_estimated_profit_usd)}</strong></td>
       </tr>`
     )
     .join('');
@@ -142,7 +147,7 @@ export function renderOperationsView(container, ctx) {
         rate_per_lb_mile: rate,
         revenue_usd: revenue
       });
-      ctx.showBanner(`Added ${ord.load_id}: ${origin} → ${dest} (${distInfo.distance_miles} mi road, $${revenue.toFixed(2)}).`, 'success');
+      ctx.showBanner(`Added ${ord.load_id}: ${origin} → ${dest} (${distInfo.distance_miles} mi road, ${formatUsd(revenue)}).`, 'success');
       ctx.renderAll();
     } catch (err) {
       ctx.showBanner(err.message, 'error');
@@ -189,7 +194,7 @@ export function renderOperationsView(container, ctx) {
         commitBtn.disabled = false;
         if (msg.type === 'DONE') {
           stopBtn.disabled = true;
-          ctx.showBanner(`Dispatch finished: ${currentPlan.solver_status} (${currentPlan.iterations} iterations, profit $${currentPlan.total_estimated_profit_usd.toFixed(2)}).`, 'success');
+          ctx.showBanner(`Dispatch finished: ${currentPlan.solver_status} (${currentPlan.iterations} iterations, profit ${formatUsd(currentPlan.total_estimated_profit_usd)}).`, 'success');
         }
       } else if (msg.type === 'ERROR') {
         stopBtn.disabled = true;
@@ -239,28 +244,36 @@ function renderPlanPanel(plan) {
     .join('');
 
   const tripRows = plan.trips
-    .map(
-      (t) => `
+    .map((t) => {
+      const isBobtail = Boolean(t.is_empty_reposition);
+      const equipLabel = isBobtail
+        ? `${t.tractor_unit_number} <span class="badge badge-warn">Bobtail</span>`
+        : `${t.tractor_unit_number} + ${t.trailer_unit_number}`;
+      const milesLabel = isBobtail
+        ? `${t.empty_miles} mi (Bobtail)`
+        : `${t.loaded_miles} mi (Loaded)`;
+      const profitColor = t.economics.estimated_profit_usd < 0 ? 'color:var(--danger);' : '';
+      return `
       <tr>
         <td>#${t.sequence_no}</td>
-        <td>${t.tractor_unit_number} (${t.tractor_origin}) + ${t.trailer_unit_number}</td>
+        <td>${equipLabel}</td>
         <td>${t.origin_terminal} → ${t.destination_terminal}</td>
-        <td>${t.empty_miles} empty + ${t.loaded_miles} loaded mi</td>
-        <td>$${t.economics.revenue_usd.toFixed(2)}</td>
-        <td>$${t.economics.driver_cost_usd.toFixed(2)}</td>
-        <td>$${t.economics.fuel_cost_usd.toFixed(2)}</td>
-        <td><strong>$${t.economics.estimated_profit_usd.toFixed(2)}</strong></td>
-      </tr>`
-    )
+        <td>${milesLabel}</td>
+        <td>${formatUsd(t.economics.revenue_usd)}</td>
+        <td>${formatUsd(t.economics.driver_cost_usd)}</td>
+        <td>${formatUsd(t.economics.fuel_cost_usd)}</td>
+        <td style="${profitColor}"><strong>${formatUsd(t.economics.estimated_profit_usd)}</strong></td>
+      </tr>`;
+    })
     .join('');
 
   return `
     <div class="kpi-row">
       <div class="kpi"><div class="label">Solver Status</div><div class="val">${plan.solver_status}</div></div>
-      <div class="kpi"><div class="label">Total Revenue</div><div class="val">$${plan.total_revenue_usd.toFixed(2)}</div></div>
-      <div class="kpi"><div class="label">Driver Cost</div><div class="val">$${plan.total_driver_cost_usd.toFixed(2)}</div></div>
-      <div class="kpi"><div class="label">Fuel Cost</div><div class="val">$${plan.total_fuel_cost_usd.toFixed(2)}</div></div>
-      <div class="kpi"><div class="label">Estimated Profit</div><div class="val" style="color:var(--success);">$${plan.total_estimated_profit_usd.toFixed(2)}</div></div>
+      <div class="kpi"><div class="label">Total Revenue</div><div class="val">${formatUsd(plan.total_revenue_usd)}</div></div>
+      <div class="kpi"><div class="label">Driver Cost</div><div class="val">${formatUsd(plan.total_driver_cost_usd)}</div></div>
+      <div class="kpi"><div class="label">Fuel Cost</div><div class="val">${formatUsd(plan.total_fuel_cost_usd)}</div></div>
+      <div class="kpi"><div class="label">Estimated Profit</div><div class="val" style="color:${plan.total_estimated_profit_usd < 0 ? 'var(--danger)' : 'var(--success)'};">${formatUsd(plan.total_estimated_profit_usd)}</div></div>
     </div>
     <p class="muted">Algorithm: ${plan.algorithm_name} · Iterations: ${plan.iterations || 1}${plan.stopped_by_user ? ' · Stopped by user (best feasible retained)' : ''}</p>
     <h4>Trailer Allocation Manifest</h4>

@@ -2,6 +2,12 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [1.0.2] - 2026-12-22
+### Fixed & Improved
+- **Operations / Dispatch Table**: When a tractor must deadhead empty (Bobtail) from its current terminal to pick up a loaded trailer at another terminal, `engineService.js` now emits an explicit standalone `Bobtail` leg (`is_empty_reposition: true`, `trailer_unit_id: null`) right before the loaded leg. For example, `SF → SAC` followed by `LA → SF` now displays 3 rows (`#1 SF → SAC Loaded`, `#2 SAC → LA Bobtail`, `#3 LA → SF Loaded`).
+- **UI Formatting**: Added `formatUsd()` helper in `operationsView.js` to display negative profit cleanly as `-$491.75` instead of `$-491.75`, and tagged Bobtail legs with a `Bobtail` badge.
+- **Tests**: Added `testExplicitBobtailLegGeneration` in `tests/test_js_suite.mjs`.
+
 ## [1.0.1] - 2026-12-21
 ### Fixed & Improved
 - **Operations**: Added **Delete** button for Open freight orders in `operationsView.js` and `deleteOrder()` in `storeRepo.js` so over-capacity or mistaken orders can be removed without blocking dispatch. Automatically clears stale preview plans if a referenced order is removed. Completed orders remain protected.

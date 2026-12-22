@@ -2,6 +2,10 @@
  * Pure JavaScript mirror of core/src/{cost.c, allocation.c, dispatch.c}.
  * Used automatically when wasm/trucking_core.wasm has not yet been compiled with emsdk.
  * Maintains identical formulas, constraints, and Feasible / Best Found / Optimal status labels.
+ *
+ * V1.0.2: Whenever a tractor must bobtail (deadhead without a trailer) from its current
+ * terminal to a loaded trailer's origin terminal, emit a separate explicit Bobtail leg
+ * (`is_empty_reposition: true`, `trailer_unit_id: null`) right before the loaded leg.
  */
 
 export function calculateTripCost({
@@ -177,11 +181,13 @@ export function evaluateDispatchSequence({
 
     let bestTractor = null;
     let bestEmpty = Infinity;
+    let bestEmptyInfo = null;
     for (const trk of tractors) {
       if (trk.status !== 'Available') continue;
       const emptyInfo = distanceLookup(trk.current_terminal, grp.origin_terminal);
       if (emptyInfo.distance_miles < bestEmpty) {
         bestEmpty = emptyInfo.distance_miles;
+        bestEmptyInfo = emptyInfo;
         bestTractor = trk;
       }
     }
@@ -194,10 +200,59 @@ export function evaluateDispatchSequence({
     const diesel_price = settings.diesel_price_usd_per_gal;
     const mpg = bestTractor.mpg;
 
-    const econ = calculateTripCost({
+    // Emit explicit Bobtail leg when tractor must reposition empty to the trailer's origin terminal
+    if (bestEmpty > 0 && bestTractor.current_terminal !== grp.origin_terminal) {
+      const bobtailEcon = calculateTripCost({
+        weight_lbs: 0,
+        loaded_miles: 0,
+        empty_miles: bestEmpty,
+        rate_per_lb_mile: rate,
+        driver_cpm,
+        diesel_price,
+        tractor_mpg: mpg
+      });
+
+      trips.push({
+        sequence_no: seq++,
+        is_empty_reposition: true,
+        leg_type: 'Bobtail',
+        tractor_unit_id: bestTractor.id,
+        tractor_unit_number: bestTractor.unit_number,
+        tractor_origin: bestTractor.current_terminal,
+        trailer_unit_id: null,
+        trailer_unit_number: null,
+        origin_terminal: bestTractor.current_terminal,
+        destination_terminal: grp.origin_terminal,
+        empty_miles: round2(bestEmpty),
+        loaded_miles: 0,
+        distance_source: bestEmptyInfo?.source_type || 'preloaded_matrix',
+        weight_lbs: 0,
+        volume_cuft: 0,
+        pallet_count: 0,
+        order_ids: [],
+        snapshot: {
+          rate_used: rate,
+          driver_cpm_used: driver_cpm,
+          diesel_price_used: diesel_price,
+          mpg_used: mpg
+        },
+        economics: bobtailEcon
+      });
+
+      total_revenue_usd += bobtailEcon.revenue_usd;
+      total_driver_cost_usd += bobtailEcon.driver_cost_usd;
+      total_fuel_cost_usd += bobtailEcon.fuel_cost_usd;
+      total_estimated_profit_usd += bobtailEcon.estimated_profit_usd;
+
+      // Tractor arrives bobtail at trailer origin terminal
+      bestTractor.current_terminal = grp.origin_terminal;
+    }
+
+    // Emit the loaded leg
+    const loadedEcon = calculateTripCost({
       weight_lbs: grp.weight_lbs,
       loaded_miles,
-      empty_miles: bestEmpty,
+      empty_miles: 0,
       rate_per_lb_mile: rate,
       driver_cpm,
       diesel_price,
@@ -206,6 +261,8 @@ export function evaluateDispatchSequence({
 
     trips.push({
       sequence_no: seq++,
+      is_empty_reposition: false,
+      leg_type: 'Loaded',
       tractor_unit_id: bestTractor.id,
       tractor_unit_number: bestTractor.unit_number,
       tractor_origin: bestTractor.current_terminal,
@@ -213,7 +270,7 @@ export function evaluateDispatchSequence({
       trailer_unit_number: grp.trailer_unit_number,
       origin_terminal: grp.origin_terminal,
       destination_terminal: grp.destination_terminal,
-      empty_miles: round2(bestEmpty),
+      empty_miles: 0,
       loaded_miles: round2(loaded_miles),
       distance_source: loadedInfo.source_type,
       weight_lbs: grp.weight_lbs,
@@ -226,13 +283,13 @@ export function evaluateDispatchSequence({
         diesel_price_used: diesel_price,
         mpg_used: mpg
       },
-      economics: econ
+      economics: loadedEcon
     });
 
-    total_revenue_usd += econ.revenue_usd;
-    total_driver_cost_usd += econ.driver_cost_usd;
-    total_fuel_cost_usd += econ.fuel_cost_usd;
-    total_estimated_profit_usd += econ.estimated_profit_usd;
+    total_revenue_usd += loadedEcon.revenue_usd;
+    total_driver_cost_usd += loadedEcon.driver_cost_usd;
+    total_fuel_cost_usd += loadedEcon.fuel_cost_usd;
+    total_estimated_profit_usd += loadedEcon.estimated_profit_usd;
 
     // Move tractor and trailer to destination for subsequent trips
     bestTractor.current_terminal = grp.destination_terminal;

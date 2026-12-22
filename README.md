@@ -1,6 +1,6 @@
 # Trucking Simulator V1.0
 
-**US Trucking Company Management & Dispatch Simulator** — 独立 V1.0 完整可运行版本（当前补丁：**V1.0.1**）。
+**US Trucking Company Management & Dispatch Simulator** — 独立 V1.0 完整可运行版本（当前补丁：**V1.0.2**）。
 
 ## 1. 项目介绍
 Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理与物流调度模拟软件。第一版围绕 **Settings、Dealer、Fleet、Operations** 四大核心模块展开，采用加州 5 个枢纽（`LA`、`SF`、`SD`、`SAC`、`FRS`）与已核验的双向公路里程矩阵，支持多订单拼箱（Trailer Allocation）、Web Worker 异步启发式调度优化、设备独立位置与历史记录管理、不可变成本利润快照，以及用户数据导入/导出备份。
@@ -51,10 +51,12 @@ npm start
 - 点击顶部 **Export Backup** 可将全部设置、车队、位置历史、订单与不可变调度快照导出为 `.json` 备份文件，建议保存到 `user-data/` 或 `backups/` 目录。
 - 点击 **Import Backup** 可恢复历史备份，系统会自动校验结构并执行必要的版本迁移，不会丢失历史记录。
 
-## 7. 功能说明与初始数据（含 V1.0.1 更新）
+## 7. 功能说明与初始数据（含 V1.0.2 更新）
 - **Dealer**：直接点击 **Acquire to HQ** 获取车辆（自动分配默认编号并生成 `SIM-` 模拟 VIN），不再需要在 Dealer 中提前填写编号。
 - **Fleet**：每辆设备的 **Unit #** 均可直接在列表中编辑并点击 **Save #** 随时修改（自动校验非空与唯一性）；支持位置手动调整与历史记录、归档（不物理删除）。
-- **Operations**：待调度订单（Open Orders）列表新增 **Delete** 按钮，可随时移除超运力或录入错误的待调度订单（已完成订单仍受保护不可删除）；删除被当前预览方案引用的订单时自动清空旧方案。
+- **Operations**：
+  - 待调度订单（Open Orders）列表支持 **Delete** 移除超运力或录入错误的待调度订单（已完成订单仍受保护不可删除）。
+  - **Dispatched Trips** 调度表会将牵引车空驶调头段单独列出为 **Bobtail** 行（例如 `SF → SAC Loaded`、`SAC → LA Bobtail`、`LA → SF Loaded`），分别核算各段收入、司机成本、燃油成本与估算利润；负利润统一显示为 `-$491.75` 格式。
 - **初始车型**：
   - Tractor：`2018 Freightliner Cascadia Day Cab`（Detroit DD13 450 HP / DT12 / 6x4 / 双 80 gal，MPG `5.9` 为 Fuelly 估算，Curb Weight `16,800 lbs` 与 MSRP `$135,000` 明确标记为 `Estimated`）
   - Trailer：`Utility 4000D-X Composite (53 ft Dry Van)`（注：Utility 早期 `3000D-X` 为 2000 年代旧款干货厢，现已由官网提供完整规格的 `4000D-X Composite` 替代；空重 `12,380 lbs`、容积 `4,066 cu ft`、估算 `26` 个 48×40 托盘位）

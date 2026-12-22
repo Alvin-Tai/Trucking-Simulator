@@ -144,6 +144,46 @@ function testDeleteOpenOrderAndBlockCompleted() {
   console.log('[PASS] testDeleteOpenOrderAndBlockCompleted');
 }
 
+function testExplicitBobtailLegGeneration() {
+  const routing = new RoutingService(matrix);
+  const orders = [
+    { id: 1, load_id: 'LD-0002', origin_terminal: 'SF', destination_terminal: 'SAC', required_trailer_type: 'Dry Van', weight_lbs: 50000, volume_cuft: 1500, pallet_count: 10 },
+    { id: 2, load_id: 'LD-0004', origin_terminal: 'LA', destination_terminal: 'SF', required_trailer_type: 'Dry Van', weight_lbs: 20000, volume_cuft: 1500, pallet_count: 10 }
+  ];
+  const tractors = [{ id: 1, unit_number: 'TRK-001', current_terminal: 'SF', status: 'Available', mpg: 5.9 }];
+  const trailers = [
+    { id: 2, unit_number: 'TRL-001', current_terminal: 'SF', status: 'Available', trailer_type: 'Dry Van', max_payload_lbs: 52620, max_volume_cuft: 4066, max_pallets: 26 },
+    { id: 3, unit_number: '001', current_terminal: 'LA', status: 'Available', trailer_type: 'Dry Van', max_payload_lbs: 52620, max_volume_cuft: 4066, max_pallets: 26 }
+  ];
+
+  const plan = evaluateDispatchSequence({
+    orders,
+    tractorsInput: tractors,
+    trailersInput: trailers,
+    distanceLookup: (a, b) => routing.getDistance(a, b),
+    settings: defaultSettings
+  });
+
+  // Must produce 3 explicit legs: #1 SF->SAC (Loaded), #2 SAC->LA (Bobtail), #3 LA->SF (Loaded)
+  assert.equal(plan.trips.length, 3);
+  assert.equal(plan.trips[0].is_empty_reposition, false);
+  assert.equal(plan.trips[0].origin_terminal, 'SF');
+  assert.equal(plan.trips[0].destination_terminal, 'SAC');
+
+  assert.equal(plan.trips[1].is_empty_reposition, true);
+  assert.equal(plan.trips[1].trailer_unit_id, null);
+  assert.equal(plan.trips[1].origin_terminal, 'SAC');
+  assert.equal(plan.trips[1].destination_terminal, 'LA');
+  assert.equal(plan.trips[1].empty_miles, 380);
+  assert.equal(plan.trips[1].economics.revenue_usd, 0);
+
+  assert.equal(plan.trips[2].is_empty_reposition, false);
+  assert.equal(plan.trips[2].origin_terminal, 'LA');
+  assert.equal(plan.trips[2].destination_terminal, 'SF');
+  assert.equal(plan.trips[2].empty_miles, 0);
+  console.log('[PASS] testExplicitBobtailLegGeneration');
+}
+
 function testDispatchAndHistorySnapshot() {
   globalThis.localStorage._map.clear();
   const routing = new RoutingService(matrix);
@@ -195,5 +235,6 @@ testProfitAndSnapshotImmutability();
 testTrailerAllocationConstraints();
 testFleetAndConsistCollectiveMove();
 testDeleteOpenOrderAndBlockCompleted();
+testExplicitBobtailLegGeneration();
 testDispatchAndHistorySnapshot();
 console.log('All JS integration tests passed.');
