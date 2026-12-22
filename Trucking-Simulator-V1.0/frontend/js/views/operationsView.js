@@ -115,7 +115,7 @@ export function renderOperationsView(container, ctx) {
       <h3>Completed Dispatch History (Immutable Cost Snapshots)</h3>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Plan</th><th>Solver Status</th><th>Trips</th><th>Revenue</th><th>Driver Cost</th><th>Fuel Cost</th><th>Est. Profit</th></tr></thead>
+          <thead><tr><th>Plan</th><th>Solver Status</th><th>Legs</th><th>Revenue</th><th>Driver Cost</th><th>Fuel Cost</th><th>Est. Profit</th></tr></thead>
           <tbody>${historyRows || '<tr><td colspan="7" class="muted">No completed dispatches yet.</td></tr>'}</tbody>
         </table>
       </div>
@@ -232,26 +232,43 @@ export function renderOperationsView(container, ctx) {
 
 function renderPlanPanel(plan) {
   const allocRows = plan.allocations
-    .map(
-      (a) => `
+    .map((a) => {
+      const tags = [];
+      if (a.is_pdp) tags.push('<span class="badge badge-info">PDP</span>');
+      else if (a.is_multi_stop) tags.push('<span class="badge badge-info">Multi-Stop</span>');
+      if (a.reservation_note) tags.push(`<span class="badge badge-warn">${a.reservation_note}</span>`);
+      return `
       <tr>
         <td>${a.load_id}</td>
-        <td><strong>${a.trailer_unit_number}</strong></td>
+        <td><strong>${a.trailer_unit_number}</strong> ${tags.join(' ')}</td>
         <td>${a.origin_terminal} → ${a.destination_terminal}</td>
         <td>${a.weight_lbs.toLocaleString()} lbs / ${a.volume_cuft.toLocaleString()} cu ft / ${a.pallet_count} plt</td>
-      </tr>`
-    )
+      </tr>`;
+    })
     .join('');
 
   const tripRows = plan.trips
     .map((t) => {
-      const isBobtail = Boolean(t.is_empty_reposition);
-      const equipLabel = isBobtail
-        ? `${t.tractor_unit_number} <span class="badge badge-warn">Bobtail</span>`
-        : `${t.tractor_unit_number} + ${t.trailer_unit_number}`;
-      const milesLabel = isBobtail
-        ? `${t.empty_miles} mi (Bobtail)`
-        : `${t.loaded_miles} mi (Loaded)`;
+      const legType = t.leg_type || (t.is_empty_reposition ? (t.trailer_unit_id ? 'Empty' : 'Bobtail') : 'Loaded');
+      let equipLabel = `${t.tractor_unit_number} + ${t.trailer_unit_number}`;
+      let milesLabel = `${t.loaded_miles} mi (Loaded)`;
+      if (legType === 'Bobtail') {
+        equipLabel = `${t.tractor_unit_number} <span class="badge badge-warn">Bobtail</span>`;
+        milesLabel = `${t.empty_miles} mi (Bobtail)`;
+      } else if (legType === 'Empty') {
+        equipLabel = `${t.tractor_unit_number} + ${t.trailer_unit_number} <span class="badge badge-warn">Empty</span>`;
+        milesLabel = `${t.empty_miles} mi (Empty)`;
+      } else if (t.is_multi_stop || t.is_pdp) {
+        const legTags = [];
+        if (t.pickup_ids && t.pickup_ids.length > 0 && t.is_pdp) {
+          legTags.push(`<span class="badge badge-ok">Pick: ${t.pickup_ids.join(', ')}</span>`);
+        }
+        if (t.order_ids && t.order_ids.length > 0) {
+          legTags.push(`<span class="badge badge-info">Drop: ${t.order_ids.join(', ')}</span>`);
+        }
+        equipLabel = `${t.tractor_unit_number} + ${t.trailer_unit_number} ${legTags.join(' ')}`;
+        milesLabel = `${t.loaded_miles} mi (Loaded)`;
+      }
       const profitColor = t.economics.estimated_profit_usd < 0 ? 'color:var(--danger);' : '';
       return `
       <tr>

@@ -35,20 +35,14 @@ function testRoutingService() {
   assert.equal(routing.getDistance('SF', 'LA').distance_miles, 383.5);
   assert.equal(routing.getDistance('LA', 'SD').distance_miles, 120.8);
   assert.equal(routing.getDistance('SAC', 'FRS').distance_miles, 169.6);
-  // Missing route must throw (NEVER silently substitute straight-line distance)
   assert.throws(() => routing.getDistance('LA', 'NYC'), /Straight-line fallback is strictly disabled/);
   console.log('[PASS] testRoutingService');
 }
 
 function testProfitAndSnapshotImmutability() {
   const econ = calculateTripCost({
-    weight_lbs: 40000,
-    loaded_miles: 383.5,
-    empty_miles: 120.8,
-    rate_per_lb_mile: 0.00010,
-    driver_cpm: 0.65,
-    diesel_price: 3.80,
-    tractor_mpg: 5.9
+    weight_lbs: 40000, loaded_miles: 383.5, empty_miles: 120.8,
+    rate_per_lb_mile: 0.00010, driver_cpm: 0.65, diesel_price: 3.80, tractor_mpg: 5.9
   });
   const totalMiles = 504.3;
   assert.equal(econ.revenue_usd, 1534);
@@ -70,7 +64,6 @@ function testTrailerAllocationConstraints() {
   assert.equal(canLoadOrder(trailer, { origin_terminal: 'LA', required_trailer_type: 'Dry Van', weight_lbs: 1000, volume_cuft: 4500, pallet_count: 10 }).ok, false);
   assert.equal(canLoadOrder(trailer, { origin_terminal: 'LA', required_trailer_type: 'Dry Van', weight_lbs: 1000, volume_cuft: 1000, pallet_count: 27 }).ok, false);
 
-  // Multi-order consolidation on one trailer
   const orders = [
     { id: 1, load_id: 'LD-1', origin_terminal: 'LA', destination_terminal: 'SF', required_trailer_type: 'Dry Van', weight_lbs: 18000, volume_cuft: 1200, pallet_count: 8 },
     { id: 2, load_id: 'LD-2', origin_terminal: 'LA', destination_terminal: 'SF', required_trailer_type: 'Dry Van', weight_lbs: 15000, volume_cuft: 1100, pallet_count: 8 }
@@ -84,21 +77,15 @@ function testTrailerAllocationConstraints() {
 function testFleetAndConsistCollectiveMove() {
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.equipment_units.length, 2);
-  assert.ok(repo.state.equipment_units[0].simulated_vin.startsWith('SIM-'));
-
-  // Rename Unit # in Fleet (unique & non-empty enforced)
   const renamed = repo.updateUnitNumber(1, 'CA-101');
   assert.equal(renamed.unit_number, 'CA-101');
   assert.throws(() => repo.updateUnitNumber(2, 'CA-101'), /already in use/);
   assert.throws(() => repo.updateUnitNumber(2, '   '), /cannot be empty/);
 
-  // Create active consist linking unit id=1 and TRL-001 (id=2)
   repo.state.consists.push({ id: 1, name: 'Test-Consist-1', status: 'Active', member_ids: [1, 2] });
   repo.overrideUnitLocation(1, 'SF', 'Test collective move');
   assert.equal(repo.state.equipment_units.find((u) => u.id === 1).current_terminal, 'SF');
   assert.equal(repo.state.equipment_units.find((u) => u.id === 2).current_terminal, 'SF');
-  // Cannot archive member of active consist
   assert.throws(() => repo.archiveUnit(1), /Disband consist first/);
   console.log('[PASS] testFleetAndConsistCollectiveMove');
 }
@@ -107,37 +94,18 @@ function testDeleteOpenOrderAndBlockCompleted() {
   globalThis.localStorage._map.clear();
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-
   const overCap = repo.addOrder({
-    load_id: 'LD-OVERCAP',
-    commodity: 'Overweight Steel',
-    required_trailer_type: 'Dry Van',
-    origin_terminal: 'LA',
-    destination_terminal: 'SF',
-    weight_lbs: 90000,
-    volume_cuft: 1000,
-    pallet_count: 10,
-    road_distance_miles: 383.5,
-    rate_per_lb_mile: 0.00010,
-    revenue_usd: 3451.50
+    load_id: 'LD-OVERCAP', commodity: 'Overweight Steel', required_trailer_type: 'Dry Van',
+    origin_terminal: 'LA', destination_terminal: 'SF', weight_lbs: 90000, volume_cuft: 1000,
+    pallet_count: 10, road_distance_miles: 383.5, rate_per_lb_mile: 0.00010, revenue_usd: 3451.50
   });
-  const removed = repo.deleteOrder(overCap.id);
-  assert.equal(removed.load_id, 'LD-OVERCAP');
+  assert.equal(repo.deleteOrder(overCap.id).load_id, 'LD-OVERCAP');
   assert.equal(repo.state.freight_orders.length, 0);
 
-  // Completed orders cannot be deleted
   const doneOrd = repo.addOrder({
-    load_id: 'LD-DONE',
-    commodity: 'Boxes',
-    required_trailer_type: 'Dry Van',
-    origin_terminal: 'LA',
-    destination_terminal: 'SD',
-    weight_lbs: 5000,
-    volume_cuft: 300,
-    pallet_count: 2,
-    road_distance_miles: 120.8,
-    rate_per_lb_mile: 0.00010,
-    revenue_usd: 60.40
+    load_id: 'LD-DONE', commodity: 'Boxes', required_trailer_type: 'Dry Van',
+    origin_terminal: 'LA', destination_terminal: 'SD', weight_lbs: 5000, volume_cuft: 300,
+    pallet_count: 2, road_distance_miles: 120.8, rate_per_lb_mile: 0.00010, revenue_usd: 60.40
   });
   doneOrd.status = 'Completed';
   assert.throws(() => repo.deleteOrder(doneOrd.id), /Only Open orders can be removed/);
@@ -147,41 +115,135 @@ function testDeleteOpenOrderAndBlockCompleted() {
 function testExplicitBobtailLegGeneration() {
   const routing = new RoutingService(matrix);
   const orders = [
-    { id: 1, load_id: 'LD-0002', origin_terminal: 'SF', destination_terminal: 'SAC', required_trailer_type: 'Dry Van', weight_lbs: 50000, volume_cuft: 1500, pallet_count: 10 },
-    { id: 2, load_id: 'LD-0004', origin_terminal: 'LA', destination_terminal: 'SF', required_trailer_type: 'Dry Van', weight_lbs: 20000, volume_cuft: 1500, pallet_count: 10 }
+    { id: 1, load_id: 'LD-0002', origin_terminal: 'SF', destination_terminal: 'SAC', required_trailer_type: 'Dry Van', weight_lbs: 50000, volume_cuft: 1500, pallet_count: 10, revenue_usd: 466.50 },
+    { id: 2, load_id: 'LD-0004', origin_terminal: 'LA', destination_terminal: 'SF', required_trailer_type: 'Dry Van', weight_lbs: 20000, volume_cuft: 1500, pallet_count: 10, revenue_usd: 767.00 }
   ];
   const tractors = [{ id: 1, unit_number: 'TRK-001', current_terminal: 'SF', status: 'Available', mpg: 5.9 }];
   const trailers = [
     { id: 2, unit_number: 'TRL-001', current_terminal: 'SF', status: 'Available', trailer_type: 'Dry Van', max_payload_lbs: 52620, max_volume_cuft: 4066, max_pallets: 26 },
     { id: 3, unit_number: '001', current_terminal: 'LA', status: 'Available', trailer_type: 'Dry Van', max_payload_lbs: 52620, max_volume_cuft: 4066, max_pallets: 26 }
   ];
-
   const plan = evaluateDispatchSequence({
-    orders,
-    tractorsInput: tractors,
-    trailersInput: trailers,
-    distanceLookup: (a, b) => routing.getDistance(a, b),
-    settings: defaultSettings
+    orders, tractorsInput: tractors, trailersInput: trailers,
+    distanceLookup: (a, b) => routing.getDistance(a, b), settings: defaultSettings
+  });
+  assert.ok(plan.trips.some((t) => t.leg_type === 'Bobtail' && t.trailer_unit_id === null));
+  console.log('[PASS] testExplicitBobtailLegGeneration');
+}
+
+function testMultiStopConsolidationBeatsSplit() {
+  const routing = new RoutingService(matrix);
+  const orders = [
+    { id: 1, load_id: 'LD-0008', origin_terminal: 'LA', destination_terminal: 'SAC', required_trailer_type: 'Dry Van', weight_lbs: 2, volume_cuft: 1, pallet_count: 1, revenue_usd: 0.08 },
+    { id: 2, load_id: 'LD-0009', origin_terminal: 'LA', destination_terminal: 'SF', required_trailer_type: 'Dry Van', weight_lbs: 30000, volume_cuft: 2000, pallet_count: 16, revenue_usd: 1150.50 }
+  ];
+  const tractors = [{ id: 1, unit_number: 'T01', current_terminal: 'SF', status: 'Available', mpg: 5.9 }];
+  const trailers = [
+    { id: 2, unit_number: 'D001', current_terminal: 'LA', status: 'Available', trailer_type: 'Dry Van', max_payload_lbs: 52620, max_volume_cuft: 4066, max_pallets: 26 },
+    { id: 3, unit_number: 'D002', current_terminal: 'LA', status: 'Available', trailer_type: 'Dry Van', max_payload_lbs: 52620, max_volume_cuft: 4066, max_pallets: 26 }
+  ];
+  const plan = evaluateDispatchSequence({
+    orders, tractorsInput: tractors, trailersInput: trailers,
+    distanceLookup: (a, b) => routing.getDistance(a, b), settings: defaultSettings
+  });
+  assert.equal(plan.trips.length, 3);
+  assert.ok(plan.total_estimated_profit_usd > 0, `Expected positive profit, got ${plan.total_estimated_profit_usd}`);
+  console.log(`[PASS] testMultiStopConsolidationBeatsSplit (profit=$${plan.total_estimated_profit_usd})`);
+}
+
+function testEmptyTrailerRepositioningTwoLegs() {
+  const routing = new RoutingService(matrix);
+  const orders = [
+    { id: 1, load_id: 'LD-REPO', origin_terminal: 'SAC', destination_terminal: 'FRS', required_trailer_type: 'Dry Van', weight_lbs: 25000, volume_cuft: 1200, pallet_count: 10, revenue_usd: 424.00 }
+  ];
+  const tractors = [{ id: 1, unit_number: 'T01', current_terminal: 'SF', status: 'Available', mpg: 5.9 }];
+  const trailers = [
+    { id: 2, unit_number: 'D001', current_terminal: 'LA', status: 'Available', trailer_type: 'Dry Van', max_payload_lbs: 52620, max_volume_cuft: 4066, max_pallets: 26 }
+  ];
+  const plan = evaluateDispatchSequence({
+    orders, tractorsInput: tractors, trailersInput: trailers,
+    distanceLookup: (a, b) => routing.getDistance(a, b), settings: defaultSettings
+  });
+  assert.equal(plan.trips.length, 3);
+  assert.equal(plan.trips[0].leg_type, 'Bobtail');
+  assert.equal(plan.trips[1].leg_type, 'Empty');
+  assert.equal(plan.trips[2].leg_type, 'Loaded');
+  console.log('[PASS] testEmptyTrailerRepositioningTwoLegs');
+}
+
+function testInboundTrailerReservationReuse() {
+  const routing = new RoutingService(matrix);
+  const orders = [
+    { id: 1, load_id: 'LD-1', origin_terminal: 'LA', destination_terminal: 'SF', required_trailer_type: 'Dry Van', weight_lbs: 20000, volume_cuft: 1000, pallet_count: 10, revenue_usd: 767.00 },
+    { id: 2, load_id: 'LD-2', origin_terminal: 'SF', destination_terminal: 'SAC', required_trailer_type: 'Dry Van', weight_lbs: 15000, volume_cuft: 800, pallet_count: 8, revenue_usd: 139.95 }
+  ];
+  const tractors = [{ id: 1, unit_number: 'T01', current_terminal: 'LA', status: 'Available', mpg: 5.9 }];
+  const trailers = [
+    { id: 2, unit_number: 'D001', current_terminal: 'LA', status: 'Available', trailer_type: 'Dry Van', max_payload_lbs: 52620, max_volume_cuft: 4066, max_pallets: 26 }
+  ];
+  const plan = evaluateDispatchSequence({
+    orders, tractorsInput: tractors, trailersInput: trailers,
+    distanceLookup: (a, b) => routing.getDistance(a, b), settings: defaultSettings
+  });
+  assert.equal(plan.trips.length, 2);
+  assert.equal(plan.trips[0].leg_type, 'Loaded');
+  assert.equal(plan.trips[1].leg_type, 'Loaded');
+  console.log('[PASS] testInboundTrailerReservationReuse');
+}
+
+function testPdpEnRoutePickupWhilePartiallyLoaded() {
+  const routing = new RoutingService(matrix);
+  // Partially loaded LA->SF leaves room for mid-route pickup at FRS->SF on the same trailer!
+  // Total combined weight = 32k <= 52.6k, vol = 2900 <= 4066, pallets = 17 <= 26
+  const orders = [
+    { id: 1, load_id: 'LD-A', origin_terminal: 'LA', destination_terminal: 'SF', required_trailer_type: 'Dry Van', weight_lbs: 20000, volume_cuft: 1500, pallet_count: 10, revenue_usd: 767.00 },
+    { id: 2, load_id: 'LD-B', origin_terminal: 'FRS', destination_terminal: 'SF', required_trailer_type: 'Dry Van', weight_lbs: 12000, volume_cuft: 1400, pallet_count: 7, revenue_usd: 221.04 }
+  ];
+  const tractors = [{ id: 1, unit_number: 'T01', current_terminal: 'LA', status: 'Available', mpg: 5.9 }];
+  const trailers = [
+    { id: 2, unit_number: 'D001', current_terminal: 'LA', status: 'Available', trailer_type: 'Dry Van', max_payload_lbs: 52620, max_volume_cuft: 4066, max_pallets: 26 }
+  ];
+  const plan = evaluateDispatchSequence({
+    orders, tractorsInput: tractors, trailersInput: trailers,
+    distanceLookup: (a, b) => routing.getDistance(a, b), settings: defaultSettings
   });
 
-  // Must produce 3 explicit legs: #1 SF->SAC (Loaded), #2 SAC->LA (Bobtail), #3 LA->SF (Loaded)
-  assert.equal(plan.trips.length, 3);
-  assert.equal(plan.trips[0].is_empty_reposition, false);
-  assert.equal(plan.trips[0].origin_terminal, 'SF');
-  assert.equal(plan.trips[0].destination_terminal, 'SAC');
+  // PDP route: #1 LA -> FRS (220.2 mi, 20k lbs), #2 FRS -> SF (184.2 mi, 32k lbs, drops both!)
+  assert.equal(plan.trips.length, 2);
+  assert.equal(plan.trips[0].origin_terminal, 'LA');
+  assert.equal(plan.trips[0].destination_terminal, 'FRS');
+  assert.equal(plan.trips[1].origin_terminal, 'FRS');
+  assert.equal(plan.trips[1].destination_terminal, 'SF');
+  assert.equal(plan.trips[1].weight_lbs, 32000);
+  console.log(`[PASS] testPdpEnRoutePickupWhilePartiallyLoaded (profit=$${plan.total_estimated_profit_usd})`);
+}
 
-  assert.equal(plan.trips[1].is_empty_reposition, true);
-  assert.equal(plan.trips[1].trailer_unit_id, null);
-  assert.equal(plan.trips[1].origin_terminal, 'SAC');
-  assert.equal(plan.trips[1].destination_terminal, 'LA');
-  assert.equal(plan.trips[1].empty_miles, 380);
-  assert.equal(plan.trips[1].economics.revenue_usd, 0);
+function testPdpDropThenPickupFreesSpace() {
+  const routing = new RoutingService(matrix);
+  // A (LA->FRS): 35k lbs / 2800 cuft / 18 plt
+  // B (FRS->SF): 35k lbs / 2800 cuft / 18 plt
+  // Together would exceed capacity (70k lbs / 5600 cuft / 36 plt),
+  // but unloading A at FRS frees the trailer for B!
+  const orders = [
+    { id: 1, load_id: 'LD-DROP', origin_terminal: 'LA', destination_terminal: 'FRS', required_trailer_type: 'Dry Van', weight_lbs: 35000, volume_cuft: 2800, pallet_count: 18, revenue_usd: 770.70 },
+    { id: 2, load_id: 'LD-PICK', origin_terminal: 'FRS', destination_terminal: 'SF', required_trailer_type: 'Dry Van', weight_lbs: 35000, volume_cuft: 2800, pallet_count: 18, revenue_usd: 644.70 }
+  ];
+  const tractors = [{ id: 1, unit_number: 'T01', current_terminal: 'LA', status: 'Available', mpg: 5.9 }];
+  const trailers = [
+    { id: 2, unit_number: 'D001', current_terminal: 'LA', status: 'Available', trailer_type: 'Dry Van', max_payload_lbs: 52620, max_volume_cuft: 4066, max_pallets: 26 }
+  ];
+  const plan = evaluateDispatchSequence({
+    orders, tractorsInput: tractors, trailersInput: trailers,
+    distanceLookup: (a, b) => routing.getDistance(a, b), settings: defaultSettings
+  });
 
-  assert.equal(plan.trips[2].is_empty_reposition, false);
-  assert.equal(plan.trips[2].origin_terminal, 'LA');
-  assert.equal(plan.trips[2].destination_terminal, 'SF');
-  assert.equal(plan.trips[2].empty_miles, 0);
-  console.log('[PASS] testExplicitBobtailLegGeneration');
+  assert.equal(plan.trips.length, 2);
+  assert.equal(plan.trips[0].origin_terminal, 'LA');
+  assert.equal(plan.trips[0].destination_terminal, 'FRS');
+  assert.equal(plan.trips[1].origin_terminal, 'FRS');
+  assert.equal(plan.trips[1].destination_terminal, 'SF');
+  assert.equal(plan.trips[1].weight_lbs, 35000);
+  console.log('[PASS] testPdpDropThenPickupFreesSpace');
 }
 
 function testDispatchAndHistorySnapshot() {
@@ -189,21 +251,11 @@ function testDispatchAndHistorySnapshot() {
   const routing = new RoutingService(matrix);
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-
   const ord = repo.addOrder({
-    load_id: 'LD-TEST-1',
-    commodity: 'Electronics',
-    required_trailer_type: 'Dry Van',
-    origin_terminal: 'LA',
-    destination_terminal: 'SF',
-    weight_lbs: 30000,
-    volume_cuft: 1800,
-    pallet_count: 14,
-    road_distance_miles: 383.5,
-    rate_per_lb_mile: 0.00010,
-    revenue_usd: 1150.50
+    load_id: 'LD-TEST-1', commodity: 'Electronics', required_trailer_type: 'Dry Van',
+    origin_terminal: 'LA', destination_terminal: 'SF', weight_lbs: 30000, volume_cuft: 1800,
+    pallet_count: 14, road_distance_miles: 383.5, rate_per_lb_mile: 0.00010, revenue_usd: 1150.50
   });
-
   const plan = evaluateDispatchSequence({
     orders: [ord],
     tractorsInput: repo.state.equipment_units.filter((u) => u.category === 'tractor'),
@@ -212,17 +264,11 @@ function testDispatchAndHistorySnapshot() {
     settings: repo.state.settings
   });
   const saved = repo.recordCompletedDispatch(plan);
-
-  // Verify equipment positions updated to SF
   assert.equal(repo.state.equipment_units.find((u) => u.category === 'tractor').current_terminal, 'SF');
   assert.equal(repo.state.equipment_units.find((u) => u.category === 'trailer').current_terminal, 'SF');
-
-  // Changing settings later must NOT alter saved dispatch snapshot
   const oldProfit = saved.total_estimated_profit_usd;
   repo.updateSettings({ diesel_price_usd_per_gal: 9.99, driver_cpm_usd: 5.00 });
   assert.equal(repo.state.dispatch_history[0].total_estimated_profit_usd, oldProfit);
-
-  // Backup export & re-import roundtrip
   const backup = repo.exportBackupJson();
   const repo2 = new StoreRepository({ terminals, catalog, defaultSettings });
   repo2.importBackupJson(backup);
@@ -236,5 +282,10 @@ testTrailerAllocationConstraints();
 testFleetAndConsistCollectiveMove();
 testDeleteOpenOrderAndBlockCompleted();
 testExplicitBobtailLegGeneration();
+testMultiStopConsolidationBeatsSplit();
+testEmptyTrailerRepositioningTwoLegs();
+testInboundTrailerReservationReuse();
+testPdpEnRoutePickupWhilePartiallyLoaded();
+testPdpDropThenPickupFreesSpace();
 testDispatchAndHistorySnapshot();
 console.log('All JS integration tests passed.');

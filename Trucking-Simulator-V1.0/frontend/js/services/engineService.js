@@ -1,11 +1,14 @@
 /**
- * Pure JavaScript mirror of core/src/{cost.c, allocation.c, dispatch.c}.
- * Used automatically when wasm/trucking_core.wasm has not yet been compiled with emsdk.
- * Maintains identical formulas, constraints, and Feasible / Best Found / Optimal status labels.
- *
- * V1.0.2: Whenever a tractor must bobtail (deadhead without a trailer) from its current
- * terminal to a loaded trailer's origin terminal, emit a separate explicit Bobtail leg
- * (`is_empty_reposition: true`, `trailer_unit_id: null`) right before the loaded leg.
+ * Pure JavaScript dispatch engine — Trucking Simulator V1.1.0:
+ * 1. Explicit per-move leg reporting: Bobtail (tractor only), Empty (tractor + empty trailer),
+ *    and Loaded (carrying cargo with exact Pick/Drop order lists).
+ * 2. Same-origin Multi-Stop LTL consolidation (compares split runs vs. multi-stop routes).
+ * 3. Mid-route Pickup & Delivery (PDP): supports picking up additional orders along a route
+ *    while partially loaded, OR unloading at a terminal to free capacity before loading a new
+ *    order at the same stop. Enforces per-leg real-time weight, volume, and pallet limits.
+ * 4. Trailer Reuse (`Reserved`) & Empty Repositioning (`Empty`) compared automatically.
+ * 5. Evaluates all feasible candidate strategies and selects the highest Estimated Profit.
+ *    Multi-order heuristic plans are labeled `Feasible` / `Best Found` (never claimed globally optimal).
  */
 
 export function calculateTripCost({
@@ -15,7 +18,8 @@ export function calculateTripCost({
   rate_per_lb_mile,
   driver_cpm,
   diesel_price,
-  tractor_mpg
+  tractor_mpg,
+  revenue_override_usd = null
 }) {
   if (!(tractor_mpg > 0)) throw new Error('Tractor MPG must be greater than 0.');
   if (weight_lbs < 0 || loaded_miles < 0 || empty_miles < 0) {
@@ -25,7 +29,10 @@ export function calculateTripCost({
     throw new Error('Economic rates must be non-negative.');
   }
   const total_actual_miles = loaded_miles + empty_miles;
-  const revenue_usd = weight_lbs * loaded_miles * rate_per_lb_mile;
+  const revenue_usd =
+    revenue_override_usd !== null && revenue_override_usd !== undefined
+      ? revenue_override_usd
+      : weight_lbs * loaded_miles * rate_per_lb_mile;
   const driver_cost_usd = total_actual_miles * driver_cpm;
   const fuel_cost_usd = (total_actual_miles / tractor_mpg) * diesel_price;
   const estimated_profit_usd = revenue_usd - driver_cost_usd - fuel_cost_usd;
@@ -62,6 +69,47 @@ export function canLoadOrder(trailer, order) {
   return { ok: true, reason: '' };
 }
 
+function canTrailerFitBatch(trailer, batch) {
+  if (trailer.status !== 'Available') return false;
+  if (trailer.trailer_type !== batch.trailer_type) return false;
+  if (batch.total_weight > trailer.max_payload_lbs + 1e-6) return false;
+  if (batch.total_volume > trailer.max_volume_cuft + 1e-6) return false;
+  if (batch.total_pallets > trailer.max_pallets) return false;
+  return true;
+}
+
+function assertOrdersFeasible(orders, trailers) {
+  const capByType = new Map();
+  for (const t of trailers) {
+    if (t.status !== 'Available') continue;
+    const prev = capByType.get(t.trailer_type);
+    if (!prev || t.max_payload_lbs > prev.max_payload_lbs) {
+      capByType.set(t.trailer_type, {
+        max_payload_lbs: t.max_payload_lbs,
+        max_volume_cuft: t.max_volume_cuft,
+        max_pallets: t.max_pallets
+      });
+    }
+  }
+  for (const order of orders) {
+    const cap = capByType.get(order.required_trailer_type);
+    if (!cap) {
+      throw new Error(`No available ${order.required_trailer_type} trailer exists anywhere in the fleet for ${order.load_id}.`);
+    }
+    if (
+      order.weight_lbs > cap.max_payload_lbs + 1e-6 ||
+      order.volume_cuft > cap.max_volume_cuft + 1e-6 ||
+      (order.pallet_count || 0) > cap.max_pallets
+    ) {
+      throw new Error(
+        `Order ${order.load_id} exceeds the maximum capacity of every available ${order.required_trailer_type} trailer ` +
+        `(max ${cap.max_payload_lbs.toLocaleString()} lbs / ${cap.max_volume_cuft.toLocaleString()} cu ft / ${cap.max_pallets} plt).`
+      );
+    }
+  }
+  return capByType;
+}
+
 export function allocateOrders(orders, trailersInput) {
   const trailers = trailersInput.map((t) => ({
     ...t,
@@ -73,14 +121,12 @@ export function allocateOrders(orders, trailersInput) {
   const allocations = [];
   for (const order of orders) {
     let placed = false;
-    // Pass 1: consolidate onto a trailer already carrying cargo to the exact same destination
     for (const trl of trailers) {
       const sameDest = allocations.some(
         (a) => a.trailer_unit_id === trl.id && a.destination_terminal === order.destination_terminal
       );
       if (!sameDest) continue;
-      const check = canLoadOrder(trl, order);
-      if (!check.ok) continue;
+      if (!canLoadOrder(trl, order).ok) continue;
 
       trl.used_weight_lbs += order.weight_lbs;
       trl.used_volume_cuft += order.volume_cuft;
@@ -100,12 +146,10 @@ export function allocateOrders(orders, trailersInput) {
       break;
     }
 
-    // Pass 2: place onto any empty compatible trailer at origin
     if (!placed) {
       for (const trl of trailers) {
         if (trl.used_weight_lbs > 1e-6) continue;
-        const check = canLoadOrder(trl, order);
-        if (!check.ok) continue;
+        if (!canLoadOrder(trl, order).ok) continue;
 
         trl.used_weight_lbs += order.weight_lbs;
         trl.used_volume_cuft += order.volume_cuft;
@@ -136,170 +180,289 @@ export function allocateOrders(orders, trailersInput) {
   return { allocations, trailers };
 }
 
-export function evaluateDispatchSequence({
-  orders,
+function orderRevenue(order, distanceLookup, rate) {
+  if (typeof order.revenue_usd === 'number' && !Number.isNaN(order.revenue_usd)) {
+    return order.revenue_usd;
+  }
+  const directMiles = distanceLookup(order.origin_terminal, order.destination_terminal).distance_miles;
+  return order.weight_lbs * directMiles * rate;
+}
+
+function buildBatches(orders, trailers, allowMultiStop) {
+  const capByType = assertOrdersFeasible(orders, trailers);
+  const batches = [];
+  for (const order of orders) {
+    const cap = capByType.get(order.required_trailer_type);
+    let placed = false;
+    for (const b of batches) {
+      if (b.origin_terminal !== order.origin_terminal) continue;
+      if (b.trailer_type !== order.required_trailer_type) continue;
+      if (!allowMultiStop && b.destinations[0] !== order.destination_terminal) continue;
+      if (b.total_weight + order.weight_lbs > cap.max_payload_lbs + 1e-6) continue;
+      if (b.total_volume + order.volume_cuft > cap.max_volume_cuft + 1e-6) continue;
+      if (b.total_pallets + (order.pallet_count || 0) > cap.max_pallets) continue;
+
+      b.orders.push(order);
+      b.total_weight += order.weight_lbs;
+      b.total_volume += order.volume_cuft;
+      b.total_pallets += order.pallet_count || 0;
+      if (!b.destinations.includes(order.destination_terminal)) {
+        b.destinations.push(order.destination_terminal);
+      }
+      placed = true;
+      break;
+    }
+
+    if (!placed) {
+      batches.push({
+        origin_terminal: order.origin_terminal,
+        trailer_type: order.required_trailer_type,
+        orders: [order],
+        destinations: [order.destination_terminal],
+        total_weight: order.weight_lbs,
+        total_volume: order.volume_cuft,
+        total_pallets: order.pallet_count || 0
+      });
+    }
+  }
+  return batches;
+}
+
+function getStopPermutations(origin, destinations, distanceLookup) {
+  if (destinations.length <= 1) return [destinations.slice()];
+  if (destinations.length <= 4) {
+    const results = [];
+    const permute = (arr, m = []) => {
+      if (arr.length === 0) results.push(m);
+      else {
+        for (let i = 0; i < arr.length; i++) {
+          const curr = arr.slice();
+          const next = curr.splice(i, 1);
+          permute(curr, m.concat(next));
+        }
+      }
+    };
+    permute(destinations);
+    return results;
+  }
+  const remaining = new Set(destinations);
+  const seq = [];
+  let cur = origin;
+  while (remaining.size > 0) {
+    let bestStop = null;
+    let bestDist = Infinity;
+    for (const s of remaining) {
+      const d = distanceLookup(cur, s).distance_miles;
+      if (d < bestDist) {
+        bestDist = d;
+        bestStop = s;
+      }
+    }
+    seq.push(bestStop);
+    remaining.delete(bestStop);
+    cur = bestStop;
+  }
+  return [seq];
+}
+
+function chooseBestStopOrder(batch, distanceLookup) {
+  const perms = getStopPermutations(batch.origin_terminal, batch.destinations, distanceLookup);
+  let bestPerm = perms[0];
+  let bestMiles = Infinity;
+  for (const perm of perms) {
+    let cur = batch.origin_terminal;
+    let miles = 0;
+    for (const stop of perm) {
+      miles += distanceLookup(cur, stop).distance_miles;
+      cur = stop;
+    }
+    if (miles < bestMiles) {
+      bestMiles = miles;
+      bestPerm = perm;
+    }
+  }
+  return bestPerm;
+}
+
+function simulateBatchSequence({
+  batches,
   tractorsInput,
   trailersInput,
   distanceLookup,
-  settings
+  settings,
+  algorithmLabel
 }) {
-  const { allocations } = allocateOrders(orders, trailersInput);
   const tractors = tractorsInput.map((t) => ({ ...t }));
-  const trailers = trailersInput.map((t) => ({ ...t }));
+  const trailers = trailersInput.map((t) => ({
+    ...t,
+    reserved_from_loads: []
+  }));
 
-  const groups = new Map();
-  for (const a of allocations) {
-    if (!groups.has(a.trailer_unit_id)) {
-      groups.set(a.trailer_unit_id, {
-        trailer_unit_id: a.trailer_unit_id,
-        trailer_unit_number: a.trailer_unit_number,
-        origin_terminal: a.origin_terminal,
-        destination_terminal: a.destination_terminal,
-        weight_lbs: 0,
-        volume_cuft: 0,
-        pallet_count: 0,
-        order_ids: []
-      });
-    }
-    const g = groups.get(a.trailer_unit_id);
-    g.weight_lbs += a.weight_lbs;
-    g.volume_cuft += a.volume_cuft;
-    g.pallet_count += a.pallet_count;
-    g.order_ids.push(a.load_id);
+  if (tractors.filter((t) => t.status === 'Available').length === 0) {
+    throw new Error('No available tractor in the fleet to run dispatch.');
   }
 
+  const rate = settings.default_rate_per_lb_mile;
+  const driver_cpm = settings.driver_cpm_usd;
+  const diesel_price = settings.diesel_price_usd_per_gal;
+
+  const allocations = [];
   const trips = [];
+  let seq = 1;
   let total_revenue_usd = 0;
   let total_driver_cost_usd = 0;
   let total_fuel_cost_usd = 0;
   let total_estimated_profit_usd = 0;
 
-  let seq = 1;
-  for (const grp of groups.values()) {
-    const loadedInfo = distanceLookup(grp.origin_terminal, grp.destination_terminal);
-    const loaded_miles = loadedInfo.distance_miles;
+  for (const batch of batches) {
+    const compatibleTrailers = trailers.filter((t) => canTrailerFitBatch(t, batch));
+    if (compatibleTrailers.length === 0) {
+      throw new Error(
+        `No available ${batch.trailer_type} trailer has sufficient capacity for batch at ${batch.origin_terminal}.`
+      );
+    }
 
-    let bestTractor = null;
-    let bestEmpty = Infinity;
-    let bestEmptyInfo = null;
-    for (const trk of tractors) {
-      if (trk.status !== 'Available') continue;
-      const emptyInfo = distanceLookup(trk.current_terminal, grp.origin_terminal);
-      if (emptyInfo.distance_miles < bestEmpty) {
-        bestEmpty = emptyInfo.distance_miles;
-        bestEmptyInfo = emptyInfo;
-        bestTractor = trk;
+    let bestPair = null;
+    for (const trl of compatibleTrailers) {
+      for (const trk of tractors) {
+        if (trk.status !== 'Available') continue;
+        const bobtailInfo = distanceLookup(trk.current_terminal, trl.current_terminal);
+        const emptyInfo = distanceLookup(trl.current_terminal, batch.origin_terminal);
+        const score = bobtailInfo.distance_miles + emptyInfo.distance_miles;
+        if (
+          !bestPair ||
+          score < bestPair.score - 1e-6 ||
+          (Math.abs(score - bestPair.score) < 1e-6 &&
+            emptyInfo.distance_miles < bestPair.emptyInfo.distance_miles)
+        ) {
+          bestPair = { trk, trl, bobtailInfo, emptyInfo, score };
+        }
       }
     }
-    if (!bestTractor) {
-      throw new Error(`No available tractor found to haul ${grp.trailer_unit_number} from ${grp.origin_terminal}.`);
+
+    if (!bestPair) {
+      throw new Error(`No feasible (tractor, trailer) pair found for batch starting at ${batch.origin_terminal}.`);
     }
 
-    const rate = settings.default_rate_per_lb_mile;
-    const driver_cpm = settings.driver_cpm_usd;
-    const diesel_price = settings.diesel_price_usd_per_gal;
-    const mpg = bestTractor.mpg;
+    const { trk, trl, bobtailInfo, emptyInfo } = bestPair;
+    const wasReserved =
+      trl.current_terminal === batch.origin_terminal &&
+      trl.reserved_from_loads &&
+      trl.reserved_from_loads.length > 0;
+    const reservedNote = wasReserved
+      ? `Reserved after ${trl.reserved_from_loads.join(', ')}`
+      : null;
 
-    // Emit explicit Bobtail leg when tractor must reposition empty to the trailer's origin terminal
-    if (bestEmpty > 0 && bestTractor.current_terminal !== grp.origin_terminal) {
-      const bobtailEcon = calculateTripCost({
-        weight_lbs: 0,
-        loaded_miles: 0,
-        empty_miles: bestEmpty,
-        rate_per_lb_mile: rate,
-        driver_cpm,
-        diesel_price,
-        tractor_mpg: mpg
+    if (bobtailInfo.distance_miles > 0 && trk.current_terminal !== trl.current_terminal) {
+      const econ = calculateTripCost({
+        weight_lbs: 0, loaded_miles: 0, empty_miles: bobtailInfo.distance_miles,
+        rate_per_lb_mile: rate, driver_cpm, diesel_price, tractor_mpg: trk.mpg
+      });
+      trips.push({
+        sequence_no: seq++, is_empty_reposition: true, leg_type: 'Bobtail',
+        tractor_unit_id: trk.id, tractor_unit_number: trk.unit_number, tractor_origin: trk.current_terminal,
+        trailer_unit_id: null, trailer_unit_number: null,
+        origin_terminal: trk.current_terminal, destination_terminal: trl.current_terminal,
+        empty_miles: round2(bobtailInfo.distance_miles), loaded_miles: 0,
+        distance_source: bobtailInfo.source_type || 'preloaded_matrix',
+        weight_lbs: 0, volume_cuft: 0, pallet_count: 0, order_ids: [], pickup_ids: [],
+        snapshot: { rate_used: rate, driver_cpm_used: driver_cpm, diesel_price_used: diesel_price, mpg_used: trk.mpg },
+        economics: econ
+      });
+      total_revenue_usd += econ.revenue_usd;
+      total_driver_cost_usd += econ.driver_cost_usd;
+      total_fuel_cost_usd += econ.fuel_cost_usd;
+      total_estimated_profit_usd += econ.estimated_profit_usd;
+      trk.current_terminal = trl.current_terminal;
+    }
+
+    if (emptyInfo.distance_miles > 0 && trl.current_terminal !== batch.origin_terminal) {
+      const econ = calculateTripCost({
+        weight_lbs: 0, loaded_miles: 0, empty_miles: emptyInfo.distance_miles,
+        rate_per_lb_mile: rate, driver_cpm, diesel_price, tractor_mpg: trk.mpg
+      });
+      trips.push({
+        sequence_no: seq++, is_empty_reposition: true, leg_type: 'Empty',
+        tractor_unit_id: trk.id, tractor_unit_number: trk.unit_number, tractor_origin: trk.current_terminal,
+        trailer_unit_id: trl.id, trailer_unit_number: trl.unit_number,
+        origin_terminal: trl.current_terminal, destination_terminal: batch.origin_terminal,
+        empty_miles: round2(emptyInfo.distance_miles), loaded_miles: 0,
+        distance_source: emptyInfo.source_type || 'preloaded_matrix',
+        weight_lbs: 0, volume_cuft: 0, pallet_count: 0, order_ids: [], pickup_ids: [],
+        snapshot: { rate_used: rate, driver_cpm_used: driver_cpm, diesel_price_used: diesel_price, mpg_used: trk.mpg },
+        economics: econ
+      });
+      total_revenue_usd += econ.revenue_usd;
+      total_driver_cost_usd += econ.driver_cost_usd;
+      total_fuel_cost_usd += econ.fuel_cost_usd;
+      total_estimated_profit_usd += econ.estimated_profit_usd;
+      trk.current_terminal = batch.origin_terminal;
+      trl.current_terminal = batch.origin_terminal;
+    }
+
+    for (const o of batch.orders) {
+      allocations.push({
+        order_id: o.id, load_id: o.load_id,
+        trailer_unit_id: trl.id, trailer_unit_number: trl.unit_number,
+        origin_terminal: o.origin_terminal, destination_terminal: o.destination_terminal,
+        weight_lbs: o.weight_lbs, volume_cuft: o.volume_cuft, pallet_count: o.pallet_count || 0,
+        reservation_note: reservedNote,
+        is_multi_stop: batch.destinations.length > 1,
+        is_pdp: false
+      });
+    }
+
+    const stopOrder = chooseBestStopOrder(batch, distanceLookup);
+    let remainingOrders = batch.orders.slice();
+    let cur = batch.origin_terminal;
+
+    for (const stop of stopOrder) {
+      const legDistInfo = distanceLookup(cur, stop);
+      const legMiles = legDistInfo.distance_miles;
+      const carriedWeight = remainingOrders.reduce((s, o) => s + o.weight_lbs, 0);
+      const carriedVolume = remainingOrders.reduce((s, o) => s + o.volume_cuft, 0);
+      const carriedPallets = remainingOrders.reduce((s, o) => s + (o.pallet_count || 0), 0);
+      const dropping = remainingOrders.filter((o) => o.destination_terminal === stop);
+      const legRevenue = dropping.reduce((sum, o) => sum + orderRevenue(o, distanceLookup, rate), 0);
+
+      const econ = calculateTripCost({
+        weight_lbs: carriedWeight, loaded_miles: legMiles, empty_miles: 0,
+        rate_per_lb_mile: rate, driver_cpm, diesel_price, tractor_mpg: trk.mpg,
+        revenue_override_usd: legRevenue
       });
 
       trips.push({
-        sequence_no: seq++,
-        is_empty_reposition: true,
-        leg_type: 'Bobtail',
-        tractor_unit_id: bestTractor.id,
-        tractor_unit_number: bestTractor.unit_number,
-        tractor_origin: bestTractor.current_terminal,
-        trailer_unit_id: null,
-        trailer_unit_number: null,
-        origin_terminal: bestTractor.current_terminal,
-        destination_terminal: grp.origin_terminal,
-        empty_miles: round2(bestEmpty),
-        loaded_miles: 0,
-        distance_source: bestEmptyInfo?.source_type || 'preloaded_matrix',
-        weight_lbs: 0,
-        volume_cuft: 0,
-        pallet_count: 0,
-        order_ids: [],
-        snapshot: {
-          rate_used: rate,
-          driver_cpm_used: driver_cpm,
-          diesel_price_used: diesel_price,
-          mpg_used: mpg
-        },
-        economics: bobtailEcon
+        sequence_no: seq++, is_empty_reposition: false, leg_type: 'Loaded',
+        is_multi_stop: stopOrder.length > 1,
+        tractor_unit_id: trk.id, tractor_unit_number: trk.unit_number, tractor_origin: cur,
+        trailer_unit_id: trl.id, trailer_unit_number: trl.unit_number,
+        origin_terminal: cur, destination_terminal: stop,
+        empty_miles: 0, loaded_miles: round2(legMiles),
+        distance_source: legDistInfo.source_type || 'preloaded_matrix',
+        weight_lbs: carriedWeight, volume_cuft: carriedVolume, pallet_count: carriedPallets,
+        order_ids: dropping.map((o) => o.load_id),
+        pickup_ids: cur === batch.origin_terminal ? batch.orders.map((o) => o.load_id) : [],
+        snapshot: { rate_used: rate, driver_cpm_used: driver_cpm, diesel_price_used: diesel_price, mpg_used: trk.mpg },
+        economics: econ
       });
 
-      total_revenue_usd += bobtailEcon.revenue_usd;
-      total_driver_cost_usd += bobtailEcon.driver_cost_usd;
-      total_fuel_cost_usd += bobtailEcon.fuel_cost_usd;
-      total_estimated_profit_usd += bobtailEcon.estimated_profit_usd;
+      total_revenue_usd += econ.revenue_usd;
+      total_driver_cost_usd += econ.driver_cost_usd;
+      total_fuel_cost_usd += econ.fuel_cost_usd;
+      total_estimated_profit_usd += econ.estimated_profit_usd;
 
-      // Tractor arrives bobtail at trailer origin terminal
-      bestTractor.current_terminal = grp.origin_terminal;
+      remainingOrders = remainingOrders.filter((o) => o.destination_terminal !== stop);
+      cur = stop;
     }
 
-    // Emit the loaded leg
-    const loadedEcon = calculateTripCost({
-      weight_lbs: grp.weight_lbs,
-      loaded_miles,
-      empty_miles: 0,
-      rate_per_lb_mile: rate,
-      driver_cpm,
-      diesel_price,
-      tractor_mpg: mpg
-    });
-
-    trips.push({
-      sequence_no: seq++,
-      is_empty_reposition: false,
-      leg_type: 'Loaded',
-      tractor_unit_id: bestTractor.id,
-      tractor_unit_number: bestTractor.unit_number,
-      tractor_origin: bestTractor.current_terminal,
-      trailer_unit_id: grp.trailer_unit_id,
-      trailer_unit_number: grp.trailer_unit_number,
-      origin_terminal: grp.origin_terminal,
-      destination_terminal: grp.destination_terminal,
-      empty_miles: 0,
-      loaded_miles: round2(loaded_miles),
-      distance_source: loadedInfo.source_type,
-      weight_lbs: grp.weight_lbs,
-      volume_cuft: grp.volume_cuft,
-      pallet_count: grp.pallet_count,
-      order_ids: grp.order_ids,
-      snapshot: {
-        rate_used: rate,
-        driver_cpm_used: driver_cpm,
-        diesel_price_used: diesel_price,
-        mpg_used: mpg
-      },
-      economics: loadedEcon
-    });
-
-    total_revenue_usd += loadedEcon.revenue_usd;
-    total_driver_cost_usd += loadedEcon.driver_cost_usd;
-    total_fuel_cost_usd += loadedEcon.fuel_cost_usd;
-    total_estimated_profit_usd += loadedEcon.estimated_profit_usd;
-
-    // Move tractor and trailer to destination for subsequent trips
-    bestTractor.current_terminal = grp.destination_terminal;
-    const trlObj = trailers.find((x) => x.id === grp.trailer_unit_id);
-    if (trlObj) trlObj.current_terminal = grp.destination_terminal;
+    trk.current_terminal = cur;
+    trl.current_terminal = cur;
+    trl.reserved_from_loads = batch.orders.map((o) => o.load_id);
   }
 
   return {
     solver_status: 'Feasible',
-    algorithm_name: 'Greedy + Local Search (Swap)',
+    algorithm_name: algorithmLabel,
     allocations,
     trips,
     total_revenue_usd: round2(total_revenue_usd),
@@ -307,6 +470,422 @@ export function evaluateDispatchSequence({
     total_fuel_cost_usd: round2(total_fuel_cost_usd),
     total_estimated_profit_usd: round2(total_estimated_profit_usd)
   };
+}
+
+/**
+ * Validates a sequence of PDP stops `{ terminal, pickups: [], drops: [] }` for a trailer.
+ * At each stop: UNLOADS drops FIRST (freeing space), THEN LOADS pickups, checking real-time
+ * weight, volume, and pallet limits on every leg.
+ */
+function checkPdpRouteFeasible(stops, trailer) {
+  let w = 0;
+  let v = 0;
+  let p = 0;
+  for (const s of stops) {
+    for (const o of s.drops) {
+      w -= o.weight_lbs;
+      v -= o.volume_cuft;
+      p -= o.pallet_count || 0;
+    }
+    if (w < -1e-6 || v < -1e-6 || p < 0) return false;
+    for (const o of s.pickups) {
+      w += o.weight_lbs;
+      v += o.volume_cuft;
+      p += o.pallet_count || 0;
+    }
+    if (w > trailer.max_payload_lbs + 1e-6) return false;
+    if (v > trailer.max_volume_cuft + 1e-6) return false;
+    if (p > trailer.max_pallets) return false;
+  }
+  return true;
+}
+
+function cloneStops(stops) {
+  return stops.map((s) => ({
+    terminal: s.terminal,
+    pickups: s.pickups.slice(),
+    drops: s.drops.slice()
+  }));
+}
+
+function normalizeStops(stops) {
+  const merged = [];
+  for (const s of stops) {
+    if (s.pickups.length === 0 && s.drops.length === 0) continue;
+    const prev = merged[merged.length - 1];
+    if (prev && prev.terminal === s.terminal) {
+      prev.drops.push(...s.drops);
+      prev.pickups.push(...s.pickups);
+    } else {
+      merged.push({
+        terminal: s.terminal,
+        pickups: s.pickups.slice(),
+        drops: s.drops.slice()
+      });
+    }
+  }
+  return merged;
+}
+
+function pdpRouteTotalMiles(stops, distanceLookup) {
+  let total = 0;
+  for (let i = 0; i < stops.length - 1; i++) {
+    total += distanceLookup(stops[i].terminal, stops[i + 1].terminal).distance_miles;
+  }
+  return total;
+}
+
+function tryInsertOrderIntoStops(baseStops, order, trailer, distanceLookup) {
+  const n = baseStops.length;
+  let bestStops = null;
+  let bestMiles = Infinity;
+
+  // Try inserting pickup as a new stop slot (0..n) OR merging into an existing stop with same terminal
+  const pickupPositions = [];
+  for (let i = 0; i <= n; i++) pickupPositions.push({ kind: 'new', idx: i });
+  for (let i = 0; i < n; i++) {
+    if (baseStops[i].terminal === order.origin_terminal) {
+      pickupPositions.push({ kind: 'merge', idx: i });
+    }
+  }
+
+  for (const pp of pickupPositions) {
+    const withP = cloneStops(baseStops);
+    let pIdx;
+    if (pp.kind === 'merge') {
+      withP[pp.idx].pickups.push(order);
+      pIdx = pp.idx;
+    } else {
+      withP.splice(pp.idx, 0, { terminal: order.origin_terminal, pickups: [order], drops: [] });
+      pIdx = pp.idx;
+    }
+
+    const m = withP.length;
+    // Dropoff must strictly follow pickup (either merged at a later stop with same terminal or new stop after pIdx)
+    for (let dIdx = pIdx + 1; dIdx <= m; dIdx++) {
+      const candNew = cloneStops(withP);
+      candNew.splice(dIdx, 0, { terminal: order.destination_terminal, pickups: [], drops: [order] });
+      const normNew = normalizeStops(candNew);
+      if (checkPdpRouteFeasible(normNew, trailer)) {
+        const miles = pdpRouteTotalMiles(normNew, distanceLookup);
+        if (miles < bestMiles) {
+          bestMiles = miles;
+          bestStops = normNew;
+        }
+      }
+    }
+    for (let dIdx = pIdx + 1; dIdx < m; dIdx++) {
+      if (withP[dIdx].terminal !== order.destination_terminal) continue;
+      const candMerge = cloneStops(withP);
+      candMerge[dIdx].drops.push(order);
+      const normMerge = normalizeStops(candMerge);
+      if (checkPdpRouteFeasible(normMerge, trailer)) {
+        const miles = pdpRouteTotalMiles(normMerge, distanceLookup);
+        if (miles < bestMiles) {
+          bestMiles = miles;
+          bestStops = normMerge;
+        }
+      }
+    }
+  }
+
+  return bestStops ? { stops: bestStops, miles: bestMiles } : null;
+}
+
+/**
+ * Builds a single-or-multi-trailer Pickup & Delivery (PDP) plan supporting:
+ * - en-route pickups while partially loaded (`LA -> FRS (pickup) -> SF -> SAC`)
+ * - unload-then-load at the same terminal (`LA -> FRS (drop A, pickup C) -> SF`)
+ * - exact per-leg real-time weight, volume, and pallet checks
+ */
+function buildPdpCandidate({ orders, tractorsInput, trailersInput, distanceLookup, settings }) {
+  assertOrdersFeasible(orders, trailersInput);
+  const tractors = tractorsInput.map((t) => ({ ...t }));
+  const trailers = trailersInput.map((t) => ({ ...t }));
+  if (tractors.filter((t) => t.status === 'Available').length === 0) {
+    throw new Error('No available tractor in the fleet.');
+  }
+
+  const rate = settings.default_rate_per_lb_mile;
+  const driver_cpm = settings.driver_cpm_usd;
+  const diesel_price = settings.diesel_price_usd_per_gal;
+
+  // Build route chains per trailer using greedy insertion
+  const activeRoutes = []; // { trailer, stops, orders }
+  const usedTrailerIds = new Set();
+
+  for (const order of orders) {
+    let bestInsertion = null;
+
+    // 1. Try inserting into any already-active compatible trailer route
+    for (const r of activeRoutes) {
+      if (r.trailer.trailer_type !== order.required_trailer_type) continue;
+      const curMiles = pdpRouteTotalMiles(r.stops, distanceLookup);
+      const res = tryInsertOrderIntoStops(r.stops, order, r.trailer, distanceLookup);
+      if (!res) continue;
+      const deltaMiles = res.miles - curMiles;
+      if (!bestInsertion || deltaMiles < bestInsertion.deltaMiles) {
+        bestInsertion = { route: r, stops: res.stops, deltaMiles };
+      }
+    }
+
+    // 2. Compare against opening a new trailer route (prefer trailer at order origin)
+    const freeTrailers = trailers.filter(
+      (t) =>
+        t.status === 'Available' &&
+        !usedTrailerIds.has(t.id) &&
+        t.trailer_type === order.required_trailer_type &&
+        order.weight_lbs <= t.max_payload_lbs + 1e-6 &&
+        order.volume_cuft <= t.max_volume_cuft + 1e-6 &&
+        (order.pallet_count || 0) <= t.max_pallets
+    );
+
+    let bestNewTrailer = null;
+    if (freeTrailers.length > 0) {
+      for (const ft of freeTrailers) {
+        const emptyCost = distanceLookup(ft.current_terminal, order.origin_terminal).distance_miles;
+        const loadedCost = distanceLookup(order.origin_terminal, order.destination_terminal).distance_miles;
+        const total = emptyCost + loadedCost;
+        if (!bestNewTrailer || total < bestNewTrailer.total) {
+          bestNewTrailer = { trailer: ft, total };
+        }
+      }
+    }
+
+    // Choose insertion whenever it exists AND saves miles compared to dispatching a brand-new trailer
+    if (bestInsertion && (!bestNewTrailer || bestInsertion.deltaMiles <= bestNewTrailer.total + 1e-6)) {
+      bestInsertion.route.stops = bestInsertion.stops;
+      bestInsertion.route.orders.push(order);
+    } else if (bestNewTrailer) {
+      const trl = bestNewTrailer.trailer;
+      usedTrailerIds.add(trl.id);
+      activeRoutes.push({
+        trailer: trl,
+        orders: [order],
+        stops: [
+          { terminal: order.origin_terminal, pickups: [order], drops: [] },
+          { terminal: order.destination_terminal, pickups: [], drops: [order] }
+        ]
+      });
+    } else if (bestInsertion) {
+      bestInsertion.route.stops = bestInsertion.stops;
+      bestInsertion.route.orders.push(order);
+    } else {
+      throw new Error(`Unable to place order ${order.load_id} into any PDP route.`);
+    }
+  }
+
+  // Convert activeRoutes into explicit Bobtail / Empty / Loaded trip legs
+  const allocations = [];
+  const trips = [];
+  let seq = 1;
+  let total_revenue_usd = 0;
+  let total_driver_cost_usd = 0;
+  let total_fuel_cost_usd = 0;
+  let total_estimated_profit_usd = 0;
+
+  for (const r of activeRoutes) {
+    const trl = r.trailer;
+    const firstTerminal = r.stops[0].terminal;
+
+    let bestTrk = null;
+    let bestScore = Infinity;
+    let bestBobtail = null;
+    let bestEmpty = null;
+    for (const trk of tractors) {
+      if (trk.status !== 'Available') continue;
+      const b = distanceLookup(trk.current_terminal, trl.current_terminal);
+      const e = distanceLookup(trl.current_terminal, firstTerminal);
+      const score = b.distance_miles + e.distance_miles;
+      if (score < bestScore) {
+        bestScore = score;
+        bestTrk = trk;
+        bestBobtail = b;
+        bestEmpty = e;
+      }
+    }
+    if (!bestTrk) throw new Error('No available tractor to haul PDP route.');
+
+    if (bestBobtail.distance_miles > 0 && bestTrk.current_terminal !== trl.current_terminal) {
+      const econ = calculateTripCost({
+        weight_lbs: 0, loaded_miles: 0, empty_miles: bestBobtail.distance_miles,
+        rate_per_lb_mile: rate, driver_cpm, diesel_price, tractor_mpg: bestTrk.mpg
+      });
+      trips.push({
+        sequence_no: seq++, is_empty_reposition: true, leg_type: 'Bobtail',
+        tractor_unit_id: bestTrk.id, tractor_unit_number: bestTrk.unit_number, tractor_origin: bestTrk.current_terminal,
+        trailer_unit_id: null, trailer_unit_number: null,
+        origin_terminal: bestTrk.current_terminal, destination_terminal: trl.current_terminal,
+        empty_miles: round2(bestBobtail.distance_miles), loaded_miles: 0,
+        distance_source: bestBobtail.source_type || 'preloaded_matrix',
+        weight_lbs: 0, volume_cuft: 0, pallet_count: 0, order_ids: [], pickup_ids: [],
+        snapshot: { rate_used: rate, driver_cpm_used: driver_cpm, diesel_price_used: diesel_price, mpg_used: bestTrk.mpg },
+        economics: econ
+      });
+      total_revenue_usd += econ.revenue_usd;
+      total_driver_cost_usd += econ.driver_cost_usd;
+      total_fuel_cost_usd += econ.fuel_cost_usd;
+      total_estimated_profit_usd += econ.estimated_profit_usd;
+      bestTrk.current_terminal = trl.current_terminal;
+    }
+
+    if (bestEmpty.distance_miles > 0 && trl.current_terminal !== firstTerminal) {
+      const econ = calculateTripCost({
+        weight_lbs: 0, loaded_miles: 0, empty_miles: bestEmpty.distance_miles,
+        rate_per_lb_mile: rate, driver_cpm, diesel_price, tractor_mpg: bestTrk.mpg
+      });
+      trips.push({
+        sequence_no: seq++, is_empty_reposition: true, leg_type: 'Empty',
+        tractor_unit_id: bestTrk.id, tractor_unit_number: bestTrk.unit_number, tractor_origin: bestTrk.current_terminal,
+        trailer_unit_id: trl.id, trailer_unit_number: trl.unit_number,
+        origin_terminal: trl.current_terminal, destination_terminal: firstTerminal,
+        empty_miles: round2(bestEmpty.distance_miles), loaded_miles: 0,
+        distance_source: bestEmpty.source_type || 'preloaded_matrix',
+        weight_lbs: 0, volume_cuft: 0, pallet_count: 0, order_ids: [], pickup_ids: [],
+        snapshot: { rate_used: rate, driver_cpm_used: driver_cpm, diesel_price_used: diesel_price, mpg_used: bestTrk.mpg },
+        economics: econ
+      });
+      total_revenue_usd += econ.revenue_usd;
+      total_driver_cost_usd += econ.driver_cost_usd;
+      total_fuel_cost_usd += econ.fuel_cost_usd;
+      total_estimated_profit_usd += econ.estimated_profit_usd;
+      bestTrk.current_terminal = firstTerminal;
+      trl.current_terminal = firstTerminal;
+    }
+
+    const distinctOrigins = new Set(r.orders.map((o) => o.origin_terminal));
+    const isPdpRoute = distinctOrigins.size > 1;
+    const isMultiStop = r.stops.length > 2;
+
+    for (const o of r.orders) {
+      allocations.push({
+        order_id: o.id, load_id: o.load_id,
+        trailer_unit_id: trl.id, trailer_unit_number: trl.unit_number,
+        origin_terminal: o.origin_terminal, destination_terminal: o.destination_terminal,
+        weight_lbs: o.weight_lbs, volume_cuft: o.volume_cuft, pallet_count: o.pallet_count || 0,
+        reservation_note: null,
+        is_multi_stop: isMultiStop,
+        is_pdp: isPdpRoute
+      });
+    }
+
+    // Walk stops emitting one leg per transition i -> i+1
+    let onboard = [];
+    for (let i = 0; i < r.stops.length - 1; i++) {
+      const fromStop = r.stops[i];
+      const toStop = r.stops[i + 1];
+
+      // Process drops then pickups at fromStop
+      const dropIdsHere = new Set(fromStop.drops.map((o) => o.id));
+      onboard = onboard.filter((o) => !dropIdsHere.has(o.id));
+      onboard.push(...fromStop.pickups);
+
+      const legDistInfo = distanceLookup(fromStop.terminal, toStop.terminal);
+      const legMiles = legDistInfo.distance_miles;
+      const carriedW = onboard.reduce((s, o) => s + o.weight_lbs, 0);
+      const carriedV = onboard.reduce((s, o) => s + o.volume_cuft, 0);
+      const carriedP = onboard.reduce((s, o) => s + (o.pallet_count || 0), 0);
+
+      const droppingAtNext = toStop.drops;
+      const legRev = droppingAtNext.reduce((sum, o) => sum + orderRevenue(o, distanceLookup, rate), 0);
+      const isEmptyLeg = carriedW <= 1e-6;
+
+      const econ = calculateTripCost({
+        weight_lbs: carriedW,
+        loaded_miles: isEmptyLeg ? 0 : legMiles,
+        empty_miles: isEmptyLeg ? legMiles : 0,
+        rate_per_lb_mile: rate, driver_cpm, diesel_price, tractor_mpg: bestTrk.mpg,
+        revenue_override_usd: isEmptyLeg ? 0 : legRev
+      });
+
+      trips.push({
+        sequence_no: seq++,
+        is_empty_reposition: isEmptyLeg,
+        leg_type: isEmptyLeg ? 'Empty' : 'Loaded',
+        is_multi_stop: isMultiStop,
+        is_pdp: isPdpRoute,
+        tractor_unit_id: bestTrk.id, tractor_unit_number: bestTrk.unit_number, tractor_origin: fromStop.terminal,
+        trailer_unit_id: trl.id, trailer_unit_number: trl.unit_number,
+        origin_terminal: fromStop.terminal, destination_terminal: toStop.terminal,
+        empty_miles: isEmptyLeg ? round2(legMiles) : 0,
+        loaded_miles: isEmptyLeg ? 0 : round2(legMiles),
+        distance_source: legDistInfo.source_type || 'preloaded_matrix',
+        weight_lbs: carriedW, volume_cuft: carriedV, pallet_count: carriedP,
+        order_ids: droppingAtNext.map((o) => o.load_id),
+        pickup_ids: fromStop.pickups.map((o) => o.load_id),
+        snapshot: { rate_used: rate, driver_cpm_used: driver_cpm, diesel_price_used: diesel_price, mpg_used: bestTrk.mpg },
+        economics: econ
+      });
+
+      total_revenue_usd += econ.revenue_usd;
+      total_driver_cost_usd += econ.driver_cost_usd;
+      total_fuel_cost_usd += econ.fuel_cost_usd;
+      total_estimated_profit_usd += econ.estimated_profit_usd;
+    }
+
+    const lastTerminal = r.stops[r.stops.length - 1].terminal;
+    bestTrk.current_terminal = lastTerminal;
+    trl.current_terminal = lastTerminal;
+  }
+
+  return {
+    solver_status: 'Feasible',
+    algorithm_name: 'PDP En-Route Pickup & Delivery + Empty Reposition',
+    allocations,
+    trips,
+    total_revenue_usd: round2(total_revenue_usd),
+    total_driver_cost_usd: round2(total_driver_cost_usd),
+    total_fuel_cost_usd: round2(total_fuel_cost_usd),
+    total_estimated_profit_usd: round2(total_estimated_profit_usd)
+  };
+}
+
+export function evaluateDispatchSequence({
+  orders,
+  tractorsInput,
+  trailersInput,
+  distanceLookup,
+  settings
+}) {
+  if (!orders || orders.length === 0) {
+    throw new Error('At least one open order is required to run dispatch.');
+  }
+
+  const candidates = [];
+  const errors = [];
+
+  for (const allowMultiStop of [false, true]) {
+    try {
+      const batches = buildBatches(orders, trailersInput, allowMultiStop);
+      const label = allowMultiStop
+        ? 'Multi-Stop LTL + Trailer Reuse / Empty Reposition'
+        : 'Point-to-Point + Trailer Reuse / Empty Reposition';
+      candidates.push(
+        simulateBatchSequence({
+          batches, tractorsInput, trailersInput, distanceLookup, settings, algorithmLabel: label
+        })
+      );
+    } catch (err) {
+      errors.push(err.message);
+    }
+  }
+
+  try {
+    candidates.push(
+      buildPdpCandidate({ orders, tractorsInput, trailersInput, distanceLookup, settings })
+    );
+  } catch (err) {
+    errors.push(err.message);
+  }
+
+  if (candidates.length === 0) {
+    throw new Error(errors[0] || 'No feasible dispatch plan found.');
+  }
+
+  candidates.sort((a, b) => b.total_estimated_profit_usd - a.total_estimated_profit_usd);
+  const best = candidates[0];
+  best.solver_status = orders.length === 1 ? 'Optimal' : 'Best Found';
+  return best;
 }
 
 function round2(n) {
