@@ -2,6 +2,12 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [1.1.2] - 2026-12-23
+### Added & Improved
+- **Dealer Catalog (`data/dealer_catalog.json`)**: Added **2018 Wabash DuraPlate (53 ft Dry Van)** (`TRL-WAB-DURA-2018-53-DV`) with specs schema aligned 1-to-1 with Utility 4000D-X (`Verified / Estimated` provenance, collected `2026-12-23`). Removed `model_note` from the Utility 4000D-X card.
+- **Dealer UI (`frontend/js/views/dealerView.js`)**: Wrapped model specifications and provenance links inside a native collapsible `<details>` dropdown (`View Specifications`, collapsed by default). Keeps vehicle name, category/confidence badges, and `Acquire to HQ` button visible; expanded view keeps the existing table format.
+- **Tests**: Added `testDealerCatalogWabashEntry` in `tests/test_js_suite.mjs` (14 / 14 passing).
+
 ## [1.1.1] - 2026-12-22
 ### Improved
 - **Joint Tractor + Trailer Selection (`engineService.js`)**: `buildPdpCandidate` now evaluates combined `(Bobtail: tractor → trailer) + (Empty: trailer → origin) + (Loaded: origin → destination)` distance across feasible `(tractor, trailer)` pairs when opening a new route, instead of picking a trailer by trailer-to-origin distance alone. Prefers idle tractors before reusing already-assigned ones.

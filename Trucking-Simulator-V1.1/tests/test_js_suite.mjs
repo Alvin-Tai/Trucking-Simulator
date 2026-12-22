@@ -276,6 +276,20 @@ function testJointTractorTrailerSelection() {
   console.log('[PASS] testJointTractorTrailerSelection');
 }
 
+
+function testDealerCatalogWabashEntry() {
+  const util = catalog.find((m) => m.model_code === 'TRL-UTIL-4000DX-53-DV');
+  const wabash = catalog.find((m) => m.model_code === 'TRL-WAB-DURA-2018-53-DV');
+  assert.ok(util, 'Utility 4000D-X missing');
+  assert.ok(wabash, 'Wabash DuraPlate missing');
+  assert.equal(util.model_note, undefined, 'Utility model_note should be removed');
+  assert.deepEqual(Object.keys(wabash.specs), Object.keys(util.specs), 'Wabash specs keys should match Utility specs keys');
+  assert.equal(wabash.year, 2018);
+  assert.equal(wabash.specs.gvwr_lbs, 68000);
+  assert.equal(wabash.specs.max_payload_lbs, 54400);
+  console.log('[PASS] testDealerCatalogWabashEntry');
+}
+
 function testDispatchAndHistorySnapshot() {
   globalThis.localStorage._map.clear();
   const routing = new RoutingService(matrix);
@@ -318,5 +332,6 @@ testInboundTrailerReservationReuse();
 testPdpEnRoutePickupWhilePartiallyLoaded();
 testPdpDropThenPickupFreesSpace();
 testJointTractorTrailerSelection();
+testDealerCatalogWabashEntry();
 testDispatchAndHistorySnapshot();
 console.log('All JS integration tests passed.');

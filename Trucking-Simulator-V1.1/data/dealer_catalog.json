@@ -5,7 +5,9 @@
     "manufacturer": "Freightliner",
     "model_name": "Cascadia Day Cab",
     "year": 2018,
-    "compatible_trailer_types": ["Dry Van"],
+    "compatible_trailer_types": [
+      "Dry Van"
+    ],
     "specs": {
       "engine": "Detroit DD13 (12.8L Diesel)",
       "horsepower_hp": 450,
@@ -75,7 +77,6 @@
       "max_pallets_48x40": "Estimated (standard 53 ft dry van single-layer 48x40 GMA pallet floor capacity)",
       "msrp_usd": "Estimated (typical new 53ft composite dry van list range; manufacturer does not publish fixed MSRP)"
     },
-    "model_note": "Utility's older 3000D-X sheet-and-post dry freight van (c. 2004) has been superseded by the modern 4000D-X Composite where full specifications are publicly documented.",
     "source_url": "https://trailertechnician.com/2019/12/utility-4000d-x-composite-dry-van-trailer/",
     "secondary_sources": [
       "https://www.utilitytrailer.com/dry-vans/",
@@ -84,6 +85,52 @@
     ],
     "unit_system": "US Customary (lbs, ft, in, cu ft, USD)",
     "collected_at": "2026-12-21",
+    "confidence": "Verified / Estimated"
+  },
+  {
+    "model_code": "TRL-WAB-DURA-2018-53-DV",
+    "category": "trailer",
+    "manufacturer": "Wabash",
+    "model_name": "DuraPlate (53 ft Dry Van)",
+    "year": 2018,
+    "trailer_type": "Dry Van",
+    "specs": {
+      "trailer_type": "Dry Van",
+      "empty_weight_lbs": 13600,
+      "gvwr_lbs": 68000,
+      "max_payload_lbs": 54400,
+      "federal_bridge_note": "Actual tractor+trailer+cargo GCWR capped at 80,000 lbs on US Interstates.",
+      "overall_length_ft": 53.0,
+      "overall_width_in": 102.375,
+      "overall_height_ft": 13.5,
+      "inside_width_in": 101.0,
+      "inside_height_in": 110.25,
+      "volume_cuft": 4050,
+      "max_pallets_48x40": 26,
+      "msrp_usd": 18990
+    },
+    "field_confidence": {
+      "overall_length_ft": "Verified",
+      "overall_width_in": "Verified",
+      "overall_height_ft": "Verified",
+      "inside_width_in": "Verified",
+      "inside_height_in": "Verified (front 110.25 in / rear 111.25 in; stored conservative front height)",
+      "gvwr_lbs": "Verified",
+      "empty_weight_lbs": "Estimated (steel-wheel reference spec; actual varies ~12,000-14,200 lbs by options)",
+      "max_payload_lbs": "Estimated (calculated as GVWR 68,000 - empty_weight 13,600)",
+      "volume_cuft": "Estimated (Wabash brochure lists inside dimensions without single fixed cu ft rating)",
+      "max_pallets_48x40": "Estimated (standard 53 ft dry van single-layer 48x40 GMA pallet floor capacity)",
+      "msrp_usd": "Estimated (late-2026 used market median asking price for 2015-2019 DuraPlate 53 ft; range $13,000-$18,990)"
+    },
+    "source_url": "https://www.tstrailer.com/pdf/Wabash-Duraplate.pdf",
+    "secondary_sources": [
+      "https://onewabash.com/products/trailers/van-trailers/products/dry-vans/duraplate",
+      "https://ascendancetrucks.com/wabash-dry-van-hd",
+      "https://itagequip.com/wabash-dry-van-trailers-for-sale",
+      "https://www.truckpaper.com/listings/for-sale/wabash/dry-van-trailers-semi-trailers/15022"
+    ],
+    "unit_system": "US Customary (lbs, ft, in, cu ft, USD)",
+    "collected_at": "2026-12-23",
     "confidence": "Verified / Estimated"
   }
 ]

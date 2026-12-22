@@ -21,9 +21,11 @@ export function renderDealerView(container, ctx) {
               <button class="btn btn-primary btn-sm acquire-btn" data-model="${m.model_code}">Acquire to HQ (${ctx.repo.state.settings.hq_terminal_code})</button>
             </div>
           </div>
-          ${m.model_note ? `<p class="muted" style="margin-top:8px;">Note: ${m.model_note}</p>` : ''}
-          <p class="muted" style="margin-top:6px;">Units: ${m.unit_system} · Collected: ${m.collected_at} · <a href="${m.source_url}" target="_blank" style="color:var(--accent);">Primary Source</a></p>
-          <div class="table-wrap"><table><thead><tr><th>Specification</th><th>Value</th><th>Provenance</th></tr></thead><tbody>${specRows}</tbody></table></div>
+          <details style="margin-top:10px;">
+            <summary style="cursor:pointer;color:var(--accent);font-size:0.9rem;font-weight:500;user-select:none;">View Specifications</summary>
+            <p class="muted" style="margin-top:8px;">Units: ${m.unit_system} · Collected: ${m.collected_at} · <a href="${m.source_url}" target="_blank" style="color:var(--accent);">Primary Source</a></p>
+            <div class="table-wrap"><table><thead><tr><th>Specification</th><th>Value</th><th>Provenance</th></tr></thead><tbody>${specRows}</tbody></table></div>
+          </details>
         </div>
       `;
     })
@@ -32,7 +34,7 @@ export function renderDealerView(container, ctx) {
   container.innerHTML = `
     <div class="card">
       <h2>Dealer Catalog</h2>
-      <p class="muted">V1.0 supports Tractor &amp; Dry Van acquisition with no financial deduction. Units are placed at Headquarters with a default fleet number and <strong>SIMULATED VIN</strong>; rename Unit Numbers anytime in <strong>Fleet</strong>.</p>
+      <p class="muted">V1.x supports Tractor &amp; Dry Van acquisition with no financial deduction. Units are placed at Headquarters with a default fleet number and <strong>SIMULATED VIN</strong>; rename Unit Numbers anytime in <strong>Fleet</strong>.</p>
     </div>
     <div class="grid-auto">${cards}</div>
   `;

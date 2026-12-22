@@ -1,6 +1,6 @@
 # Trucking Simulator V1.0
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V1.1.1**。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V1.1.2**。
 
 ## 1. 项目介绍
 Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理与物流调度模拟软件。围绕 **Settings、Dealer、Fleet、Operations** 四大核心模块展开，采用加州 5 个枢纽（`LA`、`SF`、`SD`、`SAC`、`FRS`）与已核验的双向公路里程矩阵，支持多订单拼箱、**Multi-Stop 顺路卸货**、**PDP 中途顺路装货 / 先卸后装**、**Trailer 预定复用（Reserved）与自动拖空挂（Empty）**、Web Worker 异步优化、设备独立位置与历史记录管理、不可变成本利润快照，以及用户数据导入/导出备份。
@@ -27,8 +27,8 @@ npm start
 ```
 访问 `http://127.0.0.1:8000/frontend/`。
 
-## 4. 核心功能说明（V1.1.1）
-- **Dealer**：直接点击 **Acquire to HQ** 获取车辆（自动分配默认编号并生成 `SIM-` 模拟 VIN）。
+## 4. 核心功能说明（V1.1.2）
+- **Dealer（V1.1.2）**：默认收起详细参数，仅显示年份品牌型号、类别/置信度标签与 **Acquire to HQ** 按钮；点击 **View Specifications** 可展开原表格参数视图。新增 **2018 Wabash DuraPlate (53 ft Dry Van)**。
 - **Fleet**：每辆设备的 **Unit #** 均可随时在列表内编辑并点击 **Save #** 修改；支持位置手动调整与历史记录、归档（不物理删除）。
 - **Operations**：
   - 支持 **Delete** 移除超运力或录入错误的待调度订单（已完成订单仍受保护）。
