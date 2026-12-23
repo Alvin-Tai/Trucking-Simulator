@@ -2,7 +2,15 @@ export function renderFleetView(container, ctx) {
   const units = ctx.repo.state.equipment_units;
   const history = ctx.repo.state.location_history.slice().reverse();
 
-  const rows = units
+  const categoryOrder = { tractor: 0, trailer: 1, converter_dolly: 2 };
+  const sortedUnits = units.slice().sort((a, b) => {
+    const oa = categoryOrder[a.category] ?? 99;
+    const ob = categoryOrder[b.category] ?? 99;
+    if (oa !== ob) return oa - ob;
+    return String(a.unit_number || '').localeCompare(String(b.unit_number || ''), undefined, { numeric: true });
+  });
+
+  const rows = sortedUnits
     .map((u) => {
       const opts = ctx.terminals
         .map((t) => `<option value="${t.code}" ${u.current_terminal === t.code ? 'selected' : ''}>${t.code}</option>`)
@@ -22,7 +30,7 @@ export function renderFleetView(container, ctx) {
             </div>
             <div class="muted" style="margin-top:4px;">${u.year} ${u.manufacturer} ${u.model_name}</div>
           </td>
-          <td><span class="badge badge-info">${u.category}</span></td>
+          <td><span class="badge badge-info">${u.category}${u.cab_type ? ' · ' + u.cab_type : u.trailer_type ? ' · ' + u.trailer_type : ''}</span></td>
           <td><code>${u.simulated_vin}</code><div class="muted">SIMULATED VIN</div></td>
           <td>${cap}</td>
           <td><span class="badge ${statusBadge}">${u.status}</span></td>

@@ -21,13 +21,16 @@ async function bootstrap() {
   };
 
   try {
-    const [terminals, matrix, catalog, defaultSettings, geoJson] = await Promise.all([
+    const [terminals, matrix, vehicleIndex, defaultSettings, geoJson] = await Promise.all([
       fetchJson('../data/terminals_ca.json'),
       fetchJson('../data/mileage_ca_matrix.json'),
-      fetchJson('../data/dealer_catalog.json'),
+      fetchJson('../data/vehicles/index.json'),
       fetchJson('../data/default_settings.json'),
       fetchJson('../data/us_lower48.geojson')
     ]);
+    const catalog = await Promise.all(
+      vehicleIndex.models.map((rel) => fetchJson(`../data/vehicles/${rel}`))
+    );
 
     const routing = new RoutingService(matrix);
     const wasm = new WasmAdapter();

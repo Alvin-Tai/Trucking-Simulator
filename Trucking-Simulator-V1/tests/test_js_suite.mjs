@@ -20,7 +20,8 @@ const loadJson = (rel) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8
 
 const terminals = loadJson('data/terminals_ca.json');
 const matrix = loadJson('data/mileage_ca_matrix.json');
-const catalog = loadJson('data/dealer_catalog.json');
+const vehicleIndex = loadJson('data/vehicles/index.json');
+const catalog = vehicleIndex.models.map((rel) => loadJson(path.join('data/vehicles', rel)));
 const defaultSettings = loadJson('data/default_settings.json');
 
 // Mock localStorage for Node.js tests
@@ -323,6 +324,18 @@ function testFederalGcwr80000Limit() {
   console.log('[PASS] testFederalGcwr80000Limit');
 }
 
+
+function testVehicleFolderStructureAndCabType() {
+  const cascadia = catalog.find((m) => m.model_code === 'TRAC-FL-CAS-2018-DC');
+  const wabash = catalog.find((m) => m.model_code === 'TRL-WAB-DURA-2018-53-DV');
+  const utility = catalog.find((m) => m.model_code === 'TRL-UTIL-4000DX-53-DV');
+  assert.ok(cascadia && wabash && utility);
+  assert.equal(cascadia.cab_type, 'Day Cab');
+  assert.equal(wabash.specs.msrp_usd, 41000);
+  assert.equal(utility.specs.msrp_usd, 42000);
+  console.log('[PASS] testVehicleFolderStructureAndCabType');
+}
+
 function testDispatchAndHistorySnapshot() {
   globalThis.localStorage._map.clear();
   const routing = new RoutingService(matrix);
@@ -367,5 +380,6 @@ testPdpDropThenPickupFreesSpace();
 testJointTractorTrailerSelection();
 testDealerCatalogWabashEntry();
 testFederalGcwr80000Limit();
+testVehicleFolderStructureAndCabType();
 testDispatchAndHistorySnapshot();
 console.log('All JS integration tests passed.');

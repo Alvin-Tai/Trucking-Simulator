@@ -52,6 +52,7 @@ export class StoreRepository {
         is_simulated_vin: true,
         current_terminal: 'LA',
         status: 'Available',
+        cab_type: tractorModel.cab_type || null,
         mpg: tractorModel.specs.mpg,
         curb_weight_lbs: tractorModel.specs.curb_weight_lbs || 0,
         gcwr_lbs: tractorModel.specs.gcwr_lbs || 80000,
@@ -159,7 +160,9 @@ export class StoreRepository {
       for (const u of copy.equipment_units) {
         const snap = u.purchase_snapshot || {};
         const cat = (this.catalog || []).find((m) => m.model_code === u.model_code)?.specs || {};
+        const catModel = (this.catalog || []).find((m) => m.model_code === u.model_code);
         if (u.category === 'tractor') {
+          if (u.cab_type == null) u.cab_type = catModel?.cab_type ?? null;
           if (u.curb_weight_lbs == null) u.curb_weight_lbs = snap.curb_weight_lbs ?? cat.curb_weight_lbs ?? null;
           if (u.gcwr_lbs == null) u.gcwr_lbs = snap.gcwr_lbs ?? cat.gcwr_lbs ?? 80000;
         } else if (u.category === 'trailer') {
@@ -203,6 +206,7 @@ export class StoreRepository {
       manufacturer: model.manufacturer,
       model_name: model.model_name,
       year: model.year,
+      cab_type: model.cab_type || null,
       trailer_type: model.trailer_type || null,
       unit_number: unitNumber,
       simulated_vin: generateSimulatedVin(model.category, id),

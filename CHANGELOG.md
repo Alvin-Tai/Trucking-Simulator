@@ -2,6 +2,14 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [1.3.0] - 2026-12-23
+### Added & Improved
+- **Modular Vehicle Data Folder (`data/vehicles/`)**: Split catalog into `data/vehicles/index.json`, `tractors/*.json`, and `trailers/*.json` (one file per model). Updated `frontend/js/app.js` and `tests/test_js_suite.mjs` to load via `index.json`.
+- **Tractor `cab_type` Sub-Tag**: Added `cab_type` (`Day Cab` / `Sleeper`) to tractor models, `storeRepo.js` (with non-destructive backfill for existing units), Dealer, and Fleet views while keeping all badge colors unchanged.
+- **Unified New-Vehicle MSRP Rule**: Updated **2018 Wabash DuraPlate (53 ft Dry Van)** `msrp_usd` to `$41,000` (new-vehicle estimate, `Estimated`) to match Utility 4000D-X's new-MSRP basis.
+- **Fleet Grouping (`frontend/js/views/fleetView.js`)**: Groups `tractor` units together and `trailer` units together (natural numeric sort by `Unit #`, non-mutating copy).
+- **Tests**: Expanded JS suite to **16 / 16** (`testVehicleFolderStructureAndCabType`).
+
 ## [1.2.0] - 2026-12-23
 ### Added & Synced
 - **Federal 80,000 lbs GCWR Limit (`engineService.js`, `storeRepo.js`, `core/`)**: Enforces `tractor.curb_weight_lbs + trailer.empty_weight_lbs + cargo_lbs <= min(80,000, tractor.gcwr_lbs)` on every load check, batch allocation, and PDP leg. With a 16,800 lb Cascadia, Utility 4000D-X (12,380 lb empty) legally carries up to **50,820 lbs** while Wabash DuraPlate (13,600 lb empty) legally carries up to **49,600 lbs**. `storeRepo.js` non-destructively backfills weight fields for existing saved units from `purchase_snapshot` / catalog.

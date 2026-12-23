@@ -1,6 +1,6 @@
-# Trucking Simulator V1.0
+# Trucking Simulator
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V1.2.0**。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V1.3.0**。
 
 ## 1. 项目介绍
 Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理与物流调度模拟软件。围绕 **Settings、Dealer、Fleet、Operations** 四大核心模块展开，采用加州 5 个枢纽（`LA`、`SF`、`SD`、`SAC`、`FRS`）与已核验的双向公路里程矩阵，支持多订单拼箱、**Multi-Stop 顺路卸货**、**PDP 中途顺路装货 / 先卸后装**、**Trailer 预定复用（Reserved）与自动拖空挂（Empty）**、Web Worker 异步优化、设备独立位置与历史记录管理、不可变成本利润快照，以及用户数据导入/导出备份。
@@ -27,9 +27,10 @@ npm start
 ```
 访问 `http://127.0.0.1:8000/frontend/`。
 
-## 4. 核心功能说明（V1.2.0）
+## 4. 核心功能说明（V1.3.0）
 - **Dealer（V1.1.2）**：默认收起详细参数，仅显示年份品牌型号、类别/置信度标签与 **Acquire to HQ** 按钮；点击 **View Specifications** 可展开原表格参数视图。新增 **2018 Wabash DuraPlate (53 ft Dry Van)**。
-- **Fleet**：每辆设备的 **Unit #** 均可随时在列表内编辑并点击 **Save #** 修改；支持位置手动调整与历史记录、归档（不物理删除）。
+- **Fleet（V1.3.0）**：表格自动将 **`tractor`** 与 **`trailer`** 分组排在一起（组内按 `Unit #` 自然排序），显示 `cab_type` / `trailer_type` 副标签（原色不变）；每辆设备的 **Unit #** 可随时在列表内编辑并点击 **Save #** 修改；支持位置手动调整与历史记录、归档。
+- **车型数据管理（V1.3.0）**：车型参数已按类别拆入 `data/vehicles/`（`index.json` + `tractors/` + `trailers/`），统一采用**新车 MSRP 估算价**口径。
 - **Operations**：
   - 支持 **Delete** 移除超运力或录入错误的待调度订单（已完成订单仍受保护）。
   - **美国联邦 80,000 lbs 总重限制（GCWR，V1.2.0）**：在 JS 引擎与 C11 核心（`core/`）双端同步执行 `车头自重 + 挂车空重 + 当前货重 ≤ min(80,000, tractor.gcwr_lbs)`；以 16,800 lb Cascadia 为例，Utility 4000D-X 合法载重上限为 `50,820 lbs`，Wabash DuraPlate 为 `49,600 lbs`。

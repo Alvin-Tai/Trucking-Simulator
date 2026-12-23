@@ -1,0 +1,44 @@
+{
+  "model_code": "TRAC-FL-CAS-2018-DC",
+  "category": "tractor",
+  "manufacturer": "Freightliner",
+  "model_name": "Cascadia Day Cab",
+  "year": 2018,
+  "compatible_trailer_types": [
+    "Dry Van"
+  ],
+  "specs": {
+    "engine": "Detroit DD13 (12.8L Diesel)",
+    "horsepower_hp": 450,
+    "torque_lb_ft": 1850,
+    "transmission": "Detroit DT12 12-Speed Automated Manual",
+    "axle_configuration": "6x4 Tandem Axle (12,000 lb front / 40,000 lb rear)",
+    "gvwr_lbs": 52000,
+    "gcwr_lbs": 80000,
+    "fuel_tank_capacity_gal": 160,
+    "fuel_tank_detail": "Dual 80 gal aluminum tanks",
+    "mpg": 5.9,
+    "curb_weight_lbs": 16800,
+    "msrp_usd": 135000
+  },
+  "field_confidence": {
+    "engine": "Verified",
+    "horsepower_hp": "Verified",
+    "torque_lb_ft": "Verified",
+    "transmission": "Verified",
+    "axle_configuration": "Verified",
+    "fuel_tank_capacity_gal": "Verified",
+    "mpg": "Estimated (Fuelly 2018 Cascadia 10-vehicle fleet average; mixes sleeper/day cab)",
+    "curb_weight_lbs": "Estimated (typical Class 8 6x4 day cab with DD13; varies by wheelbase/options)",
+    "msrp_usd": "Estimated (2018 new Class 8 day cab factory list estimate; used 2026 market asking range $30,000-$49,500)"
+  },
+  "source_url": "https://truckradar.ai/specs/freightliner/cascadia/2018",
+  "secondary_sources": [
+    "https://www.fuelly.com/truck/freightliner/cascadia",
+    "https://www.tractorhouse.com/listings/freightliner-cascadia-heavy-duty-6x2-trucks-for-sale/?class=11&Category=16000&Manufacturer=FREIGHTLINER&ModelGroup=CASCADIA&Drive=6x2"
+  ],
+  "unit_system": "US Customary (lbs, hp, lb-ft, US gal, mi/gal, USD)",
+  "collected_at": "2026-12-21",
+  "confidence": "Verified / Estimated",
+  "cab_type": "Day Cab"
+}

@@ -1,0 +1,8 @@
+{
+  "version": "1.3.0",
+  "models": [
+    "tractors/freightliner_cascadia_2018_dc.json",
+    "trailers/utility_4000dx_2020_53_dv.json",
+    "trailers/wabash_duraplate_2018_53_dv.json"
+  ]
+}

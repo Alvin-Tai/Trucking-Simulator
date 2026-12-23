@@ -25,6 +25,12 @@ typedef enum {
 } ts_trailer_type_t;
 
 typedef enum {
+    TS_CAB_UNKNOWN = 0,
+    TS_CAB_DAY_CAB = 1,
+    TS_CAB_SLEEPER = 2
+} ts_cab_type_t;
+
+typedef enum {
     TS_EQUIP_AVAILABLE = 0,
     TS_EQUIP_ASSIGNED = 1,
     TS_EQUIP_IN_TRANSIT = 2,
@@ -86,6 +92,7 @@ typedef struct {
     int id;
     int terminal_id;
     ts_equip_status_t status;
+    ts_cab_type_t cab_type;
     double mpg;
     double curb_weight_lbs;
     double gcwr_lbs;
