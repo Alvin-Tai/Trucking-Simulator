@@ -7,7 +7,7 @@ import { calculateTripCost,
   canLoadOrder,
   allocateOrders,
   effectiveMaxPayloadLbs,
-  evaluateDispatchSequence, formatMinutes, compareDispatchPlans, calcDockMinutes, findPhysicallyInfeasibleOrders, annotatePlanWithTiming } from '../frontend/js/services/engineService.js';
+  evaluateDispatchSequence, formatMinutes, compareDispatchPlans, calcDockMinutes, findPhysicallyInfeasibleOrders, annotatePlanWithTiming, buildTractorTerminalStops, evaluateManualRepositionPlan } from '../frontend/js/services/engineService.js';
 import { StoreRepository } from '../frontend/js/repositories/storeRepo.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -609,5 +609,82 @@ function testV220DockPreloadPenaltyAndRejects() {
 }
 
 testV220DockPreloadPenaltyAndRejects();
+
+
+function testV230StopLogAndManualReposition() {
+  // 1. Stop & wait log stitches origin load, intermediate stop (unload + idle + next load), and destination unload
+  const stops = buildTractorTerminalStops({
+    tractor_unit_number: 'T01',
+    legs: [
+      {
+        origin_terminal: 'LA', destination_terminal: 'SD',
+        start_min: 25, arrive_min: 186, end_min: 211,
+        origin_wait_min: 25, load_min: 25, unload_min: 25, preloaded: false, drop_hook_min: 0
+      },
+      {
+        origin_terminal: 'SD', destination_terminal: 'FRS',
+        start_min: 300, arrive_min: 753, end_min: 788,
+        origin_wait_min: 89, load_min: 25, unload_min: 35, preloaded: false, drop_hook_min: 0
+      }
+    ]
+  });
+  assert.equal(stops.length, 3);
+  assert.equal(stops[0].terminal, 'LA');
+  assert.equal(stops[0].wait_min, 25);
+  assert.equal(stops[1].terminal, 'SD');
+  assert.equal(stops[1].start_min, 186);
+  assert.equal(stops[1].end_min, 300);
+  assert.equal(stops[1].wait_min, 114);
+  assert.ok(stops[1].breakdown.includes('Unload 25m'));
+  assert.ok(stops[1].breakdown.includes('Load 25m'));
+  assert.equal(stops[2].terminal, 'FRS');
+  assert.equal(stops[2].wait_min, 35);
+
+  // 2. Manual reposition: chained Bobtail (LA -> SD) then Empty (T01 + D001 SD -> LA)
+  const dist = (a, b) => new RoutingService(matrix).getDistance(a, b);
+  const tractors = [
+    { id: 1, unit_number: 'DC-1', current_terminal: 'LA', status: 'Available', cab_type: 'Day Cab', mpg: 6.8, curb_weight_lbs: 16800, gcwr_lbs: 80000 }
+  ];
+  const trailers = [
+    { id: 10, unit_number: 'D001', current_terminal: 'SD', status: 'Available', trailer_type: 'Dry Van' }
+  ];
+  const plan = evaluateManualRepositionPlan({
+    legs: [
+      { tractor_unit_id: 1, trailer_unit_id: '', destination_terminal: 'SD' },
+      { tractor_unit_id: 1, trailer_unit_id: 10, destination_terminal: 'LA' }
+    ],
+    tractorsInput: tractors,
+    trailersInput: trailers,
+    distanceLookup: dist,
+    settings: defaultSettings
+  });
+  assert.equal(plan.is_manual_reposition, true);
+  assert.equal(plan.trips.length, 2);
+  assert.equal(plan.trips[0].leg_type, 'Bobtail');
+  assert.equal(plan.trips[1].leg_type, 'Empty');
+  assert.equal(plan.total_miles, 241.6);
+  assert.ok(plan.total_cost_usd > 0);
+  assert.equal(plan.total_estimated_profit_usd, -plan.total_cost_usd);
+
+  // 3. Rejects pulling a trailer not at the tractor's terminal
+  assert.throws(() => {
+    evaluateManualRepositionPlan({
+      legs: [{ tractor_unit_id: 1, trailer_unit_id: 10, destination_terminal: 'FRS' }],
+      tractorsInput: tractors, trailersInput: trailers, distanceLookup: dist, settings: defaultSettings
+    });
+  }, /not at/i);
+
+  // 4. Rejects Day Cab > 300 mi manual move
+  assert.throws(() => {
+    evaluateManualRepositionPlan({
+      legs: [{ tractor_unit_id: 1, trailer_unit_id: '', destination_terminal: 'SF' }],
+      tractorsInput: tractors, trailersInput: trailers, distanceLookup: dist, settings: defaultSettings
+    });
+  }, /Day Cab/i);
+
+  console.log('[PASS] testV230StopLogAndManualReposition');
+}
+
+testV230StopLogAndManualReposition();
 
 console.log('All JS integration tests passed.');

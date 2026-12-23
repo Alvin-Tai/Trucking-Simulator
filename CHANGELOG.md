@@ -2,6 +2,24 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [2.3.1] - 2026-12-24
+### Changed
+- **Equipment Repositioning Map & Co-Located Trailer Filter (`frontend/js/views/operationsView.js`)**: Added the California 5-terminal map (`initMap`) to Repositioning mode, filtered each leg's Trailer dropdown to trailers at the selected tractor's projected terminal (tracking sequential legs), and unified the delete button label to **`Delete`**.
+- **Fleet Table Cleanup (`frontend/js/views/fleetView.js`)**: Removed redundant `Move via Operations` and `SIMULATED VIN` sub-labels from table cells.
+- **README (`README.md`)**: Updated version to `V2.3.1` and removed the parenthetical UI badge note under the title.
+- **Dispatch Worker Cache-Bust (`operationsView.js`)**: Bumped to `dispatch-worker.js?v=2.3.1`.
+
+## [2.3.0] - 2026-12-24
+### Added
+- **Tractor Terminal Stop & Wait Schedule (`engineService.js`, `operationsView.js`)**: Added `buildTractorTerminalStops()` and a dedicated sub-table under `Tractor Movement Schedule` showing every terminal stop (Origin, Intermediate, Destination) with `Arrive -> Depart / Done`, `Total Wait`, and reason breakdown (`Load`, `Pre-load · Drop & Hook`, `Wait`, `Unload`).
+- **Equipment Repositioning Mode (`operationsView.js`, `engineService.js`)**: Added a mode switcher in Operations (`Freight Dispatch` | `Equipment Repositioning`) allowing manual planning of one or more `Bobtail` / `Empty` legs with chained location validation, trailer-requires-tractor enforcement, Day Cab `300 mi` limit, per-leg **`Est. Cost`** preview (`Calculate Cost & Preview`), and save via `Complete & Save Dispatch`.
+- **Tests**: Added `testV230StopLogAndManualReposition` (JS **`21/21 PASS`**).
+
+### Changed
+- **Tractor Movement Schedule Clarity (`operationsView.js`)**: Removed `Dest Wait / Dock` column from the main driving table so `Depart -> Arrive` displays actual departure (`start_min`) to gate arrival (`arrive_min`, before unloading/waiting) and `Duration` shows pure `Drive Time` (`drive_min`).
+- **Locked Fleet Locations (`fleetView.js`)**: Removed free manual terminal relocation controls in Fleet; locations are now strictly updated via Freight Dispatch or Equipment Repositioning.
+- **Dispatch Worker Cache-Bust (`operationsView.js`)**: Bumped to `dispatch-worker.js?v=2.3.0`.
+
 ## [2.2.0] - 2026-12-23
 ### Added
 - **Fixed Late-Order Penalty (`data/default_settings.json`, `settingsView.js`, `engineService.js`, `operationsView.js`, `core/`)**: Added configurable `late_penalty_usd_per_order` (default **`$300 / order`**). Deducted from `Estimated Profit` and displayed separately as `Late Penalty: -$XXX`. Ranking preserves `total_late_min` -> `late_order_count` -> `-net_profit`.

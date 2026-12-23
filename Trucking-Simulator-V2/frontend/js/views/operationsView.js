@@ -1,9 +1,16 @@
-import { formatMinutes } from '../services/engineService.js';
+import {
+  formatMinutes,
+  buildTractorTerminalStops,
+  evaluateManualRepositionPlan
+} from '../services/engineService.js';
 
 let leafletMap = null;
 let currentPlan = null;
 let dispatchWorker = null;
 let activeJobId = 0;
+let opsMode = 'freight'; // 'freight' | 'reposition'
+let repoLegs = []; // [{ tractor_unit_id, trailer_unit_id, destination_terminal }]
+let currentRepoPlan = null;
 
 function formatUsd(val) {
   const num = Number(val) || 0;
@@ -60,7 +67,21 @@ export function renderOperationsView(container, ctx) {
     )
     .join('');
 
+  const modeSwitcher = `
+    <div class="card" style="padding:10px 14px;margin-bottom:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <span class="muted" style="font-size:12px;font-weight:600;">Operations Mode:</span>
+      <button id="modeFreightBtn" class="btn ${opsMode === 'freight' ? 'btn-primary' : 'btn-secondary'} btn-sm">Freight Dispatch</button>
+      <button id="modeRepoBtn" class="btn ${opsMode === 'reposition' ? 'btn-primary' : 'btn-secondary'} btn-sm">Equipment Repositioning</button>
+    </div>
+  `;
+
+  if (opsMode === 'reposition') {
+    renderRepositionMode(container, ctx, modeSwitcher, historyRows);
+    return;
+  }
+
   container.innerHTML = `
+    ${modeSwitcher}
     <div class="grid-2">
       <div class="card">
         <h2>Lower 48 Map &amp; California Terminals</h2>
@@ -192,6 +213,20 @@ export function renderOperationsView(container, ctx) {
   });
 
   const runBtn = container.querySelector('#runDispatchBtn');
+  container.querySelector('#modeFreightBtn')?.addEventListener('click', () => {
+    opsMode = 'freight';
+    renderOperationsView(container, ctx);
+  });
+  container.querySelector('#modeRepoBtn')?.addEventListener('click', () => {
+    opsMode = 'reposition';
+    if (repoLegs.length === 0) {
+      const firstTrk = ctx.repo.state.equipment_units.find((u) => u.category === 'tractor' && u.status === 'Available');
+      const altTerm = ctx.terminals.find((t) => t.code !== firstTrk?.current_terminal)?.code || ctx.terminals[0]?.code || 'SD';
+      repoLegs = [{ tractor_unit_id: firstTrk?.id || '', trailer_unit_id: '', destination_terminal: altTerm }];
+    }
+    renderOperationsView(container, ctx);
+  });
+
   const stopBtn = container.querySelector('#stopDispatchBtn');
   const commitBtn = container.querySelector('#commitPlanBtn');
 
@@ -201,7 +236,7 @@ export function renderOperationsView(container, ctx) {
     const routeMap = Object.fromEntries(ctx.routing.map.entries());
 
     if (dispatchWorker) dispatchWorker.terminate();
-    dispatchWorker = new Worker('js/workers/dispatch-worker.js?v=2.2.0', { type: 'module' });
+    dispatchWorker = new Worker('js/workers/dispatch-worker.js?v=2.3.1', { type: 'module' });
     const jobId = ++activeJobId;
     stopBtn.disabled = false;
 
@@ -331,9 +366,8 @@ function renderPlanPanel(plan) {
             <td>${leg.trailer_unit_number || '<span class="muted">None</span>'}</td>
             <td>${orderLabel}</td>
             <td>${leg.distance_mi} mi</td>
-            <td>${formatMinutes(leg.drive_min + (leg.unload_min || 0))}</td>
-            <td>${formatMinutes(leg.start_min)} → ${formatMinutes(leg.end_min)}</td>
-            <td>${formatMinutes(leg.dest_wait_min || 0)}${leg.preloaded ? ' <span class="badge badge-info" title="Pre-loaded trailer">Pre-load</span>' : ''}</td>
+            <td>${formatMinutes(leg.drive_min)}</td>
+            <td>${formatMinutes(leg.start_min)} → ${formatMinutes(leg.arrive_min != null ? leg.arrive_min : leg.end_min)}</td>
             <td style="${profitColor}"><strong>${formatUsd(profitVal)}</strong></td>
           </tr>`;
         })
@@ -376,11 +410,18 @@ function renderPlanPanel(plan) {
         <tbody>${orderScheduleRows}</tbody>
       </table>
     </div>
-    <h4 style="margin-top:14px;">Tractor Movement Schedule (Tractor-Centric)</h4>
+    <h4 style="margin-top:14px;">Tractor Movement Schedule (Tractor-Centric · Driving Only)</h4>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Tractor</th><th>Leg Route</th><th>Type</th><th>Trailer</th><th>Orders</th><th>Miles</th><th>Duration</th><th>Depart → Arrive</th><th>Dest Wait / Dock</th><th>Profit</th></tr></thead>
+        <thead><tr><th>Tractor</th><th>Leg Route</th><th>Type</th><th>Trailer</th><th>Orders</th><th>Miles</th><th>Drive Time</th><th>Depart → Arrive</th><th>Profit</th></tr></thead>
         <tbody>${tractorScheduleRows}</tbody>
+      </table>
+    </div>
+    <h4 style="margin-top:14px;">Tractor Terminal Stop &amp; Wait Schedule</h4>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Tractor</th><th>Terminal</th><th>Stop Type</th><th>Arrive → Depart / Done</th><th>Total Wait</th><th>Breakdown</th></tr></thead>
+        <tbody>${buildStopScheduleRows(tractorSchedules)}</tbody>
       </table>
     </div>
   `;
@@ -440,4 +481,221 @@ function initMap(mapEl, ctx) {
     .join('');
 
   mapEl.innerHTML = `<svg viewBox="0 0 600 320" width="100%" height="100%">${paths}${dots}<text x="12" y="305" fill="#94a3b8" font-size="11">Offline Lower 48 GeoJSON Map (Leaflet tiles load automatically when online)</text></svg>`;
+}
+
+function buildStopScheduleRows(tractorSchedules) {
+  const rows = [];
+  for (const ts of tractorSchedules || []) {
+    const stops = buildTractorTerminalStops(ts);
+    stops.forEach((st, idx) => {
+      const isFirst = idx === 0;
+      const roleBadge = st.role === 'Origin'
+        ? '<span class="badge badge-info">Origin</span>'
+        : st.role === 'Intermediate'
+          ? '<span class="badge badge-warn">Stop</span>'
+          : '<span class="badge badge-ok">Destination</span>';
+      rows.push(`
+        <tr>
+          <td>${isFirst ? `<strong>${st.tractor_unit_number}</strong>` : '<span class="muted">↳</span>'}</td>
+          <td><strong>${st.terminal}</strong></td>
+          <td>${roleBadge}</td>
+          <td>${formatMinutes(st.start_min)} → ${formatMinutes(st.end_min)}</td>
+          <td>${formatMinutes(st.wait_min)}</td>
+          <td class="muted">${st.breakdown}</td>
+        </tr>`);
+    });
+  }
+  return rows.join('') || '<tr><td colspan="6" class="muted">No terminal stops.</td></tr>';
+}
+
+function renderRepositionMode(container, ctx, modeSwitcher, historyRows) {
+  const tractors = ctx.repo.state.equipment_units.filter((u) => u.category === 'tractor' && u.status === 'Available');
+  const trailers = ctx.repo.state.equipment_units.filter((u) => u.category === 'trailer' && u.status === 'Available');
+  const s = ctx.repo.state.settings;
+
+  // Sequentially project tractor & trailer locations so chained legs see accurate co-located trailers
+  const trkLoc = new Map(tractors.map((t) => [t.id, t.current_terminal]));
+  const trlLoc = new Map(trailers.map((tr) => [tr.id, tr.current_terminal]));
+
+  const legRows = repoLegs
+    .map((leg, idx) => {
+      const selectedTrkId = leg.tractor_unit_id ? Number(leg.tractor_unit_id) : null;
+      const curOrigin = selectedTrkId && trkLoc.has(selectedTrkId) ? trkLoc.get(selectedTrkId) : null;
+
+      // Filter trailers to only those currently at the same terminal as the selected tractor
+      const matchingTrailers = curOrigin
+        ? trailers.filter((tr) => trlLoc.get(tr.id) === curOrigin)
+        : [];
+      let selectedTrlId = leg.trailer_unit_id ? Number(leg.trailer_unit_id) : null;
+      if (selectedTrlId && !matchingTrailers.some((tr) => tr.id === selectedTrlId)) {
+        leg.trailer_unit_id = '';
+        selectedTrlId = null;
+        currentRepoPlan = null;
+      }
+
+      const trkOpts = tractors
+        .map((t) => `<option value="${t.id}" ${selectedTrkId === t.id ? 'selected' : ''}>${t.unit_number} (${t.cab_type || 'Tractor'} · ${trkLoc.get(t.id)})</option>`)
+        .join('');
+      const trlOpts = `<option value="">None (Bobtail)</option>` + matchingTrailers
+        .map((tr) => `<option value="${tr.id}" ${selectedTrlId === tr.id ? 'selected' : ''}>${tr.unit_number} (${trlLoc.get(tr.id)})</option>`)
+        .join('');
+      const destOpts = ctx.terminals
+        .map((tm) => `<option value="${tm.code}" ${leg.destination_terminal === tm.code ? 'selected' : ''}>${tm.code} — ${tm.name}</option>`)
+        .join('');
+      const previewTrip = currentRepoPlan?.trips?.[idx];
+      const routeHint = previewTrip
+        ? `${previewTrip.origin_terminal} → ${previewTrip.destination_terminal} (${previewTrip.empty_miles} mi · ${previewTrip.leg_type})`
+        : (curOrigin && leg.destination_terminal ? `${curOrigin} → ${leg.destination_terminal}` : '—');
+      const costCell = previewTrip
+        ? `<strong style="color:var(--danger);">-${formatUsd(previewTrip.cost_usd)}</strong>`
+        : '<span class="muted">—</span>';
+
+      // Advance projected locations for subsequent legs
+      if (selectedTrkId && leg.destination_terminal && curOrigin && leg.destination_terminal !== curOrigin) {
+        trkLoc.set(selectedTrkId, leg.destination_terminal);
+        if (selectedTrlId) trlLoc.set(selectedTrlId, leg.destination_terminal);
+      }
+
+      return `
+        <tr>
+          <td>${idx + 1}</td>
+          <td><select class="repo-trk" data-idx="${idx}">${trkOpts || '<option value="">No tractors</option>'}</select></td>
+          <td><select class="repo-trl" data-idx="${idx}">${trlOpts}</select></td>
+          <td><select class="repo-dest" data-idx="${idx}">${destOpts}</select></td>
+          <td class="muted">${routeHint}</td>
+          <td><button class="btn btn-danger btn-sm repo-del" data-idx="${idx}" ${repoLegs.length <= 1 ? 'disabled' : ''}>Delete</button></td>
+          <td>${costCell}</td>
+        </tr>`;
+    })
+    .join('');
+
+  const summaryHtml = currentRepoPlan
+    ? `<div class="kpi-row" style="margin-top:12px;">
+        <div class="kpi"><div class="label">Total Legs</div><div class="val">${currentRepoPlan.trips.length}</div></div>
+        <div class="kpi"><div class="label">Total Miles</div><div class="val">${currentRepoPlan.total_miles} mi</div></div>
+        <div class="kpi"><div class="label">Makespan</div><div class="val">${formatMinutes(currentRepoPlan.makespan_min)}</div></div>
+        <div class="kpi"><div class="label">Driver + Fuel</div><div class="val">${formatUsd(currentRepoPlan.total_driver_cost_usd)} + ${formatUsd(currentRepoPlan.total_fuel_cost_usd)}</div></div>
+        <div class="kpi"><div class="label">Total Cost</div><div class="val" style="color:var(--danger);">-${formatUsd(currentRepoPlan.total_cost_usd)}</div></div>
+      </div>`
+    : '<p class="muted" style="margin-top:10px;">Configure legs above, then click <strong>Calculate Cost &amp; Preview</strong>. Editing any row clears the preview until recalculated.</p>';
+
+  container.innerHTML = `
+    ${modeSwitcher}
+    <div class="card" style="margin-bottom:14px;">
+      <h2>Lower 48 Map &amp; California Terminals</h2>
+      <div id="opsMap" class="map-box"></div>
+      <p class="muted" style="margin-top:8px;">Highway distances use the verified offline California 5-terminal matrix (straight-line fallback is strictly disabled). Effective speed: <strong>${s.avg_speed_mph || 45} mph</strong>.</p>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+        <div>
+          <h2 style="margin:0;">Equipment Repositioning (Empty / Bobtail)</h2>
+          <p class="muted" style="margin:4px 0 0;">Move tractors alone (<strong>Bobtail</strong>) or pull empty trailers (<strong>Empty</strong>) at the same terminal. Day Cab limit: <strong>${s.day_cab_max_miles || 300} mi</strong>.</p>
+        </div>
+        <div class="row-actions">
+          <button id="repoAddLegBtn" class="btn btn-secondary">+ Add Leg</button>
+          <button id="repoPreviewBtn" class="btn btn-primary" ${tractors.length === 0 ? 'disabled' : ''}>Calculate Cost &amp; Preview</button>
+          <button id="repoSaveBtn" class="btn btn-primary" ${currentRepoPlan ? '' : 'disabled'}>Complete &amp; Save Dispatch</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Tractor</th><th>Trailer (Same Terminal)</th><th>Destination</th><th>Route Preview</th><th>Action</th><th>Est. Cost</th></tr></thead>
+          <tbody>${legRows}</tbody>
+        </table>
+      </div>
+      ${summaryHtml}
+    </div>
+
+    <div class="card">
+      <h3>Recent Saved Dispatch History</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Plan</th><th>Status</th><th>Trips</th><th>Late</th><th>Revenue</th><th>Driver</th><th>Fuel</th><th>Profit</th></tr></thead>
+          <tbody>${historyRows || '<tr><td colspan="8" class="muted">No saved dispatch snapshots yet.</td></tr>'}</tbody>
+        </table>
+      </div>
+    </div>
+  `;
+
+  initMap(container.querySelector('#opsMap'), ctx);
+
+  container.querySelector('#modeFreightBtn')?.addEventListener('click', () => {
+    opsMode = 'freight';
+    renderOperationsView(container, ctx);
+  });
+  container.querySelector('#modeRepoBtn')?.addEventListener('click', () => {
+    opsMode = 'reposition';
+    renderOperationsView(container, ctx);
+  });
+
+  const invalidate = () => {
+    currentRepoPlan = null;
+  };
+
+  container.querySelectorAll('.repo-trk').forEach((sel) => {
+    sel.addEventListener('change', () => {
+      repoLegs[Number(sel.dataset.idx)].tractor_unit_id = sel.value ? Number(sel.value) : '';
+      invalidate();
+      renderRepositionMode(container, ctx, modeSwitcher, historyRows);
+    });
+  });
+  container.querySelectorAll('.repo-trl').forEach((sel) => {
+    sel.addEventListener('change', () => {
+      repoLegs[Number(sel.dataset.idx)].trailer_unit_id = sel.value ? Number(sel.value) : '';
+      invalidate();
+      renderRepositionMode(container, ctx, modeSwitcher, historyRows);
+    });
+  });
+  container.querySelectorAll('.repo-dest').forEach((sel) => {
+    sel.addEventListener('change', () => {
+      repoLegs[Number(sel.dataset.idx)].destination_terminal = sel.value;
+      invalidate();
+      renderRepositionMode(container, ctx, modeSwitcher, historyRows);
+    });
+  });
+  container.querySelectorAll('.repo-del').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      repoLegs.splice(Number(btn.dataset.idx), 1);
+      invalidate();
+      renderRepositionMode(container, ctx, modeSwitcher, historyRows);
+    });
+  });
+
+  container.querySelector('#repoAddLegBtn')?.addEventListener('click', () => {
+    const firstTrk = tractors[0];
+    const altTerm = ctx.terminals.find((t) => t.code !== firstTrk?.current_terminal)?.code || ctx.terminals[0]?.code || 'SD';
+    repoLegs.push({ tractor_unit_id: firstTrk?.id || '', trailer_unit_id: '', destination_terminal: altTerm });
+    invalidate();
+    renderRepositionMode(container, ctx, modeSwitcher, historyRows);
+  });
+
+  container.querySelector('#repoPreviewBtn')?.addEventListener('click', () => {
+    try {
+      currentRepoPlan = evaluateManualRepositionPlan({
+        legs: repoLegs,
+        tractorsInput: tractors,
+        trailersInput: trailers,
+        distanceLookup: (a, b) => ctx.routing.getDistance(a, b),
+        settings: ctx.repo.state.settings
+      });
+      ctx.showBanner(`Reposition preview ready: ${currentRepoPlan.trips.length} leg(s), total cost ${formatUsd(currentRepoPlan.total_cost_usd)}.`, 'success');
+      renderRepositionMode(container, ctx, modeSwitcher, historyRows);
+    } catch (err) {
+      currentRepoPlan = null;
+      ctx.showBanner(err.message, 'error');
+      renderRepositionMode(container, ctx, modeSwitcher, historyRows);
+    }
+  });
+
+  container.querySelector('#repoSaveBtn')?.addEventListener('click', () => {
+    if (!currentRepoPlan) return;
+    const saved = ctx.repo.recordCompletedDispatch(currentRepoPlan);
+    currentRepoPlan = null;
+    repoLegs = [];
+    opsMode = 'freight';
+    ctx.showBanner(`Saved ${saved.plan_code} (Manual Reposition). Equipment locations and cost snapshot recorded.`, 'success');
+    ctx.renderAll();
+  });
 }

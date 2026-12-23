@@ -1379,3 +1379,245 @@ export function annotatePlanWithTiming(plan, orders, tractorsInput = [], setting
 function round2(n) {
   return Math.round((n + Number.EPSILON) * 100) / 100;
 }
+
+/**
+ * Builds a chronological per-terminal stop/wait timeline for a tractor schedule.
+ * Connects driving legs seamlessly: origin pre-departure wait/load, intermediate stops
+ * (unload + optional wait + next load/hook), and final destination unload.
+ */
+export function buildTractorTerminalStops(tractorSchedule) {
+  const legs = tractorSchedule?.legs || [];
+  if (legs.length === 0) return [];
+  const stops = [];
+
+  const fmtLoadParts = (leg) => {
+    const parts = [];
+    if (leg.preloaded) {
+      if ((leg.drop_hook_min || 0) > 0) parts.push(`Pre-load · Drop & Hook ${leg.drop_hook_min}m`);
+      else if ((leg.origin_wait_min || 0) > 0) parts.push(`Pre-load wait ${leg.origin_wait_min}m`);
+      else parts.push('Pre-load ready (0m)');
+    } else if ((leg.load_min || 0) > 0) {
+      parts.push(`Load ${leg.load_min}m`);
+    }
+    return parts;
+  };
+
+  // Origin stop (before Leg 0)
+  const first = legs[0];
+  const originWait = Math.max(0, Number(first.origin_wait_min) || 0);
+  const originParts = fmtLoadParts(first);
+  if (originParts.length === 0 && originWait > 0) {
+    originParts.push(`Wait ${formatMinutes(originWait)}`);
+  }
+  stops.push({
+    tractor_unit_number: tractorSchedule.tractor_unit_number,
+    terminal: first.origin_terminal,
+    role: 'Origin',
+    start_min: Math.max(0, first.start_min - originWait),
+    end_min: first.start_min,
+    wait_min: originWait,
+    breakdown: originParts.length > 0 ? originParts.join(' + ') : 'Ready (0m)'
+  });
+
+  // Intermediate & final stops
+  for (let i = 0; i < legs.length; i++) {
+    const cur = legs[i];
+    const next = i + 1 < legs.length ? legs[i + 1] : null;
+    const arrive = cur.arrive_min != null ? cur.arrive_min : cur.end_min;
+    const unload = Math.max(0, Number(cur.unload_min) || 0);
+    const parts = [];
+    if (unload > 0) parts.push(`Unload ${unload}m`);
+
+    if (next && next.origin_terminal === cur.destination_terminal) {
+      const stopEnd = next.start_min;
+      const totalWait = Math.max(0, stopEnd - arrive);
+      const nextLoadParts = fmtLoadParts(next);
+      const nextLoadTime = next.preloaded
+        ? Math.max(0, Number(next.drop_hook_min) || 0)
+        : Math.max(0, Number(next.load_min) || 0);
+      const idleGap = Math.max(0, totalWait - unload - nextLoadTime);
+      if (idleGap > 0) parts.push(`Wait ${formatMinutes(idleGap)}`);
+      parts.push(...nextLoadParts);
+      stops.push({
+        tractor_unit_number: tractorSchedule.tractor_unit_number,
+        terminal: cur.destination_terminal,
+        role: 'Intermediate',
+        start_min: arrive,
+        end_min: stopEnd,
+        wait_min: totalWait,
+        breakdown: parts.length > 0 ? parts.join(' + ') : 'Turnaround (0m)'
+      });
+    } else {
+      const stopEnd = cur.end_min != null ? cur.end_min : arrive + unload;
+      const totalWait = Math.max(0, stopEnd - arrive);
+      stops.push({
+        tractor_unit_number: tractorSchedule.tractor_unit_number,
+        terminal: cur.destination_terminal,
+        role: next ? 'Leg End' : 'Destination',
+        start_min: arrive,
+        end_min: stopEnd,
+        wait_min: totalWait,
+        breakdown: parts.length > 0 ? parts.join(' + ') : 'No unload (0m)'
+      });
+      if (next && next.origin_terminal !== cur.destination_terminal) {
+        const nWait = Math.max(0, Number(next.origin_wait_min) || 0);
+        const nParts = fmtLoadParts(next);
+        stops.push({
+          tractor_unit_number: tractorSchedule.tractor_unit_number,
+          terminal: next.origin_terminal,
+          role: 'Origin',
+          start_min: Math.max(0, next.start_min - nWait),
+          end_min: next.start_min,
+          wait_min: nWait,
+          breakdown: nParts.length > 0 ? nParts.join(' + ') : 'Ready (0m)'
+        });
+      }
+    }
+  }
+  return stops;
+}
+
+/**
+ * Validates and prices a manual Equipment Repositioning plan (Bobtail / Empty legs).
+ * Enforces chained unit locations, trailer-requires-tractor, and Day Cab max range.
+ */
+export function evaluateManualRepositionPlan({ legs, tractorsInput, trailersInput, distanceLookup, settings = {} }) {
+  if (!Array.isArray(legs) || legs.length === 0) {
+    throw new Error('Add at least one repositioning leg first.');
+  }
+  const avgSpeedMph = Number(settings?.avg_speed_mph) > 0 ? Number(settings.avg_speed_mph) : DEFAULT_AVG_SPEED_MPH;
+  const dayCabMaxMiles = Number(settings?.day_cab_max_miles) > 0 ? Number(settings.day_cab_max_miles) : DEFAULT_DAY_CAB_MAX_MILES;
+  const dropHookMin = readNonNegativeSetting(settings, 'drop_hook_minutes', DEFAULT_DROP_HOOK_MINUTES);
+  const driverCpm = Number(settings?.driver_cpm_usd) >= 0 ? Number(settings.driver_cpm_usd) : 0.65;
+  const dieselPrice = Number(settings?.diesel_price_usd_per_gal) >= 0 ? Number(settings.diesel_price_usd_per_gal) : 6.50;
+
+  const tractorById = new Map((tractorsInput || []).map((t) => [t.id, t]));
+  const trailerById = new Map((trailersInput || []).map((t) => [t.id, t]));
+  const trkLoc = new Map((tractorsInput || []).map((t) => [t.id, t.current_terminal]));
+  const trlLoc = new Map((trailersInput || []).map((t) => [t.id, t.current_terminal]));
+  const trkTime = new Map((tractorsInput || []).map((t) => [t.id, Math.max(0, Math.round(Number(t.available_at_min) || 0))]));
+  const trlTime = new Map((trailersInput || []).map((t) => [t.id, 0]));
+  const trkMiles = new Map();
+
+  const trips = [];
+  let totalDriver = 0;
+  let totalFuel = 0;
+  let totalMiles = 0;
+  let makespan = 0;
+
+  for (let i = 0; i < legs.length; i++) {
+    const req = legs[i];
+    const trkId = Number(req.tractor_unit_id);
+    const trk = tractorById.get(trkId);
+    if (!trk) throw new Error(`Leg ${i + 1}: Please select an available tractor.`);
+
+    const trlId = req.trailer_unit_id ? Number(req.trailer_unit_id) : null;
+    const trl = trlId ? trailerById.get(trlId) : null;
+    if (req.trailer_unit_id && !trl) throw new Error(`Leg ${i + 1}: Selected trailer is unavailable.`);
+
+    const origin = trkLoc.get(trkId);
+    const dest = String(req.destination_terminal || '').trim();
+    if (!dest) throw new Error(`Leg ${i + 1}: Please select a destination terminal.`);
+    if (dest === origin) throw new Error(`Leg ${i + 1}: Destination (${dest}) must differ from ${trk.unit_number}'s current terminal (${origin}).`);
+    if (trl && trlLoc.get(trlId) !== origin) {
+      throw new Error(`Leg ${i + 1}: Trailer ${trl.unit_number} is at ${trlLoc.get(trlId)}, not at ${trk.unit_number}'s terminal (${origin}). Move the tractor there first.`);
+    }
+
+    const rawDist = distanceLookup(origin, dest);
+    const miles = Number(typeof rawDist === 'object' && rawDist !== null ? rawDist.distance_miles : rawDist);
+    if (!(miles > 0)) throw new Error(`Leg ${i + 1}: Missing verified road distance for ${origin} → ${dest}.`);
+
+    const prevMiles = trkMiles.get(trkId) || 0;
+    const cumMiles = round2(prevMiles + miles);
+    if (!isDayCabRangeOk(trk, cumMiles, dayCabMaxMiles)) {
+      throw new Error(`Leg ${i + 1}: ${trk.unit_number} (${trk.cab_type}) would reach ${cumMiles} mi, exceeding the ${dayCabMaxMiles} mi Day Cab limit. Use a Sleeper tractor.`);
+    }
+
+    const legType = trl ? 'Empty' : 'Bobtail';
+    const econ = calculateTripCost({
+      weight_lbs: 0,
+      empty_miles: miles,
+      loaded_miles: 0,
+      rate_per_lb_mile: 0,
+      driver_cpm: driverCpm,
+      diesel_price: dieselPrice,
+      tractor_mpg: trk.mpg,
+      revenue_override_usd: 0
+    });
+    const driveMin = Math.round((miles / avgSpeedMph) * 60);
+    const readyTrk = trkTime.get(trkId) || 0;
+    const readyTrl = trl ? (trlTime.get(trlId) || 0) : 0;
+    const hookMin = trl ? Math.round(dropHookMin) : 0;
+    const startMin = Math.max(readyTrk, readyTrl) + hookMin;
+    const arriveMin = startMin + driveMin;
+
+    trkLoc.set(trkId, dest);
+    trkTime.set(trkId, arriveMin);
+    trkMiles.set(trkId, cumMiles);
+    if (trl) {
+      trlLoc.set(trlId, dest);
+      trlTime.set(trlId, arriveMin);
+    }
+    if (arriveMin > makespan) makespan = arriveMin;
+
+    totalDriver = round2(totalDriver + econ.driver_cost_usd);
+    totalFuel = round2(totalFuel + econ.fuel_cost_usd);
+    totalMiles = round2(totalMiles + miles);
+
+    trips.push({
+      sequence_no: i + 1,
+      leg_index: i,
+      leg_type: legType,
+      is_empty_reposition: true,
+      tractor_unit_id: trk.id,
+      tractor_unit_number: trk.unit_number,
+      trailer_unit_id: trl ? trl.id : null,
+      trailer_unit_number: trl ? trl.unit_number : null,
+      origin_terminal: origin,
+      destination_terminal: dest,
+      empty_miles: round2(miles),
+      loaded_miles: 0,
+      weight_lbs: 0,
+      volume_cuft: 0,
+      pallet_count: 0,
+      order_ids: [],
+      pickup_ids: [],
+      drive_min: driveMin,
+      load_min: 0,
+      unload_min: 0,
+      drop_hook_min: hookMin,
+      origin_wait_min: Math.max(0, startMin - readyTrk),
+      dest_wait_min: 0,
+      service_min: hookMin,
+      start_min: startMin,
+      arrive_min: arriveMin,
+      end_min: arriveMin,
+      cost_usd: round2(econ.driver_cost_usd + econ.fuel_cost_usd),
+      economics: econ
+    });
+  }
+
+  const totalCost = round2(totalDriver + totalFuel);
+  return {
+    solver_status: 'Manual Reposition',
+    algorithm_name: 'Manual Equipment Repositioning (Bobtail / Empty)',
+    is_manual_reposition: true,
+    iterations: 1,
+    trips,
+    total_miles: totalMiles,
+    total_revenue_usd: 0,
+    total_driver_cost_usd: totalDriver,
+    total_fuel_cost_usd: totalFuel,
+    total_cost_usd: totalCost,
+    late_penalty_usd: 0,
+    late_order_count: 0,
+    total_late_min: 0,
+    base_profit_usd: -totalCost,
+    total_estimated_profit_usd: -totalCost,
+    avg_speed_mph_used: avgSpeedMph,
+    drop_hook_minutes_used: dropHookMin,
+    makespan_min: makespan,
+    order_schedules: [],
+    recommended_rejects: []
+  };
+}
