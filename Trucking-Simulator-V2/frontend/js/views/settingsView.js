@@ -7,7 +7,7 @@ export function renderSettingsView(container, ctx) {
   container.innerHTML = `
     <div class="card">
       <h2>Company &amp; Economic Settings</h2>
-      <p class="muted">USDOT and KYU are company profile fields only. Changing default fuel/CPM/rate never alters historical dispatch snapshots.</p>
+      <p class="muted">USDOT and KYU are company profile fields only. Changing default fuel/CPM/rate/speed never alters historical dispatch snapshots.</p>
       <form id="settingsForm" class="form-grid">
         <label class="field">Username
           <input name="username" value="${escapeHtml(s.username)}" required />
@@ -33,6 +33,10 @@ export function renderSettingsView(container, ctx) {
         <label class="field">Default Rate ($ / lb / mi)
           <input name="default_rate_per_lb_mile" type="number" step="0.00001" min="0" value="${s.default_rate_per_lb_mile}" required />
         </label>
+        <label class="field">Average Effective Speed (mph)
+          <input name="avg_speed_mph" type="number" step="1" min="1" max="80" value="${s.avg_speed_mph || 45}" required />
+          <span class="muted" style="font-size:11px;">CA truck limit: 55 mph (CVC 22406). Default 45 mph accounts for grades, ramps, and traffic.</span>
+        </label>
         <div style="grid-column: 1 / -1; margin-top: 6px;">
           <button type="submit" class="btn btn-primary">Save Settings</button>
         </div>
@@ -48,6 +52,11 @@ export function renderSettingsView(container, ctx) {
   container.querySelector('#settingsForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
+    const avgSpeed = Number(fd.get('avg_speed_mph'));
+    if (!(avgSpeed > 0)) {
+      ctx.showBanner('Average effective speed must be greater than 0 mph.', 'error');
+      return;
+    }
     ctx.repo.updateSettings({
       username: String(fd.get('username') || '').trim(),
       company_name: String(fd.get('company_name') || '').trim(),
@@ -56,7 +65,8 @@ export function renderSettingsView(container, ctx) {
       hq_terminal_code: String(fd.get('hq_terminal_code') || 'LA'),
       diesel_price_usd_per_gal: Number(fd.get('diesel_price_usd_per_gal')),
       driver_cpm_usd: Number(fd.get('driver_cpm_usd')),
-      default_rate_per_lb_mile: Number(fd.get('default_rate_per_lb_mile'))
+      default_rate_per_lb_mile: Number(fd.get('default_rate_per_lb_mile')),
+      avg_speed_mph: avgSpeed
     });
     ctx.showBanner('Settings saved. Historical dispatch snapshots remain unchanged.', 'success');
     ctx.renderAll();

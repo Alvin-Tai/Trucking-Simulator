@@ -5,19 +5,22 @@
 extern "C" {
 #endif
 
-#define TS_MAX_TERMINALS        16
-#define TS_MAX_ORDERS           64
-#define TS_MAX_TRUCKS           32
-#define TS_MAX_TRAILERS         32
-#define TS_MAX_TRIPS            128
-#define TS_MAX_STOPS            64
-#define TS_FEDERAL_MAX_GCWR_LBS 80000.0
+#define TS_MAX_TERMINALS         16
+#define TS_MAX_ORDERS            64
+#define TS_MAX_TRUCKS            32
+#define TS_MAX_TRAILERS          32
+#define TS_MAX_TRIPS             128
+#define TS_MAX_STOPS             64
+#define TS_FEDERAL_MAX_GCWR_LBS  80000.0
+#define TS_DEFAULT_AVG_SPEED_MPH 45.0
+#define TS_DEFAULT_DUE_HOURS     24.0
 
 typedef enum {
     TS_SOLVER_NONE = 0,
     TS_SOLVER_FEASIBLE = 1,
     TS_SOLVER_BEST_FOUND = 2,
-    TS_SOLVER_OPTIMAL = 3
+    TS_SOLVER_OPTIMAL = 3,
+    TS_SOLVER_BEST_FOUND_LATE = 4
 } ts_solver_status_t;
 
 typedef enum {
@@ -72,6 +75,10 @@ typedef struct {
     double volume_cuft;
     int pallets;
     ts_trailer_type_t required_type;
+    /* V2.0.0 timing fields (0 / <=0 defaults to 24h = 1440 min for backward compatibility) */
+    double due_in_hours;
+    int earliest_pickup_min; /* reserved (-1 or 0 = unused) */
+    int service_minutes;     /* reserved (0 = unused) */
 } ts_order_t;
 
 typedef struct {
@@ -96,6 +103,10 @@ typedef struct {
     double mpg;
     double curb_weight_lbs;
     double gcwr_lbs;
+    /* V2.0.0 reserved timing & HOS fields */
+    int available_at_min;
+    int hos_drive_used_min;
+    int rest_until_min;
 } ts_tractor_t;
 
 typedef struct {
@@ -128,8 +139,24 @@ typedef struct {
     int pickup_order_ids[TS_MAX_ORDERS];
     int drop_count;
     int drop_order_ids[TS_MAX_ORDERS];
+    /* V2.0.0 integer-minute timing fields */
+    int leg_index;
+    int drive_min;
+    int service_min;
+    int start_min;
+    int end_min;
     ts_trip_cost_result_t economics;
 } ts_trip_t;
+
+typedef struct {
+    int order_id;
+    int deadline_min;
+    int delivery_min;
+    int slack_min;
+    int late_min;
+    int on_time;
+    int leg_count;
+} ts_order_schedule_t;
 
 typedef struct {
     ts_solver_status_t status;
@@ -143,6 +170,14 @@ typedef struct {
     double total_driver_cost;
     double total_fuel_cost;
     double total_profit;
+    /* V2.0.0 timing summary & order-centric schedule */
+    double avg_speed_mph_used;
+    int makespan_min;
+    int late_order_count;
+    int total_late_min;
+    int all_on_time;
+    int order_schedule_count;
+    ts_order_schedule_t order_schedules[TS_MAX_ORDERS];
 } ts_dispatch_result_t;
 
 /* Economic calculation API */
@@ -160,7 +195,28 @@ int ts_allocate_orders(
     ts_allocation_t *out_allocs, int *out_alloc_count
 );
 
-/* Dispatch Optimizer API (V1.2.0: Point-to-Point + Multi-Stop LTL + PDP + Joint Selection + GCWR) */
+/* V2.0.0 timing annotation & plan comparator */
+void ts_annotate_plan_timing(
+    ts_dispatch_result_t *plan,
+    const ts_order_t *orders, int order_count,
+    const ts_tractor_t *tractors, int tractor_count,
+    double avg_speed_mph,
+    int default_service_minutes
+);
+int ts_compare_plans(const ts_dispatch_result_t *a, const ts_dispatch_result_t *b);
+
+/* Dispatch Optimizer API (V2.0.0: Time-Aware + Multi-Stop LTL + PDP + Joint Selection + GCWR) */
+int ts_run_dispatch_timed(
+    const ts_order_t *orders, int order_count,
+    const ts_tractor_t *tractors, int tractor_count,
+    const ts_trailer_t *trailers, int trailer_count,
+    const double *distance_matrix, int terminal_count,
+    double rate_per_lb_mile, double driver_cpm, double diesel_price,
+    double avg_speed_mph, int default_service_minutes,
+    int max_iterations,
+    ts_dispatch_result_t *out_result
+);
+
 int ts_run_dispatch(
     const ts_order_t *orders, int order_count,
     const ts_tractor_t *tractors, int tractor_count,

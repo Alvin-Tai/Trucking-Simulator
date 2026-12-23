@@ -2,6 +2,16 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [2.0.0] - 2026-12-23
+### Added
+- **Time-Aware Scheduling (Phase 2, Iteration 1)** across both the JS engine (`engineService.js`, `dispatch-worker.js`) and C11 core (`trucking_core.h`, `dispatch.c`).
+- **Default Effective Speed (`45 mph`)**: Editable `avg_speed_mph` in Settings (`data/default_settings.json`, `settingsView.js`), set conservatively for California-only routes (statutory truck max `55 mph` under CVC 22406, adjusted for grades, ramps, traffic, and stops).
+- **Required Order Deadlines (`due_in_hours`)**: Default `24` hours; internal math uses integer minutes (`deadline_min`, `drive_min`, `start_min`, `end_min`) with all Open orders starting simultaneously at `t = 0`.
+- **Deadline-First Ranking & Soft Infeasibility Fallback**: Candidates are ranked by `(total_late_min, late_order_count, -total_profit)`. When no plan meets every deadline, the solver returns `Best Found (With Late Orders)` (`TS_SOLVER_BEST_FOUND_LATE` in C11) with red late-order highlighting instead of dropping orders.
+- **Dual Dispatch Tables**: Replaced the single trip table in `operationsView.js` with **Order Dispatch Schedule (Order-Centric)** (with `Depart -> Arrive`, `Deadline`, `Slack`, `Status`) and **Tractor Movement Schedule (Tractor-Centric)** (chronological `Bobtail`/`Empty`/`Loaded` legs, trailer, orders, duration, profit).
+- **Reserved Phase 2+ Fields** (default `0` / `null` / `false`, schema bumped to `v3` with non-destructive backfill): `default_service_minutes`, `drop_hook_minutes`, `enable_hos`, `earliest_pickup_min`, `service_minutes`, `available_at_min`, `hos_drive_used_min`, `rest_until_min`.
+- **Tests**: Added `testV2TimingAndDualSchedules` (JS 17/17 PASS) and `test_v2_timing_45mph_and_late_fallback` (C11 9/9 PASS, 0 warnings under `-Werror`).
+
 ## [1.3.0] - 2026-12-23
 ### Added & Improved
 - **Modular Vehicle Data Folder (`data/vehicles/`)**: Split catalog into `data/vehicles/index.json`, `tractors/*.json`, and `trailers/*.json` (one file per model). Updated `frontend/js/app.js` and `tests/test_js_suite.mjs` to load via `index.json`.

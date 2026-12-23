@@ -185,6 +185,45 @@ static void test_joint_tractor_trailer_selection(void) {
     printf("[PASS] test_joint_tractor_trailer_selection\n");
 }
 
+static void test_v2_timing_45mph_and_late_fallback(void) {
+    /* LA(0) -> SF(1) = 383.5 mi at 45 mph = round(383.5 / 45 * 60) = 511 min (8h 31m) */
+    ts_order_t order_ontime = {
+        .id = 1, .origin_terminal = 0, .dest_terminal = 1,
+        .weight_lbs = 20000, .volume_cuft = 1000, .pallets = 8,
+        .required_type = TS_TRAILER_DRY_VAN, .due_in_hours = 9.0
+    };
+    ts_tractor_t tractor = {
+        .id = 101, .terminal_id = 0, .status = TS_EQUIP_AVAILABLE, .cab_type = TS_CAB_DAY_CAB,
+        .mpg = 5.9, .curb_weight_lbs = 16800, .gcwr_lbs = 80000
+    };
+    ts_trailer_t trailer = {
+        .id = 201, .terminal_id = 0, .status = TS_EQUIP_AVAILABLE, .type = TS_TRAILER_DRY_VAN,
+        .empty_weight_lbs = 12380, .max_payload_lbs = 52620, .max_volume_cuft = 4066, .max_pallets = 26
+    };
+    ts_dispatch_result_t res;
+    assert(ts_run_dispatch_timed(&order_ontime, 1, &tractor, 1, &trailer, 1, CA_DIST, 5, 0.00010, 0.65, 3.80, 45.0, 0, 50, &res) == 0);
+    assert(res.trip_count == 1);
+    assert(res.trips[0].drive_min == 511);
+    assert(res.trips[0].start_min == 0);
+    assert(res.trips[0].end_min == 511);
+    assert(res.late_order_count == 0);
+    assert(res.all_on_time == 1);
+    assert(res.order_schedules[0].slack_min == 540 - 511);
+    assert(res.status == TS_SOLVER_OPTIMAL);
+
+    /* Tight deadline (6.0h = 360 min) -> Late fallback with exact late_min = 151 */
+    ts_order_t order_late = order_ontime;
+    order_late.due_in_hours = 6.0;
+    assert(ts_run_dispatch_timed(&order_late, 1, &tractor, 1, &trailer, 1, CA_DIST, 5, 0.00010, 0.65, 3.80, 45.0, 0, 50, &res) == 0);
+    assert(res.status == TS_SOLVER_BEST_FOUND_LATE);
+    assert(res.late_order_count == 1);
+    assert(res.total_late_min == 151);
+    assert(res.all_on_time == 0);
+    assert(res.order_schedules[0].on_time == 0);
+    assert(res.order_schedules[0].slack_min == -151);
+    printf("[PASS] test_v2_timing_45mph_and_late_fallback\n");
+}
+
 int main(void) {
     test_cost_calculation();
     test_allocation_constraints_and_gcwr();
@@ -194,6 +233,7 @@ int main(void) {
     test_pdp_en_route_pickup();
     test_pdp_drop_then_pickup();
     test_joint_tractor_trailer_selection();
-    printf("All C11 core tests passed (8/8).\n");
+    test_v2_timing_45mph_and_late_fallback();
+    printf("All C11 core tests passed (9/9).\n");
     return 0;
 }

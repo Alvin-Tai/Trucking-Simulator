@@ -52,3 +52,10 @@ npm run test:db   # 运行 SQLite Migration UP/DOWN 与约束测试
 1. 未预编译 `wasm/trucking_core.wasm`（当前环境未安装 Emscripten `emsdk`）；前端使用 `js-mirror` 模式。
 2. 浏览器内暂未内置 `@sqlite.org/sqlite-wasm` 二进制包；SQLite 表结构与迁移已通过 Python `sqlite3` 验证。
 3. V1.1.0 的 Multi-Stop / PDP / 预定复用 / 自动拖空挂更新在 JS 调度引擎中实现；`core/src/` 的 C11 同步将在后续编译 WASM 阶段统一对齐。
+
+## V2.0.0 Time-Aware Scheduling
+- **Global Clock (`t = 0`)**: All Open orders count down simultaneously from when the first vehicle departs.
+- **California Effective Speed**: Default `45 mph` (editable in Settings; reflects CA 55 mph truck limit adjusted conservatively for grades, ramps, and traffic).
+- **Order Deadlines & Late Fallback**: Required `due_in_hours` (default `24h`). Optimizer minimizes total late minutes first, then maximizes estimated profit (`Best Found (With Late Orders)` with red highlights if any deadline cannot be met).
+- **Dual Schedule Tables**: **Order Dispatch Schedule (Order-Centric)** and **Tractor Movement Schedule (Tractor-Centric)**; Confirm & Save still moves vehicles directly to their final terminals.
+- **Reserved Future Interfaces**: `default_service_minutes`, `drop_hook_minutes`, `enable_hos`, `earliest_pickup_min`, `service_minutes`, `available_at_min`, `hos_drive_used_min`, `rest_until_min`.

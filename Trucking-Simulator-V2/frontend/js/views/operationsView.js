@@ -1,3 +1,5 @@
+import { formatMinutes } from '../services/engineService.js';
+
 let leafletMap = null;
 let currentPlan = null;
 let dispatchWorker = null;
@@ -21,27 +23,40 @@ export function renderOperationsView(container, ctx) {
         <td>${o.commodity}</td>
         <td>${o.origin_terminal} → ${o.destination_terminal} (${o.road_distance_miles} mi)</td>
         <td>${o.weight_lbs.toLocaleString()} lbs · ${o.volume_cuft.toLocaleString()} cu ft · ${o.pallet_count} plt</td>
+        <td>${Number(o.due_in_hours || 24)}h</td>
         <td>${formatUsd(o.revenue_usd)}</td>
         <td><button class="btn btn-danger btn-sm delete-order-btn" data-id="${o.id}">Delete</button></td>
       </tr>`
     )
     .join('');
 
-  const planHtml = currentPlan ? renderPlanPanel(currentPlan) : '<p class="muted">Add one or more open orders, then click <strong>Run Dispatch Optimizer</strong>.</p>';
+  const planHtml = currentPlan
+    ? renderPlanPanel(currentPlan)
+    : '<p class="muted">Add one or more open orders (with delivery deadlines), then click <strong>Run Dispatch Optimizer</strong>.</p>';
 
   const historyRows = ctx.repo.state.dispatch_history
     .slice(0, 10)
     .map(
-      (p) => `
+      (p) => {
+        const lateCount = p.late_order_count || 0;
+        const statusBadge = lateCount > 0
+          ? `<span class="badge badge-err">${p.solver_status}</span>`
+          : `<span class="badge badge-info">${p.solver_status}</span>`;
+        const lateText = lateCount > 0
+          ? `<span style="color:var(--danger);font-weight:600;">${lateCount} (${formatMinutes(p.total_late_min || 0)})</span>`
+          : '0';
+        return `
       <tr>
         <td><strong>${p.plan_code}</strong></td>
-        <td><span class="badge badge-info">${p.solver_status}</span></td>
+        <td>${statusBadge}</td>
         <td>${p.trips.length}</td>
+        <td>${lateText}</td>
         <td>${formatUsd(p.total_revenue_usd)}</td>
         <td>${formatUsd(p.total_driver_cost_usd)}</td>
         <td>${formatUsd(p.total_fuel_cost_usd)}</td>
         <td><strong>${formatUsd(p.total_estimated_profit_usd)}</strong></td>
-      </tr>`
+      </tr>`;
+      }
     )
     .join('');
 
@@ -50,7 +65,7 @@ export function renderOperationsView(container, ctx) {
       <div class="card">
         <h2>Lower 48 Map &amp; California Terminals</h2>
         <div id="opsMap" class="map-box"></div>
-        <p class="muted" style="margin-top:8px;">Highway distances use the verified offline California 5-terminal matrix (straight-line fallback is strictly disabled).</p>
+        <p class="muted" style="margin-top:8px;">Highway distances use the verified offline California 5-terminal matrix (straight-line fallback is strictly disabled). Effective speed: <strong>${s.avg_speed_mph || 45} mph</strong>.</p>
       </div>
 
       <div class="card">
@@ -79,6 +94,9 @@ export function renderOperationsView(container, ctx) {
           <label class="field">Pallet Count (48x40)
             <input name="pallet_count" type="number" min="0" value="10" required />
           </label>
+          <label class="field">Delivery Deadline (hours)
+            <input name="due_in_hours" type="number" min="0.5" step="0.5" value="24" required />
+          </label>
           <label class="field">Trailer Type
             <select name="required_trailer_type"><option value="Dry Van">Dry Van</option></select>
           </label>
@@ -100,14 +118,14 @@ export function renderOperationsView(container, ctx) {
       </div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Load ID</th><th>Commodity</th><th>Route (Road Miles)</th><th>Cargo</th><th>Est. Revenue</th><th>Action</th></tr></thead>
-          <tbody>${orderRows || '<tr><td colspan="6" class="muted">No open orders yet.</td></tr>'}</tbody>
+          <thead><tr><th>Load ID</th><th>Commodity</th><th>Route (Road Miles)</th><th>Cargo</th><th>Deadline</th><th>Est. Revenue</th><th>Action</th></tr></thead>
+          <tbody>${orderRows || '<tr><td colspan="7" class="muted">No open orders yet.</td></tr>'}</tbody>
         </table>
       </div>
     </div>
 
     <div class="card">
-      <h2>Trailer Allocation &amp; Dispatch Result</h2>
+      <h2>Dispatch Plan &amp; Time Schedule (V2.0.0)</h2>
       <div id="planContainer">${planHtml}</div>
     </div>
 
@@ -115,8 +133,8 @@ export function renderOperationsView(container, ctx) {
       <h3>Completed Dispatch History (Immutable Cost Snapshots)</h3>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Plan</th><th>Solver Status</th><th>Legs</th><th>Revenue</th><th>Driver Cost</th><th>Fuel Cost</th><th>Est. Profit</th></tr></thead>
-          <tbody>${historyRows || '<tr><td colspan="7" class="muted">No completed dispatches yet.</td></tr>'}</tbody>
+          <thead><tr><th>Plan</th><th>Solver Status</th><th>Legs</th><th>Late Orders</th><th>Revenue</th><th>Driver Cost</th><th>Fuel Cost</th><th>Est. Profit</th></tr></thead>
+          <tbody>${historyRows || '<tr><td colspan="8" class="muted">No completed dispatches yet.</td></tr>'}</tbody>
         </table>
       </div>
     </div>
@@ -130,6 +148,7 @@ export function renderOperationsView(container, ctx) {
     const origin = String(fd.get('origin_terminal'));
     const dest = String(fd.get('destination_terminal'));
     const weight = Number(fd.get('weight_lbs'));
+    const dueInHours = Number(fd.get('due_in_hours'));
     try {
       const distInfo = ctx.routing.getDistance(origin, dest);
       const rate = ctx.repo.state.settings.default_rate_per_lb_mile;
@@ -142,12 +161,13 @@ export function renderOperationsView(container, ctx) {
         weight_lbs: weight,
         volume_cuft: Number(fd.get('volume_cuft')),
         pallet_count: Number(fd.get('pallet_count')),
+        due_in_hours: dueInHours,
         required_trailer_type: String(fd.get('required_trailer_type')),
         road_distance_miles: distInfo.distance_miles,
         rate_per_lb_mile: rate,
         revenue_usd: revenue
       });
-      ctx.showBanner(`Added ${ord.load_id}: ${origin} → ${dest} (${distInfo.distance_miles} mi road, ${formatUsd(revenue)}).`, 'success');
+      ctx.showBanner(`Added ${ord.load_id}: ${origin} → ${dest} (${distInfo.distance_miles} mi, due in ${dueInHours}h, ${formatUsd(revenue)}).`, 'success');
       ctx.renderAll();
     } catch (err) {
       ctx.showBanner(err.message, 'error');
@@ -194,7 +214,13 @@ export function renderOperationsView(container, ctx) {
         commitBtn.disabled = false;
         if (msg.type === 'DONE') {
           stopBtn.disabled = true;
-          ctx.showBanner(`Dispatch finished: ${currentPlan.solver_status} (${currentPlan.iterations} iterations, profit ${formatUsd(currentPlan.total_estimated_profit_usd)}).`, 'success');
+          const lateSuffix = currentPlan.late_order_count > 0
+            ? `, ${currentPlan.late_order_count} LATE (${formatMinutes(currentPlan.total_late_min)})`
+            : ', all On Time';
+          ctx.showBanner(
+            `Dispatch finished: ${currentPlan.solver_status} (${currentPlan.iterations} iterations, profit ${formatUsd(currentPlan.total_estimated_profit_usd)}${lateSuffix}).`,
+            currentPlan.late_order_count > 0 ? 'warn' : 'success'
+          );
         }
       } else if (msg.type === 'ERROR') {
         stopBtn.disabled = true;
@@ -225,78 +251,123 @@ export function renderOperationsView(container, ctx) {
     if (!currentPlan) return;
     const saved = ctx.repo.recordCompletedDispatch(currentPlan);
     currentPlan = null;
-    ctx.showBanner(`Saved ${saved.plan_code}. Equipment positions and immutable cost snapshots updated.`, 'success');
+    ctx.showBanner(`Saved ${saved.plan_code}. Equipment moved to final terminals and cost snapshots saved.`, 'success');
     ctx.renderAll();
   });
 }
 
 function renderPlanPanel(plan) {
-  const allocRows = plan.allocations
-    .map((a) => {
-      const tags = [];
-      if (a.is_pdp) tags.push('<span class="badge badge-info">PDP</span>');
-      else if (a.is_multi_stop) tags.push('<span class="badge badge-info">Multi-Stop</span>');
-      if (a.reservation_note) tags.push(`<span class="badge badge-warn">${a.reservation_note}</span>`);
-      return `
-      <tr>
-        <td>${a.load_id}</td>
-        <td><strong>${a.trailer_unit_number}</strong> ${tags.join(' ')}</td>
-        <td>${a.origin_terminal} → ${a.destination_terminal}</td>
-        <td>${a.weight_lbs.toLocaleString()} lbs / ${a.volume_cuft.toLocaleString()} cu ft / ${a.pallet_count} plt</td>
-      </tr>`;
+  const lateCount = plan.late_order_count || 0;
+  const orderSchedules = plan.order_schedules || [];
+  const tractorSchedules = plan.tractor_schedules || [];
+
+  // Table 1: Order-Centric Schedule
+  const orderScheduleRows = orderSchedules
+    .map((os) => {
+      const isLate = !os.on_time && os.status === 'Late';
+      const rowStyle = isLate ? 'background:rgba(239,68,68,0.09);' : '';
+      const statusBadge = isLate
+        ? `<span class="badge badge-err">Late (+${formatMinutes(os.late_min)})</span>`
+        : os.status === 'On Time'
+          ? '<span class="badge badge-ok">On Time</span>'
+          : '<span class="badge badge-warn">Unassigned</span>';
+      const slackStyle = isLate ? 'color:var(--danger);font-weight:700;' : 'color:var(--success);';
+      const slackLabel = os.slack_min != null ? formatMinutes(os.slack_min) : '—';
+      const deadlineLabel = `${os.due_in_hours}h (${formatMinutes(os.deadline_min)})`;
+
+      if (!os.legs || os.legs.length === 0) {
+        return `
+        <tr style="${rowStyle}">
+          <td><strong>${os.load_id}</strong></td>
+          <td>${os.origin_terminal} → ${os.destination_terminal}</td>
+          <td>—</td><td>—</td><td>—</td>
+          <td>${deadlineLabel}</td>
+          <td>—</td>
+          <td>${statusBadge}</td>
+        </tr>`;
+      }
+
+      return os.legs
+        .map((leg, idx) => {
+          const isFirst = idx === 0;
+          const isLast = idx === os.legs.length - 1;
+          return `
+          <tr style="${rowStyle}">
+            <td>${isFirst ? `<strong>${os.load_id}</strong>` : '<span class="muted">↳</span>'}</td>
+            <td>${leg.origin_terminal} → ${leg.destination_terminal} <span class="muted">(${leg.distance_mi} mi)</span></td>
+            <td>${leg.tractor_unit_number}</td>
+            <td>${leg.trailer_unit_number || '—'}</td>
+            <td>${formatMinutes(leg.start_min)} → ${formatMinutes(leg.end_min)}</td>
+            <td>${isLast ? deadlineLabel : '<span class="muted">In transit</span>'}</td>
+            <td style="${isLast ? slackStyle : ''}">${isLast ? slackLabel : '—'}</td>
+            <td>${isLast ? statusBadge : '<span class="muted">Transit</span>'}</td>
+          </tr>`;
+        })
+        .join('');
     })
     .join('');
 
-  const tripRows = plan.trips
-    .map((t) => {
-      const legType = t.leg_type || (t.is_empty_reposition ? (t.trailer_unit_id ? 'Empty' : 'Bobtail') : 'Loaded');
-      let equipLabel = `${t.tractor_unit_number} + ${t.trailer_unit_number}`;
-      let milesLabel = `${t.loaded_miles} mi (Loaded)`;
-      if (legType === 'Bobtail') {
-        equipLabel = `${t.tractor_unit_number} <span class="badge badge-warn">Bobtail</span>`;
-        milesLabel = `${t.empty_miles} mi (Bobtail)`;
-      } else if (legType === 'Empty') {
-        equipLabel = `${t.tractor_unit_number} + ${t.trailer_unit_number} <span class="badge badge-warn">Empty</span>`;
-        milesLabel = `${t.empty_miles} mi (Empty)`;
-      } else if (t.is_multi_stop || t.is_pdp) {
-        const legTags = [];
-        if (t.pickup_ids && t.pickup_ids.length > 0 && t.is_pdp) {
-          legTags.push(`<span class="badge badge-ok">Pick: ${t.pickup_ids.join(', ')}</span>`);
-        }
-        if (t.order_ids && t.order_ids.length > 0) {
-          legTags.push(`<span class="badge badge-info">Drop: ${t.order_ids.join(', ')}</span>`);
-        }
-        equipLabel = `${t.tractor_unit_number} + ${t.trailer_unit_number} ${legTags.join(' ')}`;
-        milesLabel = `${t.loaded_miles} mi (Loaded)`;
-      }
-      const profitColor = t.economics.estimated_profit_usd < 0 ? 'color:var(--danger);' : '';
-      return `
-      <tr>
-        <td>#${t.sequence_no}</td>
-        <td>${equipLabel}</td>
-        <td>${t.origin_terminal} → ${t.destination_terminal}</td>
-        <td>${milesLabel}</td>
-        <td>${formatUsd(t.economics.revenue_usd)}</td>
-        <td>${formatUsd(t.economics.driver_cost_usd)}</td>
-        <td>${formatUsd(t.economics.fuel_cost_usd)}</td>
-        <td style="${profitColor}"><strong>${formatUsd(t.economics.estimated_profit_usd)}</strong></td>
-      </tr>`;
+  // Table 2: Tractor-Centric Movement Schedule
+  const tractorScheduleRows = tractorSchedules
+    .map((ts) => {
+      return ts.legs
+        .map((leg, idx) => {
+          const isFirst = idx === 0;
+          const typeBadge = leg.leg_type === 'Bobtail'
+            ? '<span class="badge badge-warn">Bobtail</span>'
+            : leg.leg_type === 'Empty'
+              ? '<span class="badge badge-warn">Empty</span>'
+              : '<span class="badge badge-info">Loaded</span>';
+          const orderLabel = leg.carried_order_ids && leg.carried_order_ids.length > 0
+            ? leg.carried_order_ids.join(', ')
+            : '—';
+          const profitVal = leg.economics?.estimated_profit_usd || 0;
+          const profitColor = profitVal < 0 ? 'color:var(--danger);' : '';
+          return `
+          <tr>
+            <td>${isFirst ? `<strong>${ts.tractor_unit_number}</strong>` : '<span class="muted">↳</span>'}</td>
+            <td>${leg.origin_terminal} → ${leg.destination_terminal}</td>
+            <td>${typeBadge}</td>
+            <td>${leg.trailer_unit_number || '<span class="muted">None</span>'}</td>
+            <td>${orderLabel}</td>
+            <td>${leg.distance_mi} mi</td>
+            <td>${formatMinutes(leg.drive_min + (leg.service_min || 0))}</td>
+            <td>${formatMinutes(leg.start_min)} → ${formatMinutes(leg.end_min)}</td>
+            <td style="${profitColor}"><strong>${formatUsd(profitVal)}</strong></td>
+          </tr>`;
+        })
+        .join('');
     })
     .join('');
+
+  const lateBanner = lateCount > 0
+    ? `<div class="banner error" style="margin:10px 0;"><strong>Deadline Alert:</strong> ${lateCount} order(s) exceed their delivery deadline (total late: ${formatMinutes(plan.total_late_min || 0)}). Showing best-found fallback plan minimizing total lateness.</div>`
+    : '';
 
   return `
     <div class="kpi-row">
-      <div class="kpi"><div class="label">Solver Status</div><div class="val">${plan.solver_status}</div></div>
-      <div class="kpi"><div class="label">Total Revenue</div><div class="val">${formatUsd(plan.total_revenue_usd)}</div></div>
-      <div class="kpi"><div class="label">Driver Cost</div><div class="val">${formatUsd(plan.total_driver_cost_usd)}</div></div>
-      <div class="kpi"><div class="label">Fuel Cost</div><div class="val">${formatUsd(plan.total_fuel_cost_usd)}</div></div>
+      <div class="kpi"><div class="label">Solver Status</div><div class="val" style="color:${lateCount > 0 ? 'var(--danger)' : 'inherit'};">${plan.solver_status}</div></div>
+      <div class="kpi"><div class="label">Late Orders</div><div class="val" style="color:${lateCount > 0 ? 'var(--danger)' : 'var(--success)'};">${lateCount}${lateCount > 0 ? ` (${formatMinutes(plan.total_late_min || 0)})` : ''}</div></div>
+      <div class="kpi"><div class="label">Makespan</div><div class="val">${formatMinutes(plan.makespan_min || 0)}</div></div>
+      <div class="kpi"><div class="label">Avg Speed</div><div class="val">${plan.avg_speed_mph_used || 45} mph</div></div>
       <div class="kpi"><div class="label">Estimated Profit</div><div class="val" style="color:${plan.total_estimated_profit_usd < 0 ? 'var(--danger)' : 'var(--success)'};">${formatUsd(plan.total_estimated_profit_usd)}</div></div>
     </div>
-    <p class="muted">Algorithm: ${plan.algorithm_name} · Iterations: ${plan.iterations || 1}${plan.stopped_by_user ? ' · Stopped by user (best feasible retained)' : ''}</p>
-    <h4>Trailer Allocation Manifest</h4>
-    <div class="table-wrap"><table><thead><tr><th>Load</th><th>Trailer</th><th>Lane</th><th>Allocated Cargo</th></tr></thead><tbody>${allocRows}</tbody></table></div>
-    <h4 style="margin-top:12px;">Dispatched Trips</h4>
-    <div class="table-wrap"><table><thead><tr><th>#</th><th>Equipment</th><th>Route</th><th>Actual Miles</th><th>Revenue</th><th>Driver</th><th>Fuel</th><th>Profit</th></tr></thead><tbody>${tripRows}</tbody></table></div>
+    ${lateBanner}
+    <p class="muted">Algorithm: ${plan.algorithm_name} · Iterations: ${plan.iterations || 1} · Revenue: ${formatUsd(plan.total_revenue_usd)} · Driver: ${formatUsd(plan.total_driver_cost_usd)} · Fuel: ${formatUsd(plan.total_fuel_cost_usd)} · Clock starts at t = 0h 00m for all Open orders.${plan.stopped_by_user ? ' · Stopped by user (best found retained)' : ''}</p>
+    <h4>Order Dispatch Schedule (Order-Centric)</h4>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Order</th><th>Leg Route</th><th>Tractor</th><th>Trailer</th><th>Depart → Arrive</th><th>Deadline</th><th>Slack</th><th>Status</th></tr></thead>
+        <tbody>${orderScheduleRows}</tbody>
+      </table>
+    </div>
+    <h4 style="margin-top:14px;">Tractor Movement Schedule (Tractor-Centric)</h4>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Tractor</th><th>Leg Route</th><th>Type</th><th>Trailer</th><th>Orders</th><th>Miles</th><th>Duration</th><th>Depart → Arrive</th><th>Profit</th></tr></thead>
+        <tbody>${tractorScheduleRows}</tbody>
+      </table>
+    </div>
   `;
 }
 

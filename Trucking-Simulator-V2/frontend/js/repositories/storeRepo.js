@@ -1,7 +1,7 @@
 import { generateSimulatedVin } from '../services/vinService.js';
 
 const STORAGE_KEY = 'trucking_simulator_v1_state';
-const CURRENT_SCHEMA_VERSION = 2;
+const CURRENT_SCHEMA_VERSION = 3;
 
 export class StoreRepository {
   constructor({ terminals, catalog, defaultSettings }) {
@@ -56,6 +56,10 @@ export class StoreRepository {
         mpg: tractorModel.specs.mpg,
         curb_weight_lbs: tractorModel.specs.curb_weight_lbs || 0,
         gcwr_lbs: tractorModel.specs.gcwr_lbs || 80000,
+        // Reserved timing & HOS fields (Phase 2+)
+        available_at_min: 0,
+        hos_drive_used_min: 0,
+        rest_until_min: 0,
         purchase_snapshot: structuredClone(tractorModel.specs),
         acquired_at: now,
         archived_at: null
@@ -114,7 +118,8 @@ export class StoreRepository {
       schema_version: CURRENT_SCHEMA_VERSION,
       migrations: [
         { version: 1, name: '001_initial_schema', applied_at: now },
-        { version: 2, name: '002_seed_ca_terminals', applied_at: now }
+        { version: 2, name: '002_seed_ca_terminals', applied_at: now },
+        { version: 3, name: '003_time_scheduling_fields', applied_at: now }
       ],
       settings: structuredClone(this.defaultSettings),
       equipment_units: starterUnits,
@@ -130,7 +135,7 @@ export class StoreRepository {
         plan: 1
       },
       event_logs: [
-        { id: 1, level: 'INFO', module: 'init', message: 'Initialized Trucking Simulator V1.0 store', at: now }
+        { id: 1, level: 'INFO', module: 'init', message: 'Initialized Trucking Simulator V2.0.0 store', at: now }
       ]
     };
   }
@@ -155,7 +160,18 @@ export class StoreRepository {
       copy.migrations.push({ version: 2, name: '002_seed_ca_terminals', applied_at: now });
       copy.schema_version = 2;
     }
-    // Non-destructive backfill of weight specs for federal 80,000 lbs GCWR checks
+    if (copy.schema_version < 3) {
+      copy.migrations.push({ version: 3, name: '003_time_scheduling_fields', applied_at: now });
+      copy.schema_version = 3;
+    }
+    // Non-destructive backfill of V2.0.0 timing settings
+    if (!copy.settings) copy.settings = structuredClone(this.defaultSettings);
+    if (!(copy.settings.avg_speed_mph > 0)) copy.settings.avg_speed_mph = this.defaultSettings?.avg_speed_mph || 45;
+    if (copy.settings.default_service_minutes == null) copy.settings.default_service_minutes = 0;
+    if (copy.settings.drop_hook_minutes == null) copy.settings.drop_hook_minutes = 0;
+    if (copy.settings.enable_hos == null) copy.settings.enable_hos = false;
+
+    // Non-destructive backfill of weight specs & reserved timing/HOS fields
     if (Array.isArray(copy.equipment_units)) {
       for (const u of copy.equipment_units) {
         const snap = u.purchase_snapshot || {};
@@ -165,9 +181,21 @@ export class StoreRepository {
           if (u.cab_type == null) u.cab_type = catModel?.cab_type ?? null;
           if (u.curb_weight_lbs == null) u.curb_weight_lbs = snap.curb_weight_lbs ?? cat.curb_weight_lbs ?? null;
           if (u.gcwr_lbs == null) u.gcwr_lbs = snap.gcwr_lbs ?? cat.gcwr_lbs ?? 80000;
+          if (u.available_at_min == null) u.available_at_min = 0;
+          if (u.hos_drive_used_min == null) u.hos_drive_used_min = 0;
+          if (u.rest_until_min == null) u.rest_until_min = 0;
         } else if (u.category === 'trailer') {
           if (u.empty_weight_lbs == null) u.empty_weight_lbs = snap.empty_weight_lbs ?? cat.empty_weight_lbs ?? null;
         }
+      }
+    }
+
+    // Non-destructive backfill of V2.0.0 deadline fields on existing orders
+    if (Array.isArray(copy.freight_orders)) {
+      for (const o of copy.freight_orders) {
+        if (!(Number(o.due_in_hours) > 0)) o.due_in_hours = 24;
+        if (o.earliest_pickup_min === undefined) o.earliest_pickup_min = null;
+        if (o.service_minutes == null) o.service_minutes = 0;
       }
     }
     return copy;
@@ -220,6 +248,9 @@ export class StoreRepository {
       max_payload_lbs: model.specs.max_payload_lbs || null,
       max_volume_cuft: model.specs.volume_cuft || null,
       max_pallets: model.specs.max_pallets_48x40 || null,
+      ...(model.category === 'tractor'
+        ? { available_at_min: 0, hos_drive_used_min: 0, rest_until_min: 0 }
+        : {}),
       purchase_snapshot: structuredClone(model.specs),
       acquired_at: now,
       archived_at: null
@@ -269,7 +300,7 @@ export class StoreRepository {
   }
 
   /**
-   * Manual Location Override (V1.0 allows free override with history logging).
+   * Manual Location Override (allows free override with history logging).
    * Enforces Consist rule: if a unit belongs to an active Consist, all members move together.
    */
   overrideUnitLocation(unitId, toTerminalCode, notes = '') {
@@ -333,6 +364,10 @@ export class StoreRepository {
     if (orderInput.origin_terminal === orderInput.destination_terminal) {
       throw new Error('Origin and destination terminals must be different.');
     }
+    const dueInHours = Number(orderInput.due_in_hours ?? 24);
+    if (!(dueInHours > 0)) {
+      throw new Error('Delivery deadline (hours) must be greater than 0.');
+    }
     const order = {
       id,
       load_id: loadId,
@@ -346,6 +381,10 @@ export class StoreRepository {
       road_distance_miles: Number(orderInput.road_distance_miles),
       rate_per_lb_mile: Number(orderInput.rate_per_lb_mile),
       revenue_usd: Number(orderInput.revenue_usd),
+      due_in_hours: dueInHours,
+      // Reserved time-window fields (Phase 2+)
+      earliest_pickup_min: orderInput.earliest_pickup_min ?? null,
+      service_minutes: Number(orderInput.service_minutes || 0),
       status: 'Open',
       created_at: new Date().toISOString()
     };
@@ -381,7 +420,7 @@ export class StoreRepository {
     };
     this.state.dispatch_history.unshift(planRecord);
 
-    // Update equipment positions and history logs
+    // Update equipment positions and history logs (V2.0.0 still jumps immediately to destination)
     const dispatchedLoadIds = new Set();
     for (const trip of planResult.trips) {
       for (const lid of trip.order_ids || []) dispatchedLoadIds.add(lid);
@@ -398,7 +437,7 @@ export class StoreRepository {
           from_terminal: tractor.current_terminal,
           to_terminal: trip.destination_terminal,
           reason: 'dispatch',
-          notes: `Completed ${planRecord.plan_code} trip #${trip.sequence_no} (${trip.empty_miles} mi empty + ${trip.loaded_miles} mi loaded)`,
+          notes: `Completed ${planRecord.plan_code} trip #${trip.sequence_no} (${trip.empty_miles} mi empty + ${trip.loaded_miles} mi loaded, ${trip.drive_min || 0} min)`,
           changed_at: now
         });
         tractor.current_terminal = trip.destination_terminal;
@@ -433,7 +472,7 @@ export class StoreRepository {
   exportBackupJson() {
     return JSON.stringify(
       {
-        app: 'Trucking Simulator V1.0',
+        app: 'Trucking Simulator V2.0.0',
         exported_at: new Date().toISOString(),
         schema_version: this.state.schema_version,
         data: this.state

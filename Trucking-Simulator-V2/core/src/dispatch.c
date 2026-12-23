@@ -807,14 +807,153 @@ static int build_pdp_candidate(
     return 0;
 }
 
+/* ==================== V2.0.0 Timing Annotation & Comparator ==================== */
+
+static int find_tractor_idx_by_id(const ts_tractor_t *tractors, int count, int id) {
+    for (int i = 0; i < count; i++) {
+        if (tractors[i].id == id) return i;
+    }
+    return -1;
+}
+
+static int find_order_idx_by_id(const ts_order_t *orders, int count, int id) {
+    for (int i = 0; i < count; i++) {
+        if (orders[i].id == id) return i;
+    }
+    return -1;
+}
+
+void ts_annotate_plan_timing(
+    ts_dispatch_result_t *plan,
+    const ts_order_t *orders, int order_count,
+    const ts_tractor_t *tractors, int tractor_count,
+    double avg_speed_mph,
+    int default_service_minutes
+) {
+    if (!plan || !orders || !tractors) return;
+    double speed = (avg_speed_mph > 0.0) ? avg_speed_mph : TS_DEFAULT_AVG_SPEED_MPH;
+    int service = (default_service_minutes > 0) ? default_service_minutes : 0;
+
+    int tractor_time[TS_MAX_TRUCKS];
+    for (int i = 0; i < tractor_count && i < TS_MAX_TRUCKS; i++) {
+        tractor_time[i] = (tractors[i].available_at_min > 0) ? tractors[i].available_at_min : 0;
+    }
+
+    int trailer_ids[TS_MAX_TRAILERS];
+    int trailer_time[TS_MAX_TRAILERS];
+    int trailer_seen = 0;
+
+    int order_delivery[TS_MAX_ORDERS];
+    int order_legs[TS_MAX_ORDERS];
+    for (int i = 0; i < order_count && i < TS_MAX_ORDERS; i++) {
+        order_delivery[i] = -1;
+        order_legs[i] = 0;
+    }
+
+    int makespan = 0;
+    for (int i = 0; i < plan->trip_count; i++) {
+        ts_trip_t *trip = &plan->trips[i];
+        int trk_idx = find_tractor_idx_by_id(tractors, tractor_count, trip->tractor_id);
+        int start_trk = (trk_idx >= 0) ? tractor_time[trk_idx] : 0;
+        int start_trl = 0;
+        int trl_slot = -1;
+
+        if (trip->trailer_id >= 0) {
+            for (int t = 0; t < trailer_seen; t++) {
+                if (trailer_ids[t] == trip->trailer_id) {
+                    trl_slot = t;
+                    break;
+                }
+            }
+            if (trl_slot < 0 && trailer_seen < TS_MAX_TRAILERS) {
+                trl_slot = trailer_seen++;
+                trailer_ids[trl_slot] = trip->trailer_id;
+                trailer_time[trl_slot] = 0;
+            }
+            if (trl_slot >= 0) start_trl = trailer_time[trl_slot];
+        }
+
+        int start_min = (start_trk > start_trl) ? start_trk : start_trl;
+        double miles = trip->empty_miles + trip->loaded_miles;
+        int drive_min = (int)llround((miles / speed) * 60.0);
+        int end_min = start_min + drive_min + service;
+
+        trip->leg_index = i;
+        trip->drive_min = drive_min;
+        trip->service_min = service;
+        trip->start_min = start_min;
+        trip->end_min = end_min;
+
+        if (trk_idx >= 0) tractor_time[trk_idx] = end_min;
+        if (trl_slot >= 0) trailer_time[trl_slot] = end_min;
+        if (end_min > makespan) makespan = end_min;
+
+        for (int p = 0; p < trip->pickup_count; p++) {
+            int oi = find_order_idx_by_id(orders, order_count, trip->pickup_order_ids[p]);
+            if (oi >= 0) order_legs[oi]++;
+        }
+        for (int d = 0; d < trip->drop_count; d++) {
+            int oi = find_order_idx_by_id(orders, order_count, trip->drop_order_ids[d]);
+            if (oi >= 0) {
+                order_delivery[oi] = end_min;
+                if (order_legs[oi] == 0) order_legs[oi] = 1;
+            }
+        }
+    }
+
+    int late_count = 0;
+    int total_late = 0;
+    plan->order_schedule_count = 0;
+
+    for (int i = 0; i < order_count && i < TS_MAX_ORDERS; i++) {
+        double due_h = (orders[i].due_in_hours > 0.0) ? orders[i].due_in_hours : TS_DEFAULT_DUE_HOURS;
+        int deadline_min = (int)llround(due_h * 60.0);
+        int delivery_min = order_delivery[i];
+        int slack_min = (delivery_min >= 0) ? (deadline_min - delivery_min) : 0;
+        int late_min = (delivery_min >= 0 && delivery_min > deadline_min) ? (delivery_min - deadline_min) : 0;
+        int on_time = (delivery_min >= 0 && delivery_min <= deadline_min) ? 1 : 0;
+        if (delivery_min >= 0 && !on_time) {
+            late_count++;
+            total_late += late_min;
+        }
+        ts_order_schedule_t *os = &plan->order_schedules[plan->order_schedule_count++];
+        os->order_id = orders[i].id;
+        os->deadline_min = deadline_min;
+        os->delivery_min = delivery_min;
+        os->slack_min = slack_min;
+        os->late_min = late_min;
+        os->on_time = on_time;
+        os->leg_count = order_legs[i];
+    }
+
+    plan->avg_speed_mph_used = speed;
+    plan->makespan_min = makespan;
+    plan->late_order_count = late_count;
+    plan->total_late_min = total_late;
+    plan->all_on_time = (late_count == 0) ? 1 : 0;
+}
+
+int ts_compare_plans(const ts_dispatch_result_t *a, const ts_dispatch_result_t *b) {
+    if (a->total_late_min != b->total_late_min) {
+        return (a->total_late_min < b->total_late_min) ? -1 : 1;
+    }
+    if (a->late_order_count != b->late_order_count) {
+        return (a->late_order_count < b->late_order_count) ? -1 : 1;
+    }
+    if (a->total_profit > b->total_profit + 1e-6) return -1;
+    if (b->total_profit > a->total_profit + 1e-6) return 1;
+    return 0;
+}
+
 /* ==================== Public Dispatch Entry Point ==================== */
 
-int ts_run_dispatch(
+int ts_run_dispatch_timed(
     const ts_order_t *orders, int order_count,
     const ts_tractor_t *tractors, int tractor_count,
     const ts_trailer_t *trailers, int trailer_count,
     const double *distance_matrix, int terminal_count,
     double rate_per_lb_mile, double driver_cpm, double diesel_price,
+    double avg_speed_mph, int default_service_minutes,
     int max_iterations,
     ts_dispatch_result_t *out_result
 ) {
@@ -838,6 +977,7 @@ int ts_run_dispatch(
         distance_matrix, terminal_count, rate_per_lb_mile, driver_cpm, diesel_price,
         0, &cand
     ) == 0) {
+        ts_annotate_plan_timing(&cand, orders, order_count, tractors, tractor_count, avg_speed_mph, default_service_minutes);
         best = cand;
         has_best = 1;
         iters++;
@@ -851,8 +991,9 @@ int ts_run_dispatch(
         distance_matrix, terminal_count, rate_per_lb_mile, driver_cpm, diesel_price,
         1, &cand
     ) == 0) {
+        ts_annotate_plan_timing(&cand, orders, order_count, tractors, tractor_count, avg_speed_mph, default_service_minutes);
         iters++;
-        if (!has_best || cand.total_profit > best.total_profit + 1e-6) {
+        if (!has_best || ts_compare_plans(&cand, &best) < 0) {
             best = cand;
             has_best = 1;
         }
@@ -864,8 +1005,9 @@ int ts_run_dispatch(
         distance_matrix, terminal_count, rate_per_lb_mile, driver_cpm, diesel_price,
         &cand
     ) == 0) {
+        ts_annotate_plan_timing(&cand, orders, order_count, tractors, tractor_count, avg_speed_mph, default_service_minutes);
         iters++;
-        if (!has_best || cand.total_profit > best.total_profit + 1e-6) {
+        if (!has_best || ts_compare_plans(&cand, &best) < 0) {
             best = cand;
             has_best = 1;
         }
@@ -875,7 +1017,27 @@ int ts_run_dispatch(
     if (!has_best) return last_err;
 
     best.iterations = iters;
-    best.status = (order_count == 1) ? TS_SOLVER_OPTIMAL : TS_SOLVER_BEST_FOUND;
+    if (best.late_order_count > 0) {
+        best.status = TS_SOLVER_BEST_FOUND_LATE;
+    } else {
+        best.status = (order_count == 1) ? TS_SOLVER_OPTIMAL : TS_SOLVER_BEST_FOUND;
+    }
     *out_result = best;
     return 0;
+}
+
+int ts_run_dispatch(
+    const ts_order_t *orders, int order_count,
+    const ts_tractor_t *tractors, int tractor_count,
+    const ts_trailer_t *trailers, int trailer_count,
+    const double *distance_matrix, int terminal_count,
+    double rate_per_lb_mile, double driver_cpm, double diesel_price,
+    int max_iterations,
+    ts_dispatch_result_t *out_result
+) {
+    return ts_run_dispatch_timed(
+        orders, order_count, tractors, tractor_count, trailers, trailer_count,
+        distance_matrix, terminal_count, rate_per_lb_mile, driver_cpm, diesel_price,
+        TS_DEFAULT_AVG_SPEED_MPH, 0, max_iterations, out_result
+    );
 }

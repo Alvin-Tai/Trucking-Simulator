@@ -3,13 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RoutingService } from '../frontend/js/services/routingService.js';
-import {
-  calculateTripCost,
+import { calculateTripCost,
   canLoadOrder,
   allocateOrders,
   effectiveMaxPayloadLbs,
-  evaluateDispatchSequence
-} from '../frontend/js/services/engineService.js';
+  evaluateDispatchSequence, formatMinutes, compareDispatchPlans } from '../frontend/js/services/engineService.js';
 import { StoreRepository } from '../frontend/js/repositories/storeRepo.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -382,4 +380,76 @@ testDealerCatalogWabashEntry();
 testFederalGcwr80000Limit();
 testVehicleFolderStructureAndCabType();
 testDispatchAndHistorySnapshot();
+function testV2TimingAndDualSchedules() {
+  // Verify defaultSettings avg_speed_mph is 45 mph (CA conservative effective speed)
+  assert.equal(defaultSettings.avg_speed_mph, 45);
+  assert.equal(formatMinutes(511), '8h 31m');
+  assert.equal(formatMinutes(-151), '-2h 31m');
+
+  const tractors = [
+    { id: 1, unit_number: 'TRK-001', current_terminal: 'LA', status: 'Available', mpg: 5.9, curb_weight_lbs: 16800, gcwr_lbs: 80000 }
+  ];
+  const trailers = [
+    { id: 2, unit_number: 'TRL-001', current_terminal: 'LA', status: 'Available', trailer_type: 'Dry Van', empty_weight_lbs: 12380, max_payload_lbs: 52620, max_volume_cuft: 4066, max_pallets: 26 }
+  ];
+  const dist = (a, b) => new RoutingService(matrix).getDistance(a, b);
+
+  // 1. LA -> SF (383.5 mi) at 45 mph = 511 min (8h 31m), due 9h (540 min) -> On Time (+29 min slack)
+  const onTimePlan = evaluateDispatchSequence({
+    orders: [
+      { id: 1, load_id: 'LD-T1', origin_terminal: 'LA', destination_terminal: 'SF', weight_lbs: 20000, volume_cuft: 1000, pallet_count: 8, required_trailer_type: 'Dry Van', due_in_hours: 9 }
+    ],
+    tractorsInput: tractors,
+    trailersInput: trailers,
+    distanceLookup: dist,
+    settings: { ...defaultSettings, avg_speed_mph: 45 }
+  });
+  assert.equal(onTimePlan.solver_status, 'Optimal');
+  assert.equal(onTimePlan.trips[0].drive_min, 511);
+  assert.equal(onTimePlan.late_order_count, 0);
+  assert.equal(onTimePlan.order_schedules.length, 1);
+  assert.equal(onTimePlan.order_schedules[0].slack_min, 29);
+  assert.equal(onTimePlan.order_schedules[0].status, 'On Time');
+  assert.equal(onTimePlan.tractor_schedules.length, 1);
+  assert.equal(onTimePlan.tractor_schedules[0].legs.length, 1);
+
+  // 2. Tight deadline 6h (360 min) -> Best Found (With Late Orders), late by 151 min
+  const latePlan = evaluateDispatchSequence({
+    orders: [
+      { id: 1, load_id: 'LD-T2', origin_terminal: 'LA', destination_terminal: 'SF', weight_lbs: 20000, volume_cuft: 1000, pallet_count: 8, required_trailer_type: 'Dry Van', due_in_hours: 6 }
+    ],
+    tractorsInput: tractors,
+    trailersInput: trailers,
+    distanceLookup: dist,
+    settings: { ...defaultSettings, avg_speed_mph: 45 }
+  });
+  assert.equal(latePlan.solver_status, 'Best Found (With Late Orders)');
+  assert.equal(latePlan.late_order_count, 1);
+  assert.equal(latePlan.total_late_min, 151);
+  assert.equal(latePlan.order_schedules[0].status, 'Late');
+  assert.equal(latePlan.order_schedules[0].slack_min, -151);
+
+  // 3. Comparator strictly prefers on-time lower-profit plan over higher-profit late plan
+  const cmpOnTime = { total_late_min: 0, late_order_count: 0, total_estimated_profit_usd: 100 };
+  const cmpLate = { total_late_min: 10, late_order_count: 1, total_estimated_profit_usd: 9999 };
+  assert.ok(compareDispatchPlans(cmpOnTime, cmpLate) < 0);
+
+  // 4. Schema v2 -> v3 migration backfills avg_speed_mph=45 and due_in_hours=24 non-destructively
+  const repo = new StoreRepository({ terminals, catalog, defaultSettings });
+  const migrated = repo.migrateIfNeeded({
+    schema_version: 2,
+    settings: { hq_terminal_code: 'LA', diesel_price_usd_per_gal: 4.1, driver_cpm_usd: 0.65, default_rate_per_lb_mile: 0.0001 },
+    equipment_units: [{ id: 1, category: 'tractor', model_code: 'FC-2018-DC', status: 'Available' }],
+    freight_orders: [{ id: 1, load_id: 'LD-OLD', origin_terminal: 'LA', destination_terminal: 'SD', weight_lbs: 10000, status: 'Open' }]
+  });
+  assert.equal(migrated.schema_version, 3);
+  assert.equal(migrated.settings.avg_speed_mph, 45);
+  assert.equal(migrated.settings.diesel_price_usd_per_gal, 4.1);
+  assert.equal(migrated.freight_orders[0].due_in_hours, 24);
+  assert.equal(migrated.equipment_units[0].available_at_min, 0);
+
+  console.log('[PASS] testV2TimingAndDualSchedules');
+}
+
+testV2TimingAndDualSchedules();
 console.log('All JS integration tests passed.');

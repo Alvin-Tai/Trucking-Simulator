@@ -1,5 +1,5 @@
 /**
- * Pure JavaScript dispatch engine — Trucking Simulator V1.2.0 (80,000 lbs Federal GCWR):
+ * Pure JavaScript dispatch engine — Trucking Simulator V2.0.0 (Time-Aware Scheduling + 80,000 lbs Federal GCWR):
  * 1. Explicit per-move leg reporting: Bobtail (tractor only), Empty (tractor + empty trailer),
  *    and Loaded (carrying cargo with exact Pick/Drop order lists).
  * 2. Same-origin Multi-Stop LTL consolidation (compares split runs vs. multi-stop routes).
@@ -969,10 +969,208 @@ export function evaluateDispatchSequence({
     throw new Error(errors[0] || 'No feasible dispatch plan found.');
   }
 
-  candidates.sort((a, b) => b.total_estimated_profit_usd - a.total_estimated_profit_usd);
+  for (const cand of candidates) {
+    annotatePlanWithTiming(cand, orders, tractorsInput, settings);
+  }
+  candidates.sort(compareDispatchPlans);
   const best = candidates[0];
-  best.solver_status = orders.length === 1 ? 'Optimal' : 'Best Found';
+  if (best.late_order_count > 0) {
+    best.solver_status = 'Best Found (With Late Orders)';
+  } else {
+    best.solver_status = orders.length === 1 ? 'Optimal' : 'Best Found';
+  }
   return best;
+}
+
+export const DEFAULT_AVG_SPEED_MPH = 45;
+
+export function formatMinutes(totalMin) {
+  const num = Math.round(Number(totalMin) || 0);
+  const sign = num < 0 ? '-' : '';
+  const abs = Math.abs(num);
+  const h = Math.floor(abs / 60);
+  const m = abs % 60;
+  return `${sign}${h}h ${String(m).padStart(2, '0')}m`;
+}
+
+/**
+ * Compares two annotated dispatch plans for V2.0.0:
+ * 1. Fewest total late minutes (0 always beats > 0)
+ * 2. Fewest late orders
+ * 3. Highest estimated net profit
+ */
+export function compareDispatchPlans(a, b) {
+  const lateMinDiff = (a.total_late_min || 0) - (b.total_late_min || 0);
+  if (lateMinDiff !== 0) return lateMinDiff;
+  const lateCntDiff = (a.late_order_count || 0) - (b.late_order_count || 0);
+  if (lateCntDiff !== 0) return lateCntDiff;
+  return (b.total_estimated_profit_usd || 0) - (a.total_estimated_profit_usd || 0);
+}
+
+/**
+ * Annotates a dispatch plan with integer-minute timing from global t = 0
+ * and builds dual schedules: order_schedules (Order-Centric) and tractor_schedules (Tractor-Centric).
+ */
+export function annotatePlanWithTiming(plan, orders, tractorsInput = [], settings = {}) {
+  const avgSpeedMph = Number(settings?.avg_speed_mph) > 0 ? Number(settings.avg_speed_mph) : DEFAULT_AVG_SPEED_MPH;
+  const defaultServiceMin = Math.max(0, Math.round(Number(settings?.default_service_minutes) || 0));
+
+  const orderByLoadId = new Map((orders || []).map((o) => [o.load_id, o]));
+  const tractorTimeMin = new Map();
+  for (const trk of tractorsInput || []) {
+    tractorTimeMin.set(trk.id, Math.max(0, Math.round(Number(trk.available_at_min) || 0)));
+  }
+  const trailerTimeMin = new Map();
+  const onboardByTrailer = new Map();
+  const orderLegsMap = new Map((orders || []).map((o) => [o.load_id, []]));
+  const tractorMap = new Map();
+
+  let makespanMin = 0;
+
+  for (let i = 0; i < plan.trips.length; i++) {
+    const trip = plan.trips[i];
+    const trkId = trip.tractor_unit_id;
+    const trlId = trip.trailer_unit_id;
+    const legMiles = (Number(trip.empty_miles) || 0) + (Number(trip.loaded_miles) || 0);
+    const driveMin = Math.round((legMiles / avgSpeedMph) * 60);
+    const serviceMin = defaultServiceMin;
+
+    const startTrk = tractorTimeMin.get(trkId) || 0;
+    const startTrl = trlId != null ? (trailerTimeMin.get(trlId) || 0) : 0;
+    const startMin = Math.max(startTrk, startTrl);
+    const endMin = startMin + driveMin + serviceMin;
+
+    trip.leg_index = i;
+    trip.avg_speed_mph_used = avgSpeedMph;
+    trip.drive_min = driveMin;
+    trip.service_min = serviceMin;
+    trip.start_min = startMin;
+    trip.end_min = endMin;
+
+    tractorTimeMin.set(trkId, endMin);
+    if (trlId != null) trailerTimeMin.set(trlId, endMin);
+    if (endMin > makespanMin) makespanMin = endMin;
+
+    // Track onboard cargo carried across this leg for accurate multi-leg order schedules
+    let carriedOrderIds = [];
+    if (trlId != null) {
+      if (!onboardByTrailer.has(trlId)) onboardByTrailer.set(trlId, new Set());
+      const onboard = onboardByTrailer.get(trlId);
+      for (const pid of trip.pickup_ids || []) onboard.add(pid);
+      if (trip.leg_type === 'Loaded' && onboard.size === 0 && Array.isArray(trip.order_ids)) {
+        for (const oid of trip.order_ids) onboard.add(oid);
+      }
+      carriedOrderIds = Array.from(onboard);
+      for (const oid of carriedOrderIds) {
+        if (!orderLegsMap.has(oid)) orderLegsMap.set(oid, []);
+        orderLegsMap.get(oid).push({
+          sequence_no: trip.sequence_no,
+          leg_index: i,
+          origin_terminal: trip.origin_terminal,
+          destination_terminal: trip.destination_terminal,
+          tractor_unit_id: trkId,
+          tractor_unit_number: trip.tractor_unit_number,
+          trailer_unit_id: trlId,
+          trailer_unit_number: trip.trailer_unit_number,
+          distance_mi: round2(legMiles),
+          drive_min: driveMin,
+          service_min: serviceMin,
+          start_min: startMin,
+          end_min: endMin,
+          dropped_here: (trip.order_ids || []).includes(oid)
+        });
+      }
+      for (const did of trip.order_ids || []) onboard.delete(did);
+    }
+    trip.carried_order_ids = carriedOrderIds;
+
+    // Group into Tractor-Centric schedule
+    if (!tractorMap.has(trkId)) {
+      tractorMap.set(trkId, {
+        tractor_unit_id: trkId,
+        tractor_unit_number: trip.tractor_unit_number,
+        total_miles: 0,
+        total_drive_min: 0,
+        total_service_min: 0,
+        end_min: 0,
+        total_revenue_usd: 0,
+        total_driver_cost_usd: 0,
+        total_fuel_cost_usd: 0,
+        total_profit_usd: 0,
+        legs: []
+      });
+    }
+    const ts = tractorMap.get(trkId);
+    ts.total_miles = round2(ts.total_miles + legMiles);
+    ts.total_drive_min += driveMin;
+    ts.total_service_min += serviceMin;
+    ts.end_min = Math.max(ts.end_min, endMin);
+    ts.total_revenue_usd = round2(ts.total_revenue_usd + (trip.economics?.revenue_usd || 0));
+    ts.total_driver_cost_usd = round2(ts.total_driver_cost_usd + (trip.economics?.driver_cost_usd || 0));
+    ts.total_fuel_cost_usd = round2(ts.total_fuel_cost_usd + (trip.economics?.fuel_cost_usd || 0));
+    ts.total_profit_usd = round2(ts.total_profit_usd + (trip.economics?.estimated_profit_usd || 0));
+    ts.legs.push({
+      sequence_no: trip.sequence_no,
+      leg_index: i,
+      leg_type: trip.leg_type || (trip.is_empty_reposition ? (trlId != null ? 'Empty' : 'Bobtail') : 'Loaded'),
+      origin_terminal: trip.origin_terminal,
+      destination_terminal: trip.destination_terminal,
+      trailer_unit_id: trlId,
+      trailer_unit_number: trip.trailer_unit_number || null,
+      carried_order_ids: carriedOrderIds.slice(),
+      pickup_ids: (trip.pickup_ids || []).slice(),
+      drop_ids: (trip.order_ids || []).slice(),
+      distance_mi: round2(legMiles),
+      drive_min: driveMin,
+      service_min: serviceMin,
+      start_min: startMin,
+      end_min: endMin,
+      economics: trip.economics
+    });
+  }
+
+  // Build Order-Centric schedule
+  let lateOrderCount = 0;
+  let totalLateMin = 0;
+  const orderSchedules = [];
+
+  for (const ord of orders || []) {
+    const legs = orderLegsMap.get(ord.load_id) || [];
+    const dueInHours = Number(ord.due_in_hours) > 0 ? Number(ord.due_in_hours) : 24;
+    const deadlineMin = Math.round(dueInHours * 60);
+    const deliveryMin = legs.length > 0 ? legs[legs.length - 1].end_min : null;
+    const slackMin = deliveryMin != null ? deadlineMin - deliveryMin : null;
+    const lateMin = deliveryMin != null ? Math.max(0, deliveryMin - deadlineMin) : 0;
+    const onTime = deliveryMin != null && deliveryMin <= deadlineMin;
+    if (!onTime && deliveryMin != null) {
+      lateOrderCount++;
+      totalLateMin += lateMin;
+    }
+    orderSchedules.push({
+      order_id: ord.id,
+      load_id: ord.load_id,
+      origin_terminal: ord.origin_terminal,
+      destination_terminal: ord.destination_terminal,
+      weight_lbs: ord.weight_lbs,
+      due_in_hours: dueInHours,
+      deadline_min: deadlineMin,
+      delivery_min: deliveryMin,
+      slack_min: slackMin,
+      late_min: lateMin,
+      on_time: onTime,
+      status: deliveryMin == null ? 'Unassigned' : (onTime ? 'On Time' : 'Late'),
+      legs
+    });
+  }
+
+  plan.avg_speed_mph_used = avgSpeedMph;
+  plan.makespan_min = makespanMin;
+  plan.late_order_count = lateOrderCount;
+  plan.total_late_min = totalLateMin;
+  plan.all_on_time = lateOrderCount === 0;
+  plan.order_schedules = orderSchedules;
+  plan.tractor_schedules = Array.from(tractorMap.values());
+  return plan;
 }
 
 function round2(n) {

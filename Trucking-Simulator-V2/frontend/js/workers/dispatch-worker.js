@@ -1,4 +1,4 @@
-import { evaluateDispatchSequence } from '../services/engineService.js';
+import { evaluateDispatchSequence, compareDispatchPlans } from '../services/engineService.js';
 
 let cancelled = false;
 
@@ -23,6 +23,12 @@ self.onmessage = async (event) => {
     return r;
   };
 
+  const resolveStatus = (plan, orderCount, wasImproved) => {
+    if (plan.late_order_count > 0) return 'Best Found (With Late Orders)';
+    if (orderCount === 1) return 'Optimal';
+    return wasImproved ? 'Best Found' : 'Feasible';
+  };
+
   try {
     const seq = orders.slice();
     let best = evaluateDispatchSequence({
@@ -34,14 +40,14 @@ self.onmessage = async (event) => {
     });
     best.iterations = 1;
     best.stopped_by_user = false;
-    best.solver_status = seq.length === 1 ? 'Optimal' : 'Feasible';
+    best.solver_status = resolveStatus(best, seq.length, false);
 
     self.postMessage({ type: 'PROGRESS', jobId, result: best });
 
     let improved = false;
     let iter = 1;
 
-    // Pairwise swap local search with cooperative cancellation checkpoints
+    // Pairwise swap local search prioritizing fewest late minutes, then highest profit
     outer: for (let i = 0; i < seq.length && iter < maxIterations; i++) {
       for (let j = i + 1; j < seq.length && iter < maxIterations; j++) {
         if (cancelled) {
@@ -59,10 +65,10 @@ self.onmessage = async (event) => {
             settings
           });
           iter++;
-          if (cand.total_estimated_profit_usd > best.total_estimated_profit_usd + 1e-6) {
+          if (compareDispatchPlans(cand, best) < 0) {
             best = cand;
-            best.solver_status = 'Best Found';
             improved = true;
+            best.solver_status = resolveStatus(best, seq.length, improved);
             [seq[i], seq[j]] = [seq[j], seq[i]];
             self.postMessage({ type: 'PROGRESS', jobId, result: { ...best, iterations: iter } });
           }
@@ -76,11 +82,7 @@ self.onmessage = async (event) => {
       }
     }
 
-    if (seq.length === 1) {
-      best.solver_status = 'Optimal';
-    } else if (improved) {
-      best.solver_status = 'Best Found';
-    }
+    best.solver_status = resolveStatus(best, seq.length, improved);
     best.iterations = iter;
     best.stopped_by_user = cancelled;
 

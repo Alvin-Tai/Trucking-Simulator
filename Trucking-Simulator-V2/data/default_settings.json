@@ -1,0 +1,18 @@
+{
+  "username": "Alvin",
+  "company_name": "Golden State Freight LLC",
+  "usdot": "USDOT-SIM-000001",
+  "kyu": "",
+  "hq_terminal_code": "LA",
+  "diesel_price_usd_per_gal": 3.80,
+  "driver_cpm_usd": 0.65,
+  "default_rate_per_lb_mile": 0.00010,
+  "avg_speed_mph": 45,
+  "default_service_minutes": 0,
+  "drop_hook_minutes": 0,
+  "enable_hos": false,
+  "unit_system": "US Customary",
+  "currency": "USD",
+  "confidence": "User Defined / Editable",
+  "note": "Default rate $0.00010/lb/mile equals $4.00/mile on a 40,000 lb load. Default effective average speed is 45 mph for California-only routes (statutory truck max 55 mph under CVC 22406, adjusted conservatively for ramps, grades, traffic, and stops). Service, drop-hook, and HOS fields are reserved for future releases."
+}
