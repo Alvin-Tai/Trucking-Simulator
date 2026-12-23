@@ -1,0 +1,881 @@
+#include "trucking_core.h"
+#include <string.h>
+#include <math.h>
+
+static double lookup_dist(const double *mat, int n, int from, int to) {
+    if (from < 0 || to < 0 || from >= n || to >= n) return -1.0;
+    return mat[from * n + to];
+}
+
+static void add_trip_cost(
+    ts_trip_t *trip,
+    double loaded_miles,
+    double empty_miles,
+    double revenue_override,
+    double rate_per_lb_mile,
+    double driver_cpm,
+    double diesel_price,
+    double tractor_mpg,
+    ts_dispatch_result_t *res
+) {
+    (void)rate_per_lb_mile;
+    double total_miles = loaded_miles + empty_miles;
+    double driver_cost = total_miles * driver_cpm;
+    double fuel_cost = (total_miles / tractor_mpg) * diesel_price;
+    double profit = revenue_override - driver_cost - fuel_cost;
+
+    trip->empty_miles = empty_miles;
+    trip->loaded_miles = loaded_miles;
+    trip->economics.total_actual_miles = total_miles;
+    trip->economics.revenue_usd = revenue_override;
+    trip->economics.driver_cost_usd = driver_cost;
+    trip->economics.fuel_cost_usd = fuel_cost;
+    trip->economics.estimated_profit_usd = profit;
+
+    res->total_revenue += revenue_override;
+    res->total_driver_cost += driver_cost;
+    res->total_fuel_cost += fuel_cost;
+    res->total_profit += profit;
+}
+
+static double order_direct_revenue(
+    const ts_order_t *ord,
+    const double *mat,
+    int term_count,
+    double rate_per_lb_mile
+) {
+    double d = lookup_dist(mat, term_count, ord->origin_terminal, ord->dest_terminal);
+    if (d < 0.0) return 0.0;
+    return ord->weight_lbs * d * rate_per_lb_mile;
+}
+
+static int assert_orders_feasible(
+    const ts_order_t *orders, int order_count,
+    const ts_tractor_t *tractors, int tractor_count,
+    const ts_trailer_t *trailers, int trailer_count
+) {
+    int avail_trk = 0;
+    for (int k = 0; k < tractor_count; ++k) {
+        if (tractors[k].status == TS_EQUIP_AVAILABLE && tractors[k].mpg > 0.0) avail_trk++;
+    }
+    if (avail_trk == 0) return -30;
+
+    for (int i = 0; i < order_count; ++i) {
+        const ts_order_t *ord = &orders[i];
+        int pair_ok = 0;
+        for (int t = 0; t < trailer_count; ++t) {
+            if (trailers[t].status != TS_EQUIP_AVAILABLE) continue;
+            if (trailers[t].type != ord->required_type) continue;
+            if (ord->volume_cuft > trailers[t].max_volume_cuft + 1e-6) continue;
+            if (ord->pallets > trailers[t].max_pallets) continue;
+            for (int k = 0; k < tractor_count; ++k) {
+                if (tractors[k].status != TS_EQUIP_AVAILABLE) continue;
+                double max_payload = ts_effective_max_payload_lbs(&trailers[t], &tractors[k]);
+                if (ord->weight_lbs <= max_payload + 1e-6) {
+                    pair_ok = 1;
+                    break;
+                }
+            }
+            if (pair_ok) break;
+        }
+        if (!pair_ok) return -10;
+    }
+    return 0;
+}
+
+/* ==================== Candidate 1 & 2: Batch (Point-to-Point & Multi-Stop LTL) ==================== */
+
+typedef struct {
+    int origin_terminal;
+    ts_trailer_type_t trailer_type;
+    int order_indices[TS_MAX_ORDERS];
+    int order_count;
+    int dests[TS_MAX_STOPS];
+    int dest_count;
+    double total_weight;
+    double total_volume;
+    int total_pallets;
+} ts_batch_t;
+
+static int can_trailer_fit_batch(const ts_trailer_t *trl, const ts_tractor_t *trk, const ts_batch_t *b) {
+    if (trl->status != TS_EQUIP_AVAILABLE) return 0;
+    if (trl->type != b->trailer_type) return 0;
+    double max_payload = ts_effective_max_payload_lbs(trl, trk);
+    if (b->total_weight > max_payload + 1e-6) return 0;
+    if (b->total_volume > trl->max_volume_cuft + 1e-6) return 0;
+    if (b->total_pallets > trl->max_pallets) return 0;
+    return 1;
+}
+
+static int build_batches(
+    const ts_order_t *orders, int order_count,
+    const ts_tractor_t *tractors, int tractor_count,
+    const ts_trailer_t *trailers, int trailer_count,
+    int allow_multi_stop,
+    ts_batch_t *batches, int *out_batch_count
+) {
+    double max_w = 0.0, max_v = 0.0;
+    int max_p = 0;
+    for (int t = 0; t < trailer_count; ++t) {
+        if (trailers[t].status != TS_EQUIP_AVAILABLE) continue;
+        if (trailers[t].max_volume_cuft > max_v) max_v = trailers[t].max_volume_cuft;
+        if (trailers[t].max_pallets > max_p) max_p = trailers[t].max_pallets;
+        for (int k = 0; k < tractor_count; ++k) {
+            if (tractors[k].status != TS_EQUIP_AVAILABLE) continue;
+            double eff = ts_effective_max_payload_lbs(&trailers[t], &tractors[k]);
+            if (eff > max_w) max_w = eff;
+        }
+    }
+
+    int bcount = 0;
+    for (int i = 0; i < order_count; ++i) {
+        const ts_order_t *ord = &orders[i];
+        int placed = 0;
+        for (int bi = 0; bi < bcount; ++bi) {
+            ts_batch_t *b = &batches[bi];
+            if (b->origin_terminal != ord->origin_terminal) continue;
+            if (b->trailer_type != ord->required_type) continue;
+            if (!allow_multi_stop && b->dests[0] != ord->dest_terminal) continue;
+            if (b->total_weight + ord->weight_lbs > max_w + 1e-6) continue;
+            if (b->total_volume + ord->volume_cuft > max_v + 1e-6) continue;
+            if (b->total_pallets + ord->pallets > max_p) continue;
+
+            b->order_indices[b->order_count++] = i;
+            b->total_weight += ord->weight_lbs;
+            b->total_volume += ord->volume_cuft;
+            b->total_pallets += ord->pallets;
+
+            int seen = 0;
+            for (int di = 0; di < b->dest_count; ++di) {
+                if (b->dests[di] == ord->dest_terminal) { seen = 1; break; }
+            }
+            if (!seen && b->dest_count < TS_MAX_STOPS) {
+                b->dests[b->dest_count++] = ord->dest_terminal;
+            }
+            placed = 1;
+            break;
+        }
+        if (!placed) {
+            if (bcount >= TS_MAX_ORDERS) return -1;
+            ts_batch_t *b = &batches[bcount++];
+            memset(b, 0, sizeof(*b));
+            b->origin_terminal = ord->origin_terminal;
+            b->trailer_type = ord->required_type;
+            b->order_indices[0] = i;
+            b->order_count = 1;
+            b->dests[0] = ord->dest_terminal;
+            b->dest_count = 1;
+            b->total_weight = ord->weight_lbs;
+            b->total_volume = ord->volume_cuft;
+            b->total_pallets = ord->pallets;
+        }
+    }
+    *out_batch_count = bcount;
+    return 0;
+}
+
+static void permute_stops(
+    const int *dests, int n, int idx, int origin,
+    const double *mat, int term_count,
+    int *cur_perm, int *best_perm, double *best_miles
+) {
+    if (idx == n) {
+        double miles = 0.0;
+        int cur = origin;
+        for (int i = 0; i < n; ++i) {
+            double d = lookup_dist(mat, term_count, cur, cur_perm[i]);
+            if (d < 0.0) return;
+            miles += d;
+            cur = cur_perm[i];
+        }
+        if (miles < *best_miles) {
+            *best_miles = miles;
+            memcpy(best_perm, cur_perm, (size_t)n * sizeof(int));
+        }
+        return;
+    }
+    for (int i = idx; i < n; ++i) {
+        int tmp = cur_perm[idx];
+        cur_perm[idx] = cur_perm[i];
+        cur_perm[i] = tmp;
+        permute_stops(dests, n, idx + 1, origin, mat, term_count, cur_perm, best_perm, best_miles);
+        tmp = cur_perm[idx];
+        cur_perm[idx] = cur_perm[i];
+        cur_perm[i] = tmp;
+    }
+}
+
+static void order_batch_stops(const ts_batch_t *b, const double *mat, int term_count, int *out_stops) {
+    if (b->dest_count <= 1) {
+        if (b->dest_count == 1) out_stops[0] = b->dests[0];
+        return;
+    }
+    if (b->dest_count <= 5) {
+        int cur_perm[TS_MAX_STOPS];
+        memcpy(cur_perm, b->dests, (size_t)b->dest_count * sizeof(int));
+        double best_miles = 1e18;
+        permute_stops(b->dests, b->dest_count, 0, b->origin_terminal, mat, term_count, cur_perm, out_stops, &best_miles);
+        return;
+    }
+    /* Nearest neighbor fallback for > 5 stops */
+    int used[TS_MAX_STOPS];
+    memset(used, 0, sizeof(used));
+    int cur = b->origin_terminal;
+    for (int s = 0; s < b->dest_count; ++s) {
+        int best_j = -1;
+        double best_d = 1e18;
+        for (int j = 0; j < b->dest_count; ++j) {
+            if (used[j]) continue;
+            double d = lookup_dist(mat, term_count, cur, b->dests[j]);
+            if (d >= 0.0 && d < best_d) { best_d = d; best_j = j; }
+        }
+        used[best_j] = 1;
+        out_stops[s] = b->dests[best_j];
+        cur = b->dests[best_j];
+    }
+}
+
+static int simulate_batch_sequence(
+    const ts_order_t *orders, int order_count,
+    const ts_tractor_t *tractors_in, int tractor_count,
+    const ts_trailer_t *trailers_in, int trailer_count,
+    const double *mat, int term_count,
+    double rate, double driver_cpm, double diesel_price,
+    int allow_multi_stop,
+    ts_dispatch_result_t *out
+) {
+    memset(out, 0, sizeof(*out));
+    ts_tractor_t trk[TS_MAX_TRUCKS];
+    ts_trailer_t trl[TS_MAX_TRAILERS];
+    int trl_last_order_id[TS_MAX_TRAILERS];
+
+    memcpy(trk, tractors_in, (size_t)tractor_count * sizeof(ts_tractor_t));
+    memcpy(trl, trailers_in, (size_t)trailer_count * sizeof(ts_trailer_t));
+    memset(trl_last_order_id, 0, sizeof(trl_last_order_id));
+
+    ts_batch_t batches[TS_MAX_ORDERS];
+    int bcount = 0;
+    if (build_batches(orders, order_count, trk, tractor_count, trl, trailer_count, allow_multi_stop, batches, &bcount) != 0) {
+        return -10;
+    }
+
+    for (int bi = 0; bi < bcount; ++bi) {
+        const ts_batch_t *b = &batches[bi];
+        int best_k = -1, best_t = -1;
+        double best_score = 1e18, best_bob = 0.0, best_emp = 0.0;
+
+        for (int t = 0; t < trailer_count; ++t) {
+            for (int k = 0; k < tractor_count; ++k) {
+                if (trk[k].status != TS_EQUIP_AVAILABLE) continue;
+                if (!can_trailer_fit_batch(&trl[t], &trk[k], b)) continue;
+                double bob = lookup_dist(mat, term_count, trk[k].terminal_id, trl[t].terminal_id);
+                double emp = lookup_dist(mat, term_count, trl[t].terminal_id, b->origin_terminal);
+                if (bob < 0.0 || emp < 0.0) continue;
+                double score = bob + emp;
+                if (score < best_score - 1e-6 || (fabs(score - best_score) < 1e-6 && emp < best_emp)) {
+                    best_score = score;
+                    best_k = k;
+                    best_t = t;
+                    best_bob = bob;
+                    best_emp = emp;
+                }
+            }
+        }
+        if (best_k < 0 || best_t < 0) return -10;
+
+        int was_reserved_after = (trl[best_t].terminal_id == b->origin_terminal && trl_last_order_id[best_t] > 0)
+            ? trl_last_order_id[best_t]
+            : 0;
+
+        /* Bobtail leg */
+        if (best_bob > 0.0 && trk[best_k].terminal_id != trl[best_t].terminal_id) {
+            if (out->trip_count >= TS_MAX_TRIPS) return -50;
+            ts_trip_t *trip = &out->trips[out->trip_count++];
+            memset(trip, 0, sizeof(*trip));
+            trip->leg_type = TS_LEG_BOBTAIL;
+            trip->tractor_id = trk[best_k].id;
+            trip->trailer_id = -1;
+            trip->origin_terminal = trk[best_k].terminal_id;
+            trip->dest_terminal = trl[best_t].terminal_id;
+            add_trip_cost(trip, 0.0, best_bob, 0.0, rate, driver_cpm, diesel_price, trk[best_k].mpg, out);
+            trk[best_k].terminal_id = trl[best_t].terminal_id;
+        }
+
+        /* Empty trailer reposition leg */
+        if (best_emp > 0.0 && trl[best_t].terminal_id != b->origin_terminal) {
+            if (out->trip_count >= TS_MAX_TRIPS) return -50;
+            ts_trip_t *trip = &out->trips[out->trip_count++];
+            memset(trip, 0, sizeof(*trip));
+            trip->leg_type = TS_LEG_EMPTY;
+            trip->tractor_id = trk[best_k].id;
+            trip->trailer_id = trl[best_t].id;
+            trip->origin_terminal = trl[best_t].terminal_id;
+            trip->dest_terminal = b->origin_terminal;
+            add_trip_cost(trip, 0.0, best_emp, 0.0, rate, driver_cpm, diesel_price, trk[best_k].mpg, out);
+            trk[best_k].terminal_id = b->origin_terminal;
+            trl[best_t].terminal_id = b->origin_terminal;
+        }
+
+        int is_ms = (b->dest_count > 1) ? 1 : 0;
+        for (int oi = 0; oi < b->order_count; ++oi) {
+            const ts_order_t *ord = &orders[b->order_indices[oi]];
+            ts_allocation_t *al = &out->allocations[out->allocation_count++];
+            al->order_id = ord->id;
+            al->trailer_id = trl[best_t].id;
+            al->origin_terminal = ord->origin_terminal;
+            al->dest_terminal = ord->dest_terminal;
+            al->weight_lbs = ord->weight_lbs;
+            al->volume_cuft = ord->volume_cuft;
+            al->pallets = ord->pallets;
+            al->is_multi_stop = is_ms;
+            al->is_pdp = 0;
+            al->reserved_after_order_id = was_reserved_after;
+        }
+
+        int stops[TS_MAX_STOPS];
+        order_batch_stops(b, mat, term_count, stops);
+        int cur_term = b->origin_terminal;
+        double carry_w = b->total_weight;
+        double carry_v = b->total_volume;
+        int carry_p = b->total_pallets;
+
+        for (int si = 0; si < b->dest_count; ++si) {
+            int stop_term = stops[si];
+            double leg_d = lookup_dist(mat, term_count, cur_term, stop_term);
+            if (leg_d <= 0.0) return -20;
+            if (out->trip_count >= TS_MAX_TRIPS) return -50;
+
+            ts_trip_t *trip = &out->trips[out->trip_count++];
+            memset(trip, 0, sizeof(*trip));
+            trip->leg_type = TS_LEG_LOADED;
+            trip->is_multi_stop = is_ms;
+            trip->tractor_id = trk[best_k].id;
+            trip->trailer_id = trl[best_t].id;
+            trip->origin_terminal = cur_term;
+            trip->dest_terminal = stop_term;
+            trip->weight_lbs = carry_w;
+            trip->volume_cuft = carry_v;
+            trip->pallets = carry_p;
+
+            double drop_rev = 0.0;
+            double drop_w = 0.0, drop_v = 0.0;
+            int drop_p = 0;
+            for (int oi = 0; oi < b->order_count; ++oi) {
+                const ts_order_t *ord = &orders[b->order_indices[oi]];
+                if (si == 0) {
+                    trip->pickup_order_ids[trip->pickup_count++] = ord->id;
+                }
+                if (ord->dest_terminal == stop_term) {
+                    trip->drop_order_ids[trip->drop_count++] = ord->id;
+                    drop_rev += order_direct_revenue(ord, mat, term_count, rate);
+                    drop_w += ord->weight_lbs;
+                    drop_v += ord->volume_cuft;
+                    drop_p += ord->pallets;
+                    trl_last_order_id[best_t] = ord->id;
+                }
+            }
+
+            add_trip_cost(trip, leg_d, 0.0, drop_rev, rate, driver_cpm, diesel_price, trk[best_k].mpg, out);
+            carry_w -= drop_w;
+            carry_v -= drop_v;
+            carry_p -= drop_p;
+            cur_term = stop_term;
+            trk[best_k].terminal_id = cur_term;
+            trl[best_t].terminal_id = cur_term;
+        }
+    }
+
+    out->status = TS_SOLVER_BEST_FOUND;
+    return 0;
+}
+
+/* ==================== Candidate 3: Mid-Route PDP + Joint Selection ==================== */
+
+typedef struct {
+    int terminal;
+    int pickup_count;
+    int pickup_idx[TS_MAX_ORDERS];
+    int drop_count;
+    int drop_idx[TS_MAX_ORDERS];
+} ts_pdp_stop_t;
+
+typedef struct {
+    int tractor_idx;
+    int trailer_idx;
+    int order_count;
+    int order_idx[TS_MAX_ORDERS];
+    int stop_count;
+    ts_pdp_stop_t stops[TS_MAX_STOPS];
+} ts_pdp_route_t;
+
+static int normalize_stops(ts_pdp_stop_t *in, int in_count, ts_pdp_stop_t *out) {
+    int out_n = 0;
+    for (int i = 0; i < in_count; ++i) {
+        if (in[i].pickup_count == 0 && in[i].drop_count == 0) continue;
+        if (out_n > 0 && out[out_n - 1].terminal == in[i].terminal) {
+            ts_pdp_stop_t *prev = &out[out_n - 1];
+            for (int d = 0; d < in[i].drop_count; ++d) {
+                prev->drop_idx[prev->drop_count++] = in[i].drop_idx[d];
+            }
+            for (int p = 0; p < in[i].pickup_count; ++p) {
+                prev->pickup_idx[prev->pickup_count++] = in[i].pickup_idx[p];
+            }
+        } else {
+            out[out_n++] = in[i];
+        }
+    }
+    return out_n;
+}
+
+static int check_pdp_route_feasible(
+    const ts_pdp_stop_t *stops, int stop_count,
+    const ts_order_t *orders,
+    const ts_trailer_t *trl,
+    const ts_tractor_t *trk
+) {
+    double max_payload = ts_effective_max_payload_lbs(trl, trk);
+    double w = 0.0, v = 0.0;
+    int p = 0;
+    for (int i = 0; i < stop_count; ++i) {
+        for (int d = 0; d < stops[i].drop_count; ++d) {
+            const ts_order_t *o = &orders[stops[i].drop_idx[d]];
+            w -= o->weight_lbs;
+            v -= o->volume_cuft;
+            p -= o->pallets;
+        }
+        if (w < -1e-6 || v < -1e-6 || p < 0) return 0;
+        for (int pk = 0; pk < stops[i].pickup_count; ++pk) {
+            const ts_order_t *o = &orders[stops[i].pickup_idx[pk]];
+            w += o->weight_lbs;
+            v += o->volume_cuft;
+            p += o->pallets;
+        }
+        if (w > max_payload + 1e-6) return 0;
+        if (v > trl->max_volume_cuft + 1e-6) return 0;
+        if (p > trl->max_pallets) return 0;
+    }
+    return 1;
+}
+
+static double pdp_route_miles(const ts_pdp_stop_t *stops, int stop_count, const double *mat, int term_count) {
+    double total = 0.0;
+    for (int i = 0; i < stop_count - 1; ++i) {
+        double d = lookup_dist(mat, term_count, stops[i].terminal, stops[i + 1].terminal);
+        if (d < 0.0) return 1e18;
+        total += d;
+    }
+    return total;
+}
+
+static int try_insert_order_into_stops(
+    const ts_pdp_stop_t *base, int base_n,
+    const ts_order_t *orders, int ord_idx,
+    const ts_trailer_t *trl, const ts_tractor_t *trk,
+    const double *mat, int term_count,
+    ts_pdp_stop_t *out_stops, int *out_n, double *out_miles
+) {
+    if (base_n + 2 > TS_MAX_STOPS) return 0;
+    const ts_order_t *ord = &orders[ord_idx];
+    double best_miles = 1e18;
+    int found = 0;
+
+    /* Try new pickup slot (0..base_n) OR merge into existing stop with same terminal */
+    for (int mode = 0; mode < 2; ++mode) {
+        int limit = (mode == 0) ? (base_n + 1) : base_n;
+        for (int pp = 0; pp < limit; ++pp) {
+            if (mode == 1 && base[pp].terminal != ord->origin_terminal) continue;
+
+            ts_pdp_stop_t with_p[TS_MAX_STOPS];
+            int m = 0;
+            if (mode == 0) {
+                for (int i = 0; i < pp; ++i) with_p[m++] = base[i];
+                ts_pdp_stop_t ns;
+                memset(&ns, 0, sizeof(ns));
+                ns.terminal = ord->origin_terminal;
+                ns.pickup_idx[0] = ord_idx;
+                ns.pickup_count = 1;
+                with_p[m++] = ns;
+                for (int i = pp; i < base_n; ++i) with_p[m++] = base[i];
+            } else {
+                for (int i = 0; i < base_n; ++i) with_p[m++] = base[i];
+                with_p[pp].pickup_idx[with_p[pp].pickup_count++] = ord_idx;
+            }
+
+            /* Try new drop slot strictly after pp */
+            for (int dp = pp + 1; dp <= m; ++dp) {
+                ts_pdp_stop_t cand[TS_MAX_STOPS];
+                int cn = 0;
+                for (int i = 0; i < dp; ++i) cand[cn++] = with_p[i];
+                ts_pdp_stop_t nd;
+                memset(&nd, 0, sizeof(nd));
+                nd.terminal = ord->dest_terminal;
+                nd.drop_idx[0] = ord_idx;
+                nd.drop_count = 1;
+                cand[cn++] = nd;
+                for (int i = dp; i < m; ++i) cand[cn++] = with_p[i];
+
+                ts_pdp_stop_t norm[TS_MAX_STOPS];
+                int nn = normalize_stops(cand, cn, norm);
+                if (check_pdp_route_feasible(norm, nn, orders, trl, trk)) {
+                    double miles = pdp_route_miles(norm, nn, mat, term_count);
+                    if (miles < best_miles) {
+                        best_miles = miles;
+                        memcpy(out_stops, norm, (size_t)nn * sizeof(ts_pdp_stop_t));
+                        *out_n = nn;
+                        found = 1;
+                    }
+                }
+            }
+
+            /* Try merging drop into existing stop strictly after pp */
+            for (int dp = pp + 1; dp < m; ++dp) {
+                if (with_p[dp].terminal != ord->dest_terminal) continue;
+                ts_pdp_stop_t cand[TS_MAX_STOPS];
+                memcpy(cand, with_p, (size_t)m * sizeof(ts_pdp_stop_t));
+                cand[dp].drop_idx[cand[dp].drop_count++] = ord_idx;
+
+                ts_pdp_stop_t norm[TS_MAX_STOPS];
+                int nn = normalize_stops(cand, m, norm);
+                if (check_pdp_route_feasible(norm, nn, orders, trl, trk)) {
+                    double miles = pdp_route_miles(norm, nn, mat, term_count);
+                    if (miles < best_miles) {
+                        best_miles = miles;
+                        memcpy(out_stops, norm, (size_t)nn * sizeof(ts_pdp_stop_t));
+                        *out_n = nn;
+                        found = 1;
+                    }
+                }
+            }
+        }
+    }
+    if (found) *out_miles = best_miles;
+    return found;
+}
+
+static int build_pdp_candidate(
+    const ts_order_t *orders, int order_count,
+    const ts_tractor_t *tractors_in, int tractor_count,
+    const ts_trailer_t *trailers_in, int trailer_count,
+    const double *mat, int term_count,
+    double rate, double driver_cpm, double diesel_price,
+    ts_dispatch_result_t *out
+) {
+    memset(out, 0, sizeof(*out));
+    ts_tractor_t trk[TS_MAX_TRUCKS];
+    ts_trailer_t trl[TS_MAX_TRAILERS];
+    memcpy(trk, tractors_in, (size_t)tractor_count * sizeof(ts_tractor_t));
+    memcpy(trl, trailers_in, (size_t)trailer_count * sizeof(ts_trailer_t));
+
+    ts_pdp_route_t routes[TS_MAX_TRAILERS];
+    int route_count = 0;
+    int used_trl[TS_MAX_TRAILERS];
+    int used_trk[TS_MAX_TRUCKS];
+    memset(used_trl, 0, sizeof(used_trl));
+    memset(used_trk, 0, sizeof(used_trk));
+
+    for (int oi = 0; oi < order_count; ++oi) {
+        const ts_order_t *ord = &orders[oi];
+
+        int best_ri = -1;
+        double best_delta = 1e18;
+        ts_pdp_stop_t best_ins_stops[TS_MAX_STOPS];
+        int best_ins_n = 0;
+
+        for (int ri = 0; ri < route_count; ++ri) {
+            const ts_trailer_t *rt = &trl[routes[ri].trailer_idx];
+            const ts_tractor_t *rk = &trk[routes[ri].tractor_idx];
+            if (rt->type != ord->required_type) continue;
+            double cur_m = pdp_route_miles(routes[ri].stops, routes[ri].stop_count, mat, term_count);
+            ts_pdp_stop_t cand_stops[TS_MAX_STOPS];
+            int cand_n = 0;
+            double cand_m = 0.0;
+            if (try_insert_order_into_stops(
+                routes[ri].stops, routes[ri].stop_count,
+                orders, oi, rt, rk, mat, term_count,
+                cand_stops, &cand_n, &cand_m
+            )) {
+                double delta = cand_m - cur_m;
+                if (delta < best_delta) {
+                    best_delta = delta;
+                    best_ri = ri;
+                    memcpy(best_ins_stops, cand_stops, (size_t)cand_n * sizeof(ts_pdp_stop_t));
+                    best_ins_n = cand_n;
+                }
+            }
+        }
+
+        /* Joint (tractor, trailer) pair selection for opening a new route */
+        int has_idle_trk = 0;
+        for (int k = 0; k < tractor_count; ++k) {
+            if (trk[k].status == TS_EQUIP_AVAILABLE && !used_trk[k]) { has_idle_trk = 1; break; }
+        }
+
+        int best_new_k = -1, best_new_t = -1;
+        double best_new_total = 1e18;
+        for (int t = 0; t < trailer_count; ++t) {
+            if (trl[t].status != TS_EQUIP_AVAILABLE || used_trl[t]) continue;
+            if (trl[t].type != ord->required_type) continue;
+            if (ord->volume_cuft > trl[t].max_volume_cuft + 1e-6) continue;
+            if (ord->pallets > trl[t].max_pallets) continue;
+            double emp = lookup_dist(mat, term_count, trl[t].terminal_id, ord->origin_terminal);
+            double ld = lookup_dist(mat, term_count, ord->origin_terminal, ord->dest_terminal);
+            if (emp < 0.0 || ld < 0.0) continue;
+
+            for (int k = 0; k < tractor_count; ++k) {
+                if (trk[k].status != TS_EQUIP_AVAILABLE) continue;
+                if (has_idle_trk && used_trk[k]) continue;
+                if (ord->weight_lbs > ts_effective_max_payload_lbs(&trl[t], &trk[k]) + 1e-6) continue;
+                double bob = lookup_dist(mat, term_count, trk[k].terminal_id, trl[t].terminal_id);
+                if (bob < 0.0) continue;
+                double tot = bob + emp + ld;
+                if (tot < best_new_total) {
+                    best_new_total = tot;
+                    best_new_k = k;
+                    best_new_t = t;
+                }
+            }
+        }
+
+        if (best_ri >= 0 && (best_new_t < 0 || best_delta <= best_new_total + 1e-6)) {
+            memcpy(routes[best_ri].stops, best_ins_stops, (size_t)best_ins_n * sizeof(ts_pdp_stop_t));
+            routes[best_ri].stop_count = best_ins_n;
+            routes[best_ri].order_idx[routes[best_ri].order_count++] = oi;
+        } else if (best_new_t >= 0) {
+            used_trl[best_new_t] = 1;
+            used_trk[best_new_k] = 1;
+            ts_pdp_route_t *nr = &routes[route_count++];
+            memset(nr, 0, sizeof(*nr));
+            nr->tractor_idx = best_new_k;
+            nr->trailer_idx = best_new_t;
+            nr->order_idx[0] = oi;
+            nr->order_count = 1;
+            nr->stops[0].terminal = ord->origin_terminal;
+            nr->stops[0].pickup_idx[0] = oi;
+            nr->stops[0].pickup_count = 1;
+            nr->stops[1].terminal = ord->dest_terminal;
+            nr->stops[1].drop_idx[0] = oi;
+            nr->stops[1].drop_count = 1;
+            nr->stop_count = 2;
+        } else if (best_ri >= 0) {
+            memcpy(routes[best_ri].stops, best_ins_stops, (size_t)best_ins_n * sizeof(ts_pdp_stop_t));
+            routes[best_ri].stop_count = best_ins_n;
+            routes[best_ri].order_idx[routes[best_ri].order_count++] = oi;
+        } else {
+            return -10;
+        }
+    }
+
+    /* Convert routes into explicit Bobtail / Empty / Loaded legs */
+    for (int ri = 0; ri < route_count; ++ri) {
+        const ts_pdp_route_t *r = &routes[ri];
+        ts_trailer_t *rt = &trl[r->trailer_idx];
+        int first_term = r->stops[0].terminal;
+
+        int best_k = -1;
+        double best_score = 1e18, best_bob = 0.0, best_emp = 0.0;
+        for (int k = 0; k < tractor_count; ++k) {
+            if (trk[k].status != TS_EQUIP_AVAILABLE) continue;
+            if (!check_pdp_route_feasible(r->stops, r->stop_count, orders, rt, &trk[k])) continue;
+            double bob = lookup_dist(mat, term_count, trk[k].terminal_id, rt->terminal_id);
+            double emp = lookup_dist(mat, term_count, rt->terminal_id, first_term);
+            if (bob < 0.0 || emp < 0.0) continue;
+            double score = bob + emp;
+            if (score < best_score) {
+                best_score = score;
+                best_k = k;
+                best_bob = bob;
+                best_emp = emp;
+            }
+        }
+        if (best_k < 0) return -30;
+        ts_tractor_t *rk = &trk[best_k];
+
+        if (best_bob > 0.0 && rk->terminal_id != rt->terminal_id) {
+            if (out->trip_count >= TS_MAX_TRIPS) return -50;
+            ts_trip_t *trip = &out->trips[out->trip_count++];
+            memset(trip, 0, sizeof(*trip));
+            trip->leg_type = TS_LEG_BOBTAIL;
+            trip->tractor_id = rk->id;
+            trip->trailer_id = -1;
+            trip->origin_terminal = rk->terminal_id;
+            trip->dest_terminal = rt->terminal_id;
+            add_trip_cost(trip, 0.0, best_bob, 0.0, rate, driver_cpm, diesel_price, rk->mpg, out);
+            rk->terminal_id = rt->terminal_id;
+        }
+
+        if (best_emp > 0.0 && rt->terminal_id != first_term) {
+            if (out->trip_count >= TS_MAX_TRIPS) return -50;
+            ts_trip_t *trip = &out->trips[out->trip_count++];
+            memset(trip, 0, sizeof(*trip));
+            trip->leg_type = TS_LEG_EMPTY;
+            trip->tractor_id = rk->id;
+            trip->trailer_id = rt->id;
+            trip->origin_terminal = rt->terminal_id;
+            trip->dest_terminal = first_term;
+            add_trip_cost(trip, 0.0, best_emp, 0.0, rate, driver_cpm, diesel_price, rk->mpg, out);
+            rk->terminal_id = first_term;
+            rt->terminal_id = first_term;
+        }
+
+        int distinct_origins = 0;
+        int seen_origins[TS_MAX_ORDERS];
+        for (int i = 0; i < r->order_count; ++i) {
+            int orig = orders[r->order_idx[i]].origin_terminal;
+            int seen = 0;
+            for (int j = 0; j < distinct_origins; ++j) {
+                if (seen_origins[j] == orig) { seen = 1; break; }
+            }
+            if (!seen) seen_origins[distinct_origins++] = orig;
+        }
+        int is_pdp = (distinct_origins > 1) ? 1 : 0;
+        int is_ms = (r->stop_count > 2) ? 1 : 0;
+
+        for (int i = 0; i < r->order_count; ++i) {
+            const ts_order_t *ord = &orders[r->order_idx[i]];
+            ts_allocation_t *al = &out->allocations[out->allocation_count++];
+            al->order_id = ord->id;
+            al->trailer_id = rt->id;
+            al->origin_terminal = ord->origin_terminal;
+            al->dest_terminal = ord->dest_terminal;
+            al->weight_lbs = ord->weight_lbs;
+            al->volume_cuft = ord->volume_cuft;
+            al->pallets = ord->pallets;
+            al->is_multi_stop = is_ms;
+            al->is_pdp = is_pdp;
+            al->reserved_after_order_id = 0;
+        }
+
+        double carry_w = 0.0, carry_v = 0.0;
+        int carry_p = 0;
+        for (int si = 0; si < r->stop_count - 1; ++si) {
+            const ts_pdp_stop_t *cur = &r->stops[si];
+            const ts_pdp_stop_t *nxt = &r->stops[si + 1];
+
+            for (int d = 0; d < cur->drop_count; ++d) {
+                const ts_order_t *o = &orders[cur->drop_idx[d]];
+                carry_w -= o->weight_lbs;
+                carry_v -= o->volume_cuft;
+                carry_p -= o->pallets;
+            }
+            for (int p = 0; p < cur->pickup_count; ++p) {
+                const ts_order_t *o = &orders[cur->pickup_idx[p]];
+                carry_w += o->weight_lbs;
+                carry_v += o->volume_cuft;
+                carry_p += o->pallets;
+            }
+
+            double leg_d = lookup_dist(mat, term_count, cur->terminal, nxt->terminal);
+            if (leg_d <= 0.0) return -20;
+            if (out->trip_count >= TS_MAX_TRIPS) return -50;
+
+            ts_trip_t *trip = &out->trips[out->trip_count++];
+            memset(trip, 0, sizeof(*trip));
+            trip->leg_type = (carry_w > 1e-6) ? TS_LEG_LOADED : TS_LEG_EMPTY;
+            trip->is_multi_stop = is_ms;
+            trip->is_pdp = is_pdp;
+            trip->tractor_id = rk->id;
+            trip->trailer_id = rt->id;
+            trip->origin_terminal = cur->terminal;
+            trip->dest_terminal = nxt->terminal;
+            trip->weight_lbs = carry_w;
+            trip->volume_cuft = carry_v;
+            trip->pallets = carry_p;
+
+            for (int p = 0; p < cur->pickup_count; ++p) {
+                trip->pickup_order_ids[trip->pickup_count++] = orders[cur->pickup_idx[p]].id;
+            }
+            double drop_rev = 0.0;
+            for (int d = 0; d < nxt->drop_count; ++d) {
+                const ts_order_t *o = &orders[nxt->drop_idx[d]];
+                trip->drop_order_ids[trip->drop_count++] = o->id;
+                drop_rev += order_direct_revenue(o, mat, term_count, rate);
+            }
+
+            add_trip_cost(
+                trip,
+                (carry_w > 1e-6) ? leg_d : 0.0,
+                (carry_w > 1e-6) ? 0.0 : leg_d,
+                drop_rev,
+                rate, driver_cpm, diesel_price, rk->mpg, out
+            );
+            rk->terminal_id = nxt->terminal;
+            rt->terminal_id = nxt->terminal;
+        }
+    }
+
+    out->status = TS_SOLVER_BEST_FOUND;
+    return 0;
+}
+
+/* ==================== Public Dispatch Entry Point ==================== */
+
+int ts_run_dispatch(
+    const ts_order_t *orders, int order_count,
+    const ts_tractor_t *tractors, int tractor_count,
+    const ts_trailer_t *trailers, int trailer_count,
+    const double *distance_matrix, int terminal_count,
+    double rate_per_lb_mile, double driver_cpm, double diesel_price,
+    int max_iterations,
+    ts_dispatch_result_t *out_result
+) {
+    if (!orders || !tractors || !trailers || !distance_matrix || !out_result) return -1;
+    if (order_count <= 0 || order_count > TS_MAX_ORDERS) return -2;
+    if (tractor_count <= 0 || tractor_count > TS_MAX_TRUCKS) return -3;
+    if (trailer_count <= 0 || trailer_count > TS_MAX_TRAILERS) return -4;
+
+    int frc = assert_orders_feasible(orders, order_count, tractors, tractor_count, trailers, trailer_count);
+    if (frc != 0) return frc;
+
+    int has_best = 0;
+    ts_dispatch_result_t best;
+    ts_dispatch_result_t cand;
+    int iters = 0;
+    int last_err = -10;
+
+    /* 1. Point-to-Point + Trailer Reuse / Empty Reposition */
+    if (simulate_batch_sequence(
+        orders, order_count, tractors, tractor_count, trailers, trailer_count,
+        distance_matrix, terminal_count, rate_per_lb_mile, driver_cpm, diesel_price,
+        0, &cand
+    ) == 0) {
+        best = cand;
+        has_best = 1;
+        iters++;
+    } else {
+        last_err = -10;
+    }
+
+    /* 2. Multi-Stop LTL + Trailer Reuse / Empty Reposition */
+    if (simulate_batch_sequence(
+        orders, order_count, tractors, tractor_count, trailers, trailer_count,
+        distance_matrix, terminal_count, rate_per_lb_mile, driver_cpm, diesel_price,
+        1, &cand
+    ) == 0) {
+        iters++;
+        if (!has_best || cand.total_profit > best.total_profit + 1e-6) {
+            best = cand;
+            has_best = 1;
+        }
+    }
+
+    /* 3. Mid-Route PDP + Joint Tractor-Trailer Selection */
+    if (build_pdp_candidate(
+        orders, order_count, tractors, tractor_count, trailers, trailer_count,
+        distance_matrix, terminal_count, rate_per_lb_mile, driver_cpm, diesel_price,
+        &cand
+    ) == 0) {
+        iters++;
+        if (!has_best || cand.total_profit > best.total_profit + 1e-6) {
+            best = cand;
+            has_best = 1;
+        }
+    }
+
+    (void)max_iterations;
+    if (!has_best) return last_err;
+
+    best.iterations = iters;
+    best.status = (order_count == 1) ? TS_SOLVER_OPTIMAL : TS_SOLVER_BEST_FOUND;
+    *out_result = best;
+    return 0;
+}

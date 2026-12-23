@@ -1,5 +1,5 @@
 /**
- * Pure JavaScript dispatch engine — Trucking Simulator V1.1.1:
+ * Pure JavaScript dispatch engine — Trucking Simulator V1.2.0 (80,000 lbs Federal GCWR):
  * 1. Explicit per-move leg reporting: Bobtail (tractor only), Empty (tractor + empty trailer),
  *    and Loaded (carrying cargo with exact Pick/Drop order lists).
  * 2. Same-origin Multi-Stop LTL consolidation (compares split runs vs. multi-stop routes).
@@ -46,7 +46,27 @@ export function calculateTripCost({
   };
 }
 
-export function canLoadOrder(trailer, order) {
+export const FEDERAL_MAX_GCWR_LBS = 80000;
+
+/**
+ * Computes legal maximum cargo payload (lbs) for a trailer, optionally paired with a tractor.
+ * Enforces US Interstate federal gross weight limit:
+ *   tractor.curb_weight_lbs + trailer.empty_weight_lbs + cargo_lbs <= min(80,000, tractor.gcwr_lbs)
+ */
+export function effectiveMaxPayloadLbs(trailer, tractor = null) {
+  if (!trailer) return 0;
+  let cap = trailer.max_payload_lbs;
+  if (tractor && tractor.curb_weight_lbs > 0 && trailer.empty_weight_lbs > 0) {
+    const maxGcwr = tractor.gcwr_lbs > 0
+      ? Math.min(FEDERAL_MAX_GCWR_LBS, tractor.gcwr_lbs)
+      : FEDERAL_MAX_GCWR_LBS;
+    const legalCargo = maxGcwr - tractor.curb_weight_lbs - trailer.empty_weight_lbs;
+    if (legalCargo < cap) cap = legalCargo;
+  }
+  return Math.max(0, cap);
+}
+
+export function canLoadOrder(trailer, order, tractor = null) {
   if (!trailer || !order) return { ok: false, reason: 'Missing trailer or order.' };
   if (trailer.status !== 'Available') {
     return { ok: false, reason: `Trailer ${trailer.unit_number} status is ${trailer.status} (must be Available).` };
@@ -57,28 +77,34 @@ export function canLoadOrder(trailer, order) {
   if (trailer.trailer_type !== order.required_trailer_type) {
     return { ok: false, reason: `Trailer type ${trailer.trailer_type} incompatible with ${order.required_trailer_type}.` };
   }
-  if (trailer.used_weight_lbs + order.weight_lbs > trailer.max_payload_lbs + 1e-6) {
-    return { ok: false, reason: `Exceeds max payload (${trailer.max_payload_lbs.toLocaleString()} lbs).` };
+  const maxPayload = effectiveMaxPayloadLbs(trailer, tractor);
+  if ((trailer.used_weight_lbs || 0) + order.weight_lbs > maxPayload + 1e-6) {
+    const reason =
+      tractor && maxPayload < trailer.max_payload_lbs - 1e-6
+        ? `Exceeds legal 80,000 lb GCWR cargo limit (${maxPayload.toLocaleString()} lbs with ${tractor.unit_number} + ${trailer.unit_number}).`
+        : `Exceeds max payload (${maxPayload.toLocaleString()} lbs).`;
+    return { ok: false, reason };
   }
-  if (trailer.used_volume_cuft + order.volume_cuft > trailer.max_volume_cuft + 1e-6) {
+  if ((trailer.used_volume_cuft || 0) + order.volume_cuft > trailer.max_volume_cuft + 1e-6) {
     return { ok: false, reason: `Exceeds max volume (${trailer.max_volume_cuft.toLocaleString()} cu ft).` };
   }
-  if (trailer.used_pallets + (order.pallet_count || 0) > trailer.max_pallets) {
+  if ((trailer.used_pallets || 0) + (order.pallet_count || 0) > trailer.max_pallets) {
     return { ok: false, reason: `Exceeds max pallet positions (${trailer.max_pallets}).` };
   }
   return { ok: true, reason: '' };
 }
 
-function canTrailerFitBatch(trailer, batch) {
+function canTrailerFitBatch(trailer, batch, tractor = null) {
   if (trailer.status !== 'Available') return false;
   if (trailer.trailer_type !== batch.trailer_type) return false;
-  if (batch.total_weight > trailer.max_payload_lbs + 1e-6) return false;
+  const maxPayload = effectiveMaxPayloadLbs(trailer, tractor);
+  if (batch.total_weight > maxPayload + 1e-6) return false;
   if (batch.total_volume > trailer.max_volume_cuft + 1e-6) return false;
   if (batch.total_pallets > trailer.max_pallets) return false;
   return true;
 }
 
-function assertOrdersFeasible(orders, trailers) {
+function assertOrdersFeasible(orders, trailers, tractors = null) {
   const capByType = new Map();
   for (const t of trailers) {
     if (t.status !== 'Available') continue;
@@ -105,6 +131,36 @@ function assertOrdersFeasible(orders, trailers) {
         `Order ${order.load_id} exceeds the maximum capacity of every available ${order.required_trailer_type} trailer ` +
         `(max ${cap.max_payload_lbs.toLocaleString()} lbs / ${cap.max_volume_cuft.toLocaleString()} cu ft / ${cap.max_pallets} plt).`
       );
+    }
+  }
+  if (Array.isArray(tractors) && tractors.length > 0) {
+    const availTractors = tractors.filter((t) => t.status === 'Available');
+    const availTrailers = trailers.filter((t) => t.status === 'Available');
+    if (availTractors.length > 0) {
+      for (const order of orders) {
+        let maxLegal = -1;
+        let pairFits = false;
+        for (const trl of availTrailers) {
+          if (trl.trailer_type !== order.required_trailer_type) continue;
+          if (order.volume_cuft > trl.max_volume_cuft + 1e-6) continue;
+          if ((order.pallet_count || 0) > trl.max_pallets) continue;
+          for (const trk of availTractors) {
+            const eff = effectiveMaxPayloadLbs(trl, trk);
+            if (eff > maxLegal) maxLegal = eff;
+            if (order.weight_lbs <= eff + 1e-6) {
+              pairFits = true;
+              break;
+            }
+          }
+          if (pairFits) break;
+        }
+        if (!pairFits && maxLegal >= 0) {
+          throw new Error(
+            `Order ${order.load_id} (${order.weight_lbs.toLocaleString()} lbs) exceeds the 80,000 lb federal GCWR ` +
+            `legal cargo limit for every available tractor+trailer pair (max legal payload ${maxLegal.toLocaleString()} lbs).`
+          );
+        }
+      }
     }
   }
   return capByType;
@@ -188,8 +244,25 @@ function orderRevenue(order, distanceLookup, rate) {
   return order.weight_lbs * directMiles * rate;
 }
 
-function buildBatches(orders, trailers, allowMultiStop) {
-  const capByType = assertOrdersFeasible(orders, trailers);
+function buildBatches(orders, trailers, allowMultiStop, tractors = null) {
+  const capByType = assertOrdersFeasible(orders, trailers, tractors);
+  if (Array.isArray(tractors)) {
+    const availTractors = tractors.filter((t) => t.status === 'Available');
+    const availTrailers = trailers.filter((t) => t.status === 'Available');
+    for (const [tType, cap] of capByType.entries()) {
+      let bestEff = 0;
+      for (const trl of availTrailers) {
+        if (trl.trailer_type !== tType) continue;
+        for (const trk of availTractors) {
+          const eff = effectiveMaxPayloadLbs(trl, trk);
+          if (eff > bestEff) bestEff = eff;
+        }
+      }
+      if (bestEff > 0 && bestEff < cap.max_payload_lbs) {
+        cap.max_payload_lbs = bestEff;
+      }
+    }
+  }
   const batches = [];
   for (const order of orders) {
     const cap = capByType.get(order.required_trailer_type);
@@ -326,6 +399,7 @@ function simulateBatchSequence({
     for (const trl of compatibleTrailers) {
       for (const trk of tractors) {
         if (trk.status !== 'Available') continue;
+        if (!canTrailerFitBatch(trl, batch, trk)) continue;
         const bobtailInfo = distanceLookup(trk.current_terminal, trl.current_terminal);
         const emptyInfo = distanceLookup(trl.current_terminal, batch.origin_terminal);
         const score = bobtailInfo.distance_miles + emptyInfo.distance_miles;
@@ -477,7 +551,8 @@ function simulateBatchSequence({
  * At each stop: UNLOADS drops FIRST (freeing space), THEN LOADS pickups, checking real-time
  * weight, volume, and pallet limits on every leg.
  */
-function checkPdpRouteFeasible(stops, trailer) {
+function checkPdpRouteFeasible(stops, trailer, tractor = null) {
+  const maxPayload = effectiveMaxPayloadLbs(trailer, tractor);
   let w = 0;
   let v = 0;
   let p = 0;
@@ -493,7 +568,7 @@ function checkPdpRouteFeasible(stops, trailer) {
       v += o.volume_cuft;
       p += o.pallet_count || 0;
     }
-    if (w > trailer.max_payload_lbs + 1e-6) return false;
+    if (w > maxPayload + 1e-6) return false;
     if (v > trailer.max_volume_cuft + 1e-6) return false;
     if (p > trailer.max_pallets) return false;
   }
@@ -535,7 +610,7 @@ function pdpRouteTotalMiles(stops, distanceLookup) {
   return total;
 }
 
-function tryInsertOrderIntoStops(baseStops, order, trailer, distanceLookup) {
+function tryInsertOrderIntoStops(baseStops, order, trailer, distanceLookup, tractor = null) {
   const n = baseStops.length;
   let bestStops = null;
   let bestMiles = Infinity;
@@ -566,7 +641,7 @@ function tryInsertOrderIntoStops(baseStops, order, trailer, distanceLookup) {
       const candNew = cloneStops(withP);
       candNew.splice(dIdx, 0, { terminal: order.destination_terminal, pickups: [], drops: [order] });
       const normNew = normalizeStops(candNew);
-      if (checkPdpRouteFeasible(normNew, trailer)) {
+      if (checkPdpRouteFeasible(normNew, trailer, tractor)) {
         const miles = pdpRouteTotalMiles(normNew, distanceLookup);
         if (miles < bestMiles) {
           bestMiles = miles;
@@ -579,7 +654,7 @@ function tryInsertOrderIntoStops(baseStops, order, trailer, distanceLookup) {
       const candMerge = cloneStops(withP);
       candMerge[dIdx].drops.push(order);
       const normMerge = normalizeStops(candMerge);
-      if (checkPdpRouteFeasible(normMerge, trailer)) {
+      if (checkPdpRouteFeasible(normMerge, trailer, tractor)) {
         const miles = pdpRouteTotalMiles(normMerge, distanceLookup);
         if (miles < bestMiles) {
           bestMiles = miles;
@@ -599,7 +674,7 @@ function tryInsertOrderIntoStops(baseStops, order, trailer, distanceLookup) {
  * - exact per-leg real-time weight, volume, and pallet checks
  */
 function buildPdpCandidate({ orders, tractorsInput, trailersInput, distanceLookup, settings }) {
-  assertOrdersFeasible(orders, trailersInput);
+  assertOrdersFeasible(orders, trailersInput, tractorsInput);
   const tractors = tractorsInput.map((t) => ({ ...t }));
   const trailers = trailersInput.map((t) => ({ ...t }));
   if (tractors.filter((t) => t.status === 'Available').length === 0) {
@@ -622,7 +697,7 @@ function buildPdpCandidate({ orders, tractorsInput, trailersInput, distanceLooku
     for (const r of activeRoutes) {
       if (r.trailer.trailer_type !== order.required_trailer_type) continue;
       const curMiles = pdpRouteTotalMiles(r.stops, distanceLookup);
-      const res = tryInsertOrderIntoStops(r.stops, order, r.trailer, distanceLookup);
+      const res = tryInsertOrderIntoStops(r.stops, order, r.trailer, distanceLookup, r.tractor);
       if (!res) continue;
       const deltaMiles = res.miles - curMiles;
       if (!bestInsertion || deltaMiles < bestInsertion.deltaMiles) {
@@ -651,6 +726,7 @@ function buildPdpCandidate({ orders, tractorsInput, trailersInput, distanceLooku
         const emptyCost = distanceLookup(ft.current_terminal, order.origin_terminal).distance_miles;
         const loadedCost = distanceLookup(order.origin_terminal, order.destination_terminal).distance_miles;
         for (const trk of candidateTractors) {
+          if (order.weight_lbs > effectiveMaxPayloadLbs(ft, trk) + 1e-6) continue;
           const bobtailCost = distanceLookup(trk.current_terminal, ft.current_terminal).distance_miles;
           const total = bobtailCost + emptyCost + loadedCost;
           if (!bestNewPair || total < bestNewPair.total) {
@@ -704,6 +780,7 @@ function buildPdpCandidate({ orders, tractorsInput, trailersInput, distanceLooku
     let bestEmpty = null;
     for (const trk of tractors) {
       if (trk.status !== 'Available') continue;
+      if (!checkPdpRouteFeasible(r.stops, trl, trk)) continue;
       const b = distanceLookup(trk.current_terminal, trl.current_terminal);
       const e = distanceLookup(trl.current_terminal, firstTerminal);
       const score = b.distance_miles + e.distance_miles;
@@ -866,7 +943,7 @@ export function evaluateDispatchSequence({
 
   for (const allowMultiStop of [false, true]) {
     try {
-      const batches = buildBatches(orders, trailersInput, allowMultiStop);
+      const batches = buildBatches(orders, trailersInput, allowMultiStop, tractorsInput);
       const label = allowMultiStop
         ? 'Multi-Stop LTL + Trailer Reuse / Empty Reposition'
         : 'Point-to-Point + Trailer Reuse / Empty Reposition';

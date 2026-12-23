@@ -2,6 +2,12 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [1.2.0] - 2026-12-23
+### Added & Synced
+- **Federal 80,000 lbs GCWR Limit (`engineService.js`, `storeRepo.js`, `core/`)**: Enforces `tractor.curb_weight_lbs + trailer.empty_weight_lbs + cargo_lbs <= min(80,000, tractor.gcwr_lbs)` on every load check, batch allocation, and PDP leg. With a 16,800 lb Cascadia, Utility 4000D-X (12,380 lb empty) legally carries up to **50,820 lbs** while Wabash DuraPlate (13,600 lb empty) legally carries up to **49,600 lbs**. `storeRepo.js` non-destructively backfills weight fields for existing saved units from `purchase_snapshot` / catalog.
+- **Full C11 Core Parity (`core/include/trucking_core.h`, `core/src/allocation.c`, `core/src/dispatch.c`)**: Synced all dispatch features to C11 so C and JS match identically: explicit `Bobtail` / `Empty` / `Loaded` legs with `pickup_order_ids` & `drop_order_ids`, Multi-Stop LTL consolidation, Trailer Reuse (`reserved_after_order_id`), Empty Repositioning, Mid-Route PDP, Joint `(tractor, trailer)` selection, and 80,000 lbs GCWR enforcement.
+- **Tests**: JS suite expanded to **15 / 15** (`testFederalGcwr80000Limit`); C11 suite expanded to **8 / 8** (compiled cleanly with `gcc -std=c11 -Wall -Wextra -Werror -O2`).
+
 ## [1.1.2] - 2026-12-23
 ### Added & Improved
 - **Dealer Catalog (`data/dealer_catalog.json`)**: Added **2018 Wabash DuraPlate (53 ft Dry Van)** (`TRL-WAB-DURA-2018-53-DV`) with specs schema aligned 1-to-1 with Utility 4000D-X (`Verified / Estimated` provenance, collected `2026-12-23`). Removed `model_note` from the Utility 4000D-X card.

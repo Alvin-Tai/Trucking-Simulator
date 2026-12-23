@@ -1,6 +1,6 @@
 # Trucking Simulator V1.0
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V1.1.2**。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V1.2.0**。
 
 ## 1. 项目介绍
 Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理与物流调度模拟软件。围绕 **Settings、Dealer、Fleet、Operations** 四大核心模块展开，采用加州 5 个枢纽（`LA`、`SF`、`SD`、`SAC`、`FRS`）与已核验的双向公路里程矩阵，支持多订单拼箱、**Multi-Stop 顺路卸货**、**PDP 中途顺路装货 / 先卸后装**、**Trailer 预定复用（Reserved）与自动拖空挂（Empty）**、Web Worker 异步优化、设备独立位置与历史记录管理、不可变成本利润快照，以及用户数据导入/导出备份。
@@ -27,12 +27,14 @@ npm start
 ```
 访问 `http://127.0.0.1:8000/frontend/`。
 
-## 4. 核心功能说明（V1.1.2）
+## 4. 核心功能说明（V1.2.0）
 - **Dealer（V1.1.2）**：默认收起详细参数，仅显示年份品牌型号、类别/置信度标签与 **Acquire to HQ** 按钮；点击 **View Specifications** 可展开原表格参数视图。新增 **2018 Wabash DuraPlate (53 ft Dry Van)**。
 - **Fleet**：每辆设备的 **Unit #** 均可随时在列表内编辑并点击 **Save #** 修改；支持位置手动调整与历史记录、归档（不物理删除）。
 - **Operations**：
   - 支持 **Delete** 移除超运力或录入错误的待调度订单（已完成订单仍受保护）。
-  - **车头 + 挂车联合选型（V1.1.1）**：PDP 开新路线时联合评估 `(Bobtail: 车头 → 挂车) + (Empty: 挂车 → 始发地) + (Loaded: 始发地 → 终点)` 总里程，并优先分配空闲车头，避免只看挂车位置导致额外空跑。
+  - **美国联邦 80,000 lbs 总重限制（GCWR，V1.2.0）**：在 JS 引擎与 C11 核心（`core/`）双端同步执行 `车头自重 + 挂车空重 + 当前货重 ≤ min(80,000, tractor.gcwr_lbs)`；以 16,800 lb Cascadia 为例，Utility 4000D-X 合法载重上限为 `50,820 lbs`，Wabash DuraPlate 为 `49,600 lbs`。
+- **C11 核心完全同步（V1.2.0）**：`core/` 已与 JS 引擎对齐，包含显式 `Bobtail/Empty/Loaded` 分段、Multi-Stop LTL、挂车预留复用、空挂调度、PDP 中途装卸、联合选型及 80,000 lbs 总重校验。
+- **车头 + 挂车联合选型（V1.1.1）**：PDP 开新路线时联合评估 `(Bobtail: 车头 → 挂车) + (Empty: 挂车 → 始发地) + (Loaded: 始发地 → 终点)` 总里程，并优先分配空闲车头，避免只看挂车位置导致额外空跑。
 - **Multi-Stop 顺路拼车**：同起点、不同终点的订单可在容量允许时合并装入同一台挂车，比较“分车直跑”与“顺路多站卸货”。
   - **PDP 中途顺路装货 / 先卸后装**：半满挂车可在途中枢纽加装顺路新货，也可在某站先卸货腾出空间后再装新货；逐段动态校验重量、容积和托盘上限。
   - **Trailer 预定复用（Reserved）与自动拖空挂（Empty）**：自动比较“预定前序到达的挂车”和“从其他枢纽拖空挂过来”，选取利润最高的可行方案。

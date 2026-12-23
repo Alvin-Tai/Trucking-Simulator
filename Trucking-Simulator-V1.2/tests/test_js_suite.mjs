@@ -7,6 +7,7 @@ import {
   calculateTripCost,
   canLoadOrder,
   allocateOrders,
+  effectiveMaxPayloadLbs,
   evaluateDispatchSequence
 } from '../frontend/js/services/engineService.js';
 import { StoreRepository } from '../frontend/js/repositories/storeRepo.js';
@@ -290,6 +291,38 @@ function testDealerCatalogWabashEntry() {
   console.log('[PASS] testDealerCatalogWabashEntry');
 }
 
+
+function testFederalGcwr80000Limit() {
+  const routing = new RoutingService(matrix);
+  const cascadia = { id: 1, unit_number: 'T01', current_terminal: 'LA', status: 'Available', mpg: 5.9, curb_weight_lbs: 16800, gcwr_lbs: 80000 };
+  const utility = { id: 2, unit_number: 'UTIL-1', current_terminal: 'LA', status: 'Available', trailer_type: 'Dry Van', empty_weight_lbs: 12380, max_payload_lbs: 52620, max_volume_cuft: 4066, max_pallets: 26 };
+  const wabash = { id: 3, unit_number: 'WAB-1', current_terminal: 'LA', status: 'Available', trailer_type: 'Dry Van', empty_weight_lbs: 13600, max_payload_lbs: 54400, max_volume_cuft: 4050, max_pallets: 26 };
+
+  // Legal highway cargo caps: Utility = 50,820 lbs, Wabash = 49,600 lbs
+  assert.equal(effectiveMaxPayloadLbs(utility, cascadia), 50820);
+  assert.equal(effectiveMaxPayloadLbs(wabash, cascadia), 49600);
+
+  // 50,000 lbs fits legally on Utility but NOT on heavier Wabash despite Wabash's 68,000 lb GVWR
+  const ord50k = { id: 1, load_id: 'LD-50K', origin_terminal: 'LA', destination_terminal: 'SF', required_trailer_type: 'Dry Van', weight_lbs: 50000, volume_cuft: 2000, pallet_count: 16, revenue_usd: 1917.50 };
+  assert.equal(canLoadOrder(utility, ord50k, cascadia).ok, true);
+  assert.equal(canLoadOrder(wabash, ord50k, cascadia).ok, false);
+
+  const plan50k = evaluateDispatchSequence({
+    orders: [ord50k], tractorsInput: [cascadia], trailersInput: [wabash, utility],
+    distanceLookup: (a, b) => routing.getDistance(a, b), settings: defaultSettings
+  });
+  assert.equal(plan50k.allocations[0].trailer_unit_number, 'UTIL-1');
+
+  // 51,000 lbs exceeds 80,000 lb federal GCWR for BOTH trailers
+  const ord51k = { ...ord50k, load_id: 'LD-51K', weight_lbs: 51000 };
+  assert.throws(() => evaluateDispatchSequence({
+    orders: [ord51k], tractorsInput: [cascadia], trailersInput: [wabash, utility],
+    distanceLookup: (a, b) => routing.getDistance(a, b), settings: defaultSettings
+  }), /80,000 lb federal GCWR/);
+
+  console.log('[PASS] testFederalGcwr80000Limit');
+}
+
 function testDispatchAndHistorySnapshot() {
   globalThis.localStorage._map.clear();
   const routing = new RoutingService(matrix);
@@ -333,5 +366,6 @@ testPdpEnRoutePickupWhilePartiallyLoaded();
 testPdpDropThenPickupFreesSpace();
 testJointTractorTrailerSelection();
 testDealerCatalogWabashEntry();
+testFederalGcwr80000Limit();
 testDispatchAndHistorySnapshot();
 console.log('All JS integration tests passed.');

@@ -53,6 +53,8 @@ export class StoreRepository {
         current_terminal: 'LA',
         status: 'Available',
         mpg: tractorModel.specs.mpg,
+        curb_weight_lbs: tractorModel.specs.curb_weight_lbs || 0,
+        gcwr_lbs: tractorModel.specs.gcwr_lbs || 80000,
         purchase_snapshot: structuredClone(tractorModel.specs),
         acquired_at: now,
         archived_at: null
@@ -85,6 +87,7 @@ export class StoreRepository {
         is_simulated_vin: true,
         current_terminal: 'LA',
         status: 'Available',
+        empty_weight_lbs: trailerModel.specs.empty_weight_lbs || 0,
         max_payload_lbs: trailerModel.specs.max_payload_lbs,
         max_volume_cuft: trailerModel.specs.volume_cuft,
         max_pallets: trailerModel.specs.max_pallets_48x40,
@@ -151,6 +154,19 @@ export class StoreRepository {
       copy.migrations.push({ version: 2, name: '002_seed_ca_terminals', applied_at: now });
       copy.schema_version = 2;
     }
+    // Non-destructive backfill of weight specs for federal 80,000 lbs GCWR checks
+    if (Array.isArray(copy.equipment_units)) {
+      for (const u of copy.equipment_units) {
+        const snap = u.purchase_snapshot || {};
+        const cat = (this.catalog || []).find((m) => m.model_code === u.model_code)?.specs || {};
+        if (u.category === 'tractor') {
+          if (u.curb_weight_lbs == null) u.curb_weight_lbs = snap.curb_weight_lbs ?? cat.curb_weight_lbs ?? null;
+          if (u.gcwr_lbs == null) u.gcwr_lbs = snap.gcwr_lbs ?? cat.gcwr_lbs ?? 80000;
+        } else if (u.category === 'trailer') {
+          if (u.empty_weight_lbs == null) u.empty_weight_lbs = snap.empty_weight_lbs ?? cat.empty_weight_lbs ?? null;
+        }
+      }
+    }
     return copy;
   }
 
@@ -194,6 +210,9 @@ export class StoreRepository {
       current_terminal: hq,
       status: 'Available',
       mpg: model.specs.mpg || null,
+      curb_weight_lbs: model.specs.curb_weight_lbs || null,
+      gcwr_lbs: model.specs.gcwr_lbs || null,
+      empty_weight_lbs: model.specs.empty_weight_lbs || null,
       max_payload_lbs: model.specs.max_payload_lbs || null,
       max_volume_cuft: model.specs.volume_cuft || null,
       max_pallets: model.specs.max_pallets_48x40 || null,

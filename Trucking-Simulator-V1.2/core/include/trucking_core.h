@@ -5,11 +5,13 @@
 extern "C" {
 #endif
 
-#define TS_MAX_TERMINALS 16
-#define TS_MAX_ORDERS    64
-#define TS_MAX_TRUCKS    32
-#define TS_MAX_TRAILERS  32
-#define TS_MAX_TRIPS     128
+#define TS_MAX_TERMINALS        16
+#define TS_MAX_ORDERS           64
+#define TS_MAX_TRUCKS           32
+#define TS_MAX_TRAILERS         32
+#define TS_MAX_TRIPS            128
+#define TS_MAX_STOPS            64
+#define TS_FEDERAL_MAX_GCWR_LBS 80000.0
 
 typedef enum {
     TS_SOLVER_NONE = 0,
@@ -31,6 +33,12 @@ typedef enum {
     TS_EQUIP_MAINTENANCE = 5,
     TS_EQUIP_ARCHIVED = 6
 } ts_equip_status_t;
+
+typedef enum {
+    TS_LEG_BOBTAIL = 0,
+    TS_LEG_EMPTY = 1,
+    TS_LEG_LOADED = 2
+} ts_leg_type_t;
 
 typedef struct {
     double weight_lbs;
@@ -65,6 +73,7 @@ typedef struct {
     int terminal_id;
     ts_equip_status_t status;
     ts_trailer_type_t type;
+    double empty_weight_lbs;
     double max_payload_lbs;
     double max_volume_cuft;
     int max_pallets;
@@ -78,6 +87,8 @@ typedef struct {
     int terminal_id;
     ts_equip_status_t status;
     double mpg;
+    double curb_weight_lbs;
+    double gcwr_lbs;
 } ts_tractor_t;
 
 typedef struct {
@@ -88,16 +99,28 @@ typedef struct {
     double weight_lbs;
     double volume_cuft;
     int pallets;
+    int is_multi_stop;
+    int is_pdp;
+    int reserved_after_order_id;
 } ts_allocation_t;
 
 typedef struct {
+    ts_leg_type_t leg_type;
+    int is_multi_stop;
+    int is_pdp;
     int tractor_id;
-    int trailer_id;
+    int trailer_id; /* -1 for Bobtail (tractor only) */
     int origin_terminal;
     int dest_terminal;
     double empty_miles;
     double loaded_miles;
     double weight_lbs;
+    double volume_cuft;
+    int pallets;
+    int pickup_count;
+    int pickup_order_ids[TS_MAX_ORDERS];
+    int drop_count;
+    int drop_order_ids[TS_MAX_ORDERS];
     ts_trip_cost_result_t economics;
 } ts_trip_t;
 
@@ -118,6 +141,10 @@ typedef struct {
 /* Economic calculation API */
 int ts_calculate_trip_cost(const ts_trip_cost_input_t *in, ts_trip_cost_result_t *out);
 
+/* Capacity & Federal 80,000 lbs GCWR helpers */
+double ts_effective_max_payload_lbs(const ts_trailer_t *trailer, const ts_tractor_t *tractor);
+int ts_can_load_order_with_tractor(const ts_tractor_t *tractor, const ts_trailer_t *trailer, const ts_order_t *order);
+
 /* Trailer Allocation API (multi-order consolidation with full constraint checks) */
 int ts_can_load_order(const ts_trailer_t *trailer, const ts_order_t *order);
 int ts_allocate_orders(
@@ -126,7 +153,7 @@ int ts_allocate_orders(
     ts_allocation_t *out_allocs, int *out_alloc_count
 );
 
-/* Dispatch Optimizer API (Greedy Feasible -> Local Search Best Found) */
+/* Dispatch Optimizer API (V1.2.0: Point-to-Point + Multi-Stop LTL + PDP + Joint Selection + GCWR) */
 int ts_run_dispatch(
     const ts_order_t *orders, int order_count,
     const ts_tractor_t *tractors, int tractor_count,
