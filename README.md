@@ -1,61 +1,102 @@
 # Trucking Simulator
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V1.3.0**。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V2.0.0**。
 
 ## 1. 项目介绍
-Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理与物流调度模拟软件。围绕 **Settings、Dealer、Fleet、Operations** 四大核心模块展开，采用加州 5 个枢纽（`LA`、`SF`、`SD`、`SAC`、`FRS`）与已核验的双向公路里程矩阵，支持多订单拼箱、**Multi-Stop 顺路卸货**、**PDP 中途顺路装货 / 先卸后装**、**Trailer 预定复用（Reserved）与自动拖空挂（Empty）**、Web Worker 异步优化、设备独立位置与历史记录管理、不可变成本利润快照，以及用户数据导入/导出备份。
+
+Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理与物流调度模拟软件。围绕 **Settings、Dealer、Fleet、Operations** 四大核心模块展开，采用加州 5 个枢纽（`LA`、`SF`、`SD`、`SAC`、`FRS`，默认总部 `LA`）与已核验的双向公路里程矩阵，支持多订单拼箱、**Multi-Stop 顺路卸货**、**PDP 中途顺路装货 / 先卸后装**、**Trailer 预定复用与自动拖空挂**、**联邦 80,000 lbs 总重限制（GCWR）**、**时间感知调度与订单时限约束**、双视角调度方案表、Web Worker 异步优化、设备独立位置与历史记录管理、不可变成本利润快照，以及用户数据导入/导出备份。
 
 ## 2. 技术架构
-- **前端界面**：原生 HTML + CSS + JavaScript（ES Modules，无重型框架）
-- **核心业务与算法**：纯 **C11**（`core/`）+ 预置 Emscripten 编译脚本（`wasm/build.sh`）；在未编译 `.wasm` 时通过 `frontend/js/adapters/wasmAdapter.js` 无缝切换至 JS 引擎（状态栏如实显示 `js-mirror`）
-- **多线程调度**：`frontend/js/workers/dispatch-worker.js`（支持进度上报与随时点击 **Stop Optimization** 保留当前最佳可行解）
-- **数据库与持久化**：
-  - `database/migrations/` 提供完整 SQLite 版本化 Schema 与 Migration（已通过 Python `sqlite3` 实测验证）
-  - V1.x 开箱运行使用浏览器 `localStorage`（程序代码与用户数据分离）+ 一键 JSON 备份导入/导出
-- **地图与里程**：Leaflet + OpenStreetMap（在线自动加载瓦片）+ 内置离线美国本土 Lower 48 GeoJSON SVG 降级渲染 + 本地预置已核验加州 5 城公路里程矩阵（严禁静默退化为直线距离）
+
+* **前端界面**：原生 HTML + CSS + JavaScript（ES Modules，无重型框架）
+
+* **核心业务与算法**：纯 **C11**（`core/`）与 JS 引擎（`frontend/js/services/engineService.js`）双端逻辑对齐；预置 Emscripten 编译脚本（`wasm/build.sh`），未编译 `.wasm` 时通过 `frontend/js/adapters/wasmAdapter.js` 无缝切换至 JS 引擎（状态栏如实显示 `js-mirror`）
+
+* **多线程调度**：`frontend/js/workers/dispatch-worker.js`（支持进度上报与随时点击 **Stop Optimization** 保留当前最佳方案）
+
+* **数据库与持久化**：
+
+  * `database/migrations/` 提供 SQLite 版本化 Schema 与 Migration（`001`/`002`，已通过 Python `sqlite3` 验证）
+
+  * 浏览器开箱使用 `localStorage`（Schema `v3`，支持从旧存档无损迁移补全默认值），并提供一键 JSON 导入/导出备份
+
+* **地图与里程**：Leaflet + OpenStreetMap（在线自动加载瓦片）+ 内置离线美国本土 Lower 48 GeoJSON SVG 降级渲染 + 本地预置已核验加州 5 城公路里程矩阵（严禁静默退化为直线距离）
 
 ## 3. 启动方式（严禁直接双击 `file://` 打开）
+
 ### macOS 终端启动
-```bash
-bash start.command
+
 ```
+bash start.command
+
+```
+
 *(若希望双击启动且被 Gatekeeper 拦截，运行一次 `xattr -d com.apple.quarantine start.command && chmod +x start.command` 即可。)*
 
 ### Node.js 启动
-```bash
-npm start
-```
-访问 `http://127.0.0.1:8000/frontend/`。
 
-## 4. 核心功能说明（V1.3.0）
-- **Dealer（V1.1.2）**：默认收起详细参数，仅显示年份品牌型号、类别/置信度标签与 **Acquire to HQ** 按钮；点击 **View Specifications** 可展开原表格参数视图。新增 **2018 Wabash DuraPlate (53 ft Dry Van)**。
-- **Fleet（V1.3.0）**：表格自动将 **`tractor`** 与 **`trailer`** 分组排在一起（组内按 `Unit #` 自然排序），显示 `cab_type` / `trailer_type` 副标签（原色不变）；每辆设备的 **Unit #** 可随时在列表内编辑并点击 **Save #** 修改；支持位置手动调整与历史记录、归档。
-- **车型数据管理（V1.3.0）**：车型参数已按类别拆入 `data/vehicles/`（`index.json` + `tractors/` + `trailers/`），统一采用**新车 MSRP 估算价**口径。
-- **Operations**：
-  - 支持 **Delete** 移除超运力或录入错误的待调度订单（已完成订单仍受保护）。
-  - **美国联邦 80,000 lbs 总重限制（GCWR，V1.2.0）**：在 JS 引擎与 C11 核心（`core/`）双端同步执行 `车头自重 + 挂车空重 + 当前货重 ≤ min(80,000, tractor.gcwr_lbs)`；以 16,800 lb Cascadia 为例，Utility 4000D-X 合法载重上限为 `50,820 lbs`，Wabash DuraPlate 为 `49,600 lbs`。
-- **C11 核心完全同步（V1.2.0）**：`core/` 已与 JS 引擎对齐，包含显式 `Bobtail/Empty/Loaded` 分段、Multi-Stop LTL、挂车预留复用、空挂调度、PDP 中途装卸、联合选型及 80,000 lbs 总重校验。
-- **车头 + 挂车联合选型（V1.1.1）**：PDP 开新路线时联合评估 `(Bobtail: 车头 → 挂车) + (Empty: 挂车 → 始发地) + (Loaded: 始发地 → 终点)` 总里程，并优先分配空闲车头，避免只看挂车位置导致额外空跑。
-- **Multi-Stop 顺路拼车**：同起点、不同终点的订单可在容量允许时合并装入同一台挂车，比较“分车直跑”与“顺路多站卸货”。
-  - **PDP 中途顺路装货 / 先卸后装**：半满挂车可在途中枢纽加装顺路新货，也可在某站先卸货腾出空间后再装新货；逐段动态校验重量、容积和托盘上限。
-  - **Trailer 预定复用（Reserved）与自动拖空挂（Empty）**：自动比较“预定前序到达的挂车”和“从其他枢纽拖空挂过来”，选取利润最高的可行方案。
-  - **逐段行程记录**：任何车辆从 X 地移到 Y 地均单独记为一行（**`Bobtail`** / **`Empty`** / **`Loaded`**，并标出 `Pick:` 与 `Drop:` 订单）。
+```
+npm start
+
+```
+
+启动后访问 `http://127.0.0.1:8000/frontend/`（更新后可按 `Cmd + Shift + R` 强制刷新）。
+
+## 4. 核心功能说明
+
+* **Settings（公司与经济/时间参数）**
+
+  * 可编辑公司信息（USDOT / KYU 仅作档案字段）、总部枢纽、柴油价格（默认 `$3.80/gal`）、司机成本（默认 `$0.65/mi`）、默认运价（默认 `$0.00010/lb/mi`）与 **Average Effective Speed**（默认 `45 mph`，基于加州 `55 mph` 法定卡车限速保守折算匝道、坡道与拥堵）。
+
+  * 修改默认参数不会影响已保存的历史调度快照。
+
+* **Dealer（车型目录与购置）**
+
+  * 车型参数按类别存放在 `data/vehicles/`（`index.json` + `tractors/` + `trailers/`），统一采用**新车 MSRP 口径**并标注来源置信度（`Verified` / `Estimated` / `User Defined`）。
+
+  * 默认收起详细参数，点击 **View Specifications** 可展开表格视图；支持 **Acquire to HQ** 购置到总部。
+
+  * 当前内置车型：`2018 Freightliner Cascadia Day Cab`、`2020 Utility Trailer 4000D-X Composite (53 ft Dry Van)`、`2018 Wabash DuraPlate (53 ft Dry Van)`。
+
+* **Fleet（车队管理）**
+
+  * 列表自动将 `tractor` 与 `trailer` 分组排列（组内按 `Unit #` 自然排序），牵引车显示 `Day Cab` / `Sleeper` 副标签，挂车显示 `trailer_type` 副标签。
+
+  * 支持随时在列表内修改 `Unit #`（**Save #**）、手动调整车辆位置（记录位置历史）与归档。
+
+* **Operations（订单与时间感知调度）**
+
+  * **订单管理**：创建订单时需填写重量、容积、托盘数与 **Delivery Deadline（`due_in_hours`，必填，默认 `24h`）**；支持 **Delete** 移除 Open 订单（已完成订单受保护）。
+
+  * **容量与联邦总重约束**：双端同步校验挂车容积、托盘、结构载重及联邦 `80,000 lbs` GCWR 限重（`车头自重 + 挂车空重 + 当前货重 ≤ min(80,000, tractor.gcwr_lbs)`）。以 `16,800 lb` Cascadia 为例，Utility 4000D-X 合法载重上限为 `50,820 lbs`，Wabash DuraPlate 为 `49,600 lbs`。
+
+  * **多种调度策略自动比较**：同时评估 **Point-to-Point**、**Multi-Stop LTL**（同起点多站卸货）、**PDP 中途顺路装货 / 先卸后装**、**Trailer 预定复用**、**Empty 空挂调配**、**Bobtail 单放牵引车** 以及 **联合选型 `(tractor, trailer)`**。
+
+  * **时间规则与兜底策略**：内部统一使用**整数分钟**，第一辆车出发（`t = 0`）时所有 Open 订单同时开始倒计时。方案严格按「最小化总超时分钟数 → 最小化超时单数 → 最大化净利润」排序；若无法全部准时，返回 **`Best Found (With Late Orders)`**（C11 为 `TS_SOLVER_BEST_FOUND_LATE`）并标红提示超时订单与超出时长。多单启发式结果统一标注为 `Feasible` / `Best Found`（仅单订单标注 `Optimal`）。
+
+  * **双表格调度展示**：
+
+    * **Order Dispatch Schedule（订单视角）**：每单逐段路线、`Tractor`、`Trailer`、`Depart → Arrive`、`Deadline`、`Slack`、状态（`On Time` / `Late`）。
+
+    * **Tractor Movement Schedule（牵引车视角）**：每辆牵引车按时间顺序的 `Bobtail` / `Empty` / `Loaded` 行程、所拉挂车、所载订单、里程、耗时、`Depart → Arrive` 与单段利润。
+
+    * 确认保存后车辆立即更新至终点枢纽，同时写入不可变成本快照与位置历史。
+
+  * **预留扩展字段（暂未启用，默认 `0` / `null` / `false`）**：`default_service_minutes`、`drop_hook_minutes`、`enable_hos`、`earliest_pickup_min`、`service_minutes`、`available_at_min`、`hos_drive_used_min`、`rest_until_min`。
 
 ## 5. 测试命令
-```bash
-npm run test:c    # 编译并运行纯 C11 核心单元测试
-npm test          # 运行 JS 业务逻辑、Multi-Stop、PDP、空挂、预定与备份集成测试
-npm run test:db   # 运行 SQLite Migration UP/DOWN 与约束测试
+
+```
+npm run test:c    # 编译并运行纯 C11 核心单元测试（当前 9/9 通过，-Wall -Wextra -Werror 0 警告）
+npm test          # 运行 JS 业务逻辑、拼车、PDP、GCWR 与时间调度集成测试（当前 17/17 通过）
+npm run test:db   # 运行 SQLite Migration 001/002 UP/DOWN 与约束测试
+
 ```
 
 ## 6. 已知限制
-1. 未预编译 `wasm/trucking_core.wasm`（当前环境未安装 Emscripten `emsdk`）；前端使用 `js-mirror` 模式。
-2. 浏览器内暂未内置 `@sqlite.org/sqlite-wasm` 二进制包；SQLite 表结构与迁移已通过 Python `sqlite3` 验证。
-3. V1.1.0 的 Multi-Stop / PDP / 预定复用 / 自动拖空挂更新在 JS 调度引擎中实现；`core/src/` 的 C11 同步将在后续编译 WASM 阶段统一对齐。
 
-## V2.0.0 Time-Aware Scheduling
-- **Global Clock (`t = 0`)**: All Open orders count down simultaneously from when the first vehicle departs.
-- **California Effective Speed**: Default `45 mph` (editable in Settings; reflects CA 55 mph truck limit adjusted conservatively for grades, ramps, and traffic).
-- **Order Deadlines & Late Fallback**: Required `due_in_hours` (default `24h`). Optimizer minimizes total late minutes first, then maximizes estimated profit (`Best Found (With Late Orders)` with red highlights if any deadline cannot be met).
-- **Dual Schedule Tables**: **Order Dispatch Schedule (Order-Centric)** and **Tractor Movement Schedule (Tractor-Centric)**; Confirm & Save still moves vehicles directly to their final terminals.
-- **Reserved Future Interfaces**: `default_service_minutes`, `drop_hook_minutes`, `enable_hos`, `earliest_pickup_min`, `service_minutes`, `available_at_min`, `hos_drive_used_min`, `rest_until_min`.
+1. 未预编译 `wasm/trucking_core.wasm`（当前环境未安装 Emscripten `emsdk`）；前端使用 `js-mirror` 模式，C11 核心（`core/`）已同步至 V2.0.0。
+
+2. 浏览器内暂未内置 `@sqlite.org/sqlite-wasm` 二进制包；SQLite 表结构与迁移已通过 Python `sqlite3` 验证。
+
+3. 确认保存调度方案后，车辆立即移至终点位置，暂不模拟实时行驶动画、装卸耗时或驾驶员工时（HOS）。
