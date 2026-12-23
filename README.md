@@ -1,6 +1,6 @@
 # Trucking Simulator
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V2.0.1**。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V2.1.0**。
 
 ## 1. 项目介绍
 
@@ -46,7 +46,7 @@ npm start
 
 * **Settings（公司与经济/时间参数）**
 
-  * 可编辑公司信息（USDOT / KYU 仅作档案字段）、总部枢纽、柴油价格（默认 `$3.80/gal`）、司机成本（默认 `$0.65/mi`）、默认运价（默认 `$0.00010/lb/mi`）与 **Average Effective Speed**（默认 `45 mph`，基于加州 `55 mph` 法定卡车限速保守折算匝道、坡道与拥堵）。
+  * 可编辑公司信息（USDOT / KYU 仅作档案字段）、总部枢纽、柴油价格（默认 `$6.50/gal`（2026-12 加州零售均值））、司机成本（默认 `$0.65/mi`）、默认运价（默认 `$0.00010/lb/mi`）与 **Average Effective Speed**（默认 `45 mph`，基于加州 `55 mph` 法定卡车限速保守折算匝道、坡道与拥堵）。
 
   * 修改默认参数不会影响已保存的历史调度快照。
 
@@ -56,7 +56,7 @@ npm start
 
   * 默认收起详细参数，点击 **View Specifications** 可展开表格视图；支持 **Acquire to HQ** 购置到总部。
 
-  * 当前内置车型：`2018 Freightliner Cascadia Day Cab`、`2020 Utility Trailer 4000D-X Composite (53 ft Dry Van)`、`2018 Wabash DuraPlate (53 ft Dry Van)`。
+  * 当前内置车型：`2018 Freightliner Cascadia Day Cab`、`2016 Freightliner Cascadia Evolution (72" Sleeper)`、`2020 Utility Trailer 4000D-X Composite (53 ft Dry Van)`、`2018 Wabash DuraPlate (53 ft Dry Van)`。
 
 * **Fleet（车队管理）**
 
@@ -68,7 +68,7 @@ npm start
 
   * **订单管理**：创建订单时需填写重量、容积、托盘数与 **Delivery Deadline（`due_in_hours`，必填，默认 `24h`）**；支持 **Delete** 移除 Open 订单（已完成订单受保护）。
 
-  * **容量与联邦总重约束**：双端同步校验挂车容积、托盘、结构载重及联邦 `80,000 lbs` GCWR 限重（`车头自重 + 挂车空重 + 当前货重 ≤ min(80,000, tractor.gcwr_lbs)`）。以 `16,800 lb` Cascadia 为例，Utility 4000D-X 合法载重上限为 `50,820 lbs`，Wabash DuraPlate 为 `49,600 lbs`。
+  * **容量与联邦总重约束**：双端同步校验挂车容积、托盘、结构载重、联邦 `80,000 lbs` GCWR 限重，以及 **`Day Cab ≤ 300 mi` 总排班里程限制**（可在 Settings 调整，超长排班需使用 `Sleeper`）（`车头自重 + 挂车空重 + 当前货重 ≤ min(80,000, tractor.gcwr_lbs)`）。以 `16,800 lb` Cascadia 为例，Utility 4000D-X 合法载重上限为 `50,820 lbs`，Wabash DuraPlate 为 `49,600 lbs`。
 
   * **多种调度策略自动比较**：同时评估 **Point-to-Point**、**Multi-Stop LTL**（同起点多站卸货）、**PDP 中途顺路装货 / 先卸后装**、**Trailer 预定复用**、**Empty 空挂调配**、**Bobtail 单放牵引车** 以及 **联合选型 `(tractor, trailer)`**。
 
@@ -87,8 +87,8 @@ npm start
 ## 5. 测试命令
 
 ```
-npm run test:c    # 编译并运行纯 C11 核心单元测试（当前 9/9 通过，-Wall -Wextra -Werror 0 警告）
-npm test          # 运行 JS 业务逻辑、拼车、PDP、GCWR 与时间调度集成测试（当前 17/17 通过）
+npm run test:c    # 编译并运行纯 C11 核心单元测试（当前 11/11 通过，-Wall -Wextra -Werror 0 警告）
+npm test          # 运行 JS 业务逻辑、拼车、PDP、GCWR 与时间调度集成测试（当前 19/19 通过）
 npm run test:db   # 运行 SQLite Migration 001/002 UP/DOWN 与约束测试
 
 ```

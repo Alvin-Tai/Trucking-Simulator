@@ -1,0 +1,45 @@
+{
+  "model_code": "TRAC-FL-CAS-2016-SL",
+  "category": "tractor",
+  "manufacturer": "Freightliner",
+  "model_name": "Cascadia Evolution (72\" Sleeper)",
+  "year": 2016,
+  "cab_type": "Sleeper",
+  "compatible_trailer_types": [
+    "Dry Van"
+  ],
+  "specs": {
+    "engine": "Detroit DD15 (14.8L Diesel)",
+    "horsepower_hp": 455,
+    "torque_lb_ft": 1550,
+    "transmission": "Detroit DT12 12-Speed Automated Manual",
+    "axle_configuration": "6x4 Tandem Axle (12,000 lb front / 40,000 lb rear)",
+    "gvwr_lbs": 52000,
+    "gcwr_lbs": 80000,
+    "fuel_tank_capacity_gal": 200,
+    "fuel_tank_detail": "Dual 100 gal aluminum tanks",
+    "mpg": 6.3,
+    "curb_weight_lbs": 19500,
+    "msrp_usd": 145000
+  },
+  "field_confidence": {
+    "engine": "Verified",
+    "horsepower_hp": "Verified",
+    "torque_lb_ft": "Verified",
+    "transmission": "Verified",
+    "axle_configuration": "Verified",
+    "fuel_tank_capacity_gal": "Verified",
+    "mpg": "Estimated (Fuelly 2016 Cascadia 36-vehicle fleet average, 3.16M miles tracked: 6.29-6.3 MPG)",
+    "curb_weight_lbs": "Estimated (typical 72\" raised-roof sleeper 6x4 with DD15; range 18,000-22,000 lbs)",
+    "msrp_usd": "Estimated (2016 new Class 8 sleeper factory list estimate; used 2026 market asking range $21,374-$37,527)"
+  },
+  "source_url": "https://www.crookmotors.com/product/2016-freightliner-cascadia-125-21/",
+  "secondary_sources": [
+    "https://www.fuelly.com/truck/freightliner/cascadia/2016",
+    "https://www.aatrucksales.com/post/understanding-freightliner-cascadia-weight-and-specifications-a-practical-guide-for-owner-operators",
+    "https://www.exceltruckgroup.com/product/2016-freightliner-cascadia-125-16/"
+  ],
+  "unit_system": "US Customary (lbs, hp, lb-ft, US gal, mi/gal, USD)",
+  "collected_at": "2026-12-23",
+  "confidence": "Verified / Estimated"
+}

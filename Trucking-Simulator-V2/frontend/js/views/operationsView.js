@@ -125,7 +125,7 @@ export function renderOperationsView(container, ctx) {
     </div>
 
     <div class="card">
-      <h2>Dispatch Plan &amp; Time Schedule (V2.0.0)</h2>
+      <h2>Dispatch Plan &amp; Time Schedule (V2)</h2>
       <div id="planContainer">${planHtml}</div>
     </div>
 

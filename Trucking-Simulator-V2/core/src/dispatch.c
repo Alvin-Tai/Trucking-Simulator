@@ -235,6 +235,29 @@ static void order_batch_stops(const ts_batch_t *b, const double *mat, int term_c
     }
 }
 
+static int is_day_cab_range_ok(const ts_tractor_t *tractor, double total_miles, double max_miles) {
+    if (!tractor || tractor->cab_type != TS_CAB_DAY_CAB) return 1;
+    return (total_miles <= max_miles + 1e-6) ? 1 : 0;
+}
+
+static int plan_satisfies_cab_range(const ts_dispatch_result_t *plan, const ts_tractor_t *tractors, int tractor_count, double max_miles) {
+    double trk_miles[TS_MAX_TRUCKS];
+    memset(trk_miles, 0, sizeof(trk_miles));
+    for (int i = 0; i < plan->trip_count; ++i) {
+        int ti = -1;
+        for (int k = 0; k < tractor_count; ++k) {
+            if (tractors[k].id == plan->trips[i].tractor_id) { ti = k; break; }
+        }
+        if (ti >= 0) {
+            trk_miles[ti] += plan->trips[i].empty_miles + plan->trips[i].loaded_miles;
+        }
+    }
+    for (int k = 0; k < tractor_count; ++k) {
+        if (!is_day_cab_range_ok(&tractors[k], trk_miles[k], max_miles)) return 0;
+    }
+    return 1;
+}
+
 static int simulate_batch_sequence(
     const ts_order_t *orders, int order_count,
     const ts_tractor_t *tractors_in, int tractor_count,
@@ -252,6 +275,8 @@ static int simulate_batch_sequence(
     ts_trailer_t trl[TS_MAX_TRAILERS];
     int trl_last_order_id[TS_MAX_TRAILERS];
     int trk_time[TS_MAX_TRUCKS];
+    double trk_miles[TS_MAX_TRUCKS];
+    memset(trk_miles, 0, sizeof(trk_miles));
     int trl_time[TS_MAX_TRAILERS];
     double speed = (avg_speed_mph > 0.0) ? avg_speed_mph : TS_DEFAULT_AVG_SPEED_MPH;
     int svc = (service_min_per_leg > 0) ? service_min_per_leg : 0;
@@ -272,6 +297,16 @@ static int simulate_batch_sequence(
 
     for (int bi = 0; bi < bcount; ++bi) {
         const ts_batch_t *b = &batches[bi];
+        int preview_stops[TS_MAX_STOPS];
+        order_batch_stops(b, mat, term_count, preview_stops);
+        double batch_loaded_miles = 0.0;
+        int p_cur = b->origin_terminal;
+        for (int si = 0; si < b->dest_count; ++si) {
+            double ld = lookup_dist(mat, term_count, p_cur, preview_stops[si]);
+            if (ld > 0.0) batch_loaded_miles += ld;
+            p_cur = preview_stops[si];
+        }
+
         int best_k = -1, best_t = -1;
         double best_score = 1e18, best_bob = 0.0, best_emp = 0.0;
         int best_arrival = 2147483647;
@@ -284,6 +319,7 @@ static int simulate_batch_sequence(
                 double emp = lookup_dist(mat, term_count, trl[t].terminal_id, b->origin_terminal);
                 if (bob < 0.0 || emp < 0.0) continue;
                 double score = bob + emp;
+                if (!is_day_cab_range_ok(&trk[k], trk_miles[k] + score + batch_loaded_miles, TS_DEFAULT_DAY_CAB_MAX_MILES)) continue;
                 int has_bob = (bob > 0.0 && trk[k].terminal_id != trl[t].terminal_id);
                 int bob_min = has_bob ? ((int)llround((bob / speed) * 60.0) + svc) : 0;
                 int emp_start = ((trk_time[k] + bob_min) > trl_time[t]) ? (trk_time[k] + bob_min) : trl_time[t];
@@ -333,6 +369,7 @@ static int simulate_batch_sequence(
             trip->dest_terminal = trl[best_t].terminal_id;
             add_trip_cost(trip, 0.0, best_bob, 0.0, rate, driver_cpm, diesel_price, trk[best_k].mpg, out);
             trk_time[best_k] += (int)llround((best_bob / speed) * 60.0) + svc;
+            trk_miles[best_k] += best_bob;
             trk[best_k].terminal_id = trl[best_t].terminal_id;
         }
 
@@ -351,6 +388,7 @@ static int simulate_batch_sequence(
                 + (int)llround((best_emp / speed) * 60.0) + svc;
             trk_time[best_k] = emp_end;
             trl_time[best_t] = emp_end;
+            trk_miles[best_k] += best_emp;
             trk[best_k].terminal_id = b->origin_terminal;
             trl[best_t].terminal_id = b->origin_terminal;
         }
@@ -419,6 +457,7 @@ static int simulate_batch_sequence(
                 + (int)llround((leg_d / speed) * 60.0) + svc;
             trk_time[best_k] = load_end;
             trl_time[best_t] = load_end;
+            trk_miles[best_k] += leg_d;
             carry_w -= drop_w;
             carry_v -= drop_v;
             carry_p -= drop_p;
@@ -1012,7 +1051,6 @@ int ts_run_dispatch_timed(
     ts_dispatch_result_t best;
     ts_dispatch_result_t cand;
     int iters = 0;
-    int last_err = -10;
 
     /* 1-2. Point-to-Point & Multi-Stop LTL (Distance-Greedy + Parallel Time-Aware) */
     for (int ms = 0; ms <= 1; ++ms) {
@@ -1023,13 +1061,13 @@ int ts_run_dispatch_timed(
                 ms, prefer_time, avg_speed_mph, default_service_minutes, &cand
             ) == 0) {
                 ts_annotate_plan_timing(&cand, orders, order_count, tractors, tractor_count, avg_speed_mph, default_service_minutes);
+                cand.day_cab_max_miles_used = TS_DEFAULT_DAY_CAB_MAX_MILES;
+                cand.range_feasible = plan_satisfies_cab_range(&cand, tractors, tractor_count, TS_DEFAULT_DAY_CAB_MAX_MILES);
                 iters++;
-                if (!has_best || ts_compare_plans(&cand, &best) < 0) {
+                if (cand.range_feasible && (!has_best || ts_compare_plans(&cand, &best) < 0)) {
                     best = cand;
                     has_best = 1;
                 }
-            } else {
-                last_err = -10;
             }
         }
     }
@@ -1041,15 +1079,17 @@ int ts_run_dispatch_timed(
         &cand
     ) == 0) {
         ts_annotate_plan_timing(&cand, orders, order_count, tractors, tractor_count, avg_speed_mph, default_service_minutes);
+        cand.day_cab_max_miles_used = TS_DEFAULT_DAY_CAB_MAX_MILES;
+        cand.range_feasible = plan_satisfies_cab_range(&cand, tractors, tractor_count, TS_DEFAULT_DAY_CAB_MAX_MILES);
         iters++;
-        if (!has_best || ts_compare_plans(&cand, &best) < 0) {
+        if (cand.range_feasible && (!has_best || ts_compare_plans(&cand, &best) < 0)) {
             best = cand;
             has_best = 1;
         }
     }
 
     (void)max_iterations;
-    if (!has_best) return last_err;
+    if (!has_best) return -30;
 
     best.iterations = iters;
     if (best.late_order_count > 0) {

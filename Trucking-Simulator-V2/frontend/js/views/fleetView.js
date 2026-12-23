@@ -69,7 +69,7 @@ export function renderFleetView(container, ctx) {
   container.innerHTML = `
     <div class="card">
       <h2>Fleet Management</h2>
-      <p class="muted">Tractors and Trailers have independent locations and statuses. Edit any Unit # inline and click <strong>Save #</strong> anytime. V1.0 allows free manual location overrides with full history logging. Deleting archives the unit to protect historical dispatch records.</p>
+      <p class="muted">Tractors and Trailers have independent locations and statuses. Edit any Unit # inline and click <strong>Save #</strong> anytime. Allows free manual location overrides with full history logging. Deleting archives the unit to protect historical dispatch records.</p>
       <div class="table-wrap">
         <table>
           <thead><tr><th>Unit # &amp; Model</th><th>Category</th><th>VIN (Simulated)</th><th>Capacity / MPG</th><th>Status</th><th>Terminal</th><th>Actions</th></tr></thead>

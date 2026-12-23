@@ -193,7 +193,7 @@ static void test_v2_timing_45mph_and_late_fallback(void) {
         .required_type = TS_TRAILER_DRY_VAN, .due_in_hours = 9.0
     };
     ts_tractor_t tractor = {
-        .id = 101, .terminal_id = 0, .status = TS_EQUIP_AVAILABLE, .cab_type = TS_CAB_DAY_CAB,
+        .id = 101, .terminal_id = 0, .status = TS_EQUIP_AVAILABLE, .cab_type = TS_CAB_SLEEPER,
         .mpg = 5.9, .curb_weight_lbs = 16800, .gcwr_lbs = 80000
     };
     ts_trailer_t trailer = {
@@ -232,8 +232,8 @@ static void test_v201_parallel_time_aware_uses_idle_tractor(void) {
         { .id = 48, .origin_terminal = 0, .dest_terminal = 4, .weight_lbs = 20000, .volume_cuft = 1000, .pallets = 10, .required_type = TS_TRAILER_DRY_VAN, .due_in_hours = 15.0 }
     };
     ts_tractor_t tractors[2] = {
-        { .id = 1, .terminal_id = 1, .status = TS_EQUIP_AVAILABLE, .cab_type = TS_CAB_DAY_CAB, .mpg = 5.9, .curb_weight_lbs = 16800, .gcwr_lbs = 80000 },
-        { .id = 4, .terminal_id = 1, .status = TS_EQUIP_AVAILABLE, .cab_type = TS_CAB_DAY_CAB, .mpg = 5.9, .curb_weight_lbs = 16800, .gcwr_lbs = 80000 }
+        { .id = 1, .terminal_id = 1, .status = TS_EQUIP_AVAILABLE, .cab_type = TS_CAB_SLEEPER, .mpg = 5.9, .curb_weight_lbs = 16800, .gcwr_lbs = 80000 },
+        { .id = 4, .terminal_id = 1, .status = TS_EQUIP_AVAILABLE, .cab_type = TS_CAB_SLEEPER, .mpg = 5.9, .curb_weight_lbs = 16800, .gcwr_lbs = 80000 }
     };
     ts_trailer_t trailers[3] = {
         { .id = 3, .terminal_id = 2, .status = TS_EQUIP_AVAILABLE, .type = TS_TRAILER_DRY_VAN, .empty_weight_lbs = 12380, .max_payload_lbs = 52620, .max_volume_cuft = 4066, .max_pallets = 26 },
@@ -250,6 +250,30 @@ static void test_v201_parallel_time_aware_uses_idle_tractor(void) {
     printf("[PASS] test_v201_parallel_time_aware_uses_idle_tractor\n");
 }
 
+static void test_v210_day_cab_300mi_limit_requires_sleeper(void) {
+    /* LA(0) -> SF(1) = 383.5 mi > 300 mi */
+    ts_order_t ord_long = {
+        .id = 1, .origin_terminal = 0, .dest_terminal = 1,
+        .weight_lbs = 20000, .volume_cuft = 1000, .pallets = 8,
+        .required_type = TS_TRAILER_DRY_VAN, .due_in_hours = 24.0
+    };
+    ts_tractor_t dc = { .id = 1, .terminal_id = 0, .status = TS_EQUIP_AVAILABLE, .cab_type = TS_CAB_DAY_CAB, .mpg = 5.9, .curb_weight_lbs = 16800, .gcwr_lbs = 80000 };
+    ts_tractor_t sl = { .id = 2, .terminal_id = 2, .status = TS_EQUIP_AVAILABLE, .cab_type = TS_CAB_SLEEPER, .mpg = 6.3, .curb_weight_lbs = 19500, .gcwr_lbs = 80000 };
+    ts_tractor_t both[2] = { dc, sl };
+    ts_trailer_t trl = { .id = 10, .terminal_id = 0, .status = TS_EQUIP_AVAILABLE, .type = TS_TRAILER_DRY_VAN, .empty_weight_lbs = 12380, .max_payload_lbs = 52620, .max_volume_cuft = 4066, .max_pallets = 26 };
+
+    ts_dispatch_result_t res;
+    /* Only Day Cab -> must reject with -30 */
+    assert(ts_run_dispatch_timed(&ord_long, 1, &dc, 1, &trl, 1, CA_DIST, 5, 0.00010, 0.65, 6.50, 45.0, 0, 50, &res) == -30);
+    /* Both available -> must choose Sleeper (id=2) even though Day Cab is at LA */
+    assert(ts_run_dispatch_timed(&ord_long, 1, both, 2, &trl, 1, CA_DIST, 5, 0.00010, 0.65, 6.50, 45.0, 0, 50, &res) == 0);
+    assert(res.range_feasible == 1);
+    for (int i = 0; i < res.trip_count; ++i) {
+        assert(res.trips[i].tractor_id == 2);
+    }
+    printf("[PASS] test_v210_day_cab_300mi_limit_requires_sleeper\n");
+}
+
 int main(void) {
     test_cost_calculation();
     test_allocation_constraints_and_gcwr();
@@ -261,6 +285,7 @@ int main(void) {
     test_joint_tractor_trailer_selection();
     test_v2_timing_45mph_and_late_fallback();
     test_v201_parallel_time_aware_uses_idle_tractor();
-    printf("All C11 core tests passed (10/10).\n");
+    test_v210_day_cab_300mi_limit_requires_sleeper();
+    printf("All C11 core tests passed (11/11).\n");
     return 0;
 }

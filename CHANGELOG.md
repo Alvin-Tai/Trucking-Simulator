@@ -2,6 +2,16 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [2.1.0] - 2026-12-23
+### Added
+- **2016 Freightliner Cascadia Evolution (72" Sleeper)** (`data/vehicles/tractors/freightliner_cascadia_2016_sl.json`, registered in `data/vehicles/index.json`): `cab_type: "Sleeper"`, DD15 455 HP / 1,550 lb-ft, DT12, 6x4, dual 100 gal (`200 gal`), `6.3 MPG` (`Est`, Fuelly 36 vehicles / 3.16M mi), `19,500 lbs` curb (`Est`), `80,000 lbs` GCWR, `$145,000` new MSRP (`Est`).
+- **Day Cab 300-Mile Schedule Limit (`engineService.js`, `core/src/dispatch.c`)**: Schedules exceeding `day_cab_max_miles` (default `300 mi`, editable in Settings) are restricted to `Sleeper` tractors. Automatically selects a `Sleeper` when available and blocks `Day Cab`-only over-range dispatches cleanly (JS throws descriptive error; C11 returns `-30`).
+- **Tests**: Added `testV210SleeperCatalogAndDayCabRangeLimit` (JS `19/19 PASS`) and `test_v210_day_cab_300mi_limit_requires_sleeper` (C11 `11/11 PASS`, 0 warnings under `-Werror`).
+
+### Changed
+- **Default California Diesel Price**: Updated `data/default_settings.json` `diesel_price_usd_per_gal` from `$3.80` to **`$6.50 / gal`** (reflects Dec 2026 CA retail diesel: EIA `$6.522/gal`, AAA `$6.80/gal`). Existing user saves are preserved non-destructively.
+- **UI Version Labels**: Standardized frontend labels (`index.html`, `app.js`, `fleetView.js`, `operationsView.js`, `routingService.js`) to display major version only (**`V2`**).
+
 ## [2.0.1] - 2026-12-23
 ### Fixed
 - **Parallel Time-Aware Tractor/Trailer Selection (`engineService.js`, `core/src/dispatch.c`)**: Added live `(tractor_time, trailer_time)` tracking inside `simulateBatchSequence` / `simulate_batch_sequence` and evaluated both distance-greedy and earliest-arrival-greedy candidates (`[Parallel Time-Aware]`). Idle tractors/trailers are now dispatched in parallel when reusing an already-busy vehicle would cause avoidable deadline misses (e.g., `LD-0049`/`LD-0047`/`LD-0048` scenario drops from 2 late orders / `6h 59m` to 1 unavoidable late order / `3h 12m`).

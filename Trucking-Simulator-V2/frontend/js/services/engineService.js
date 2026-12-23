@@ -368,7 +368,8 @@ function simulateBatchSequence({
 }) {
   const tractors = tractorsInput.map((t) => ({
     ...t,
-    _time_min: Math.max(0, Math.round(Number(t.available_at_min) || 0))
+    _time_min: Math.max(0, Math.round(Number(t.available_at_min) || 0)),
+    _total_miles: 0
   }));
   const trailers = trailersInput.map((t) => ({
     ...t,
@@ -385,6 +386,7 @@ function simulateBatchSequence({
   const diesel_price = settings.diesel_price_usd_per_gal;
   const avgSpeedMph = Number(settings?.avg_speed_mph) > 0 ? Number(settings.avg_speed_mph) : DEFAULT_AVG_SPEED_MPH;
   const serviceMinPerLeg = Math.max(0, Math.round(Number(settings?.default_service_minutes) || 0));
+  const dayCabMaxMiles = Number(settings?.day_cab_max_miles) > 0 ? Number(settings.day_cab_max_miles) : DEFAULT_DAY_CAB_MAX_MILES;
 
   const allocations = [];
   const trips = [];
@@ -402,6 +404,14 @@ function simulateBatchSequence({
       );
     }
 
+    const previewStops = chooseBestStopOrder(batch, distanceLookup);
+    let batchLoadedMiles = 0;
+    let pCur = batch.origin_terminal;
+    for (const pStop of previewStops) {
+      batchLoadedMiles += distanceLookup(pCur, pStop).distance_miles;
+      pCur = pStop;
+    }
+
     let bestPair = null;
     for (const trl of compatibleTrailers) {
       for (const trk of tractors) {
@@ -410,6 +420,7 @@ function simulateBatchSequence({
         const bobtailInfo = distanceLookup(trk.current_terminal, trl.current_terminal);
         const emptyInfo = distanceLookup(trl.current_terminal, batch.origin_terminal);
         const score = bobtailInfo.distance_miles + emptyInfo.distance_miles;
+        if (!isDayCabRangeOk(trk, trk._total_miles + score + batchLoadedMiles, dayCabMaxMiles)) continue;
         const hasBobtail = bobtailInfo.distance_miles > 0 && trk.current_terminal !== trl.current_terminal;
         const bobtailMin = hasBobtail ? Math.round((bobtailInfo.distance_miles / avgSpeedMph) * 60) + serviceMinPerLeg : 0;
         const emptyStart = Math.max(trk._time_min + bobtailMin, trl._time_min);
@@ -434,7 +445,7 @@ function simulateBatchSequence({
     }
 
     if (!bestPair) {
-      throw new Error(`No feasible (tractor, trailer) pair found for batch starting at ${batch.origin_terminal}.`);
+      throw new Error(`No feasible (tractor, trailer) pair for batch starting at ${batch.origin_terminal} (Day Cab limit: ${dayCabMaxMiles} mi; a Sleeper tractor may be required).`);
     }
 
     const { trk, trl, bobtailInfo, emptyInfo } = bestPair;
@@ -467,6 +478,7 @@ function simulateBatchSequence({
       total_fuel_cost_usd += econ.fuel_cost_usd;
       total_estimated_profit_usd += econ.estimated_profit_usd;
       trk._time_min += Math.round((bobtailInfo.distance_miles / avgSpeedMph) * 60) + serviceMinPerLeg;
+      trk._total_miles += bobtailInfo.distance_miles;
       trk.current_terminal = trl.current_terminal;
     }
 
@@ -493,6 +505,7 @@ function simulateBatchSequence({
       const empEnd = Math.max(trk._time_min, trl._time_min) + Math.round((emptyInfo.distance_miles / avgSpeedMph) * 60) + serviceMinPerLeg;
       trk._time_min = empEnd;
       trl._time_min = empEnd;
+      trk._total_miles += emptyInfo.distance_miles;
       trk.current_terminal = batch.origin_terminal;
       trl.current_terminal = batch.origin_terminal;
     }
@@ -550,6 +563,7 @@ function simulateBatchSequence({
       const loadEnd = Math.max(trk._time_min, trl._time_min) + Math.round((legDistInfo.distance_miles / avgSpeedMph) * 60) + serviceMinPerLeg;
       trk._time_min = loadEnd;
       trl._time_min = loadEnd;
+      trk._total_miles += legDistInfo.distance_miles;
 
       remainingOrders = remainingOrders.filter((o) => o.destination_terminal !== stop);
       cur = stop;
@@ -998,11 +1012,33 @@ export function evaluateDispatchSequence({
     throw new Error(errors[0] || 'No feasible dispatch plan found.');
   }
 
+  const dayCabMaxMiles = Number(settings?.day_cab_max_miles) > 0 ? Number(settings.day_cab_max_miles) : DEFAULT_DAY_CAB_MAX_MILES;
+  const tractorById = new Map((tractorsInput || []).map((t) => [t.id, t]));
+  const rangeFeasible = [];
   for (const cand of candidates) {
     annotatePlanWithTiming(cand, orders, tractorsInput, settings);
+    const violations = [];
+    for (const ts of cand.tractor_schedules || []) {
+      const trk = tractorById.get(ts.tractor_unit_id);
+      if (trk && !isDayCabRangeOk(trk, ts.total_miles, dayCabMaxMiles)) {
+        violations.push({
+          tractor_unit_number: ts.tractor_unit_number,
+          cab_type: trk.cab_type,
+          total_miles: ts.total_miles,
+          limit_miles: dayCabMaxMiles
+        });
+      }
+    }
+    cand.day_cab_max_miles_used = dayCabMaxMiles;
+    cand.range_violations = violations;
+    cand.range_feasible = violations.length === 0;
+    if (cand.range_feasible) rangeFeasible.push(cand);
   }
-  candidates.sort(compareDispatchPlans);
-  const best = candidates[0];
+  if (rangeFeasible.length === 0) {
+    throw new Error(`All feasible routes exceed the Day Cab max range (${dayCabMaxMiles} mi). A Sleeper tractor is required.`);
+  }
+  rangeFeasible.sort(compareDispatchPlans);
+  const best = rangeFeasible[0];
   if (best.late_order_count > 0) {
     best.solver_status = 'Best Found (With Late Orders)';
   } else {
@@ -1012,6 +1048,12 @@ export function evaluateDispatchSequence({
 }
 
 export const DEFAULT_AVG_SPEED_MPH = 45;
+export const DEFAULT_DAY_CAB_MAX_MILES = 300;
+
+export function isDayCabRangeOk(tractor, totalMiles, dayCabMaxMiles = DEFAULT_DAY_CAB_MAX_MILES) {
+  if (!tractor || tractor.cab_type !== 'Day Cab') return true;
+  return totalMiles <= dayCabMaxMiles + 1e-6;
+}
 
 export function formatMinutes(totalMin) {
   const num = Math.round(Number(totalMin) || 0);

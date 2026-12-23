@@ -37,6 +37,10 @@ export function renderSettingsView(container, ctx) {
           <input name="avg_speed_mph" type="number" step="1" min="1" max="80" value="${s.avg_speed_mph || 45}" required />
           <span class="muted" style="font-size:11px;">CA truck limit: 55 mph (CVC 22406). Default 45 mph accounts for grades, ramps, and traffic.</span>
         </label>
+        <label class="field">Day Cab Max Range (miles)
+          <input name="day_cab_max_miles" type="number" step="10" min="1" max="1000" value="${s.day_cab_max_miles || 300}" required />
+          <span class="muted" style="font-size:11px;">Schedules exceeding this total distance require a Sleeper tractor.</span>
+        </label>
         <div style="grid-column: 1 / -1; margin-top: 6px;">
           <button type="submit" class="btn btn-primary">Save Settings</button>
         </div>
@@ -66,7 +70,8 @@ export function renderSettingsView(container, ctx) {
       diesel_price_usd_per_gal: Number(fd.get('diesel_price_usd_per_gal')),
       driver_cpm_usd: Number(fd.get('driver_cpm_usd')),
       default_rate_per_lb_mile: Number(fd.get('default_rate_per_lb_mile')),
-      avg_speed_mph: avgSpeed
+      avg_speed_mph: avgSpeed,
+      day_cab_max_miles: Number(fd.get('day_cab_max_miles')) || 300
     });
     ctx.showBanner('Settings saved. Historical dispatch snapshots remain unchanged.', 'success');
     ctx.renderAll();

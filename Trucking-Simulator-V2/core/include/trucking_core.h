@@ -13,6 +13,7 @@ extern "C" {
 #define TS_MAX_STOPS             64
 #define TS_FEDERAL_MAX_GCWR_LBS  80000.0
 #define TS_DEFAULT_AVG_SPEED_MPH 45.0
+#define TS_DEFAULT_DAY_CAB_MAX_MILES 300.0
 #define TS_DEFAULT_DUE_HOURS     24.0
 
 typedef enum {
@@ -176,6 +177,8 @@ typedef struct {
     int late_order_count;
     int total_late_min;
     int all_on_time;
+    double day_cab_max_miles_used;
+    int range_feasible;
     int order_schedule_count;
     ts_order_schedule_t order_schedules[TS_MAX_ORDERS];
 } ts_dispatch_result_t;

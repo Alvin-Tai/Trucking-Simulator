@@ -4,15 +4,16 @@
   "usdot": "USDOT-SIM-000001",
   "kyu": "",
   "hq_terminal_code": "LA",
-  "diesel_price_usd_per_gal": 3.80,
+  "diesel_price_usd_per_gal": 6.50,
   "driver_cpm_usd": 0.65,
   "default_rate_per_lb_mile": 0.00010,
   "avg_speed_mph": 45,
+  "day_cab_max_miles": 300,
   "default_service_minutes": 0,
   "drop_hook_minutes": 0,
   "enable_hos": false,
   "unit_system": "US Customary",
   "currency": "USD",
   "confidence": "User Defined / Editable",
-  "note": "Default rate $0.00010/lb/mile equals $4.00/mile on a 40,000 lb load. Default effective average speed is 45 mph for California-only routes (statutory truck max 55 mph under CVC 22406, adjusted conservatively for ramps, grades, traffic, and stops). Service, drop-hook, and HOS fields are reserved for future releases."
+  "note": "Default diesel price $6.50/gal reflects December 2026 California retail diesel (EIA weekly $6.522/gal, AAA $6.80/gal). Default effective average speed is 45 mph for California-only routes (statutory truck max 55 mph under CVC 22406, adjusted conservatively for ramps, grades, traffic, and stops). Day Cab tractors are restricted to schedules <= 300 total miles; longer runs require a Sleeper cab. Service, drop-hook, and HOS fields are reserved for future releases."
 }

@@ -1,6 +1,6 @@
 /**
  * Road routing abstraction layer.
- * V1.0 uses the verified California 5-terminal highway driving distance matrix.
+ * Uses the verified California 5-terminal highway driving distance matrix.
  * NEVER silently falls back to straight-line (Haversine) distance.
  */
 export class RoutingService {

@@ -167,6 +167,7 @@ export class StoreRepository {
     // Non-destructive backfill of V2.0.0 timing settings
     if (!copy.settings) copy.settings = structuredClone(this.defaultSettings);
     if (!(copy.settings.avg_speed_mph > 0)) copy.settings.avg_speed_mph = this.defaultSettings?.avg_speed_mph || 45;
+    if (!(copy.settings.day_cab_max_miles > 0)) copy.settings.day_cab_max_miles = this.defaultSettings?.day_cab_max_miles || 300;
     if (copy.settings.default_service_minutes == null) copy.settings.default_service_minutes = 0;
     if (copy.settings.drop_hook_minutes == null) copy.settings.drop_hook_minutes = 0;
     if (copy.settings.enable_hos == null) copy.settings.enable_hos = false;

@@ -125,7 +125,7 @@ function testExplicitBobtailLegGeneration() {
   ];
   const plan = evaluateDispatchSequence({
     orders, tractorsInput: tractors, trailersInput: trailers,
-    distanceLookup: (a, b) => routing.getDistance(a, b), settings: defaultSettings
+    distanceLookup: (a, b) => routing.getDistance(a, b), settings: { ...defaultSettings, diesel_price_usd_per_gal: 3.80 }
   });
   assert.ok(plan.trips.some((t) => t.leg_type === 'Bobtail' && t.trailer_unit_id === null));
   console.log('[PASS] testExplicitBobtailLegGeneration');
@@ -144,7 +144,7 @@ function testMultiStopConsolidationBeatsSplit() {
   ];
   const plan = evaluateDispatchSequence({
     orders, tractorsInput: tractors, trailersInput: trailers,
-    distanceLookup: (a, b) => routing.getDistance(a, b), settings: defaultSettings
+    distanceLookup: (a, b) => routing.getDistance(a, b), settings: { ...defaultSettings, diesel_price_usd_per_gal: 3.80 }
   });
   assert.equal(plan.trips.length, 3);
   assert.ok(plan.total_estimated_profit_usd > 0, `Expected positive profit, got ${plan.total_estimated_profit_usd}`);
@@ -162,7 +162,7 @@ function testEmptyTrailerRepositioningTwoLegs() {
   ];
   const plan = evaluateDispatchSequence({
     orders, tractorsInput: tractors, trailersInput: trailers,
-    distanceLookup: (a, b) => routing.getDistance(a, b), settings: defaultSettings
+    distanceLookup: (a, b) => routing.getDistance(a, b), settings: { ...defaultSettings, diesel_price_usd_per_gal: 3.80 }
   });
   assert.equal(plan.trips.length, 3);
   assert.equal(plan.trips[0].leg_type, 'Bobtail');
@@ -183,7 +183,7 @@ function testInboundTrailerReservationReuse() {
   ];
   const plan = evaluateDispatchSequence({
     orders, tractorsInput: tractors, trailersInput: trailers,
-    distanceLookup: (a, b) => routing.getDistance(a, b), settings: defaultSettings
+    distanceLookup: (a, b) => routing.getDistance(a, b), settings: { ...defaultSettings, diesel_price_usd_per_gal: 3.80 }
   });
   assert.equal(plan.trips.length, 2);
   assert.equal(plan.trips[0].leg_type, 'Loaded');
@@ -205,7 +205,7 @@ function testPdpEnRoutePickupWhilePartiallyLoaded() {
   ];
   const plan = evaluateDispatchSequence({
     orders, tractorsInput: tractors, trailersInput: trailers,
-    distanceLookup: (a, b) => routing.getDistance(a, b), settings: defaultSettings
+    distanceLookup: (a, b) => routing.getDistance(a, b), settings: { ...defaultSettings, diesel_price_usd_per_gal: 3.80 }
   });
 
   // PDP route: #1 LA -> FRS (220.2 mi, 20k lbs), #2 FRS -> SF (184.2 mi, 32k lbs, drops both!)
@@ -234,7 +234,7 @@ function testPdpDropThenPickupFreesSpace() {
   ];
   const plan = evaluateDispatchSequence({
     orders, tractorsInput: tractors, trailersInput: trailers,
-    distanceLookup: (a, b) => routing.getDistance(a, b), settings: defaultSettings
+    distanceLookup: (a, b) => routing.getDistance(a, b), settings: { ...defaultSettings, diesel_price_usd_per_gal: 3.80 }
   });
 
   assert.equal(plan.trips.length, 2);
@@ -266,7 +266,7 @@ function testJointTractorTrailerSelection() {
   ];
   const plan = evaluateDispatchSequence({
     orders, tractorsInput: tractors, trailersInput: trailers,
-    distanceLookup: (a, b) => routing.getDistance(a, b), settings: defaultSettings
+    distanceLookup: (a, b) => routing.getDistance(a, b), settings: { ...defaultSettings, diesel_price_usd_per_gal: 3.80 }
   });
   assert.equal(plan.allocations[0].trailer_unit_number, 'D-FAR');
   assert.equal(plan.trips.length, 2);
@@ -308,7 +308,7 @@ function testFederalGcwr80000Limit() {
 
   const plan50k = evaluateDispatchSequence({
     orders: [ord50k], tractorsInput: [cascadia], trailersInput: [wabash, utility],
-    distanceLookup: (a, b) => routing.getDistance(a, b), settings: defaultSettings
+    distanceLookup: (a, b) => routing.getDistance(a, b), settings: { ...defaultSettings, diesel_price_usd_per_gal: 3.80 }
   });
   assert.equal(plan50k.allocations[0].trailer_unit_number, 'UTIL-1');
 
@@ -316,7 +316,7 @@ function testFederalGcwr80000Limit() {
   const ord51k = { ...ord50k, load_id: 'LD-51K', weight_lbs: 51000 };
   assert.throws(() => evaluateDispatchSequence({
     orders: [ord51k], tractorsInput: [cascadia], trailersInput: [wabash, utility],
-    distanceLookup: (a, b) => routing.getDistance(a, b), settings: defaultSettings
+    distanceLookup: (a, b) => routing.getDistance(a, b), settings: { ...defaultSettings, diesel_price_usd_per_gal: 3.80 }
   }), /80,000 lb federal GCWR/);
 
   console.log('[PASS] testFederalGcwr80000Limit');
@@ -341,8 +341,8 @@ function testDispatchAndHistorySnapshot() {
   repo.load();
   const ord = repo.addOrder({
     load_id: 'LD-TEST-1', commodity: 'Electronics', required_trailer_type: 'Dry Van',
-    origin_terminal: 'LA', destination_terminal: 'SF', weight_lbs: 30000, volume_cuft: 1800,
-    pallet_count: 14, road_distance_miles: 383.5, rate_per_lb_mile: 0.00010, revenue_usd: 1150.50
+    origin_terminal: 'LA', destination_terminal: 'SD', weight_lbs: 30000, volume_cuft: 1800,
+    pallet_count: 14, road_distance_miles: 120.8, rate_per_lb_mile: 0.00010, revenue_usd: 362.40
   });
   const plan = evaluateDispatchSequence({
     orders: [ord],
@@ -352,8 +352,8 @@ function testDispatchAndHistorySnapshot() {
     settings: repo.state.settings
   });
   const saved = repo.recordCompletedDispatch(plan);
-  assert.equal(repo.state.equipment_units.find((u) => u.category === 'tractor').current_terminal, 'SF');
-  assert.equal(repo.state.equipment_units.find((u) => u.category === 'trailer').current_terminal, 'SF');
+  assert.equal(repo.state.equipment_units.find((u) => u.category === 'tractor').current_terminal, 'SD');
+  assert.equal(repo.state.equipment_units.find((u) => u.category === 'trailer').current_terminal, 'SD');
   const oldProfit = saved.total_estimated_profit_usd;
   repo.updateSettings({ diesel_price_usd_per_gal: 9.99, driver_cpm_usd: 5.00 });
   assert.equal(repo.state.dispatch_history[0].total_estimated_profit_usd, oldProfit);
@@ -480,5 +480,46 @@ function testV201ParallelTimeAwareUsesIdleTractor() {
 }
 
 testV2TimingAndDualSchedules();
+function testV210SleeperCatalogAndDayCabRangeLimit() {
+  // 1. CA Dec 2026 default diesel price and Day Cab 300 mi limit
+  assert.equal(defaultSettings.diesel_price_usd_per_gal, 6.50);
+  assert.equal(defaultSettings.day_cab_max_miles, 300);
+
+  // 2. 2016 Freightliner Cascadia Evolution (72" Sleeper) loaded from data/vehicles/
+  const sleeperModel = catalog.find((m) => m.model_code === 'TRAC-FL-CAS-2016-SL');
+  assert.ok(sleeperModel);
+  assert.equal(sleeperModel.cab_type, 'Sleeper');
+  assert.equal(sleeperModel.specs.curb_weight_lbs, 19500);
+  assert.equal(sleeperModel.specs.mpg, 6.3);
+  assert.equal(sleeperModel.specs.msrp_usd, 145000);
+
+  const dist = (a, b) => new RoutingService(matrix).getDistance(a, b);
+  const trailers = [
+    { id: 10, unit_number: 'D001', current_terminal: 'LA', status: 'Available', trailer_type: 'Dry Van', empty_weight_lbs: 12380, max_payload_lbs: 52620, max_volume_cuft: 4066, max_pallets: 26 }
+  ];
+  const dayCab = { id: 1, unit_number: 'DC-1', current_terminal: 'LA', status: 'Available', cab_type: 'Day Cab', mpg: 5.9, curb_weight_lbs: 16800, gcwr_lbs: 80000 };
+  const sleeper = { id: 2, unit_number: 'SL-1', current_terminal: 'SD', status: 'Available', cab_type: 'Sleeper', mpg: 6.3, curb_weight_lbs: 19500, gcwr_lbs: 80000 };
+
+  // 3. LA -> SF (383.5 mi > 300 mi) MUST pick Sleeper even though Day Cab is at LA
+  const longOrder = [{ id: 1, load_id: 'LD-LONG', origin_terminal: 'LA', destination_terminal: 'SF', weight_lbs: 20000, volume_cuft: 1000, pallet_count: 8, required_trailer_type: 'Dry Van', due_in_hours: 24 }];
+  const planLong = evaluateDispatchSequence({ orders: longOrder, tractorsInput: [dayCab, sleeper], trailersInput: trailers, distanceLookup: dist, settings: defaultSettings });
+  assert.equal(planLong.range_feasible, true);
+  assert.ok(planLong.tractor_schedules.every((ts) => ts.tractor_unit_number === 'SL-1'));
+
+  // 4. Only Day Cab available on LA -> SF (383.5 mi) MUST throw range limit error
+  assert.throws(() => {
+    evaluateDispatchSequence({ orders: longOrder, tractorsInput: [dayCab], trailersInput: trailers, distanceLookup: dist, settings: defaultSettings });
+  }, /Day Cab/i);
+
+  // 5. LA -> SD (120.8 mi <= 300 mi) works cleanly with Day Cab
+  const shortOrder = [{ id: 2, load_id: 'LD-SHORT', origin_terminal: 'LA', destination_terminal: 'SD', weight_lbs: 20000, volume_cuft: 1000, pallet_count: 8, required_trailer_type: 'Dry Van', due_in_hours: 8 }];
+  const planShort = evaluateDispatchSequence({ orders: shortOrder, tractorsInput: [dayCab], trailersInput: trailers, distanceLookup: dist, settings: defaultSettings });
+  assert.equal(planShort.range_feasible, true);
+  assert.equal(planShort.tractor_schedules[0].tractor_unit_number, 'DC-1');
+
+  console.log('[PASS] testV210SleeperCatalogAndDayCabRangeLimit');
+}
+
 testV201ParallelTimeAwareUsesIdleTractor();
+testV210SleeperCatalogAndDayCabRangeLimit();
 console.log('All JS integration tests passed.');
