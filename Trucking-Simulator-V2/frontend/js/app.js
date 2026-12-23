@@ -7,7 +7,7 @@ import { renderFleetView } from './views/fleetView.js';
 import { renderOperationsView } from './views/operationsView.js';
 
 async function fetchJson(url) {
-  const res = await fetch(url);
+  const res = await fetch(url, { cache: 'no-store' });
   if (!res.ok) throw new Error(`Failed to load ${url}: HTTP ${res.status}`);
   return res.json();
 }

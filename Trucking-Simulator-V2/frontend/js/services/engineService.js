@@ -1044,11 +1044,63 @@ export function evaluateDispatchSequence({
   } else {
     best.solver_status = orders.length === 1 ? 'Optimal' : 'Best Found';
   }
+  best.recommended_rejects = findPhysicallyInfeasibleOrders(orders, distanceLookup, settings);
   return best;
 }
 
 export const DEFAULT_AVG_SPEED_MPH = 45;
 export const DEFAULT_DAY_CAB_MAX_MILES = 300;
+export const DEFAULT_LATE_PENALTY_USD = 300;
+export const DEFAULT_BASE_DOCK_MINUTES = 15;
+export const DEFAULT_MINUTES_PER_PALLET = 2;
+export const DEFAULT_DROP_HOOK_MINUTES = 15;
+
+function readNonNegativeSetting(settings, key, fallback) {
+  if (settings && settings[key] != null && settings[key] !== '') {
+    const val = Number(settings[key]);
+    if (Number.isFinite(val)) return Math.max(0, val);
+  }
+  return fallback;
+}
+
+export function calcDockMinutes(pallets, baseDockMin = DEFAULT_BASE_DOCK_MINUTES, minPerPallet = DEFAULT_MINUTES_PER_PALLET) {
+  const plt = Math.max(0, Number(pallets) || 0);
+  if (plt <= 0) return 0;
+  return Math.max(0, Math.round(baseDockMin)) + Math.round(plt * Math.max(0, minPerPallet));
+}
+
+export function findPhysicallyInfeasibleOrders(orders, distanceLookup, settings = {}) {
+  const avgSpeedMph = Number(settings?.avg_speed_mph) > 0 ? Number(settings.avg_speed_mph) : DEFAULT_AVG_SPEED_MPH;
+  const baseDockMin = readNonNegativeSetting(settings, 'base_dock_minutes', DEFAULT_BASE_DOCK_MINUTES);
+  const minPerPallet = readNonNegativeSetting(settings, 'minutes_per_pallet', DEFAULT_MINUTES_PER_PALLET);
+  const rejects = [];
+  for (const ord of orders || []) {
+    const dueInHours = Number(ord.due_in_hours) > 0 ? Number(ord.due_in_hours) : 24;
+    const deadlineMin = Math.round(dueInHours * 60);
+    const rawDist = distanceLookup(ord.origin_terminal, ord.destination_terminal);
+    const directMiles = Number(typeof rawDist === 'object' && rawDist !== null ? rawDist.distance_miles : rawDist) || 0;
+    const driveMin = Math.round((directMiles / avgSpeedMph) * 60);
+    const loadMin = calcDockMinutes(ord.pallet_count ?? ord.pallets, baseDockMin, minPerPallet);
+    const unloadMin = calcDockMinutes(ord.pallet_count ?? ord.pallets, baseDockMin, minPerPallet);
+    const minPhysicalMin = loadMin + driveMin + unloadMin;
+    if (deadlineMin < minPhysicalMin) {
+      rejects.push({
+        order_id: ord.id,
+        load_id: ord.load_id,
+        origin_terminal: ord.origin_terminal,
+        destination_terminal: ord.destination_terminal,
+        distance_mi: round2(directMiles),
+        deadline_min: deadlineMin,
+        load_min: loadMin,
+        drive_min: driveMin,
+        unload_min: unloadMin,
+        min_physical_min: minPhysicalMin,
+        shortfall_min: minPhysicalMin - deadlineMin
+      });
+    }
+  }
+  return rejects;
+}
 
 export function isDayCabRangeOk(tractor, totalMiles, dayCabMaxMiles = DEFAULT_DAY_CAB_MAX_MILES) {
   if (!tractor || tractor.cab_type !== 'Day Cab') return true;
@@ -1065,10 +1117,10 @@ export function formatMinutes(totalMin) {
 }
 
 /**
- * Compares two annotated dispatch plans for V2.0.0:
+ * Compares two annotated dispatch plans for V2.2.0:
  * 1. Fewest total late minutes (0 always beats > 0)
  * 2. Fewest late orders
- * 3. Highest estimated net profit
+ * 3. Highest estimated net profit (after fixed late-order penalties)
  */
 export function compareDispatchPlans(a, b) {
   const lateMinDiff = (a.total_late_min || 0) - (b.total_late_min || 0);
@@ -1079,12 +1131,18 @@ export function compareDispatchPlans(a, b) {
 }
 
 /**
- * Annotates a dispatch plan with integer-minute timing from global t = 0
- * and builds dual schedules: order_schedules (Order-Centric) and tractor_schedules (Tractor-Centric).
+ * Annotates a dispatch plan with integer-minute timing from global t = 0,
+ * pallet-based dock loading/unloading, pre-loading when a trailer is ready
+ * before the tractor, drop-and-hook check-in time, late-order penalties,
+ * and dual schedules: order_schedules (Order-Centric) and tractor_schedules (Tractor-Centric).
  */
 export function annotatePlanWithTiming(plan, orders, tractorsInput = [], settings = {}) {
   const avgSpeedMph = Number(settings?.avg_speed_mph) > 0 ? Number(settings.avg_speed_mph) : DEFAULT_AVG_SPEED_MPH;
-  const defaultServiceMin = Math.max(0, Math.round(Number(settings?.default_service_minutes) || 0));
+  const defaultServiceMin = readNonNegativeSetting(settings, 'default_service_minutes', 0);
+  const baseDockMin = readNonNegativeSetting(settings, 'base_dock_minutes', DEFAULT_BASE_DOCK_MINUTES);
+  const minPerPallet = readNonNegativeSetting(settings, 'minutes_per_pallet', DEFAULT_MINUTES_PER_PALLET);
+  const dropHookMin = readNonNegativeSetting(settings, 'drop_hook_minutes', DEFAULT_DROP_HOOK_MINUTES);
+  const latePenaltyPerOrder = readNonNegativeSetting(settings, 'late_penalty_usd_per_order', DEFAULT_LATE_PENALTY_USD);
 
   const orderByLoadId = new Map((orders || []).map((o) => [o.load_id, o]));
   const tractorTimeMin = new Map();
@@ -1104,18 +1162,74 @@ export function annotatePlanWithTiming(plan, orders, tractorsInput = [], setting
     const trlId = trip.trailer_unit_id;
     const legMiles = (Number(trip.empty_miles) || 0) + (Number(trip.loaded_miles) || 0);
     const driveMin = Math.round((legMiles / avgSpeedMph) * 60);
-    const serviceMin = defaultServiceMin;
 
     const startTrk = tractorTimeMin.get(trkId) || 0;
     const startTrl = trlId != null ? (trailerTimeMin.get(trlId) || 0) : 0;
-    const startMin = Math.max(startTrk, startTrl);
-    const endMin = startMin + driveMin + serviceMin;
+
+    if (trlId != null && !onboardByTrailer.has(trlId)) {
+      onboardByTrailer.set(trlId, new Set());
+    }
+    const onboard = trlId != null ? onboardByTrailer.get(trlId) : null;
+    const hadOnboard = onboard ? onboard.size > 0 : false;
+
+    const legType = trip.leg_type || (trip.is_empty_reposition ? (trlId != null ? 'Empty' : 'Bobtail') : 'Loaded');
+    const isLoadedLeg = legType === 'Loaded';
+
+    // Determine orders picked up at this leg's origin
+    let pickupIds = Array.isArray(trip.pickup_ids) ? trip.pickup_ids.slice() : [];
+    if (isLoadedLeg && pickupIds.length === 0 && !hadOnboard && Array.isArray(trip.order_ids)) {
+      pickupIds = trip.order_ids.slice();
+    }
+    const loadPallets = isLoadedLeg
+      ? pickupIds.reduce((sum, oid) => sum + Math.max(0, Number((orderByLoadId.get(oid)?.pallet_count ?? orderByLoadId.get(oid)?.pallets)) || 0), 0)
+      : 0;
+    const loadMin = isLoadedLeg ? calcDockMinutes(loadPallets, baseDockMin, minPerPallet) : 0;
+
+    // Pre-load logic: if trailer is already at origin before tractor arrives and cargo is empty,
+    // loading begins at startTrl (earliest t = 0). If finished before tractor arrives, tractor only pays drop_hook_minutes.
+    let preloaded = false;
+    let departMin = 0;
+    let dropHookUsed = 0;
+    if (isLoadedLeg && trlId != null && !hadOnboard && loadMin > 0 && startTrl < startTrk) {
+      preloaded = true;
+      const loadDoneMin = startTrl + loadMin;
+      if (startTrk >= loadDoneMin) {
+        dropHookUsed = Math.round(dropHookMin);
+        departMin = startTrk + dropHookUsed;
+      } else {
+        departMin = loadDoneMin;
+      }
+    } else {
+      const readyMin = Math.max(startTrk, startTrl);
+      departMin = readyMin + loadMin;
+    }
+
+    const originWaitMin = Math.max(0, departMin - startTrk);
+    const arriveMin = departMin + driveMin;
+
+    // Determine orders dropped off at this leg's destination
+    const dropIds = isLoadedLeg && Array.isArray(trip.order_ids) ? trip.order_ids.slice() : [];
+    const unloadPallets = isLoadedLeg
+      ? dropIds.reduce((sum, oid) => sum + Math.max(0, Number((orderByLoadId.get(oid)?.pallet_count ?? orderByLoadId.get(oid)?.pallets)) || 0), 0)
+      : 0;
+    const unloadMin = isLoadedLeg ? calcDockMinutes(unloadPallets, baseDockMin, minPerPallet) : 0;
+
+    const endMin = arriveMin + unloadMin + defaultServiceMin;
+    const destWaitMin = unloadMin + defaultServiceMin;
+    const serviceMin = loadMin + unloadMin + defaultServiceMin;
 
     trip.leg_index = i;
     trip.avg_speed_mph_used = avgSpeedMph;
     trip.drive_min = driveMin;
+    trip.load_min = loadMin;
+    trip.unload_min = unloadMin;
+    trip.drop_hook_min = dropHookUsed;
+    trip.preloaded = preloaded;
+    trip.origin_wait_min = originWaitMin;
+    trip.dest_wait_min = destWaitMin;
     trip.service_min = serviceMin;
-    trip.start_min = startMin;
+    trip.start_min = departMin;
+    trip.arrive_min = arriveMin;
     trip.end_min = endMin;
 
     tractorTimeMin.set(trkId, endMin);
@@ -1124,13 +1238,8 @@ export function annotatePlanWithTiming(plan, orders, tractorsInput = [], setting
 
     // Track onboard cargo carried across this leg for accurate multi-leg order schedules
     let carriedOrderIds = [];
-    if (trlId != null) {
-      if (!onboardByTrailer.has(trlId)) onboardByTrailer.set(trlId, new Set());
-      const onboard = onboardByTrailer.get(trlId);
-      for (const pid of trip.pickup_ids || []) onboard.add(pid);
-      if (trip.leg_type === 'Loaded' && onboard.size === 0 && Array.isArray(trip.order_ids)) {
-        for (const oid of trip.order_ids) onboard.add(oid);
-      }
+    if (trlId != null && onboard) {
+      for (const pid of pickupIds) onboard.add(pid);
       carriedOrderIds = Array.from(onboard);
       for (const oid of carriedOrderIds) {
         if (!orderLegsMap.has(oid)) orderLegsMap.set(oid, []);
@@ -1145,13 +1254,17 @@ export function annotatePlanWithTiming(plan, orders, tractorsInput = [], setting
           trailer_unit_number: trip.trailer_unit_number,
           distance_mi: round2(legMiles),
           drive_min: driveMin,
+          load_min: loadMin,
+          unload_min: unloadMin,
           service_min: serviceMin,
-          start_min: startMin,
+          preloaded,
+          start_min: departMin,
+          arrive_min: arriveMin,
           end_min: endMin,
-          dropped_here: (trip.order_ids || []).includes(oid)
+          dropped_here: dropIds.includes(oid)
         });
       }
-      for (const did of trip.order_ids || []) onboard.delete(did);
+      for (const did of dropIds) onboard.delete(did);
     }
     trip.carried_order_ids = carriedOrderIds;
 
@@ -1183,24 +1296,31 @@ export function annotatePlanWithTiming(plan, orders, tractorsInput = [], setting
     ts.legs.push({
       sequence_no: trip.sequence_no,
       leg_index: i,
-      leg_type: trip.leg_type || (trip.is_empty_reposition ? (trlId != null ? 'Empty' : 'Bobtail') : 'Loaded'),
+      leg_type: legType,
       origin_terminal: trip.origin_terminal,
       destination_terminal: trip.destination_terminal,
       trailer_unit_id: trlId,
       trailer_unit_number: trip.trailer_unit_number || null,
       carried_order_ids: carriedOrderIds.slice(),
-      pickup_ids: (trip.pickup_ids || []).slice(),
-      drop_ids: (trip.order_ids || []).slice(),
+      pickup_ids: pickupIds.slice(),
+      drop_ids: dropIds.slice(),
       distance_mi: round2(legMiles),
       drive_min: driveMin,
+      load_min: loadMin,
+      unload_min: unloadMin,
+      drop_hook_min: dropHookUsed,
+      preloaded,
+      origin_wait_min: originWaitMin,
+      dest_wait_min: destWaitMin,
       service_min: serviceMin,
-      start_min: startMin,
+      start_min: departMin,
+      arrive_min: arriveMin,
       end_min: endMin,
       economics: trip.economics
     });
   }
 
-  // Build Order-Centric schedule
+  // Build Order-Centric schedule (completion = unloading finished at destination)
   let lateOrderCount = 0;
   let totalLateMin = 0;
   const orderSchedules = [];
@@ -1234,7 +1354,19 @@ export function annotatePlanWithTiming(plan, orders, tractorsInput = [], setting
     });
   }
 
+  // Idempotent late-order penalty deduction
+  if (plan.base_profit_usd == null) {
+    plan.base_profit_usd = round2(plan.total_estimated_profit_usd || 0);
+  }
+  const latePenaltyUsd = round2(lateOrderCount * latePenaltyPerOrder);
+  plan.late_penalty_per_order_usd = latePenaltyPerOrder;
+  plan.late_penalty_usd = latePenaltyUsd;
+  plan.total_estimated_profit_usd = round2(plan.base_profit_usd - latePenaltyUsd);
+
   plan.avg_speed_mph_used = avgSpeedMph;
+  plan.base_dock_minutes_used = baseDockMin;
+  plan.minutes_per_pallet_used = minPerPallet;
+  plan.drop_hook_minutes_used = dropHookMin;
   plan.makespan_min = makespanMin;
   plan.late_order_count = lateOrderCount;
   plan.total_late_min = totalLateMin;

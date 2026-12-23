@@ -1116,3 +1116,56 @@ int ts_run_dispatch(
         TS_DEFAULT_AVG_SPEED_MPH, 0, max_iterations, out_result
     );
 }
+
+/* V2.2.0 dock service, pre-load drop-and-hook, late penalty & physical feasibility helpers */
+int ts_calc_dock_minutes(int pallets, int base_dock_minutes, int minutes_per_pallet) {
+    if (pallets <= 0) return 0;
+    int base = base_dock_minutes > 0 ? base_dock_minutes : 0;
+    int per = minutes_per_pallet > 0 ? minutes_per_pallet : 0;
+    return base + pallets * per;
+}
+
+int ts_compute_preload_depart_min(
+    int tractor_ready_min, int trailer_ready_min,
+    int load_min, int drop_hook_min,
+    int *out_preloaded, int *out_drop_hook_used
+) {
+    int preloaded = 0;
+    int hook_used = 0;
+    int depart = 0;
+    if (load_min > 0 && trailer_ready_min < tractor_ready_min) {
+        preloaded = 1;
+        int load_done = trailer_ready_min + load_min;
+        if (tractor_ready_min >= load_done) {
+            hook_used = drop_hook_min > 0 ? drop_hook_min : 0;
+            depart = tractor_ready_min + hook_used;
+        } else {
+            depart = load_done;
+        }
+    } else {
+        int ready = tractor_ready_min > trailer_ready_min ? tractor_ready_min : trailer_ready_min;
+        depart = ready + (load_min > 0 ? load_min : 0);
+    }
+    if (out_preloaded) *out_preloaded = preloaded;
+    if (out_drop_hook_used) *out_drop_hook_used = hook_used;
+    return depart;
+}
+
+double ts_compute_late_penalty_usd(int late_order_count, double penalty_per_order) {
+    if (late_order_count <= 0 || penalty_per_order <= 0.0) return 0.0;
+    return round((double)late_order_count * penalty_per_order * 100.0) / 100.0;
+}
+
+int ts_order_is_physically_infeasible(
+    double direct_miles, double avg_speed_mph,
+    int pallets, int base_dock_minutes, int minutes_per_pallet,
+    int deadline_min, int *out_min_physical_min
+) {
+    double speed = avg_speed_mph > 0.0 ? avg_speed_mph : 45.0;
+    int drive_min = (int)llround((direct_miles / speed) * 60.0);
+    int load_min = ts_calc_dock_minutes(pallets, base_dock_minutes, minutes_per_pallet);
+    int unload_min = ts_calc_dock_minutes(pallets, base_dock_minutes, minutes_per_pallet);
+    int min_phys = load_min + drive_min + unload_min;
+    if (out_min_physical_min) *out_min_physical_min = min_phys;
+    return deadline_min < min_phys ? 1 : 0;
+}

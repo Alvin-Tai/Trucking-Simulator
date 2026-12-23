@@ -7,7 +7,7 @@ import { calculateTripCost,
   canLoadOrder,
   allocateOrders,
   effectiveMaxPayloadLbs,
-  evaluateDispatchSequence, formatMinutes, compareDispatchPlans } from '../frontend/js/services/engineService.js';
+  evaluateDispatchSequence, formatMinutes, compareDispatchPlans, calcDockMinutes, findPhysicallyInfeasibleOrders, annotatePlanWithTiming } from '../frontend/js/services/engineService.js';
 import { StoreRepository } from '../frontend/js/repositories/storeRepo.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -402,7 +402,7 @@ function testV2TimingAndDualSchedules() {
     tractorsInput: tractors,
     trailersInput: trailers,
     distanceLookup: dist,
-    settings: { ...defaultSettings, avg_speed_mph: 45 }
+    settings: { ...defaultSettings, avg_speed_mph: 45, base_dock_minutes: 0, minutes_per_pallet: 0, drop_hook_minutes: 0, late_penalty_usd_per_order: 0 }
   });
   assert.equal(onTimePlan.solver_status, 'Optimal');
   assert.equal(onTimePlan.trips[0].drive_min, 511);
@@ -421,7 +421,7 @@ function testV2TimingAndDualSchedules() {
     tractorsInput: tractors,
     trailersInput: trailers,
     distanceLookup: dist,
-    settings: { ...defaultSettings, avg_speed_mph: 45 }
+    settings: { ...defaultSettings, avg_speed_mph: 45, base_dock_minutes: 0, minutes_per_pallet: 0, drop_hook_minutes: 0, late_penalty_usd_per_order: 0 }
   });
   assert.equal(latePlan.solver_status, 'Best Found (With Late Orders)');
   assert.equal(latePlan.late_order_count, 1);
@@ -442,7 +442,7 @@ function testV2TimingAndDualSchedules() {
     equipment_units: [{ id: 1, category: 'tractor', model_code: 'FC-2018-DC', status: 'Available' }],
     freight_orders: [{ id: 1, load_id: 'LD-OLD', origin_terminal: 'LA', destination_terminal: 'SD', weight_lbs: 10000, status: 'Open' }]
   });
-  assert.equal(migrated.schema_version, 3);
+  assert.equal(migrated.schema_version, 4);
   assert.equal(migrated.settings.avg_speed_mph, 45);
   assert.equal(migrated.settings.diesel_price_usd_per_gal, 4.1);
   assert.equal(migrated.freight_orders[0].due_in_hours, 24);
@@ -467,7 +467,7 @@ function testV201ParallelTimeAwareUsesIdleTractor() {
     { id: 3, load_id: 'LD-0048', origin_terminal: 'LA', destination_terminal: 'FRS', weight_lbs: 20000, volume_cuft: 1000, pallet_count: 10, required_trailer_type: 'Dry Van', due_in_hours: 15 }
   ];
   const dist = (a, b) => new RoutingService(matrix).getDistance(a, b);
-  const res = evaluateDispatchSequence({ orders, tractorsInput: tractors, trailersInput: trailers, distanceLookup: dist, settings: { ...defaultSettings, avg_speed_mph: 45 } });
+  const res = evaluateDispatchSequence({ orders, tractorsInput: tractors, trailersInput: trailers, distanceLookup: dist, settings: { ...defaultSettings, avg_speed_mph: 45, base_dock_minutes: 0, minutes_per_pallet: 0, drop_hook_minutes: 0, late_penalty_usd_per_order: 0 } });
   // Must dispatch BOTH tractors in parallel: only unavoidable LD-0049 is late (3h 12m = 192 min)
   assert.equal(res.tractor_schedules.length, 2);
   assert.equal(res.late_order_count, 1);
@@ -522,4 +522,92 @@ function testV210SleeperCatalogAndDayCabRangeLimit() {
 
 testV201ParallelTimeAwareUsesIdleTractor();
 testV210SleeperCatalogAndDayCabRangeLimit();
+
+function testV220DockPreloadPenaltyAndRejects() {
+  // 1. Default settings & Day Cab 6.8 MPG
+  assert.equal(defaultSettings.late_penalty_usd_per_order, 300);
+  assert.equal(defaultSettings.base_dock_minutes, 15);
+  assert.equal(defaultSettings.minutes_per_pallet, 2);
+  assert.equal(defaultSettings.drop_hook_minutes, 15);
+  const dcModel = catalog.find((m) => m.model_code === 'TRAC-FL-CAS-2018-DC');
+  assert.equal(dcModel.specs.mpg, 6.8);
+
+  // 2. Schema v3 -> v4 migration syncs existing Day Cab MPG to 6.8 & enables dock/penalty defaults
+  const repo = new StoreRepository({ terminals, catalog, defaultSettings });
+  const mig = repo.migrateIfNeeded({
+    schema_version: 3,
+    migrations: [{ version: 3, name: '003_time_scheduling_fields', applied_at: '2026-12-23T00:00:00Z' }],
+    settings: { hq_terminal_code: 'LA', diesel_price_usd_per_gal: 6.5, driver_cpm_usd: 0.65, default_rate_per_lb_mile: 0.0001, avg_speed_mph: 45, day_cab_max_miles: 300, drop_hook_minutes: 0 },
+    equipment_units: [{ id: 1, category: 'tractor', model_code: 'TRAC-FL-CAS-2018-DC', mpg: 5.9, status: 'Available' }],
+    freight_orders: []
+  });
+  assert.equal(mig.schema_version, 4);
+  assert.equal(mig.equipment_units[0].mpg, 6.8);
+  assert.equal(mig.settings.late_penalty_usd_per_order, 300);
+  assert.equal(mig.settings.base_dock_minutes, 15);
+  assert.equal(mig.settings.minutes_per_pallet, 2);
+  assert.equal(mig.settings.drop_hook_minutes, 15);
+
+  // 3. Dock formula: 0 plt = 0m, 3 plt = 21m, 26 plt = 67m
+  assert.equal(calcDockMinutes(0, 15, 2), 0);
+  assert.equal(calcDockMinutes(3, 15, 2), 21);
+  assert.equal(calcDockMinutes(26, 15, 2), 67);
+
+  // 4. Pre-load + Drop & Hook: trailer ready at t=0, tractor arrives at t=120.
+  //    5 pallets -> 25m load (finishes at t=25 <= 120), so tractor pays only drop_hook_minutes=15m -> departs at 135!
+  const preloadPlan = {
+    total_estimated_profit_usd: 500,
+    trips: [
+      {
+        sequence_no: 1,
+        leg_type: 'Loaded',
+        tractor_unit_id: 1,
+        tractor_unit_number: 'T01',
+        trailer_unit_id: 10,
+        trailer_unit_number: 'D001',
+        origin_terminal: 'LA',
+        destination_terminal: 'SD',
+        empty_miles: 0,
+        loaded_miles: 120.8,
+        order_ids: ['LD-PRE'],
+        pickup_ids: ['LD-PRE'],
+        economics: { revenue_usd: 600, driver_cost_usd: 50, fuel_cost_usd: 50, estimated_profit_usd: 500 }
+      }
+    ]
+  };
+  const preOrders = [{ id: 1, load_id: 'LD-PRE', origin_terminal: 'LA', destination_terminal: 'SD', pallet_count: 5, due_in_hours: 4 }];
+  const preTractors = [{ id: 1, unit_number: 'T01', available_at_min: 120 }];
+  annotatePlanWithTiming(preloadPlan, preOrders, preTractors, defaultSettings);
+  const leg0 = preloadPlan.trips[0];
+  assert.equal(leg0.preloaded, true);
+  assert.equal(leg0.drop_hook_min, 15);
+  assert.equal(leg0.start_min, 135);
+  // Drive 120.8 mi @ 45 mph = 161 min -> arrive 296 -> unload 25 min -> end 321 (late vs 240 deadline by 81 min!)
+  assert.equal(leg0.arrive_min, 296);
+  assert.equal(leg0.unload_min, 25);
+  assert.equal(leg0.end_min, 321);
+  assert.equal(preloadPlan.late_order_count, 1);
+  assert.equal(preloadPlan.total_late_min, 81);
+  assert.equal(preloadPlan.late_penalty_usd, 300);
+  assert.equal(preloadPlan.base_profit_usd, 500);
+  assert.equal(preloadPlan.total_estimated_profit_usd, 200);
+
+  // 5. Physically infeasible rejection check
+  const dist = (a, b) => new RoutingService(matrix).getDistance(a, b);
+  const rejects = findPhysicallyInfeasibleOrders(
+    [{ id: 9, load_id: 'LD-IMP', origin_terminal: 'LA', destination_terminal: 'SD', pallet_count: 10, due_in_hours: 3 }],
+    dist,
+    defaultSettings
+  );
+  // 10 plt -> 35m load + 161m drive + 35m unload = 231m > 180m deadline
+  assert.equal(rejects.length, 1);
+  assert.equal(rejects[0].load_id, 'LD-IMP');
+  assert.equal(rejects[0].min_physical_min, 231);
+  assert.equal(rejects[0].shortfall_min, 51);
+
+  console.log('[PASS] testV220DockPreloadPenaltyAndRejects');
+}
+
+testV220DockPreloadPenaltyAndRejects();
+
 console.log('All JS integration tests passed.');

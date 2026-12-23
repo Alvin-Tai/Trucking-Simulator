@@ -2,7 +2,7 @@
   "model_code": "TRAC-FL-CAS-2018-DC",
   "category": "tractor",
   "manufacturer": "Freightliner",
-  "model_name": "Cascadia Day Cab",
+  "model_name": "Cascadia (Day Cab)",
   "year": 2018,
   "compatible_trailer_types": [
     "Dry Van"
@@ -17,7 +17,7 @@
     "gcwr_lbs": 80000,
     "fuel_tank_capacity_gal": 160,
     "fuel_tank_detail": "Dual 80 gal aluminum tanks",
-    "mpg": 5.9,
+    "mpg": 6.8,
     "curb_weight_lbs": 16800,
     "msrp_usd": 135000
   },
@@ -28,7 +28,7 @@
     "transmission": "Verified",
     "axle_configuration": "Verified",
     "fuel_tank_capacity_gal": "Verified",
-    "mpg": "Estimated (Fuelly 2018 Cascadia 10-vehicle fleet average; mixes sleeper/day cab)",
+    "mpg": "Estimated (adjusted to 6.8 MPG for Class 8 6x4 Day Cab regional physics relative to 72\" Sleeper at 6.3 MPG; lighter curb weight and shorter aero profile)",
     "curb_weight_lbs": "Estimated (typical Class 8 6x4 day cab with DD13; varies by wheelbase/options)",
     "msrp_usd": "Estimated (2018 new Class 8 day cab factory list estimate; used 2026 market asking range $30,000-$49,500)"
   },

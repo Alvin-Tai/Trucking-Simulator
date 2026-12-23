@@ -30,7 +30,7 @@ export function renderFleetView(container, ctx) {
             </div>
             <div class="muted" style="margin-top:4px;">${u.year} ${u.manufacturer} ${u.model_name}</div>
           </td>
-          <td><span class="badge badge-info">${u.category}${u.cab_type ? ' · ' + u.cab_type : u.trailer_type ? ' · ' + u.trailer_type : ''}</span></td>
+          <td><span class="badge badge-info">${u.category.toUpperCase()}${u.cab_type ? ' · ' + u.cab_type : u.trailer_type ? ' · ' + u.trailer_type : ''}</span></td>
           <td><code>${u.simulated_vin}</code><div class="muted">SIMULATED VIN</div></td>
           <td>${cap}</td>
           <td><span class="badge ${statusBadge}">${u.status}</span></td>

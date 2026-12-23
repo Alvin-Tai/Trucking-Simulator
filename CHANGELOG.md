@@ -2,6 +2,31 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [2.2.0] - 2026-12-23
+### Added
+- **Fixed Late-Order Penalty (`data/default_settings.json`, `settingsView.js`, `engineService.js`, `operationsView.js`, `core/`)**: Added configurable `late_penalty_usd_per_order` (default **`$300 / order`**). Deducted from `Estimated Profit` and displayed separately as `Late Penalty: -$XXX`. Ranking preserves `total_late_min` -> `late_order_count` -> `-net_profit`.
+- **Pallet-Based Dock Service & Pre-Loading (`engineService.js`, `settingsView.js`, `core/`)**: Added configurable `base_dock_minutes` (default **`15`**), `minutes_per_pallet` (default **`2`**), and activated `drop_hook_minutes` (default **`15`**).
+  - Formula: `stop_dock_min = base_dock_minutes + pallets * minutes_per_pallet` (charged once per stop; `Empty` / `Bobtail` = `0m`).
+  - **Pre-load / Drop & Hook**: When a trailer is ready at origin before the tractor arrives (`t = 0` or earlier) with no cargo onboard, loading starts immediately; if finished before the tractor arrives, the tractor pays only `drop_hook_minutes`.
+  - **Order Completion**: Orders are now marked complete (and checked against deadlines) **after unloading finishes** (`end_min = arrive_min + unload_min`).
+- **Recommended to Reject Panel (`engineService.js`, `operationsView.js`, `core/`)**: Flags orders whose deadline is shorter than the pure physical lower bound (`load_min + direct_drive_min + unload_min`) in a warning banner without auto-deleting them.
+- **Tractor-Centric Table Column (`operationsView.js`)**: Added **`Dest Wait / Dock`** column showing arrival unloading/dock duration (and a `Pre-load` badge when pre-loaded). The Order-Centric table columns remain unchanged.
+- **Schema `v4` Migration (`storeRepo.js`)**: Non-destructively backfills new settings defaults and syncs existing saved Day Cab tractors to `6.8 MPG`.
+- **Tests**: Added `testV220DockPreloadPenaltyAndRejects` (JS `20/20 PASS`) and `test_v220_dock_preload_penalty_and_rejects` (C11 `12/12 PASS`, 0 warnings under `-Werror`).
+
+### Changed
+- **Day Cab Fuel Economy (`data/vehicles/tractors/freightliner_cascadia_2018_dc.json`)**: Updated `2018 Freightliner Cascadia (Day Cab)` MPG from `5.9` to **`6.8 MPG`** (`Estimated`) to reflect physical regional Day Cab efficiency relative to the 72" Sleeper (`6.3 MPG`).
+- **Dispatch Worker Cache-Bust (`operationsView.js`)**: Bumped to `dispatch-worker.js?v=2.2.0`.
+
+## [2.1.1] - 2026-12-23
+### Fixed
+- **Day Cab Max Range Input Validation (`frontend/js/views/settingsView.js`)**: Changed `day_cab_max_miles` input step from `step="10"` to `step="1"` so `300` (and any integer value) passes HTML5 validation when paired with `min="1"`.
+- **Dispatch Web Worker Cache-Busting (`frontend/js/views/operationsView.js`)**: Appended `?v=2.1.1` to `js/workers/dispatch-worker.js` so browsers do not reuse stale cached engine modules after upgrades.
+
+### Changed
+- **Fleet Category Badge Consistency (`frontend/js/views/fleetView.js`)**: Uppercased category tags (`TRACTOR` / `TRAILER`) to match the Dealer view.
+- **Day Cab Model Name Formatting (`data/vehicles/tractors/freightliner_cascadia_2018_dc.json`, `README.md`)**: Renamed `Cascadia Day Cab` to `Cascadia (Day Cab)` to match the parenthesized style of the other catalog models.
+
 ## [2.1.0] - 2026-12-23
 ### Added
 - **2016 Freightliner Cascadia Evolution (72" Sleeper)** (`data/vehicles/tractors/freightliner_cascadia_2016_sl.json`, registered in `data/vehicles/index.json`): `cab_type: "Sleeper"`, DD15 455 HP / 1,550 lb-ft, DT12, 6x4, dual 100 gal (`200 gal`), `6.3 MPG` (`Est`, Fuelly 36 vehicles / 3.16M mi), `19,500 lbs` curb (`Est`), `80,000 lbs` GCWR, `$145,000` new MSRP (`Est`).

@@ -201,7 +201,7 @@ export function renderOperationsView(container, ctx) {
     const routeMap = Object.fromEntries(ctx.routing.map.entries());
 
     if (dispatchWorker) dispatchWorker.terminate();
-    dispatchWorker = new Worker('js/workers/dispatch-worker.js', { type: 'module' });
+    dispatchWorker = new Worker('js/workers/dispatch-worker.js?v=2.2.0', { type: 'module' });
     const jobId = ++activeJobId;
     stopBtn.disabled = false;
 
@@ -331,8 +331,9 @@ function renderPlanPanel(plan) {
             <td>${leg.trailer_unit_number || '<span class="muted">None</span>'}</td>
             <td>${orderLabel}</td>
             <td>${leg.distance_mi} mi</td>
-            <td>${formatMinutes(leg.drive_min + (leg.service_min || 0))}</td>
+            <td>${formatMinutes(leg.drive_min + (leg.unload_min || 0))}</td>
             <td>${formatMinutes(leg.start_min)} → ${formatMinutes(leg.end_min)}</td>
+            <td>${formatMinutes(leg.dest_wait_min || 0)}${leg.preloaded ? ' <span class="badge badge-info" title="Pre-loaded trailer">Pre-load</span>' : ''}</td>
             <td style="${profitColor}"><strong>${formatUsd(profitVal)}</strong></td>
           </tr>`;
         })
@@ -340,8 +341,21 @@ function renderPlanPanel(plan) {
     })
     .join('');
 
+  const latePenaltyUsd = Number(plan.late_penalty_usd) || 0;
+  const penaltyText = latePenaltyUsd > 0 ? ` · Late Penalty: -${formatUsd(latePenaltyUsd)}` : '';
   const lateBanner = lateCount > 0
-    ? `<div class="banner error" style="margin:10px 0;"><strong>Deadline Alert:</strong> ${lateCount} order(s) exceed their delivery deadline (total late: ${formatMinutes(plan.total_late_min || 0)}). Showing best-found fallback plan minimizing total lateness.</div>`
+    ? `<div class="banner error" style="margin:10px 0;"><strong>Deadline Alert:</strong> ${lateCount} order(s) exceed their delivery deadline (total late: ${formatMinutes(plan.total_late_min || 0)}). Fixed penalty applied: -${formatUsd(latePenaltyUsd)}. Showing best-found fallback plan minimizing total lateness.</div>`
+    : '';
+
+  const rejects = plan.recommended_rejects || [];
+  const rejectSection = rejects.length > 0
+    ? `<div class="banner warn" style="margin:10px 0;">
+        <strong>Recommended to Reject (Physically Infeasible — ${rejects.length}):</strong>
+        <span class="muted">These orders cannot meet their deadline even with a tractor and trailer already at origin (Load + Direct Drive + Unload &gt; Deadline).</span>
+        <ul style="margin:6px 0 0 18px;padding:0;">
+          ${rejects.map((r) => `<li><strong>${r.load_id}</strong> (${r.origin_terminal} → ${r.destination_terminal}, ${r.distance_mi} mi): Physical min <strong>${formatMinutes(r.min_physical_min)}</strong> (${r.load_min}m load + ${formatMinutes(r.drive_min)} drive + ${r.unload_min}m unload) vs deadline ${formatMinutes(r.deadline_min)} — short by <strong>${formatMinutes(r.shortfall_min)}</strong></li>`).join('')}
+        </ul>
+      </div>`
     : '';
 
   return `
@@ -353,7 +367,8 @@ function renderPlanPanel(plan) {
       <div class="kpi"><div class="label">Estimated Profit</div><div class="val" style="color:${plan.total_estimated_profit_usd < 0 ? 'var(--danger)' : 'var(--success)'};">${formatUsd(plan.total_estimated_profit_usd)}</div></div>
     </div>
     ${lateBanner}
-    <p class="muted">Algorithm: ${plan.algorithm_name} · Iterations: ${plan.iterations || 1} · Revenue: ${formatUsd(plan.total_revenue_usd)} · Driver: ${formatUsd(plan.total_driver_cost_usd)} · Fuel: ${formatUsd(plan.total_fuel_cost_usd)} · Clock starts at t = 0h 00m for all Open orders.${plan.stopped_by_user ? ' · Stopped by user (best found retained)' : ''}</p>
+    ${rejectSection}
+    <p class="muted">Algorithm: ${plan.algorithm_name} · Iterations: ${plan.iterations || 1} · Revenue: ${formatUsd(plan.total_revenue_usd)} · Driver: ${formatUsd(plan.total_driver_cost_usd)} · Fuel: ${formatUsd(plan.total_fuel_cost_usd)}${penaltyText} · Clock starts at t = 0h 00m (Dock: ${plan.base_dock_minutes_used ?? 15}m + ${plan.minutes_per_pallet_used ?? 2}m/plt, Drop &amp; Hook: ${plan.drop_hook_minutes_used ?? 15}m).${plan.stopped_by_user ? ' · Stopped by user (best found retained)' : ''}</p>
     <h4>Order Dispatch Schedule (Order-Centric)</h4>
     <div class="table-wrap">
       <table>
@@ -364,7 +379,7 @@ function renderPlanPanel(plan) {
     <h4 style="margin-top:14px;">Tractor Movement Schedule (Tractor-Centric)</h4>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Tractor</th><th>Leg Route</th><th>Type</th><th>Trailer</th><th>Orders</th><th>Miles</th><th>Duration</th><th>Depart → Arrive</th><th>Profit</th></tr></thead>
+        <thead><tr><th>Tractor</th><th>Leg Route</th><th>Type</th><th>Trailer</th><th>Orders</th><th>Miles</th><th>Duration</th><th>Depart → Arrive</th><th>Dest Wait / Dock</th><th>Profit</th></tr></thead>
         <tbody>${tractorScheduleRows}</tbody>
       </table>
     </div>

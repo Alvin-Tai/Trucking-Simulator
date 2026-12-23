@@ -274,6 +274,29 @@ static void test_v210_day_cab_300mi_limit_requires_sleeper(void) {
     printf("[PASS] test_v210_day_cab_300mi_limit_requires_sleeper\n");
 }
 
+
+static void test_v220_dock_preload_penalty_and_rejects(void) {
+    assert(ts_calc_dock_minutes(0, 15, 2) == 0);
+    assert(ts_calc_dock_minutes(3, 15, 2) == 21);
+    assert(ts_calc_dock_minutes(26, 15, 2) == 67);
+
+    int preloaded = 0, hook_used = 0;
+    int depart = ts_compute_preload_depart_min(120, 0, 25, 15, &preloaded, &hook_used);
+    assert(preloaded == 1);
+    assert(hook_used == 15);
+    assert(depart == 135);
+
+    double pen = ts_compute_late_penalty_usd(2, 300.0);
+    assert(fabs(pen - 600.0) < 0.01);
+
+    int min_phys = 0;
+    int inf = ts_order_is_physically_infeasible(120.8, 45.0, 10, 15, 2, 180, &min_phys);
+    assert(inf == 1);
+    assert(min_phys == 231);
+
+    printf("[PASS] test_v220_dock_preload_penalty_and_rejects\n");
+}
+
 int main(void) {
     test_cost_calculation();
     test_allocation_constraints_and_gcwr();
@@ -287,5 +310,6 @@ int main(void) {
     test_v201_parallel_time_aware_uses_idle_tractor();
     test_v210_day_cab_300mi_limit_requires_sleeper();
     printf("All C11 core tests passed (11/11).\n");
+        test_v220_dock_preload_penalty_and_rejects();
     return 0;
 }

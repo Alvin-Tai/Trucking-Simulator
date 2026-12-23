@@ -1,7 +1,7 @@
 import { generateSimulatedVin } from '../services/vinService.js';
 
 const STORAGE_KEY = 'trucking_simulator_v1_state';
-const CURRENT_SCHEMA_VERSION = 3;
+const CURRENT_SCHEMA_VERSION = 4;
 
 export class StoreRepository {
   constructor({ terminals, catalog, defaultSettings }) {
@@ -119,7 +119,8 @@ export class StoreRepository {
       migrations: [
         { version: 1, name: '001_initial_schema', applied_at: now },
         { version: 2, name: '002_seed_ca_terminals', applied_at: now },
-        { version: 3, name: '003_time_scheduling_fields', applied_at: now }
+        { version: 3, name: '003_time_scheduling_fields', applied_at: now },
+        { version: 4, name: '004_dock_penalty_fields', applied_at: now }
       ],
       settings: structuredClone(this.defaultSettings),
       equipment_units: starterUnits,
@@ -164,12 +165,28 @@ export class StoreRepository {
       copy.migrations.push({ version: 3, name: '003_time_scheduling_fields', applied_at: now });
       copy.schema_version = 3;
     }
+    const isPreV4 = (copy.schema_version || 0) < 4;
+    if (isPreV4) {
+      copy.migrations.push({ version: 4, name: '004_dock_penalty_fields', applied_at: now });
+      copy.schema_version = 4;
+    }
     // Non-destructive backfill of V2.0.0 timing settings
     if (!copy.settings) copy.settings = structuredClone(this.defaultSettings);
     if (!(copy.settings.avg_speed_mph > 0)) copy.settings.avg_speed_mph = this.defaultSettings?.avg_speed_mph || 45;
     if (!(copy.settings.day_cab_max_miles > 0)) copy.settings.day_cab_max_miles = this.defaultSettings?.day_cab_max_miles || 300;
     if (copy.settings.default_service_minutes == null) copy.settings.default_service_minutes = 0;
-    if (copy.settings.drop_hook_minutes == null) copy.settings.drop_hook_minutes = 0;
+    if (copy.settings.late_penalty_usd_per_order == null) {
+      copy.settings.late_penalty_usd_per_order = this.defaultSettings?.late_penalty_usd_per_order ?? 300;
+    }
+    if (copy.settings.base_dock_minutes == null) {
+      copy.settings.base_dock_minutes = this.defaultSettings?.base_dock_minutes ?? 15;
+    }
+    if (copy.settings.minutes_per_pallet == null) {
+      copy.settings.minutes_per_pallet = this.defaultSettings?.minutes_per_pallet ?? 2;
+    }
+    if (copy.settings.drop_hook_minutes == null || (isPreV4 && copy.settings.drop_hook_minutes === 0)) {
+      copy.settings.drop_hook_minutes = this.defaultSettings?.drop_hook_minutes ?? 15;
+    }
     if (copy.settings.enable_hos == null) copy.settings.enable_hos = false;
 
     // Non-destructive backfill of weight specs & reserved timing/HOS fields
@@ -178,6 +195,12 @@ export class StoreRepository {
         const snap = u.purchase_snapshot || {};
         const cat = (this.catalog || []).find((m) => m.model_code === u.model_code)?.specs || {};
         const catModel = (this.catalog || []).find((m) => m.model_code === u.model_code);
+        if (catModel?.model_name && u.model_name !== catModel.model_name) {
+          u.model_name = catModel.model_name;
+        }
+        if (isPreV4 && u.category === 'tractor' && catModel?.specs?.mpg != null) {
+          u.mpg = catModel.specs.mpg;
+        }
         if (u.category === 'tractor') {
           if (u.cab_type == null) u.cab_type = catModel?.cab_type ?? null;
           if (u.curb_weight_lbs == null) u.curb_weight_lbs = snap.curb_weight_lbs ?? cat.curb_weight_lbs ?? null;

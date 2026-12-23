@@ -230,6 +230,20 @@ int ts_run_dispatch(
     ts_dispatch_result_t *out_result
 );
 
+/* V2.2.0 dock service, pre-load drop-and-hook, late penalty & physical feasibility helpers */
+int ts_calc_dock_minutes(int pallets, int base_dock_minutes, int minutes_per_pallet);
+int ts_compute_preload_depart_min(
+    int tractor_ready_min, int trailer_ready_min,
+    int load_min, int drop_hook_min,
+    int *out_preloaded, int *out_drop_hook_used
+);
+double ts_compute_late_penalty_usd(int late_order_count, double penalty_per_order);
+int ts_order_is_physically_infeasible(
+    double direct_miles, double avg_speed_mph,
+    int pallets, int base_dock_minutes, int minutes_per_pallet,
+    int deadline_min, int *out_min_physical_min
+);
+
 #ifdef __cplusplus
 }
 #endif

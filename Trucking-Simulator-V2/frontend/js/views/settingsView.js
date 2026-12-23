@@ -38,8 +38,24 @@ export function renderSettingsView(container, ctx) {
           <span class="muted" style="font-size:11px;">CA truck limit: 55 mph (CVC 22406). Default 45 mph accounts for grades, ramps, and traffic.</span>
         </label>
         <label class="field">Day Cab Max Range (miles)
-          <input name="day_cab_max_miles" type="number" step="10" min="1" max="1000" value="${s.day_cab_max_miles || 300}" required />
+          <input name="day_cab_max_miles" type="number" step="1" min="1" max="1000" value="${s.day_cab_max_miles || 300}" required />
           <span class="muted" style="font-size:11px;">Schedules exceeding this total distance require a Sleeper tractor.</span>
+        </label>
+        <label class="field">Late Penalty ($ / Late Order)
+          <input name="late_penalty_usd_per_order" type="number" step="1" min="0" value="${s.late_penalty_usd_per_order ?? 300}" required />
+          <span class="muted" style="font-size:11px;">Fixed chargeback deducted per late order (set 0 to disable).</span>
+        </label>
+        <label class="field">Fixed Dock Time (min / stop)
+          <input name="base_dock_minutes" type="number" step="1" min="0" value="${s.base_dock_minutes ?? 15}" required />
+          <span class="muted" style="font-size:11px;">Gate check-in, backing, doors &amp; BOL charged once per stop.</span>
+        </label>
+        <label class="field">Pallet Service Rate (min / pallet)
+          <input name="minutes_per_pallet" type="number" step="1" min="0" value="${s.minutes_per_pallet ?? 2}" required />
+          <span class="muted" style="font-size:11px;">Forklift load/unload time per pallet (0 to disable).</span>
+        </label>
+        <label class="field">Drop &amp; Hook Time (min)
+          <input name="drop_hook_minutes" type="number" step="1" min="0" value="${s.drop_hook_minutes ?? 15}" required />
+          <span class="muted" style="font-size:11px;">Gate &amp; couple time when picking up a pre-loaded trailer.</span>
         </label>
         <div style="grid-column: 1 / -1; margin-top: 6px;">
           <button type="submit" class="btn btn-primary">Save Settings</button>
@@ -71,7 +87,11 @@ export function renderSettingsView(container, ctx) {
       driver_cpm_usd: Number(fd.get('driver_cpm_usd')),
       default_rate_per_lb_mile: Number(fd.get('default_rate_per_lb_mile')),
       avg_speed_mph: avgSpeed,
-      day_cab_max_miles: Number(fd.get('day_cab_max_miles')) || 300
+      day_cab_max_miles: Number(fd.get('day_cab_max_miles')) || 300,
+      late_penalty_usd_per_order: Math.max(0, Number(fd.get('late_penalty_usd_per_order')) || 0),
+      base_dock_minutes: Math.max(0, Number(fd.get('base_dock_minutes')) || 0),
+      minutes_per_pallet: Math.max(0, Number(fd.get('minutes_per_pallet')) || 0),
+      drop_hook_minutes: Math.max(0, Number(fd.get('drop_hook_minutes')) || 0)
     });
     ctx.showBanner('Settings saved. Historical dispatch snapshots remain unchanged.', 'success');
     ctx.renderAll();

@@ -1,6 +1,6 @@
 # Trucking Simulator
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V2.1.0**。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V2.2.0**。
 
 ## 1. 项目介绍
 
@@ -56,7 +56,9 @@ npm start
 
   * 默认收起详细参数，点击 **View Specifications** 可展开表格视图；支持 **Acquire to HQ** 购置到总部。
 
-  * 当前内置车型：`2018 Freightliner Cascadia Day Cab`、`2016 Freightliner Cascadia Evolution (72" Sleeper)`、`2020 Utility Trailer 4000D-X Composite (53 ft Dry Van)`、`2018 Wabash DuraPlate (53 ft Dry Van)`。
+  
+* **V2.2.0 装卸时间、预装、罚款与拒接提示**：默认迟到罚款 `$300 / 单`（可配置，计入净利润并单独展示），装卸耗时采用 `15m 固定 + 2m/托盘`（同站只收一次固定时间，卸完货才算完成）；起点有挂无车时支持从 `t = 0` 预装并在车头晚到时仅计 `15m` 进场挂车（`drop_hook_minutes`）；调度结果新增物理不可行订单（装货 + 直达 + 卸货 > 截止时间）的**建议拒接**提示区，并以车为主体的表格新增 `Dest Wait / Dock` 列。
+  * 当前内置车型：`2018 Freightliner Cascadia (Day Cab)`、`2016 Freightliner Cascadia Evolution (72" Sleeper)`、`2020 Utility Trailer 4000D-X Composite (53 ft Dry Van)`、`2018 Wabash DuraPlate (53 ft Dry Van)`。
 
 * **Fleet（车队管理）**
 
