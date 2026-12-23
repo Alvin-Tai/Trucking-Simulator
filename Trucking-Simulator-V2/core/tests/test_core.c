@@ -224,6 +224,32 @@ static void test_v2_timing_45mph_and_late_fallback(void) {
     printf("[PASS] test_v2_timing_45mph_and_late_fallback\n");
 }
 
+static void test_v201_parallel_time_aware_uses_idle_tractor(void) {
+    /* Exact screenshot scenario: SF(1), SD(2), LA(0), FRS(4) */
+    ts_order_t orders[3] = {
+        { .id = 49, .origin_terminal = 1, .dest_terminal = 2, .weight_lbs = 20000, .volume_cuft = 1000, .pallets = 10, .required_type = TS_TRAILER_DRY_VAN, .due_in_hours = 8.0 },
+        { .id = 47, .origin_terminal = 0, .dest_terminal = 1, .weight_lbs = 20000, .volume_cuft = 1000, .pallets = 10, .required_type = TS_TRAILER_DRY_VAN, .due_in_hours = 24.0 },
+        { .id = 48, .origin_terminal = 0, .dest_terminal = 4, .weight_lbs = 20000, .volume_cuft = 1000, .pallets = 10, .required_type = TS_TRAILER_DRY_VAN, .due_in_hours = 15.0 }
+    };
+    ts_tractor_t tractors[2] = {
+        { .id = 1, .terminal_id = 1, .status = TS_EQUIP_AVAILABLE, .cab_type = TS_CAB_DAY_CAB, .mpg = 5.9, .curb_weight_lbs = 16800, .gcwr_lbs = 80000 },
+        { .id = 4, .terminal_id = 1, .status = TS_EQUIP_AVAILABLE, .cab_type = TS_CAB_DAY_CAB, .mpg = 5.9, .curb_weight_lbs = 16800, .gcwr_lbs = 80000 }
+    };
+    ts_trailer_t trailers[3] = {
+        { .id = 3, .terminal_id = 2, .status = TS_EQUIP_AVAILABLE, .type = TS_TRAILER_DRY_VAN, .empty_weight_lbs = 12380, .max_payload_lbs = 52620, .max_volume_cuft = 4066, .max_pallets = 26 },
+        { .id = 2, .terminal_id = 1, .status = TS_EQUIP_AVAILABLE, .type = TS_TRAILER_DRY_VAN, .empty_weight_lbs = 12380, .max_payload_lbs = 52620, .max_volume_cuft = 4066, .max_pallets = 26 },
+        { .id = 5, .terminal_id = 1, .status = TS_EQUIP_AVAILABLE, .type = TS_TRAILER_DRY_VAN, .empty_weight_lbs = 13600, .max_payload_lbs = 54400, .max_volume_cuft = 4050, .max_pallets = 26 }
+    };
+    ts_dispatch_result_t res;
+    assert(ts_run_dispatch_timed(orders, 3, tractors, 2, trailers, 3, CA_DIST, 5, 0.00010, 0.65, 3.80, 45.0, 0, 50, &res) == 0);
+    assert(res.late_order_count == 1);
+    assert(res.total_late_min == 192);
+    assert(res.order_schedules[0].on_time == 0);
+    assert(res.order_schedules[1].on_time == 1);
+    assert(res.order_schedules[2].on_time == 1);
+    printf("[PASS] test_v201_parallel_time_aware_uses_idle_tractor\n");
+}
+
 int main(void) {
     test_cost_calculation();
     test_allocation_constraints_and_gcwr();
@@ -234,6 +260,7 @@ int main(void) {
     test_pdp_drop_then_pickup();
     test_joint_tractor_trailer_selection();
     test_v2_timing_45mph_and_late_fallback();
-    printf("All C11 core tests passed (9/9).\n");
+    test_v201_parallel_time_aware_uses_idle_tractor();
+    printf("All C11 core tests passed (10/10).\n");
     return 0;
 }

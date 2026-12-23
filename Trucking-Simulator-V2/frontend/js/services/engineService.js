@@ -363,12 +363,17 @@ function simulateBatchSequence({
   trailersInput,
   distanceLookup,
   settings,
-  algorithmLabel
+  algorithmLabel,
+  preferTime = false
 }) {
-  const tractors = tractorsInput.map((t) => ({ ...t }));
+  const tractors = tractorsInput.map((t) => ({
+    ...t,
+    _time_min: Math.max(0, Math.round(Number(t.available_at_min) || 0))
+  }));
   const trailers = trailersInput.map((t) => ({
     ...t,
-    reserved_from_loads: []
+    reserved_from_loads: [],
+    _time_min: 0
   }));
 
   if (tractors.filter((t) => t.status === 'Available').length === 0) {
@@ -378,6 +383,8 @@ function simulateBatchSequence({
   const rate = settings.default_rate_per_lb_mile;
   const driver_cpm = settings.driver_cpm_usd;
   const diesel_price = settings.diesel_price_usd_per_gal;
+  const avgSpeedMph = Number(settings?.avg_speed_mph) > 0 ? Number(settings.avg_speed_mph) : DEFAULT_AVG_SPEED_MPH;
+  const serviceMinPerLeg = Math.max(0, Math.round(Number(settings?.default_service_minutes) || 0));
 
   const allocations = [];
   const trips = [];
@@ -403,13 +410,25 @@ function simulateBatchSequence({
         const bobtailInfo = distanceLookup(trk.current_terminal, trl.current_terminal);
         const emptyInfo = distanceLookup(trl.current_terminal, batch.origin_terminal);
         const score = bobtailInfo.distance_miles + emptyInfo.distance_miles;
-        if (
-          !bestPair ||
-          score < bestPair.score - 1e-6 ||
-          (Math.abs(score - bestPair.score) < 1e-6 &&
-            emptyInfo.distance_miles < bestPair.emptyInfo.distance_miles)
-        ) {
-          bestPair = { trk, trl, bobtailInfo, emptyInfo, score };
+        const hasBobtail = bobtailInfo.distance_miles > 0 && trk.current_terminal !== trl.current_terminal;
+        const bobtailMin = hasBobtail ? Math.round((bobtailInfo.distance_miles / avgSpeedMph) * 60) + serviceMinPerLeg : 0;
+        const emptyStart = Math.max(trk._time_min + bobtailMin, trl._time_min);
+        const hasEmpty = emptyInfo.distance_miles > 0 && trl.current_terminal !== batch.origin_terminal;
+        const emptyMin = hasEmpty ? Math.round((emptyInfo.distance_miles / avgSpeedMph) * 60) + serviceMinPerLeg : 0;
+        const arrivalMin = emptyStart + emptyMin;
+
+        const isBetter = !bestPair || (
+          preferTime
+            ? (arrivalMin < bestPair.arrivalMin ||
+               (arrivalMin === bestPair.arrivalMin && score < bestPair.score - 1e-6) ||
+               (arrivalMin === bestPair.arrivalMin && Math.abs(score - bestPair.score) < 1e-6 &&
+                emptyInfo.distance_miles < bestPair.emptyInfo.distance_miles))
+            : (score < bestPair.score - 1e-6 ||
+               (Math.abs(score - bestPair.score) < 1e-6 &&
+                emptyInfo.distance_miles < bestPair.emptyInfo.distance_miles))
+        );
+        if (isBetter) {
+          bestPair = { trk, trl, bobtailInfo, emptyInfo, score, arrivalMin };
         }
       }
     }
@@ -447,6 +466,7 @@ function simulateBatchSequence({
       total_driver_cost_usd += econ.driver_cost_usd;
       total_fuel_cost_usd += econ.fuel_cost_usd;
       total_estimated_profit_usd += econ.estimated_profit_usd;
+      trk._time_min += Math.round((bobtailInfo.distance_miles / avgSpeedMph) * 60) + serviceMinPerLeg;
       trk.current_terminal = trl.current_terminal;
     }
 
@@ -470,6 +490,9 @@ function simulateBatchSequence({
       total_driver_cost_usd += econ.driver_cost_usd;
       total_fuel_cost_usd += econ.fuel_cost_usd;
       total_estimated_profit_usd += econ.estimated_profit_usd;
+      const empEnd = Math.max(trk._time_min, trl._time_min) + Math.round((emptyInfo.distance_miles / avgSpeedMph) * 60) + serviceMinPerLeg;
+      trk._time_min = empEnd;
+      trl._time_min = empEnd;
       trk.current_terminal = batch.origin_terminal;
       trl.current_terminal = batch.origin_terminal;
     }
@@ -524,6 +547,9 @@ function simulateBatchSequence({
       total_driver_cost_usd += econ.driver_cost_usd;
       total_fuel_cost_usd += econ.fuel_cost_usd;
       total_estimated_profit_usd += econ.estimated_profit_usd;
+      const loadEnd = Math.max(trk._time_min, trl._time_min) + Math.round((legDistInfo.distance_miles / avgSpeedMph) * 60) + serviceMinPerLeg;
+      trk._time_min = loadEnd;
+      trl._time_min = loadEnd;
 
       remainingOrders = remainingOrders.filter((o) => o.destination_terminal !== stop);
       cur = stop;
@@ -942,18 +968,21 @@ export function evaluateDispatchSequence({
   const errors = [];
 
   for (const allowMultiStop of [false, true]) {
-    try {
-      const batches = buildBatches(orders, trailersInput, allowMultiStop, tractorsInput);
-      const label = allowMultiStop
-        ? 'Multi-Stop LTL + Trailer Reuse / Empty Reposition'
-        : 'Point-to-Point + Trailer Reuse / Empty Reposition';
-      candidates.push(
-        simulateBatchSequence({
-          batches, tractorsInput, trailersInput, distanceLookup, settings, algorithmLabel: label
-        })
-      );
-    } catch (err) {
-      errors.push(err.message);
+    for (const preferTime of [false, true]) {
+      try {
+        const batches = buildBatches(orders, trailersInput, allowMultiStop, tractorsInput);
+        const base = allowMultiStop
+          ? 'Multi-Stop LTL + Trailer Reuse / Empty Reposition'
+          : 'Point-to-Point + Trailer Reuse / Empty Reposition';
+        const label = preferTime ? `${base} [Parallel Time-Aware]` : base;
+        candidates.push(
+          simulateBatchSequence({
+            batches, tractorsInput, trailersInput, distanceLookup, settings, algorithmLabel: label, preferTime
+          })
+        );
+      } catch (err) {
+        errors.push(err.message);
+      }
     }
   }
 

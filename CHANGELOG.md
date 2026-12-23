@@ -2,6 +2,11 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [2.0.1] - 2026-12-23
+### Fixed
+- **Parallel Time-Aware Tractor/Trailer Selection (`engineService.js`, `core/src/dispatch.c`)**: Added live `(tractor_time, trailer_time)` tracking inside `simulateBatchSequence` / `simulate_batch_sequence` and evaluated both distance-greedy and earliest-arrival-greedy candidates (`[Parallel Time-Aware]`). Idle tractors/trailers are now dispatched in parallel when reusing an already-busy vehicle would cause avoidable deadline misses (e.g., `LD-0049`/`LD-0047`/`LD-0048` scenario drops from 2 late orders / `6h 59m` to 1 unavoidable late order / `3h 12m`).
+- **Regression Tests**: Added `testV201ParallelTimeAwareUsesIdleTractor` (JS `18/18 PASS`) and `test_v201_parallel_time_aware_uses_idle_tractor` (C11 `10/10 PASS`, 0 warnings under `-Werror`).
+
 ## [2.0.0] - 2026-12-23
 ### Added
 - **Time-Aware Scheduling (Phase 2, Iteration 1)** across both the JS engine (`engineService.js`, `dispatch-worker.js`) and C11 core (`trucking_core.h`, `dispatch.c`).

@@ -242,16 +242,27 @@ static int simulate_batch_sequence(
     const double *mat, int term_count,
     double rate, double driver_cpm, double diesel_price,
     int allow_multi_stop,
+    int prefer_time,
+    double avg_speed_mph,
+    int service_min_per_leg,
     ts_dispatch_result_t *out
 ) {
     memset(out, 0, sizeof(*out));
     ts_tractor_t trk[TS_MAX_TRUCKS];
     ts_trailer_t trl[TS_MAX_TRAILERS];
     int trl_last_order_id[TS_MAX_TRAILERS];
+    int trk_time[TS_MAX_TRUCKS];
+    int trl_time[TS_MAX_TRAILERS];
+    double speed = (avg_speed_mph > 0.0) ? avg_speed_mph : TS_DEFAULT_AVG_SPEED_MPH;
+    int svc = (service_min_per_leg > 0) ? service_min_per_leg : 0;
 
     memcpy(trk, tractors_in, (size_t)tractor_count * sizeof(ts_tractor_t));
     memcpy(trl, trailers_in, (size_t)trailer_count * sizeof(ts_trailer_t));
     memset(trl_last_order_id, 0, sizeof(trl_last_order_id));
+    for (int i = 0; i < tractor_count; ++i) {
+        trk_time[i] = (trk[i].available_at_min > 0) ? trk[i].available_at_min : 0;
+    }
+    memset(trl_time, 0, sizeof(trl_time));
 
     ts_batch_t batches[TS_MAX_ORDERS];
     int bcount = 0;
@@ -263,6 +274,7 @@ static int simulate_batch_sequence(
         const ts_batch_t *b = &batches[bi];
         int best_k = -1, best_t = -1;
         double best_score = 1e18, best_bob = 0.0, best_emp = 0.0;
+        int best_arrival = 2147483647;
 
         for (int t = 0; t < trailer_count; ++t) {
             for (int k = 0; k < tractor_count; ++k) {
@@ -272,8 +284,30 @@ static int simulate_batch_sequence(
                 double emp = lookup_dist(mat, term_count, trl[t].terminal_id, b->origin_terminal);
                 if (bob < 0.0 || emp < 0.0) continue;
                 double score = bob + emp;
-                if (score < best_score - 1e-6 || (fabs(score - best_score) < 1e-6 && emp < best_emp)) {
+                int has_bob = (bob > 0.0 && trk[k].terminal_id != trl[t].terminal_id);
+                int bob_min = has_bob ? ((int)llround((bob / speed) * 60.0) + svc) : 0;
+                int emp_start = ((trk_time[k] + bob_min) > trl_time[t]) ? (trk_time[k] + bob_min) : trl_time[t];
+                int has_emp = (emp > 0.0 && trl[t].terminal_id != b->origin_terminal);
+                int emp_min = has_emp ? ((int)llround((emp / speed) * 60.0) + svc) : 0;
+                int arrival_min = emp_start + emp_min;
+
+                int is_better = 0;
+                if (best_k < 0) {
+                    is_better = 1;
+                } else if (prefer_time) {
+                    if (arrival_min < best_arrival ||
+                        (arrival_min == best_arrival && score < best_score - 1e-6) ||
+                        (arrival_min == best_arrival && fabs(score - best_score) < 1e-6 && emp < best_emp)) {
+                        is_better = 1;
+                    }
+                } else {
+                    if (score < best_score - 1e-6 || (fabs(score - best_score) < 1e-6 && emp < best_emp)) {
+                        is_better = 1;
+                    }
+                }
+                if (is_better) {
                     best_score = score;
+                    best_arrival = arrival_min;
                     best_k = k;
                     best_t = t;
                     best_bob = bob;
@@ -298,6 +332,7 @@ static int simulate_batch_sequence(
             trip->origin_terminal = trk[best_k].terminal_id;
             trip->dest_terminal = trl[best_t].terminal_id;
             add_trip_cost(trip, 0.0, best_bob, 0.0, rate, driver_cpm, diesel_price, trk[best_k].mpg, out);
+            trk_time[best_k] += (int)llround((best_bob / speed) * 60.0) + svc;
             trk[best_k].terminal_id = trl[best_t].terminal_id;
         }
 
@@ -312,6 +347,10 @@ static int simulate_batch_sequence(
             trip->origin_terminal = trl[best_t].terminal_id;
             trip->dest_terminal = b->origin_terminal;
             add_trip_cost(trip, 0.0, best_emp, 0.0, rate, driver_cpm, diesel_price, trk[best_k].mpg, out);
+            int emp_end = ((trk_time[best_k] > trl_time[best_t]) ? trk_time[best_k] : trl_time[best_t])
+                + (int)llround((best_emp / speed) * 60.0) + svc;
+            trk_time[best_k] = emp_end;
+            trl_time[best_t] = emp_end;
             trk[best_k].terminal_id = b->origin_terminal;
             trl[best_t].terminal_id = b->origin_terminal;
         }
@@ -376,6 +415,10 @@ static int simulate_batch_sequence(
             }
 
             add_trip_cost(trip, leg_d, 0.0, drop_rev, rate, driver_cpm, diesel_price, trk[best_k].mpg, out);
+            int load_end = ((trk_time[best_k] > trl_time[best_t]) ? trk_time[best_k] : trl_time[best_t])
+                + (int)llround((leg_d / speed) * 60.0) + svc;
+            trk_time[best_k] = load_end;
+            trl_time[best_t] = load_end;
             carry_w -= drop_w;
             carry_v -= drop_v;
             carry_p -= drop_p;
@@ -971,31 +1014,23 @@ int ts_run_dispatch_timed(
     int iters = 0;
     int last_err = -10;
 
-    /* 1. Point-to-Point + Trailer Reuse / Empty Reposition */
-    if (simulate_batch_sequence(
-        orders, order_count, tractors, tractor_count, trailers, trailer_count,
-        distance_matrix, terminal_count, rate_per_lb_mile, driver_cpm, diesel_price,
-        0, &cand
-    ) == 0) {
-        ts_annotate_plan_timing(&cand, orders, order_count, tractors, tractor_count, avg_speed_mph, default_service_minutes);
-        best = cand;
-        has_best = 1;
-        iters++;
-    } else {
-        last_err = -10;
-    }
-
-    /* 2. Multi-Stop LTL + Trailer Reuse / Empty Reposition */
-    if (simulate_batch_sequence(
-        orders, order_count, tractors, tractor_count, trailers, trailer_count,
-        distance_matrix, terminal_count, rate_per_lb_mile, driver_cpm, diesel_price,
-        1, &cand
-    ) == 0) {
-        ts_annotate_plan_timing(&cand, orders, order_count, tractors, tractor_count, avg_speed_mph, default_service_minutes);
-        iters++;
-        if (!has_best || ts_compare_plans(&cand, &best) < 0) {
-            best = cand;
-            has_best = 1;
+    /* 1-2. Point-to-Point & Multi-Stop LTL (Distance-Greedy + Parallel Time-Aware) */
+    for (int ms = 0; ms <= 1; ++ms) {
+        for (int prefer_time = 0; prefer_time <= 1; ++prefer_time) {
+            if (simulate_batch_sequence(
+                orders, order_count, tractors, tractor_count, trailers, trailer_count,
+                distance_matrix, terminal_count, rate_per_lb_mile, driver_cpm, diesel_price,
+                ms, prefer_time, avg_speed_mph, default_service_minutes, &cand
+            ) == 0) {
+                ts_annotate_plan_timing(&cand, orders, order_count, tractors, tractor_count, avg_speed_mph, default_service_minutes);
+                iters++;
+                if (!has_best || ts_compare_plans(&cand, &best) < 0) {
+                    best = cand;
+                    has_best = 1;
+                }
+            } else {
+                last_err = -10;
+            }
         }
     }
 

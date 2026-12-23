@@ -451,5 +451,34 @@ function testV2TimingAndDualSchedules() {
   console.log('[PASS] testV2TimingAndDualSchedules');
 }
 
+function testV201ParallelTimeAwareUsesIdleTractor() {
+  const tractors = [
+    { id: 1, unit_number: 'T01', current_terminal: 'SF', status: 'Available', mpg: 5.9, curb_weight_lbs: 16800, gcwr_lbs: 80000 },
+    { id: 4, unit_number: 'T02', current_terminal: 'SF', status: 'Available', mpg: 5.9, curb_weight_lbs: 16800, gcwr_lbs: 80000 }
+  ];
+  const trailers = [
+    { id: 3, unit_number: 'D001', current_terminal: 'SD', status: 'Available', trailer_type: 'Dry Van', empty_weight_lbs: 12380, max_payload_lbs: 52620, max_volume_cuft: 4066, max_pallets: 26 },
+    { id: 2, unit_number: 'D002', current_terminal: 'SF', status: 'Available', trailer_type: 'Dry Van', empty_weight_lbs: 12380, max_payload_lbs: 52620, max_volume_cuft: 4066, max_pallets: 26 },
+    { id: 5, unit_number: 'D003', current_terminal: 'SF', status: 'Available', trailer_type: 'Dry Van', empty_weight_lbs: 13600, max_payload_lbs: 54400, max_volume_cuft: 4050, max_pallets: 26 }
+  ];
+  const orders = [
+    { id: 1, load_id: 'LD-0049', origin_terminal: 'SF', destination_terminal: 'SD', weight_lbs: 20000, volume_cuft: 1000, pallet_count: 10, required_trailer_type: 'Dry Van', due_in_hours: 8 },
+    { id: 2, load_id: 'LD-0047', origin_terminal: 'LA', destination_terminal: 'SF', weight_lbs: 20000, volume_cuft: 1000, pallet_count: 10, required_trailer_type: 'Dry Van', due_in_hours: 24 },
+    { id: 3, load_id: 'LD-0048', origin_terminal: 'LA', destination_terminal: 'FRS', weight_lbs: 20000, volume_cuft: 1000, pallet_count: 10, required_trailer_type: 'Dry Van', due_in_hours: 15 }
+  ];
+  const dist = (a, b) => new RoutingService(matrix).getDistance(a, b);
+  const res = evaluateDispatchSequence({ orders, tractorsInput: tractors, trailersInput: trailers, distanceLookup: dist, settings: { ...defaultSettings, avg_speed_mph: 45 } });
+  // Must dispatch BOTH tractors in parallel: only unavoidable LD-0049 is late (3h 12m = 192 min)
+  assert.equal(res.tractor_schedules.length, 2);
+  assert.equal(res.late_order_count, 1);
+  assert.equal(res.total_late_min, 192);
+  const ld48 = res.order_schedules.find((o) => o.load_id === 'LD-0048');
+  const ld47 = res.order_schedules.find((o) => o.load_id === 'LD-0047');
+  assert.equal(ld48.status, 'On Time');
+  assert.equal(ld47.status, 'On Time');
+  console.log('[PASS] testV201ParallelTimeAwareUsesIdleTractor');
+}
+
 testV2TimingAndDualSchedules();
+testV201ParallelTimeAwareUsesIdleTractor();
 console.log('All JS integration tests passed.');
