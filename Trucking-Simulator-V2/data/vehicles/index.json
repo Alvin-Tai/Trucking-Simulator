@@ -4,6 +4,8 @@
     "tractors/freightliner_cascadia_2018_dc.json",
     "tractors/freightliner_cascadia_2016_sl.json",
     "trailers/utility_4000dx_2020_53_dv.json",
-    "trailers/wabash_duraplate_2018_53_dv.json"
+    "trailers/wabash_duraplate_2018_53_dv.json",
+    "tractors/kenworth_t680_2017_dc.json",
+    "tractors/kenworth_t680_2017_sl.json"
   ]
 }

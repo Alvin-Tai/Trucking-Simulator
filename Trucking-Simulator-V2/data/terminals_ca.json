@@ -58,5 +58,29 @@
     "is_active": true,
     "source": "US Census / Standard City Center Coordinates",
     "confidence": "Verified"
+  },
+  {
+    "code": "LB",
+    "name": "Long Beach Terminal",
+    "city": "Long Beach",
+    "state": "CA",
+    "lat": 33.7701,
+    "lng": -118.1937,
+    "is_hq": false,
+    "is_active": true,
+    "source": "US Census / Standard City Center Coordinates",
+    "confidence": "Verified"
+  },
+  {
+    "code": "OAK",
+    "name": "Oakland Terminal",
+    "city": "Oakland",
+    "state": "CA",
+    "lat": 37.8044,
+    "lng": -122.2712,
+    "is_hq": false,
+    "is_active": true,
+    "source": "US Census / Standard City Center Coordinates",
+    "confidence": "Verified"
   }
 ]

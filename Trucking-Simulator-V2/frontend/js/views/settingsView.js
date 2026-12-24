@@ -37,9 +37,17 @@ export function renderSettingsView(container, ctx) {
           <input name="avg_speed_mph" type="number" step="1" min="1" max="80" value="${s.avg_speed_mph || 45}" required />
           <span class="muted" style="font-size:11px;">CA truck limit: 55 mph (CVC 22406). Default 45 mph accounts for grades, ramps, and traffic.</span>
         </label>
-        <label class="field">Day Cab Max Range (miles)
+        <label class="field">Day Cab No-Hotel Range (miles)
           <input name="day_cab_max_miles" type="number" step="1" min="1" max="1000" value="${s.day_cab_max_miles || 300}" required />
-          <span class="muted" style="font-size:11px;">Schedules exceeding this total distance require a Sleeper tractor.</span>
+          <span class="muted" style="font-size:11px;">Up to this distance runs normally with no overnight hotel fee.</span>
+        </label>
+        <label class="field">Day Cab Hard Max Range (miles)
+          <input name="day_cab_hard_max_miles" type="number" step="1" min="1" max="1500" value="${s.day_cab_hard_max_miles || 420}" required />
+          <span class="muted" style="font-size:11px;">Above this distance strictly requires a Sleeper tractor.</span>
+        </label>
+        <label class="field">Day Cab Overnight Hotel Fee ($)
+          <input name="day_cab_hotel_fee_usd" type="number" step="1" min="0" value="${s.day_cab_hotel_fee_usd ?? 150}" required />
+          <span class="muted" style="font-size:11px;">Applied once per Day Cab schedule between soft and hard range limits.</span>
         </label>
         <label class="field">Late Penalty ($ / Late Order)
           <input name="late_penalty_usd_per_order" type="number" step="1" min="0" value="${s.late_penalty_usd_per_order ?? 300}" required />
@@ -88,6 +96,8 @@ export function renderSettingsView(container, ctx) {
       default_rate_per_lb_mile: Number(fd.get('default_rate_per_lb_mile')),
       avg_speed_mph: avgSpeed,
       day_cab_max_miles: Number(fd.get('day_cab_max_miles')) || 300,
+      day_cab_hard_max_miles: Math.max(Number(fd.get('day_cab_max_miles')) || 300, Number(fd.get('day_cab_hard_max_miles')) || 420),
+      day_cab_hotel_fee_usd: Math.max(0, Number(fd.get('day_cab_hotel_fee_usd')) || 0),
       late_penalty_usd_per_order: Math.max(0, Number(fd.get('late_penalty_usd_per_order')) || 0),
       base_dock_minutes: Math.max(0, Number(fd.get('base_dock_minutes')) || 0),
       minutes_per_pallet: Math.max(0, Number(fd.get('minutes_per_pallet')) || 0),

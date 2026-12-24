@@ -1,14 +1,14 @@
 # Trucking Simulator
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V2.3.1**。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V2.4.0**。
 
 ## 1. 项目介绍
 
-Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理与物流调度模拟软件。围绕 **Settings、Dealer、Fleet、Operations** 四大核心模块展开，基于加州 5 个枢纽（`LA`、`SF`、`SD`、`SAC`、`FRS`，默认总部 `LA`）与已核验的双向公路里程矩阵，支持：
+Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理与物流调度模拟软件。围绕 **Settings、Dealer、Fleet、Operations** 四大核心模块展开，基于加州 7 个枢纽（`LA`、`SF`、`SD`、`SAC`、`FRS`、`LB`、`OAK`，默认总部 `LA`）与已核验的双向公路里程矩阵，支持：
 
 - 多订单拼箱、**Multi-Stop 顺路卸货**、**PDP 中途顺路装货 / 先卸后装**
 - **Trailer 预定复用**、**Empty 空挂调配** 与 **Bobtail 单放牵引车**
-- 联邦 **`80,000 lbs` GCWR** 总重限制与 **`Day Cab ≤ 300 mi`** 里程约束
+- 联邦 **`80,000 lbs` GCWR** 总重限制与 **`Day Cab 300 / 420 mi` 两段式** 里程约束
 - **时间感知调度**：托盘装卸耗时、**Pre-load 预装挂车**、**Drop & Hook 进场挂车时间**、固定迟到罚款（`$300/单`）与物理不可行订单**建议拒接**提示
 - **双模式运营**：**Freight Dispatch**（货运优化调度）与 **Equipment Repositioning**（手动空车/空挂调车，先预览成本再存档）
 - 不可变成本利润快照、设备位置历史记录与 JSON 导入/导出备份
@@ -17,11 +17,11 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 - **前端界面**：原生 HTML + CSS + JavaScript（ES Modules，无重型框架）
 - **核心业务与算法**：纯 **C11**（`core/`）与 JS 引擎（`frontend/js/services/engineService.js`）双端逻辑对齐；预置 Emscripten 编译脚本（`wasm/build.sh`），未编译 `.wasm` 时通过 `frontend/js/adapters/wasmAdapter.js` 无缝切换至 `js-mirror` 模式
-- **多线程调度**：`frontend/js/workers/dispatch-worker.js`（带版本号防旧缓存 `?v=2.3.0`，支持进度上报与随时 **Stop Optimization** 保留最佳方案）
+- **多线程调度**：`frontend/js/workers/dispatch-worker.js`（带版本号防旧缓存 `?v=2.4.0`，支持进度上报与随时 **Stop Optimization** 保留最佳方案）
 - **数据与持久化**：
   - `database/migrations/` 提供 SQLite 版本化 Schema 与 Migration（`001`/`002`，已通过 Python `sqlite3` 验证）
-  - 浏览器开箱使用 `localStorage`（**Schema `v4`**，支持从旧存档无损迁移补全默认值、同步最新车型显示名与 Day Cab MPG），并提供一键 JSON 导入/导出备份
-- **地图与里程**：Leaflet + OpenStreetMap（在线自动加载瓦片）+ 内置离线美国本土 Lower 48 GeoJSON SVG 降级渲染 + 本地预置已核验加州 5 城公路里程矩阵（严禁静默退化为直线距离）
+  - 浏览器开箱使用 `localStorage`（**Schema `v5`**，支持从旧存档无损迁移补全默认值、同步最新车型显示名与 Day Cab MPG），并提供一键 JSON 导入/导出备份
+- **地图与里程**：Leaflet + OpenStreetMap（在线自动加载瓦片）+ 内置离线美国本土 Lower 48 GeoJSON SVG 降级渲染 + 本地预置已核验加州 7 城（21 条双向航线）公路里程矩阵（严禁静默退化为直线距离）
 
 ## 3. 启动方式（严禁直接双击 `file://` 打开）
 
@@ -49,7 +49,7 @@ npm start
   - **Driver Cost Per Mile**：默认 **`$0.65 / mi`**
   - **Default Rate**：默认 **`$0.00010 / lb / mi`**
   - **Average Effective Speed**：默认 **`45 mph`**（基于加州 `55 mph` 法定卡车限速保守折算匝道、坡道与拥堵）
-  - **Day Cab Max Range**：默认 **`300 mi`**（超过该里程的排班强制使用 `Sleeper` 牵引车）
+  - **Day Cab No-Hotel Range / Hard Max / Overnight Hotel Fee**：默认 **`300 mi`（无住宿） / `420 mi`（硬上限） / `$150/晚`**（`300–420 mi` 自动计入住宿费并单独显示 `Hotel: -$XXX`，超过 `420 mi` 强制使用 `Sleeper`）
   - **Late Penalty**：默认 **`$300 / Late Order`**（扣除至净利润并单独展示，`0` 可关闭）
   - **Fixed Dock Time**：默认 **`15 min / stop`**（门卫登记、靠台、开关门与 BOL，同站多单只收 1 次）
   - **Pallet Service Rate**：默认 **`2 min / pallet`**（叉车装卸效率，`0` 可关闭）
@@ -59,10 +59,12 @@ npm start
 ### Dealer（车型目录与购置）
 - 车型参数按类别存放在 `data/vehicles/`（`index.json` + `tractors/` + `trailers/`），统一采用**新车 MSRP 口径**并标注来源置信度（`Verified` / `Estimated` / `User Defined`）。
 - 类别标签统一大写展示（`TRACTOR` / `TRAILER`）；默认收起详细参数，点击 **View Specifications** 可展开表格视图；支持 **Acquire to HQ** 购置到总部。
-- 当前内置 4 款车型：
+- 当前内置 6 款车型：
   - **`2018 Freightliner Cascadia (Day Cab)`** — `6.8 MPG` (`Estimated`)、`16,800 lbs` curb、`80,000 lbs` GCWR、`$135,000` MSRP (`Estimated`)
   - **`2016 Freightliner Cascadia Evolution (72" Sleeper)`** — `6.3 MPG` (`Estimated`)、`19,500 lbs` curb、`200 gal`、`80,000 lbs` GCWR、`$145,000` MSRP (`Estimated`)
   - **`2020 Utility Trailer 4000D-X Composite (53 ft Dry Van)`** — `12,380 lbs` empty、`65,000 lbs` GVWR、`52,620 lbs` payload、`4,066 cu ft`、`26 plt`、`$42,000` MSRP (`Estimated`)
+  - **`2017 Kenworth T680 (Day Cab)`** — `6.9 MPG` (`Estimated`)、`17,100 lbs` curb、`160 gal`、`80,000 lbs` GCWR、`$142,000` MSRP (`Estimated`)
+  - **`2017 Kenworth T680 (76" Sleeper)`** — `6.4 MPG` (`Estimated`)、`19,800 lbs` curb、`200 gal`、`80,000 lbs` GCWR、`$155,000` MSRP (`Estimated`)
   - **`2018 Wabash DuraPlate (53 ft Dry Van)`** — `13,600 lbs` empty、`68,000 lbs` GVWR、`54,400 lbs` payload、`4,050 cu ft`、`26 plt`、`$41,000` MSRP (`Estimated`)
 
 ### Fleet（车队管理）
@@ -74,7 +76,7 @@ npm start
 
 #### 模式一：Freight Dispatch（货运优化调度）
 - **订单管理**：创建订单需填写重量、容积、托盘数与 **Delivery Deadline（`due_in_hours`，默认 `24h`）**；支持 **Delete** 移除 Open 订单（已完成订单受保护）。
-- **容量与里程约束**：校验挂车容积、托盘、结构载重、联邦 `80,000 lbs` GCWR 限重（`车头自重 + 挂车空重 + 当前货重 ≤ min(80,000, tractor.gcwr_lbs)`）以及 **`Day Cab ≤ 300 mi`** 排班总里程限制。
+- **容量与里程约束**：校验挂车容积、托盘、结构载重、联邦 `80,000 lbs` GCWR 限重（`车头自重 + 挂车空重 + 当前货重 ≤ min(80,000, tractor.gcwr_lbs)`）以及 **`Day Cab 300 / 420 mi` 两段式** 排班总里程限制。
   - 以 `Utility 4000D-X` 为例：搭配 Day Cab 合法载重上限为 **`50,820 lbs`**，搭配 Sleeper 为 **`48,120 lbs`**。
   - 以 `Wabash DuraPlate` 为例：搭配 Day Cab 合法载重上限为 **`49,600 lbs`**，搭配 Sleeper 为 **`46,900 lbs`**。
 - **时间、装卸与预装规则**：
@@ -91,7 +93,7 @@ npm start
 
 #### 模式二：Equipment Repositioning（手动空车/空挂调车）
 - 不拉货，支持手动添加一条或多条 **`Bobtail`**（单放牵引车）或 **`Empty`**（牵引车拉空挂）调车任务。
-- 严格校验挂车必须有牵引车、起点位置顺序串联（上一腿终点作为下一腿可用起点），并遵守 **`Day Cab ≤ 300 mi`** 限制。
+- 严格校验挂车必须有牵引车、起点位置顺序串联（上一腿终点作为下一腿可用起点），并遵守 **`Day Cab 300 / 420 mi` 两段式** 限制。
 - 点击 **`Calculate Cost & Preview`** 可在表格最后一列 **`Est. Cost`** 查看每一趟的真实成本（司机工资 + 油费）及汇总；任意修改/增删都会清空预览并禁用保存，重算确认满意后再点击 **`Complete & Save Dispatch`** 移动设备并写入历史快照。
 
 ### 预留扩展字段（暂未启用，默认 `0` / `null` / `false`）
@@ -100,8 +102,8 @@ npm start
 ## 5. 测试命令
 
 ```bash
-npm run test:c    # 编译并运行纯 C11 核心单元测试（当前 12/12 通过，-Wall -Wextra -Werror 0 警告）
-npm test          # 运行 JS 业务逻辑、拼车、PDP、GCWR、装卸预装、罚款、拒接与手动调车测试（当前 21/21 通过）
+npm run test:c    # 编译并运行纯 C11 核心单元测试（当前 13/13 通过，-Wall -Wextra -Werror 0 警告）
+npm test          # 运行 JS 业务逻辑、拼车、PDP、GCWR、装卸预装、罚款、拒接与手动调车测试（当前 22/22 通过）
 npm run test:db   # 运行 SQLite Migration 001/002 UP/DOWN 与约束测试
 ```
 

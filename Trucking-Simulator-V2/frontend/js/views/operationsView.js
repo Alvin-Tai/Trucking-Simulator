@@ -86,7 +86,7 @@ export function renderOperationsView(container, ctx) {
       <div class="card">
         <h2>Lower 48 Map &amp; California Terminals</h2>
         <div id="opsMap" class="map-box"></div>
-        <p class="muted" style="margin-top:8px;">Highway distances use the verified offline California 5-terminal matrix (straight-line fallback is strictly disabled). Effective speed: <strong>${s.avg_speed_mph || 45} mph</strong>.</p>
+        <p class="muted" style="margin-top:8px;">Highway distances use the verified offline California 7-terminal matrix (straight-line fallback is strictly disabled). Effective speed: <strong>${s.avg_speed_mph || 45} mph</strong>.</p>
       </div>
 
       <div class="card">
@@ -236,7 +236,7 @@ export function renderOperationsView(container, ctx) {
     const routeMap = Object.fromEntries(ctx.routing.map.entries());
 
     if (dispatchWorker) dispatchWorker.terminate();
-    dispatchWorker = new Worker('js/workers/dispatch-worker.js?v=2.3.1', { type: 'module' });
+    dispatchWorker = new Worker('js/workers/dispatch-worker.js?v=2.4.0', { type: 'module' });
     const jobId = ++activeJobId;
     stopBtn.disabled = false;
 
@@ -376,7 +376,8 @@ function renderPlanPanel(plan) {
     .join('');
 
   const latePenaltyUsd = Number(plan.late_penalty_usd) || 0;
-  const penaltyText = latePenaltyUsd > 0 ? ` · Late Penalty: -${formatUsd(latePenaltyUsd)}` : '';
+  const hotelCostUsd = Number(plan.day_cab_hotel_cost_usd) || 0;
+  const penaltyText = (latePenaltyUsd > 0 ? ` · Late Penalty: -${formatUsd(latePenaltyUsd)}` : '') + (hotelCostUsd > 0 ? ` · Hotel: -${formatUsd(hotelCostUsd)}` : '');
   const lateBanner = lateCount > 0
     ? `<div class="banner error" style="margin:10px 0;"><strong>Deadline Alert:</strong> ${lateCount} order(s) exceed their delivery deadline (total late: ${formatMinutes(plan.total_late_min || 0)}). Fixed penalty applied: -${formatUsd(latePenaltyUsd)}. Showing best-found fallback plan minimizing total lateness.</div>`
     : '';
@@ -547,7 +548,7 @@ function renderRepositionMode(container, ctx, modeSwitcher, historyRows) {
         ? `${previewTrip.origin_terminal} → ${previewTrip.destination_terminal} (${previewTrip.empty_miles} mi · ${previewTrip.leg_type})`
         : (curOrigin && leg.destination_terminal ? `${curOrigin} → ${leg.destination_terminal}` : '—');
       const costCell = previewTrip
-        ? `<strong style="color:var(--danger);">-${formatUsd(previewTrip.cost_usd)}</strong>`
+        ? `<strong style="color:var(--danger);">-${formatUsd(previewTrip.cost_usd)}</strong>${(previewTrip.hotel_cost_usd || 0) > 0 ? `<div class="muted" style="font-size:11px;">incl. $${previewTrip.hotel_cost_usd} hotel</div>` : ''}`
         : '<span class="muted">—</span>';
 
       // Advance projected locations for subsequent legs
@@ -574,7 +575,7 @@ function renderRepositionMode(container, ctx, modeSwitcher, historyRows) {
         <div class="kpi"><div class="label">Total Legs</div><div class="val">${currentRepoPlan.trips.length}</div></div>
         <div class="kpi"><div class="label">Total Miles</div><div class="val">${currentRepoPlan.total_miles} mi</div></div>
         <div class="kpi"><div class="label">Makespan</div><div class="val">${formatMinutes(currentRepoPlan.makespan_min)}</div></div>
-        <div class="kpi"><div class="label">Driver + Fuel</div><div class="val">${formatUsd(currentRepoPlan.total_driver_cost_usd)} + ${formatUsd(currentRepoPlan.total_fuel_cost_usd)}</div></div>
+        <div class="kpi"><div class="label">Driver + Fuel${(currentRepoPlan.day_cab_hotel_cost_usd || 0) > 0 ? ' + Hotel' : ''}</div><div class="val">${formatUsd(currentRepoPlan.total_driver_cost_usd)} + ${formatUsd(currentRepoPlan.total_fuel_cost_usd)}${(currentRepoPlan.day_cab_hotel_cost_usd || 0) > 0 ? ` + ${formatUsd(currentRepoPlan.day_cab_hotel_cost_usd)}` : ''}</div></div>
         <div class="kpi"><div class="label">Total Cost</div><div class="val" style="color:var(--danger);">-${formatUsd(currentRepoPlan.total_cost_usd)}</div></div>
       </div>`
     : '<p class="muted" style="margin-top:10px;">Configure legs above, then click <strong>Calculate Cost &amp; Preview</strong>. Editing any row clears the preview until recalculated.</p>';
@@ -584,14 +585,14 @@ function renderRepositionMode(container, ctx, modeSwitcher, historyRows) {
     <div class="card" style="margin-bottom:14px;">
       <h2>Lower 48 Map &amp; California Terminals</h2>
       <div id="opsMap" class="map-box"></div>
-      <p class="muted" style="margin-top:8px;">Highway distances use the verified offline California 5-terminal matrix (straight-line fallback is strictly disabled). Effective speed: <strong>${s.avg_speed_mph || 45} mph</strong>.</p>
+      <p class="muted" style="margin-top:8px;">Highway distances use the verified offline California 7-terminal matrix (straight-line fallback is strictly disabled). Effective speed: <strong>${s.avg_speed_mph || 45} mph</strong>.</p>
     </div>
 
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
         <div>
           <h2 style="margin:0;">Equipment Repositioning (Empty / Bobtail)</h2>
-          <p class="muted" style="margin:4px 0 0;">Move tractors alone (<strong>Bobtail</strong>) or pull empty trailers (<strong>Empty</strong>) at the same terminal. Day Cab limit: <strong>${s.day_cab_max_miles || 300} mi</strong>.</p>
+          <p class="muted" style="margin:4px 0 0;">Move tractors alone (<strong>Bobtail</strong>) or pull empty trailers (<strong>Empty</strong>) at the same terminal. Day Cab: <strong>${s.day_cab_max_miles || 300} mi</strong> no-hotel / <strong>${s.day_cab_hard_max_miles || 420} mi</strong> hard max (hotel +$${s.day_cab_hotel_fee_usd ?? 150}).</p>
         </div>
         <div class="row-actions">
           <button id="repoAddLegBtn" class="btn btn-secondary">+ Add Leg</button>

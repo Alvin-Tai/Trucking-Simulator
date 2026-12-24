@@ -1,0 +1,44 @@
+{
+  "model_code": "TRAC-KW-T680-2017-DC",
+  "category": "tractor",
+  "manufacturer": "Kenworth",
+  "model_name": "T680 (Day Cab)",
+  "year": 2017,
+  "cab_type": "Day Cab",
+  "compatible_trailer_types": [
+    "Dry Van"
+  ],
+  "specs": {
+    "engine": "PACCAR MX-13 (12.9L Diesel)",
+    "horsepower_hp": 455,
+    "torque_lb_ft": 1650,
+    "transmission": "Eaton Fuller Advantage 10-Speed AMT",
+    "axle_configuration": "6x4 Tandem Axle (12,000 lb front / 40,000 lb rear)",
+    "gvwr_lbs": 52000,
+    "gcwr_lbs": 80000,
+    "fuel_tank_capacity_gal": 160,
+    "fuel_tank_detail": "Dual 80 gal aluminum tanks",
+    "mpg": 6.9,
+    "curb_weight_lbs": 17100,
+    "msrp_usd": 142000
+  },
+  "field_confidence": {
+    "engine": "Verified",
+    "horsepower_hp": "Verified",
+    "torque_lb_ft": "Verified",
+    "transmission": "Verified",
+    "axle_configuration": "Verified",
+    "fuel_tank_capacity_gal": "Estimated (typical Class 8 day cab dual-tank configuration)",
+    "mpg": "Estimated (adjusted relative to Fuelly 2017 T680 fleet average 6.40 MPG for lighter/shorter Day Cab regional physics)",
+    "curb_weight_lbs": "Estimated (typical Class 8 6x4 T680 day cab with MX-13)",
+    "msrp_usd": "Estimated (2017 new Class 8 day cab factory MSRP estimate)"
+  },
+  "source_url": "https://www.kenworth.com/trucks/t680/",
+  "secondary_sources": [
+    "https://www.fuelly.com/truck/kenworth/t680/2017",
+    "https://www.eatoncummins.com/us/en-us/catalog/transmissions/fuller-advantage-automated.html"
+  ],
+  "unit_system": "US Customary (lbs, hp, lb-ft, US gal, mi/gal, USD)",
+  "collected_at": "2026-12-24",
+  "confidence": "Verified / Estimated"
+}

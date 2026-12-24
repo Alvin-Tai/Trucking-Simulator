@@ -297,6 +297,15 @@ static void test_v220_dock_preload_penalty_and_rejects(void) {
     printf("[PASS] test_v220_dock_preload_penalty_and_rejects\n");
 }
 
+
+static void test_v240_day_cab_two_tier_hotel_fee(void) {
+    assert(fabs(ts_calc_day_cab_hotel_fee_usd(1, 220.2, 300.0, 420.0, 150.0) - 0.0) < 0.01);
+    assert(fabs(ts_calc_day_cab_hotel_fee_usd(1, 383.5, 300.0, 420.0, 150.0) - 150.0) < 0.01);
+    assert(fabs(ts_calc_day_cab_hotel_fee_usd(0, 383.5, 300.0, 420.0, 150.0) - 0.0) < 0.01);
+    assert(fabs(ts_calc_day_cab_hotel_fee_usd(1, 504.1, 300.0, 420.0, 150.0) - 0.0) < 0.01);
+    printf("[PASS] test_v240_day_cab_two_tier_hotel_fee\n");
+}
+
 int main(void) {
     test_cost_calculation();
     test_allocation_constraints_and_gcwr();
@@ -311,5 +320,6 @@ int main(void) {
     test_v210_day_cab_300mi_limit_requires_sleeper();
     printf("All C11 core tests passed (11/11).\n");
         test_v220_dock_preload_penalty_and_rejects();
+    test_v240_day_cab_two_tier_hotel_fee();
     return 0;
 }

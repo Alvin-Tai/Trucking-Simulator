@@ -2,6 +2,23 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [2.4.0] - 2026-12-24
+### Added
+- **Two New California Port Terminals (`data/terminals_ca.json`, `data/mileage_ca_matrix.json`)**: Added **`Long Beach (LB)`** and **`Oakland (OAK)`**, expanding the verified bidirectional highway matrix from 5 terminals / 10 routes to **7 terminals / 21 routes** (zero Haversine fallback).
+- **Two New 2017 Kenworth T680 Tractors (`data/vehicles/tractors/kenworth_t680_2017_dc.json`, `kenworth_t680_2017_sl.json`, `index.json`)**:
+  - `2017 Kenworth T680 (Day Cab)` (`PACCAR MX-13` 455 HP / 1,650 lb-ft, Eaton Fuller Advantage 10-Speed AMT, `160 gal`, `6.9 MPG`, `17,100 lbs`, `$142,000` MSRP `Est`).
+  - `2017 Kenworth T680 (76" Sleeper)` (`PACCAR MX-13` 455 HP / 1,650 lb-ft, Eaton Fuller Advantage 10-Speed AMT, `200 gal`, `6.4 MPG`, `19,800 lbs`, `$155,000` MSRP `Est`).
+- **Two-Tier Day Cab Range & Overnight Hotel Fee (`default_settings.json`, `storeRepo.js`, `settingsView.js`, `engineService.js`, `operationsView.js`, `core/`)**:
+  - `<= 300 mi` (`day_cab_max_miles`): normal Day Cab run, no hotel fee.
+  - `300 < miles <= 420 mi` (`day_cab_hard_max_miles`): allowed with fixed overnight hotel fee **`$150`** (`day_cab_hotel_fee_usd`, cost-only / Option A, deducted from net profit and shown separately as `Hotel: -$150`).
+  - `> 420 mi`: strictly blocked for Day Cab (Sleeper required).
+  - Applies uniformly to both **Freight Dispatch** and **Equipment Repositioning**.
+- **Schema `v5` Migration (`storeRepo.js`)**: Non-destructively backfills `day_cab_hard_max_miles` (`420`) and `day_cab_hotel_fee_usd` (`150`).
+- **Tests**: Added `testV240TerminalsKenworthAndHotelTier` (JS **`22/22 PASS`**) and `test_v240_day_cab_two_tier_hotel_fee` (C11 **`13/13 PASS`**, 0 warnings under `-Werror`).
+
+### Changed
+- **Dispatch Worker Cache-Bust (`operationsView.js`)**: Bumped to `dispatch-worker.js?v=2.4.0`.
+
 ## [2.3.1] - 2026-12-24
 ### Changed
 - **Equipment Repositioning Map & Co-Located Trailer Filter (`frontend/js/views/operationsView.js`)**: Added the California 5-terminal map (`initMap`) to Repositioning mode, filtered each leg's Trailer dropdown to trailers at the selected tractor's projected terminal (tracking sequential legs), and unified the delete button label to **`Delete`**.

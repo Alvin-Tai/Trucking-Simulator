@@ -1013,29 +1013,51 @@ export function evaluateDispatchSequence({
   }
 
   const dayCabMaxMiles = Number(settings?.day_cab_max_miles) > 0 ? Number(settings.day_cab_max_miles) : DEFAULT_DAY_CAB_MAX_MILES;
+  const dayCabHardMaxMiles = Math.max(
+    dayCabMaxMiles,
+    Number(settings?.day_cab_hard_max_miles) > 0 ? Number(settings.day_cab_hard_max_miles) : DEFAULT_DAY_CAB_HARD_MAX_MILES
+  );
+  const dayCabHotelFeeUsd = readNonNegativeSetting(settings, 'day_cab_hotel_fee_usd', DEFAULT_DAY_CAB_HOTEL_FEE_USD);
   const tractorById = new Map((tractorsInput || []).map((t) => [t.id, t]));
   const rangeFeasible = [];
   for (const cand of candidates) {
     annotatePlanWithTiming(cand, orders, tractorsInput, settings);
     const violations = [];
+    let hotelCost = 0;
+    let hotelCount = 0;
     for (const ts of cand.tractor_schedules || []) {
       const trk = tractorById.get(ts.tractor_unit_id);
-      if (trk && !isDayCabRangeOk(trk, ts.total_miles, dayCabMaxMiles)) {
+      if (!trk) continue;
+      if (!isDayCabRangeOk(trk, ts.total_miles, dayCabHardMaxMiles)) {
         violations.push({
           tractor_unit_number: ts.tractor_unit_number,
           cab_type: trk.cab_type,
           total_miles: ts.total_miles,
-          limit_miles: dayCabMaxMiles
+          limit_miles: dayCabHardMaxMiles
         });
+      } else {
+        const fee = calcDayCabHotelFee(trk, ts.total_miles, dayCabMaxMiles, dayCabHardMaxMiles, dayCabHotelFeeUsd);
+        if (fee > 0) {
+          ts.hotel_cost_usd = fee;
+          hotelCost = round2(hotelCost + fee);
+          hotelCount++;
+        } else {
+          ts.hotel_cost_usd = 0;
+        }
       }
     }
     cand.day_cab_max_miles_used = dayCabMaxMiles;
+    cand.day_cab_hard_max_miles_used = dayCabHardMaxMiles;
+    cand.day_cab_hotel_fee_usd_used = dayCabHotelFeeUsd;
+    cand.day_cab_hotel_cost_usd = hotelCost;
+    cand.day_cab_hotel_count = hotelCount;
+    cand.total_estimated_profit_usd = round2((cand.total_estimated_profit_usd || 0) - hotelCost);
     cand.range_violations = violations;
     cand.range_feasible = violations.length === 0;
     if (cand.range_feasible) rangeFeasible.push(cand);
   }
   if (rangeFeasible.length === 0) {
-    throw new Error(`All feasible routes exceed the Day Cab max range (${dayCabMaxMiles} mi). A Sleeper tractor is required.`);
+    throw new Error(`All feasible routes exceed the Day Cab hard max range (${dayCabHardMaxMiles} mi). A Sleeper tractor is required.`);
   }
   rangeFeasible.sort(compareDispatchPlans);
   const best = rangeFeasible[0];
@@ -1050,6 +1072,22 @@ export function evaluateDispatchSequence({
 
 export const DEFAULT_AVG_SPEED_MPH = 45;
 export const DEFAULT_DAY_CAB_MAX_MILES = 300;
+export const DEFAULT_DAY_CAB_HARD_MAX_MILES = 420;
+export const DEFAULT_DAY_CAB_HOTEL_FEE_USD = 150;
+
+export function calcDayCabHotelFee(
+  tractor,
+  totalMiles,
+  softMaxMiles = DEFAULT_DAY_CAB_MAX_MILES,
+  hardMaxMiles = DEFAULT_DAY_CAB_HARD_MAX_MILES,
+  hotelFeeUsd = DEFAULT_DAY_CAB_HOTEL_FEE_USD
+) {
+  if (!tractor || tractor.cab_type !== 'Day Cab') return 0;
+  if (totalMiles > softMaxMiles + 1e-6 && totalMiles <= hardMaxMiles + 1e-6) {
+    return Math.max(0, round2(hotelFeeUsd));
+  }
+  return 0;
+}
 export const DEFAULT_LATE_PENALTY_USD = 300;
 export const DEFAULT_BASE_DOCK_MINUTES = 15;
 export const DEFAULT_MINUTES_PER_PALLET = 2;
@@ -1487,7 +1525,13 @@ export function evaluateManualRepositionPlan({ legs, tractorsInput, trailersInpu
   }
   const avgSpeedMph = Number(settings?.avg_speed_mph) > 0 ? Number(settings.avg_speed_mph) : DEFAULT_AVG_SPEED_MPH;
   const dayCabMaxMiles = Number(settings?.day_cab_max_miles) > 0 ? Number(settings.day_cab_max_miles) : DEFAULT_DAY_CAB_MAX_MILES;
+  const dayCabHardMaxMiles = Math.max(
+    dayCabMaxMiles,
+    Number(settings?.day_cab_hard_max_miles) > 0 ? Number(settings.day_cab_hard_max_miles) : DEFAULT_DAY_CAB_HARD_MAX_MILES
+  );
+  const dayCabHotelFeeUsd = readNonNegativeSetting(settings, 'day_cab_hotel_fee_usd', DEFAULT_DAY_CAB_HOTEL_FEE_USD);
   const dropHookMin = readNonNegativeSetting(settings, 'drop_hook_minutes', DEFAULT_DROP_HOOK_MINUTES);
+  const trkHotelCharged = new Set();
   const driverCpm = Number(settings?.driver_cpm_usd) >= 0 ? Number(settings.driver_cpm_usd) : 0.65;
   const dieselPrice = Number(settings?.diesel_price_usd_per_gal) >= 0 ? Number(settings.diesel_price_usd_per_gal) : 6.50;
 
@@ -1502,6 +1546,7 @@ export function evaluateManualRepositionPlan({ legs, tractorsInput, trailersInpu
   const trips = [];
   let totalDriver = 0;
   let totalFuel = 0;
+  let totalHotel = 0;
   let totalMiles = 0;
   let makespan = 0;
 
@@ -1529,8 +1574,16 @@ export function evaluateManualRepositionPlan({ legs, tractorsInput, trailersInpu
 
     const prevMiles = trkMiles.get(trkId) || 0;
     const cumMiles = round2(prevMiles + miles);
-    if (!isDayCabRangeOk(trk, cumMiles, dayCabMaxMiles)) {
-      throw new Error(`Leg ${i + 1}: ${trk.unit_number} (${trk.cab_type}) would reach ${cumMiles} mi, exceeding the ${dayCabMaxMiles} mi Day Cab limit. Use a Sleeper tractor.`);
+    if (!isDayCabRangeOk(trk, cumMiles, dayCabHardMaxMiles)) {
+      throw new Error(`Leg ${i + 1}: ${trk.unit_number} (${trk.cab_type}) would reach ${cumMiles} mi, exceeding the ${dayCabHardMaxMiles} mi Day Cab hard limit. Use a Sleeper tractor.`);
+    }
+    let legHotelFee = 0;
+    if (!trkHotelCharged.has(trkId)) {
+      const fee = calcDayCabHotelFee(trk, cumMiles, dayCabMaxMiles, dayCabHardMaxMiles, dayCabHotelFeeUsd);
+      if (fee > 0) {
+        legHotelFee = fee;
+        trkHotelCharged.add(trkId);
+      }
     }
 
     const legType = trl ? 'Empty' : 'Bobtail';
@@ -1562,6 +1615,7 @@ export function evaluateManualRepositionPlan({ legs, tractorsInput, trailersInpu
 
     totalDriver = round2(totalDriver + econ.driver_cost_usd);
     totalFuel = round2(totalFuel + econ.fuel_cost_usd);
+    totalHotel = round2(totalHotel + legHotelFee);
     totalMiles = round2(totalMiles + miles);
 
     trips.push({
@@ -1592,12 +1646,13 @@ export function evaluateManualRepositionPlan({ legs, tractorsInput, trailersInpu
       start_min: startMin,
       arrive_min: arriveMin,
       end_min: arriveMin,
-      cost_usd: round2(econ.driver_cost_usd + econ.fuel_cost_usd),
+      hotel_cost_usd: legHotelFee,
+      cost_usd: round2(econ.driver_cost_usd + econ.fuel_cost_usd + legHotelFee),
       economics: econ
     });
   }
 
-  const totalCost = round2(totalDriver + totalFuel);
+  const totalCost = round2(totalDriver + totalFuel + totalHotel);
   return {
     solver_status: 'Manual Reposition',
     algorithm_name: 'Manual Equipment Repositioning (Bobtail / Empty)',
@@ -1608,6 +1663,8 @@ export function evaluateManualRepositionPlan({ legs, tractorsInput, trailersInpu
     total_revenue_usd: 0,
     total_driver_cost_usd: totalDriver,
     total_fuel_cost_usd: totalFuel,
+    day_cab_hotel_cost_usd: totalHotel,
+    day_cab_hotel_count: trkHotelCharged.size,
     total_cost_usd: totalCost,
     late_penalty_usd: 0,
     late_order_count: 0,

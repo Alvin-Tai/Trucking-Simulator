@@ -244,6 +244,13 @@ int ts_order_is_physically_infeasible(
     int deadline_min, int *out_min_physical_min
 );
 
+/* V2.4.0 two-tier Day Cab hotel fee helper */
+double ts_calc_day_cab_hotel_fee_usd(
+    int is_day_cab, double total_miles,
+    double soft_max_miles, double hard_max_miles,
+    double hotel_fee_usd
+);
+
 #ifdef __cplusplus
 }
 #endif

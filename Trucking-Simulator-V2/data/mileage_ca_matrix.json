@@ -1,18 +1,155 @@
 {
   "unit": "miles",
   "profile": "highway_driving",
-  "collected_at": "2026-12-21",
+  "collected_at": "2026-12-24",
   "notes": "Verified bidirectional road driving distances between California terminal city centers. Not straight-line (Haversine) distances.",
   "routes": [
-    { "origin": "LA", "destination": "SF", "distance_miles": 383.5, "source_url": "https://www.rome2rio.com/s/Los-Angeles/San-Francisco", "confidence": "Verified" },
-    { "origin": "LA", "destination": "SD", "distance_miles": 120.8, "source_url": "https://www.rome2rio.com/s/Los-Angeles/San-Diego", "confidence": "Verified" },
-    { "origin": "LA", "destination": "SAC", "distance_miles": 380.0, "source_url": "https://www.rome2rio.com/s/Los-Angeles/Sacramento-CA", "confidence": "Verified" },
-    { "origin": "LA", "destination": "FRS", "distance_miles": 220.2, "source_url": "https://www.rome2rio.com/s/Los-Angeles/Fresno", "confidence": "Verified" },
-    { "origin": "SF", "destination": "SD", "distance_miles": 504.1, "source_url": "https://www.rome2rio.com/s/San-Francisco/San-Diego", "confidence": "Verified" },
-    { "origin": "SF", "destination": "SAC", "distance_miles": 93.3, "source_url": "https://www.rome2rio.com/s/San-Francisco/Sacramento-CA", "confidence": "Verified" },
-    { "origin": "SF", "destination": "FRS", "distance_miles": 184.2, "source_url": "https://www.rome2rio.com/s/San-Francisco/Fresno", "confidence": "Verified" },
-    { "origin": "SD", "destination": "SAC", "distance_miles": 505.0, "source_url": "https://www.drivebestway.com/mileage-chart-with-distances-between-cities/us-california/", "confidence": "Verified" },
-    { "origin": "SD", "destination": "FRS", "distance_miles": 339.9, "source_url": "https://www.rome2rio.com/s/San-Diego/Fresno-CA", "confidence": "Verified" },
-    { "origin": "SAC", "destination": "FRS", "distance_miles": 169.6, "source_url": "https://www.rome2rio.com/s/Fresno-CA/Sacramento", "confidence": "Verified" }
+    {
+      "origin": "LA",
+      "destination": "SF",
+      "distance_miles": 383.5,
+      "source_url": "https://www.rome2rio.com/s/Los-Angeles/San-Francisco",
+      "confidence": "Verified"
+    },
+    {
+      "origin": "LA",
+      "destination": "SD",
+      "distance_miles": 120.8,
+      "source_url": "https://www.rome2rio.com/s/Los-Angeles/San-Diego",
+      "confidence": "Verified"
+    },
+    {
+      "origin": "LA",
+      "destination": "SAC",
+      "distance_miles": 380.0,
+      "source_url": "https://www.rome2rio.com/s/Los-Angeles/Sacramento-CA",
+      "confidence": "Verified"
+    },
+    {
+      "origin": "LA",
+      "destination": "FRS",
+      "distance_miles": 220.2,
+      "source_url": "https://www.rome2rio.com/s/Los-Angeles/Fresno",
+      "confidence": "Verified"
+    },
+    {
+      "origin": "SF",
+      "destination": "SD",
+      "distance_miles": 504.1,
+      "source_url": "https://www.rome2rio.com/s/San-Francisco/San-Diego",
+      "confidence": "Verified"
+    },
+    {
+      "origin": "SF",
+      "destination": "SAC",
+      "distance_miles": 93.3,
+      "source_url": "https://www.rome2rio.com/s/San-Francisco/Sacramento-CA",
+      "confidence": "Verified"
+    },
+    {
+      "origin": "SF",
+      "destination": "FRS",
+      "distance_miles": 184.2,
+      "source_url": "https://www.rome2rio.com/s/San-Francisco/Fresno",
+      "confidence": "Verified"
+    },
+    {
+      "origin": "SD",
+      "destination": "SAC",
+      "distance_miles": 505.0,
+      "source_url": "https://www.drivebestway.com/mileage-chart-with-distances-between-cities/us-california/",
+      "confidence": "Verified"
+    },
+    {
+      "origin": "SD",
+      "destination": "FRS",
+      "distance_miles": 339.9,
+      "source_url": "https://www.rome2rio.com/s/San-Diego/Fresno-CA",
+      "confidence": "Verified"
+    },
+    {
+      "origin": "SAC",
+      "destination": "FRS",
+      "distance_miles": 169.6,
+      "source_url": "https://www.rome2rio.com/s/Fresno-CA/Sacramento",
+      "confidence": "Verified"
+    },
+    {
+      "origin": "LB",
+      "destination": "LA",
+      "distance_miles": 22.0,
+      "source_url": "https://www.rome2rio.com/s/Long-Beach/Los-Angeles",
+      "confidence": "Verified"
+    },
+    {
+      "origin": "LB",
+      "destination": "SD",
+      "distance_miles": 113.0,
+      "source_url": "https://www.travelmath.com/distance/from/Long+Beach,+CA/to/San+Diego,+CA",
+      "confidence": "Verified"
+    },
+    {
+      "origin": "LB",
+      "destination": "FRS",
+      "distance_miles": 244.0,
+      "source_url": "https://www.rome2rio.com/s/Long-Beach/Fresno",
+      "confidence": "Verified"
+    },
+    {
+      "origin": "LB",
+      "destination": "OAK",
+      "distance_miles": 394.0,
+      "source_url": "https://www.rome2rio.com/s/Long-Beach/Oakland",
+      "confidence": "Verified"
+    },
+    {
+      "origin": "LB",
+      "destination": "SF",
+      "distance_miles": 405.1,
+      "source_url": "https://www.rome2rio.com/s/Long-Beach/San-Francisco",
+      "confidence": "Verified"
+    },
+    {
+      "origin": "LB",
+      "destination": "SAC",
+      "distance_miles": 408.0,
+      "source_url": "https://www.rome2rio.com/s/Long-Beach/Sacramento",
+      "confidence": "Verified"
+    },
+    {
+      "origin": "OAK",
+      "destination": "SF",
+      "distance_miles": 12.0,
+      "source_url": "https://www.travelmath.com/distance/from/Oakland,+CA/to/San+Francisco,+CA",
+      "confidence": "Verified"
+    },
+    {
+      "origin": "OAK",
+      "destination": "SAC",
+      "distance_miles": 81.1,
+      "source_url": "https://www.rome2rio.com/s/Oakland/Sacramento",
+      "confidence": "Verified"
+    },
+    {
+      "origin": "OAK",
+      "destination": "FRS",
+      "distance_miles": 172.2,
+      "source_url": "https://www.rome2rio.com/s/Oakland/Fresno",
+      "confidence": "Verified"
+    },
+    {
+      "origin": "OAK",
+      "destination": "LA",
+      "distance_miles": 372.0,
+      "source_url": "https://www.rome2rio.com/s/Oakland/Los-Angeles",
+      "confidence": "Verified"
+    },
+    {
+      "origin": "OAK",
+      "destination": "SD",
+      "distance_miles": 493.0,
+      "source_url": "https://www.rome2rio.com/s/Oakland/San-Diego",
+      "confidence": "Verified"
+    }
   ]
 }

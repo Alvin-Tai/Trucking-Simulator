@@ -7,7 +7,7 @@ import { calculateTripCost,
   canLoadOrder,
   allocateOrders,
   effectiveMaxPayloadLbs,
-  evaluateDispatchSequence, formatMinutes, compareDispatchPlans, calcDockMinutes, findPhysicallyInfeasibleOrders, annotatePlanWithTiming, buildTractorTerminalStops, evaluateManualRepositionPlan } from '../frontend/js/services/engineService.js';
+  evaluateDispatchSequence, formatMinutes, compareDispatchPlans, calcDockMinutes, findPhysicallyInfeasibleOrders, annotatePlanWithTiming, buildTractorTerminalStops, evaluateManualRepositionPlan, calcDayCabHotelFee } from '../frontend/js/services/engineService.js';
 import { StoreRepository } from '../frontend/js/repositories/storeRepo.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -442,7 +442,7 @@ function testV2TimingAndDualSchedules() {
     equipment_units: [{ id: 1, category: 'tractor', model_code: 'FC-2018-DC', status: 'Available' }],
     freight_orders: [{ id: 1, load_id: 'LD-OLD', origin_terminal: 'LA', destination_terminal: 'SD', weight_lbs: 10000, status: 'Open' }]
   });
-  assert.equal(migrated.schema_version, 4);
+  assert.equal(migrated.schema_version, 5);
   assert.equal(migrated.settings.avg_speed_mph, 45);
   assert.equal(migrated.settings.diesel_price_usd_per_gal, 4.1);
   assert.equal(migrated.freight_orders[0].due_in_hours, 24);
@@ -500,15 +500,21 @@ function testV210SleeperCatalogAndDayCabRangeLimit() {
   const dayCab = { id: 1, unit_number: 'DC-1', current_terminal: 'LA', status: 'Available', cab_type: 'Day Cab', mpg: 5.9, curb_weight_lbs: 16800, gcwr_lbs: 80000 };
   const sleeper = { id: 2, unit_number: 'SL-1', current_terminal: 'SD', status: 'Available', cab_type: 'Sleeper', mpg: 6.3, curb_weight_lbs: 19500, gcwr_lbs: 80000 };
 
-  // 3. LA -> SF (383.5 mi > 300 mi) MUST pick Sleeper even though Day Cab is at LA
+  // 3. LA -> SF (383.5 mi) is in the 300-420 mi hotel tier: DC-1 ($150 hotel, $0 deadhead) beats bobtailing SL-1 from SD (~$203),
+  //    while SF -> SD (504.1 mi > 420 mi hard limit) MUST pick Sleeper SL-1!
   const longOrder = [{ id: 1, load_id: 'LD-LONG', origin_terminal: 'LA', destination_terminal: 'SF', weight_lbs: 20000, volume_cuft: 1000, pallet_count: 8, required_trailer_type: 'Dry Van', due_in_hours: 24 }];
   const planLong = evaluateDispatchSequence({ orders: longOrder, tractorsInput: [dayCab, sleeper], trailersInput: trailers, distanceLookup: dist, settings: defaultSettings });
   assert.equal(planLong.range_feasible, true);
-  assert.ok(planLong.tractor_schedules.every((ts) => ts.tractor_unit_number === 'SL-1'));
+  assert.equal(planLong.day_cab_hotel_cost_usd, 150);
+  assert.ok(planLong.tractor_schedules.every((ts) => ts.tractor_unit_number === 'DC-1'));
 
-  // 4. Only Day Cab available on LA -> SF (383.5 mi) MUST throw range limit error
+  // 4a. Only Day Cab available on LA -> SF (383.5 mi) is allowed under two-tier V2.4.0 WITH $150 hotel fee
+  const hotelPlan = evaluateDispatchSequence({ orders: longOrder, tractorsInput: [dayCab], trailersInput: trailers, distanceLookup: dist, settings: defaultSettings });
+  assert.equal(hotelPlan.day_cab_hotel_cost_usd, 150);
+  // 4b. Only Day Cab available on SF -> SD (504.1 mi > 420 mi hard limit) MUST throw range limit error
+  const veryLongOrder = [{ id: 3, load_id: 'LD-VLONG', origin_terminal: 'SF', destination_terminal: 'SD', weight_lbs: 20000, volume_cuft: 1000, pallet_count: 8, required_trailer_type: 'Dry Van', due_in_hours: 24 }];
   assert.throws(() => {
-    evaluateDispatchSequence({ orders: longOrder, tractorsInput: [dayCab], trailersInput: trailers, distanceLookup: dist, settings: defaultSettings });
+    evaluateDispatchSequence({ orders: veryLongOrder, tractorsInput: [dayCab], trailersInput: trailers, distanceLookup: dist, settings: defaultSettings });
   }, /Day Cab/i);
 
   // 5. LA -> SD (120.8 mi <= 300 mi) works cleanly with Day Cab
@@ -541,7 +547,7 @@ function testV220DockPreloadPenaltyAndRejects() {
     equipment_units: [{ id: 1, category: 'tractor', model_code: 'TRAC-FL-CAS-2018-DC', mpg: 5.9, status: 'Available' }],
     freight_orders: []
   });
-  assert.equal(mig.schema_version, 4);
+  assert.equal(mig.schema_version, 5);
   assert.equal(mig.equipment_units[0].mpg, 6.8);
   assert.equal(mig.settings.late_penalty_usd_per_order, 300);
   assert.equal(mig.settings.base_dock_minutes, 15);
@@ -674,11 +680,18 @@ function testV230StopLogAndManualReposition() {
     });
   }, /not at/i);
 
-  // 4. Rejects Day Cab > 300 mi manual move
+  // 4a. Day Cab manual move LA -> SF (383.5 mi) succeeds with $150 hotel fee
+  const repoHotel = evaluateManualRepositionPlan({
+    legs: [{ tractor_unit_id: 1, trailer_unit_id: '', destination_terminal: 'SF' }],
+    tractorsInput: tractors, trailersInput: trailers, distanceLookup: dist, settings: defaultSettings
+  });
+  assert.equal(repoHotel.day_cab_hotel_cost_usd, 150);
+  // 4b. Rejects Day Cab > 420 mi hard limit (SD -> SAC = 505 mi)
+  const sdTrk = [{ ...tractors[0], current_terminal: 'SD' }];
   assert.throws(() => {
     evaluateManualRepositionPlan({
-      legs: [{ tractor_unit_id: 1, trailer_unit_id: '', destination_terminal: 'SF' }],
-      tractorsInput: tractors, trailersInput: trailers, distanceLookup: dist, settings: defaultSettings
+      legs: [{ tractor_unit_id: 1, trailer_unit_id: '', destination_terminal: 'SAC' }],
+      tractorsInput: sdTrk, trailersInput: trailers, distanceLookup: dist, settings: defaultSettings
     });
   }, /Day Cab/i);
 
@@ -686,5 +699,42 @@ function testV230StopLogAndManualReposition() {
 }
 
 testV230StopLogAndManualReposition();
+
+
+function testV240TerminalsKenworthAndHotelTier() {
+  // 1. 7 terminals (added LB & OAK) and 21 verified highway routes
+  assert.equal(terminals.length, 7);
+  assert.ok(terminals.some((t) => t.code === 'LB'));
+  assert.ok(terminals.some((t) => t.code === 'OAK'));
+  assert.equal(matrix.routes.length, 21);
+  const routing = new RoutingService(matrix);
+  assert.equal(routing.getDistance('LB', 'LA').distance_miles, 22.0);
+  assert.equal(routing.getDistance('OAK', 'SF').distance_miles, 12.0);
+  assert.equal(routing.getDistance('LB', 'OAK').distance_miles, 394.0);
+  assert.equal(routing.getDistance('OAK', 'SD').distance_miles, 493.0);
+
+  // 2. Two new 2017 Kenworth T680 models loaded from data/vehicles/
+  const kwDc = catalog.find((m) => m.model_code === 'TRAC-KW-T680-2017-DC');
+  const kwSl = catalog.find((m) => m.model_code === 'TRAC-KW-T680-2017-SL');
+  assert.ok(kwDc && kwSl);
+  assert.equal(kwDc.cab_type, 'Day Cab');
+  assert.equal(kwDc.specs.mpg, 6.9);
+  assert.equal(kwDc.specs.msrp_usd, 142000);
+  assert.equal(kwSl.cab_type, 'Sleeper');
+  assert.equal(kwSl.specs.mpg, 6.4);
+  assert.equal(kwSl.specs.msrp_usd, 155000);
+
+  // 3. Hotel fee helper
+  const dc = { cab_type: 'Day Cab' };
+  const sl = { cab_type: 'Sleeper' };
+  assert.equal(calcDayCabHotelFee(dc, 220.2, 300, 420, 150), 0);
+  assert.equal(calcDayCabHotelFee(dc, 383.5, 300, 420, 150), 150);
+  assert.equal(calcDayCabHotelFee(sl, 383.5, 300, 420, 150), 0);
+  assert.equal(calcDayCabHotelFee(dc, 493.0, 300, 420, 150), 0);
+
+  console.log('[PASS] testV240TerminalsKenworthAndHotelTier');
+}
+
+testV240TerminalsKenworthAndHotelTier();
 
 console.log('All JS integration tests passed.');

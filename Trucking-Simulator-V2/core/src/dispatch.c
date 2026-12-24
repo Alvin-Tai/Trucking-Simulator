@@ -1169,3 +1169,16 @@ int ts_order_is_physically_infeasible(
     if (out_min_physical_min) *out_min_physical_min = min_phys;
     return deadline_min < min_phys ? 1 : 0;
 }
+
+/* V2.4.0 two-tier Day Cab hotel fee helper */
+double ts_calc_day_cab_hotel_fee_usd(
+    int is_day_cab, double total_miles,
+    double soft_max_miles, double hard_max_miles,
+    double hotel_fee_usd
+) {
+    if (!is_day_cab || hotel_fee_usd <= 0.0) return 0.0;
+    if (total_miles > soft_max_miles + 1e-6 && total_miles <= hard_max_miles + 1e-6) {
+        return round(hotel_fee_usd * 100.0) / 100.0;
+    }
+    return 0.0;
+}
