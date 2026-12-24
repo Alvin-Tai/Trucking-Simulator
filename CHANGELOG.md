@@ -2,6 +2,16 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [3.1.1] - 2026-12-24
+### Added
+- **Multi-Option Plan Selector (`engineService.js`, `operationsView.js`)**:
+  - `evaluateDispatchSequence` now tracks and returns up to **3 genuinely distinct deduplicated plan options** in `alternative_plans`: **`Max Profit`**, **`Min Lateness`**, and **`Min Deadhead`** (shortest empty/bobtail miles).
+  - Operations dispatch panel renders clickable **Option Cards** above the KPI row showing Profit, Late count/time, Empty miles, and Hotel fee; clicking any card switches both schedule tables immediately, and **Commit & Save Plan** saves the selected option.
+- **Tests**: Added `testV311MultiOptionPlans` verifying distinct `Max Profit` (`-$990.32`, `901m` late, `462.4 mi` empty) vs `Min Lateness` (`-$1,774.19`, `788m` late, `916.8 mi` empty). JS **`30/30 PASS`**.
+
+### Changed
+- **Dispatch Worker Cache-Bust (`operationsView.js`)**: Bumped to `dispatch-worker.js?v=3.1.1`.
+
 ## [3.1.0] - 2026-12-24
 ### Added
 - **Large-Order Local Search Engine (`frontend/js/services/engineService.js`)**:

@@ -1246,4 +1246,36 @@ function testV310LargeOrderLocalSearch() {
 
 testV310LargeOrderLocalSearch();
 
+function testV311MultiOptionPlans() {
+  const routing = new RoutingService(matrix);
+  const dist = (a, b) => routing.getDistance(a, b);
+  const tractors = [
+    { id: 1, unit_number: 'T01', category: 'tractor', cab_type: 'Day Cab', status: 'Available', current_terminal: 'LA', mpg: 6.8, curb_weight_lbs: 16800, gcwr_lbs: 80000 },
+    { id: 2, unit_number: 'T02', category: 'tractor', cab_type: 'Day Cab', status: 'Available', current_terminal: 'LA', mpg: 6.9, curb_weight_lbs: 17100, gcwr_lbs: 80000 },
+    { id: 3, unit_number: 'T03', category: 'tractor', cab_type: 'Sleeper', status: 'Available', current_terminal: 'SD', mpg: 6.4, curb_weight_lbs: 19800, gcwr_lbs: 80000 }
+  ];
+  const trailers = [
+    { id: 10, unit_number: 'D001', category: 'trailer', trailer_type: 'Dry Van', status: 'Available', current_terminal: 'LA', empty_weight_lbs: 13600, max_payload_lbs: 54400, max_volume_cuft: 4050, max_pallets: 26 },
+    { id: 11, unit_number: 'TK01FG', category: 'trailer', trailer_type: 'Tanker', trailer_subtype: 'Food Grade', status: 'Available', current_terminal: 'LA', empty_weight_lbs: 14700, max_payload_lbs: 50300, max_volume_gal: 6500, max_volume_cuft: 0, max_pallets: 0 }
+  ];
+  const orders = [
+    { id: 1, load_id: 'LD-0065', required_trailer_type: 'Dry Van', origin_terminal: 'LA', destination_terminal: 'LB', weight_lbs: 30000, volume_cuft: 2300, pallet_count: 14, due_in_hours: 6, revenue_usd: 66.00 },
+    { id: 2, load_id: 'LD-0067', required_trailer_type: 'Tanker', required_trailer_subtype: 'Food Grade', origin_terminal: 'FRS', destination_terminal: 'LA', weight_lbs: 20000, volume_gal: 5000, volume_cuft: 0, pallet_count: 0, due_in_hours: 11, revenue_usd: 616.56 },
+    { id: 3, load_id: 'LD-0069', required_trailer_type: 'Tanker', required_trailer_subtype: 'Food Grade', origin_terminal: 'FRS', destination_terminal: 'SAC', weight_lbs: 20000, volume_gal: 5000, volume_cuft: 0, pallet_count: 0, due_in_hours: 9, revenue_usd: 474.88 }
+  ];
+  const res = evaluateDispatchSequence({ orders, tractorsInput: tractors, trailersInput: trailers, distanceLookup: dist, settings: defaultSettings });
+  const opts = res.alternative_plans || [];
+  console.log('  [V3.1.1 Options]', opts.map((o) => `${o.option_label}: profit=$${o.total_estimated_profit_usd}, late=${o.late_order_count}(${o.total_late_min}m), empty=${o.empty_miles_total}mi`).join(' | '));
+  assert.ok(opts.length >= 2, `Expected >= 2 distinct plan options, got ${opts.length}`);
+  assert.equal(opts[0].option_key, 'max_profit');
+  assert.ok(opts.some((o) => o.option_key === 'min_lateness'), 'Expected min_lateness option');
+  const maxProf = opts.find((o) => o.option_key === 'max_profit');
+  const minLate = opts.find((o) => o.option_key === 'min_lateness');
+  assert.ok(maxProf.total_estimated_profit_usd > minLate.total_estimated_profit_usd, 'Max Profit must beat Min Lateness on profit');
+  assert.ok(minLate.total_late_min < maxProf.total_late_min, 'Min Lateness must beat Max Profit on total late minutes');
+  console.log('[PASS] testV311MultiOptionPlans');
+}
+
+testV311MultiOptionPlans();
+
 console.log('All JS integration tests passed.');

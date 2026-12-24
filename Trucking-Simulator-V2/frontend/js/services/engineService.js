@@ -1302,6 +1302,31 @@ export function evaluateDispatchSequence({
   let best = rangeFeasible[0];
   let totalEvaluated = candidates.length;
 
+  // Track best plan per real-world dispatcher objective (Max Profit, Min Lateness, Min Deadhead)
+  const calcEmptyTotal = (p) => round2((p.trips || []).reduce((s, tr) => s + (Number(tr.empty_miles) || 0), 0));
+  const compareMinLateness = (a, b) => {
+    const ld = (a.late_order_count || 0) - (b.late_order_count || 0);
+    if (ld !== 0) return ld;
+    const lm = (a.total_late_min || 0) - (b.total_late_min || 0);
+    if (lm !== 0) return lm;
+    const pd = (b.total_estimated_profit_usd || 0) - (a.total_estimated_profit_usd || 0);
+    if (Math.abs(pd) > 1e-6) return pd;
+    return calcEmptyTotal(a) - calcEmptyTotal(b);
+  };
+  const compareMinDeadhead = (a, b) => {
+    const ed = calcEmptyTotal(a) - calcEmptyTotal(b);
+    if (Math.abs(ed) > 0.1) return ed;
+    const pd = (b.total_estimated_profit_usd || 0) - (a.total_estimated_profit_usd || 0);
+    if (Math.abs(pd) > 1e-6) return pd;
+    return (a.late_order_count || 0) - (b.late_order_count || 0);
+  };
+  let bestMinLate = rangeFeasible[0];
+  let bestMinDeadhead = rangeFeasible[0];
+  for (const rf of rangeFeasible) {
+    if (compareMinLateness(rf, bestMinLate) < 0) bestMinLate = rf;
+    if (compareMinDeadhead(rf, bestMinDeadhead) < 0) bestMinDeadhead = rf;
+  }
+
   // V3.1.0: Time-budgeted Simulated Annealing + Top-K Local Search for > 4 batches
   const budgetMs = Math.max(0, Number(timeBudgetMs) || 0);
   if (searchMode === 'local-search-sa' && budgetMs > 0 && !stoppedByUser && availTractors.length > 0 && availTrailers.length > 0) {
@@ -1422,6 +1447,8 @@ export function evaluateDispatchSequence({
           totalEvaluated++;
           finalizeCandidate(cand);
           if (!cand.range_feasible) continue;
+          if (compareMinLateness(cand, bestMinLate) < 0) bestMinLate = cand;
+          if (compareMinDeadhead(cand, bestMinDeadhead) < 0) bestMinDeadhead = cand;
 
           if (compareDispatchPlans(cand, best) < 0) {
             best = cand;
@@ -1455,16 +1482,50 @@ export function evaluateDispatchSequence({
     }
   }
 
-  best.iterations = totalEvaluated;
-  best.search_mode = searchMode;
-  best.elapsed_ms = Math.max(0, Date.now() - tStart);
-  best.stopped_by_user = stoppedByUser;
-  if (best.late_order_count > 0) {
-    best.solver_status = 'Best Found (With Late Orders)';
-  } else {
-    best.solver_status = orders.length === 1 ? 'Optimal' : 'Best Found';
+  const elapsedMs = Math.max(0, Date.now() - tStart);
+  const rejects = findPhysicallyInfeasibleOrders(orders, distanceLookup, settings);
+  const finalizeMeta = (p) => {
+    p.iterations = totalEvaluated;
+    p.search_mode = searchMode;
+    p.elapsed_ms = elapsedMs;
+    p.stopped_by_user = stoppedByUser;
+    p.empty_miles_total = calcEmptyTotal(p);
+    p.solver_status = p.late_order_count > 0
+      ? 'Best Found (With Late Orders)'
+      : (orders.length === 1 ? 'Optimal' : 'Best Found');
+    p.recommended_rejects = rejects;
+    return p;
+  };
+  const planSig = (p) => [
+    Math.round((p.total_estimated_profit_usd || 0) * 100),
+    p.late_order_count || 0,
+    p.total_late_min || 0,
+    Math.round(calcEmptyTotal(p) * 10),
+    (p.trips || []).map((tr) => `${tr.tractor_unit_number}:${tr.trailer_unit_number || '-'}:${tr.origin_terminal}>${tr.destination_terminal}`).join('|')
+  ].join('#');
+
+  const rawOptions = [
+    { key: 'max_profit', label: 'Max Profit', desc: 'Highest net profit after penalties', plan: finalizeMeta({ ...best }) },
+    { key: 'min_lateness', label: 'Min Lateness', desc: 'Fewest late orders & delay time', plan: finalizeMeta({ ...bestMinLate }) },
+    { key: 'min_deadhead', label: 'Min Deadhead', desc: 'Shortest empty / bobtail miles', plan: finalizeMeta({ ...bestMinDeadhead }) }
+  ];
+  const seenSigs = new Set();
+  const options = [];
+  for (const opt of rawOptions) {
+    const sig = planSig(opt.plan);
+    if (seenSigs.has(sig)) continue;
+    seenSigs.add(sig);
+    opt.plan.option_key = opt.key;
+    opt.plan.option_label = opt.label;
+    opt.plan.option_desc = opt.desc;
+    options.push(opt.plan);
   }
-  best.recommended_rejects = findPhysicallyInfeasibleOrders(orders, distanceLookup, settings);
+
+  finalizeMeta(best);
+  best.option_key = options[0]?.option_key || 'max_profit';
+  best.option_label = options[0]?.option_label || 'Max Profit';
+  best.option_desc = options[0]?.option_desc || 'Highest net profit after penalties';
+  best.alternative_plans = options;
   return best;
 }
 

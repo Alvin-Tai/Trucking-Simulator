@@ -6,6 +6,8 @@ import {
 
 let leafletMap = null;
 let currentPlan = null;
+let planOptions = [];
+let selectedOptionIdx = 0;
 let dispatchWorker = null;
 let activeJobId = 0;
 let opsMode = 'freight'; // 'freight' | 'reposition'
@@ -19,6 +21,8 @@ function formatUsd(val) {
 
 export function clearOpsPreviews() {
   currentPlan = null;
+  planOptions = [];
+  selectedOptionIdx = 0;
   currentRepoPlan = null;
 }
 
@@ -43,7 +47,7 @@ export function renderOperationsView(container, ctx) {
     .join('');
 
   const planHtml = currentPlan
-    ? renderPlanPanel(currentPlan)
+    ? renderPlanPanel(currentPlan, planOptions, selectedOptionIdx)
     : '<p class="muted">Add one or more open orders (with delivery deadlines), then click <strong>Run Dispatch Optimizer</strong>.</p>';
 
   const historyRows = ctx.repo.state.dispatch_history
@@ -277,7 +281,7 @@ export function renderOperationsView(container, ctx) {
     const routeMap = Object.fromEntries(ctx.routing.map.entries());
 
     if (dispatchWorker) dispatchWorker.terminate();
-    dispatchWorker = new Worker('js/workers/dispatch-worker.js?v=3.1.0', { type: 'module' });
+    dispatchWorker = new Worker('js/workers/dispatch-worker.js?v=3.1.1', { type: 'module' });
     const jobId = ++activeJobId;
     stopBtn.disabled = false;
 
@@ -285,8 +289,14 @@ export function renderOperationsView(container, ctx) {
       const msg = ev.data;
       if (msg.jobId !== jobId) return;
       if (msg.type === 'PROGRESS' || msg.type === 'DONE') {
-        currentPlan = msg.result;
-        container.querySelector('#planContainer').innerHTML = renderPlanPanel(currentPlan);
+        planOptions = Array.isArray(msg.result?.alternative_plans) && msg.result.alternative_plans.length > 0
+          ? msg.result.alternative_plans
+          : [msg.result];
+        selectedOptionIdx = 0;
+        currentPlan = planOptions[0];
+        const planBox = container.querySelector('#planContainer');
+        planBox.innerHTML = renderPlanPanel(currentPlan, planOptions, selectedOptionIdx);
+        bindOptionCards(planBox);
         commitBtn.disabled = false;
         if (msg.type === 'DONE') {
           stopBtn.disabled = true;
@@ -323,16 +333,33 @@ export function renderOperationsView(container, ctx) {
     }
   });
 
+  const bindOptionCards = (planBox) => {
+    if (!planBox) return;
+    planBox.querySelectorAll('[data-option-idx]').forEach((card) => {
+      card.addEventListener('click', () => {
+        const idx = Number(card.dataset.optionIdx);
+        if (!Number.isFinite(idx) || !planOptions[idx]) return;
+        selectedOptionIdx = idx;
+        currentPlan = planOptions[idx];
+        planBox.innerHTML = renderPlanPanel(currentPlan, planOptions, selectedOptionIdx);
+        bindOptionCards(planBox);
+      });
+    });
+  };
+  bindOptionCards(container.querySelector('#planContainer'));
+
   commitBtn?.addEventListener('click', () => {
     if (!currentPlan) return;
     const saved = ctx.repo.recordCompletedDispatch(currentPlan);
     currentPlan = null;
+    planOptions = [];
+    selectedOptionIdx = 0;
     ctx.showBanner(`Saved ${saved.plan_code}. Equipment moved to final terminals and cost snapshots saved.`, 'success');
     ctx.renderAll();
   });
 }
 
-function renderPlanPanel(plan) {
+function renderPlanPanel(plan, options = [], activeIdx = 0) {
   const lateCount = plan.late_order_count || 0;
   const orderSchedules = plan.order_schedules || [];
   const tractorSchedules = plan.tractor_schedules || [];
@@ -435,7 +462,32 @@ function renderPlanPanel(plan) {
       </div>`
     : '';
 
+  const optionCardsHtml = options.length > 1
+    ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:0 0 12px 0;">
+        ${options.map((opt, idx) => {
+          const isActive = idx === activeIdx;
+          const optLate = opt.late_order_count || 0;
+          const optEmpty = Number(opt.empty_miles_total || 0);
+          const optHotel = Number(opt.day_cab_hotel_cost_usd || 0);
+          return `<button type="button" data-option-idx="${idx}" style="text-align:left;padding:10px 12px;border-radius:10px;cursor:pointer;border:${isActive ? '2px solid var(--accent, #3b82f6)' : '1px solid var(--border, #334155)'};background:${isActive ? 'rgba(59,130,246,0.14)' : 'var(--card-bg, #1e293b)'};color:inherit;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <strong style="font-size:0.95rem;">Option ${idx + 1}: ${opt.option_label || 'Plan'}</strong>
+              ${isActive ? '<span class="badge ok" style="font-size:0.7rem;">Selected</span>' : ''}
+            </div>
+            <div class="muted" style="font-size:0.78rem;margin:2px 0 6px;">${opt.option_desc || ''}</div>
+            <div style="font-size:0.84rem;display:flex;flex-wrap:wrap;gap:10px;">
+              <span style="color:${opt.total_estimated_profit_usd < 0 ? 'var(--danger)' : 'var(--success)'};"><strong>${formatUsd(opt.total_estimated_profit_usd)}</strong></span>
+              <span>Late: <strong>${optLate}</strong>${optLate > 0 ? ` (${formatMinutes(opt.total_late_min || 0)})` : ''}</span>
+              <span>Empty: <strong>${optEmpty.toFixed(1)} mi</strong></span>
+              ${optHotel > 0 ? `<span>Hotel: <strong>-${formatUsd(optHotel)}</strong></span>` : ''}
+            </div>
+          </button>`;
+        }).join('')}
+      </div>`
+    : '';
+
   return `
+    ${optionCardsHtml}
     <div class="kpi-row">
       <div class="kpi"><div class="label">Solver Status</div><div class="val" style="color:${lateCount > 0 ? 'var(--danger)' : 'inherit'};">${plan.solver_status}</div></div>
       <div class="kpi"><div class="label">Late Orders</div><div class="val" style="color:${lateCount > 0 ? 'var(--danger)' : 'var(--success)'};">${lateCount}${lateCount > 0 ? ` (${formatMinutes(plan.total_late_min || 0)})` : ''}</div></div>
