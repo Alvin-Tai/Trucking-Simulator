@@ -86,21 +86,19 @@ export function renderWashView(container, ctx) {
 
   container.innerHTML = `
     <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
-        <div>
-          <h2 style="margin:0;">Wash Facility</h2>
-          <p class="muted" style="margin:4px 0 0;">
-            ${isTankMode
-              ? `Certified Food-Grade Interior Tank Washout terminals: <strong>${certCodes.join(', ')}</strong>. Duration &amp; cost reserved for future updates.`
-              : `Exterior Truck Wash available at all <strong>${terminals.length}</strong> terminals for Tractors &amp; Trailers. Duration &amp; cost reserved for future updates.`}
-            ${otherWashingCount > 0 ? ` · <strong>${otherWashingCount}</strong> unit(s) in the other bay.` : ''}
-          </p>
-        </div>
-        <div style="display:flex;gap:8px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+        <h2 style="margin:0;white-space:nowrap;">Wash Facility</h2>
+        <div style="display:flex;gap:8px;flex-shrink:0;white-space:nowrap;">
           <button id="washModeTankBtn" class="btn ${isTankMode ? 'btn-primary' : 'btn-secondary'}">Tank Washout (Interior)</button>
           <button id="washModeTruckBtn" class="btn ${!isTankMode ? 'btn-primary' : 'btn-secondary'}">Truck Wash (Exterior)</button>
         </div>
       </div>
+      <p class="muted" style="margin:8px 0 10px;">
+        ${isTankMode
+          ? `Certified Food-Grade Interior Tank Washout terminals: <strong>${certCodes.join(', ')}</strong>. Duration &amp; cost reserved for future updates.`
+          : `Exterior Truck Wash available at all <strong>${terminals.length}</strong> terminals for Tractors &amp; Trailers. Duration &amp; cost reserved for future updates.`}
+        ${otherWashingCount > 0 ? ` · <strong>${otherWashingCount}</strong> unit(s) in the other bay.` : ''}
+      </p>
 
       ${strandedBanner}
 

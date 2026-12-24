@@ -2,6 +2,11 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [3.3.1] - 2026-12-25
+### Fixed
+- **Stable Sub-Tab Toggle Alignment (`dealerView.js`, `fleetView.js`, `washView.js`)**: Separated the header title + toggle buttons into a fixed top flex row (`flex-shrink: 0; white-space: nowrap`) with the variable-length description placed underneath, eliminating button jumping/shifting when switching modes.
+- **Maintenance Action Button Order (`maintenanceView.js`)**: Stacked action controls vertically in logical order — **`Inspect / Service`** → **`Install Skirt` / `Remove Skirt`** → **`Remove`** at the bottom — reducing accidental exits while servicing or retrofitting.
+
 ## [3.3.0] - 2026-12-25
 ### Added
 - **Verified Side Skirt Parts Catalog (`data/parts/`)**:

@@ -46,11 +46,11 @@ export function renderMaintenanceView(container, ctx) {
         <td><span class="badge badge-warn">Maintenance</span></td>
         <td class="muted">${lastSvc}</td>
         <td>
-          <div class="row-actions">
+          <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-start;">
             <button class="btn btn-primary btn-sm run-maint-btn" data-id="${u.id}">Inspect / Service</button>
+            ${aeroHtml}
             <button class="btn btn-secondary btn-sm remove-maint-btn" data-id="${u.id}">Remove</button>
           </div>
-          ${aeroHtml}
         </td>
       </tr>`;
     })

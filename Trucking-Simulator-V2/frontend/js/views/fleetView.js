@@ -105,20 +105,18 @@ export function renderFleetView(container, ctx) {
 
   container.innerHTML = `
     <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:8px;">
-        <div>
-          <h2 style="margin:0;">Fleet Management</h2>
-          <p class="muted" style="margin:4px 0 0;">
-            ${isVehicles
-              ? 'Tractors and Trailers have independent locations and statuses. Edit any Unit # inline and click <strong>Save #</strong> anytime. Equipment locations are locked to real dispatches; use <strong>Operations → Equipment Repositioning</strong> to move empty units.'
-              : 'Global company parts inventory. Move an eligible Dry Van / Reefer into <strong>Maintenance</strong> to install or remove Side Skirts.'}
-          </p>
-        </div>
-        <div style="display:flex;gap:8px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+        <h2 style="margin:0;white-space:nowrap;">Fleet Management</h2>
+        <div style="display:flex;gap:8px;flex-shrink:0;white-space:nowrap;">
           <button id="fleetVehiclesBtn" class="btn ${isVehicles ? 'btn-primary' : 'btn-secondary'}">Vehicles</button>
           <button id="fleetPartsBtn" class="btn ${!isVehicles ? 'btn-primary' : 'btn-secondary'}">Parts Inventory</button>
         </div>
       </div>
+      <p class="muted" style="margin:8px 0 10px;">
+        ${isVehicles
+          ? 'Tractors and Trailers have independent locations and statuses. Edit any Unit # inline and click <strong>Save #</strong> anytime. Equipment locations are locked to real dispatches; use <strong>Operations → Equipment Repositioning</strong> to move empty units.'
+          : 'Global company parts inventory. Move an eligible Dry Van / Reefer into <strong>Maintenance</strong> to install or remove Side Skirts.'}
+      </p>
       ${bodyHtml}
     </div>
 

@@ -74,20 +74,18 @@ export function renderDealerView(container, ctx) {
 
   container.innerHTML = `
     <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-        <div>
-          <h2 style="margin:0;">Dealer Catalog</h2>
-          <p class="muted" style="margin:4px 0 0;">
-            ${isVehicles
-              ? 'Acquire Tractors &amp; Trailers to Headquarters (no financial deduction yet). Rename Unit Numbers anytime in <strong>Fleet</strong>.'
-              : 'Purchase trailer aerodynamic accessories into your global <strong>Fleet → Parts Inventory</strong>, then install them in <strong>Maintenance</strong> (time &amp; cost fields reserved).'}
-          </p>
-        </div>
-        <div style="display:flex;gap:8px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+        <h2 style="margin:0;white-space:nowrap;">Dealer Catalog</h2>
+        <div style="display:flex;gap:8px;flex-shrink:0;white-space:nowrap;">
           <button id="dealerVehiclesBtn" class="btn ${isVehicles ? 'btn-primary' : 'btn-secondary'}">Vehicles</button>
           <button id="dealerPartsBtn" class="btn ${!isVehicles ? 'btn-primary' : 'btn-secondary'}">Parts &amp; Accessories</button>
         </div>
       </div>
+      <p class="muted" style="margin:8px 0 0;">
+        ${isVehicles
+          ? 'Acquire Tractors &amp; Trailers to Headquarters (no financial deduction yet). Rename Unit Numbers anytime in <strong>Fleet</strong>.'
+          : 'Purchase trailer aerodynamic accessories into your global <strong>Fleet → Parts Inventory</strong>, then install them in <strong>Maintenance</strong> (time &amp; cost fields reserved).'}
+      </p>
     </div>
     <div class="grid-auto">${isVehicles ? vehicleCards : (partCards || '<div class="card"><p class="muted">No parts in catalog.</p></div>')}</div>
   `;
