@@ -1,7 +1,7 @@
 import { generateSimulatedVin } from '../services/vinService.js';
 
 const STORAGE_KEY = 'trucking_simulator_v1_state';
-const CURRENT_SCHEMA_VERSION = 6;
+const CURRENT_SCHEMA_VERSION = 9;
 
 export class StoreRepository {
   constructor({ terminals, catalog, defaultSettings }) {
@@ -122,7 +122,10 @@ export class StoreRepository {
         { version: 3, name: '003_time_scheduling_fields', applied_at: now },
         { version: 4, name: '004_dock_penalty_fields', applied_at: now },
         { version: 5, name: '005_day_cab_hotel_tier', applied_at: now },
-        { version: 6, name: '006_day_cab_return_home', applied_at: now }
+        { version: 6, name: '006_day_cab_return_home', applied_at: now },
+        { version: 7, name: '007_drop_300mi_and_short_recovery', applied_at: now },
+        { version: 8, name: '008_maintenance_module', applied_at: now },
+        { version: 9, name: '009_tanker_and_liquid_settings', applied_at: now }
       ],
       settings: structuredClone(this.defaultSettings),
       equipment_units: starterUnits,
@@ -130,6 +133,7 @@ export class StoreRepository {
       location_history: starterHistory,
       freight_orders: [],
       dispatch_history: [],
+      maintenance_records: [],
       next_ids: {
         unit: starterUnits.length + 1,
         history: starterHistory.length + 1,
@@ -181,13 +185,33 @@ export class StoreRepository {
       copy.migrations.push({ version: 6, name: '006_day_cab_return_home', applied_at: now });
       copy.schema_version = 6;
     }
-    // Non-destructive backfill of V2.0.0 timing settings
+    const isPreV7 = (copy.schema_version || 0) < 7;
+    if (isPreV7) {
+      copy.migrations.push({ version: 7, name: '007_drop_300mi_and_short_recovery', applied_at: now });
+      copy.schema_version = 7;
+    }
+    const isPreV8 = (copy.schema_version || 0) < 8;
+    if (isPreV8) {
+      copy.migrations.push({ version: 8, name: '008_maintenance_module', applied_at: now });
+      copy.schema_version = 8;
+    }
+    const isPreV9 = (copy.schema_version || 0) < 9;
+    if (isPreV9) {
+      copy.migrations.push({ version: 9, name: '009_tanker_and_liquid_settings', applied_at: now });
+      copy.schema_version = 9;
+    }
+    if (!Array.isArray(copy.maintenance_records)) copy.maintenance_records = [];
+    // Non-destructive backfill of V2.x timing & Day Cab settings
     if (!copy.settings) copy.settings = structuredClone(this.defaultSettings);
     if (!(copy.settings.avg_speed_mph > 0)) copy.settings.avg_speed_mph = this.defaultSettings?.avg_speed_mph || 45;
-    if (!(copy.settings.day_cab_max_miles > 0)) copy.settings.day_cab_max_miles = this.defaultSettings?.day_cab_max_miles || 300;
+    delete copy.settings.day_cab_max_miles;
     if (!(copy.settings.day_cab_hard_max_miles > 0) || (isPreV6 && copy.settings.day_cab_hard_max_miles === 420)) copy.settings.day_cab_hard_max_miles = this.defaultSettings?.day_cab_hard_max_miles || 450;
     if (copy.settings.day_cab_return_home_threshold_miles == null) copy.settings.day_cab_return_home_threshold_miles = this.defaultSettings?.day_cab_return_home_threshold_miles ?? 150;
+    if (copy.settings.day_cab_short_recovery_miles == null) copy.settings.day_cab_short_recovery_miles = this.defaultSettings?.day_cab_short_recovery_miles ?? 100;
+    if (copy.settings.day_cab_short_recovery_rate_usd_per_mile == null) copy.settings.day_cab_short_recovery_rate_usd_per_mile = this.defaultSettings?.day_cab_short_recovery_rate_usd_per_mile ?? 2.0;
     if (copy.settings.day_cab_hotel_fee_usd == null) copy.settings.day_cab_hotel_fee_usd = this.defaultSettings?.day_cab_hotel_fee_usd ?? 150;
+    if (!(copy.settings.liquid_pump_rate_gpm > 0)) copy.settings.liquid_pump_rate_gpm = this.defaultSettings?.liquid_pump_rate_gpm ?? 100;
+    if (!(copy.settings.tanker_rate_per_lb_mile >= 0)) copy.settings.tanker_rate_per_lb_mile = this.defaultSettings?.tanker_rate_per_lb_mile ?? 0.00014;
     if (copy.settings.default_service_minutes == null) copy.settings.default_service_minutes = 0;
     if (copy.settings.late_penalty_usd_per_order == null) {
       copy.settings.late_penalty_usd_per_order = this.defaultSettings?.late_penalty_usd_per_order ?? 300;
@@ -274,6 +298,8 @@ export class StoreRepository {
       year: model.year,
       cab_type: model.cab_type || null,
       trailer_type: model.trailer_type || null,
+      trailer_subtype: model.trailer_subtype || model.specs?.trailer_subtype || null,
+      max_volume_gal: model.specs?.volume_gal ?? null,
       unit_number: unitNumber,
       simulated_vin: generateSimulatedVin(model.category, id),
       is_simulated_vin: true,
@@ -381,6 +407,9 @@ export class StoreRepository {
   archiveUnit(unitId) {
     const unit = this.state.equipment_units.find((u) => u.id === unitId);
     if (!unit) throw new Error('Equipment unit not found.');
+    if (unit.status === 'Maintenance') {
+      throw new Error(`Unit ${unit.unit_number} is currently in Maintenance. Remove it from Maintenance first.`);
+    }
     const activeConsist = this.state.consists.find(
       (c) => c.status === 'Active' && c.member_ids.includes(unitId)
     );
@@ -411,6 +440,8 @@ export class StoreRepository {
       load_id: loadId,
       commodity: orderInput.commodity.trim() || 'General Freight',
       required_trailer_type: orderInput.required_trailer_type || 'Dry Van',
+      required_trailer_subtype: orderInput.required_trailer_subtype || null,
+      volume_gal: orderInput.volume_gal != null ? Number(orderInput.volume_gal) : null,
       weight_lbs: Number(orderInput.weight_lbs),
       volume_cuft: Number(orderInput.volume_cuft),
       pallet_count: Number(orderInput.pallet_count || 0),
@@ -505,6 +536,55 @@ export class StoreRepository {
 
     this.save();
     return planRecord;
+  }
+
+  addUnitToMaintenance(unitId) {
+    const unit = this.state.equipment_units.find((u) => u.id === Number(unitId));
+    if (!unit) throw new Error('Equipment unit not found.');
+    if (unit.status === 'Archived') throw new Error(`Unit ${unit.unit_number} is archived.`);
+    if (unit.status === 'Maintenance') throw new Error(`Unit ${unit.unit_number} is already in Maintenance.`);
+    unit.status = 'Maintenance';
+    unit.maintenance_entered_at = new Date().toISOString();
+    this.save();
+    return unit;
+  }
+
+  removeUnitFromMaintenance(unitId) {
+    const unit = this.state.equipment_units.find((u) => u.id === Number(unitId));
+    if (!unit) throw new Error('Equipment unit not found.');
+    if (unit.status !== 'Maintenance') throw new Error(`Unit ${unit.unit_number} is not in Maintenance.`);
+    unit.status = 'Available';
+    delete unit.maintenance_entered_at;
+    this.save();
+    return unit;
+  }
+
+  runUnitMaintenance(unitId, serviceType = 'PM Inspection / Service', note = '') {
+    const unit = this.state.equipment_units.find((u) => u.id === Number(unitId));
+    if (!unit) throw new Error('Equipment unit not found.');
+    if (unit.status !== 'Maintenance') {
+      throw new Error(`Add ${unit.unit_number} to Maintenance before running service.`);
+    }
+    if (!Array.isArray(this.state.maintenance_records)) this.state.maintenance_records = [];
+    const now = new Date().toISOString();
+    const record = {
+      id: Date.now() + Math.floor(Math.random() * 1000),
+      unit_id: unit.id,
+      unit_number: unit.unit_number,
+      category: unit.category,
+      terminal: unit.current_terminal,
+      service_type: String(serviceType || 'PM Inspection / Service').trim(),
+      // Reserved interface fields for future duration & cost simulation
+      duration_min: 0,
+      cost_usd: 0,
+      status: 'Completed',
+      note: String(note || '').trim(),
+      completed_at: now
+    };
+    this.state.maintenance_records.unshift(record);
+    unit.last_service_at = now;
+    this.save();
+    return record;
   }
 
   exportBackupJson() {

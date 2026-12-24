@@ -1,0 +1,43 @@
+{
+  "model_code": "TRL-WAB-BRN-2022-6500-FG",
+  "category": "trailer",
+  "manufacturer": "Wabash",
+  "model_name": "Brenner 6500 gal (3A Sanitary)",
+  "year": 2022,
+  "trailer_type": "Tanker",
+  "trailer_subtype": "Food Grade",
+  "specs": {
+    "trailer_type": "Tanker",
+    "trailer_subtype": "Food Grade",
+    "compartments": 1,
+    "empty_weight_lbs": 14700,
+    "gvwr_lbs": 65000,
+    "max_payload_lbs": 50300,
+    "federal_bridge_note": "Actual tractor+trailer+cargo GCWR capped at 80,000 lbs on US Interstates.",
+    "volume_gal": 6500,
+    "overall_length_ft": 43.0,
+    "barrel_material": "304/316L Stainless Steel (Insulated)",
+    "suspension": "Air Ride (Tandem Axle)",
+    "msrp_usd": 90000
+  },
+  "field_confidence": {
+    "compartments": "Verified (standard single-compartment smooth-bore sanitary tanker)",
+    "gvwr_lbs": "Verified (typical 6,500 gal Brenner tandem-axle tank trailer GVWR)",
+    "empty_weight_lbs": "Estimated (calculated from 65,000 GVWR - 50,300 payload reference spec)",
+    "max_payload_lbs": "Verified (Opperman Sales Brenner 6500 gal spec sheet)",
+    "volume_gal": "Verified",
+    "overall_length_ft": "Estimated (typical 42-44 ft 6,500 gal food-grade tanker)",
+    "barrel_material": "Verified",
+    "suspension": "Verified",
+    "msrp_usd": "Estimated (based on TruckPaper 2027 Wabash 6,500 gal sanitary tank trailer listing at $89,352)"
+  },
+  "source_url": "https://www.truckpaper.com/listings/for-sale/wabash/sanitary-tank-trailers-semi-trailers/68",
+  "secondary_sources": [
+    "https://www.oppermansales.com/equipment/E18780",
+    "https://news.onewabash.com/wabash-unveils-rebranded-trailer-with-new-company-logo/",
+    "https://www.worktruckonline.com/news/wabash-unveils-rebranded-trailer-with-new-logo"
+  ],
+  "unit_system": "US Customary (lbs, ft, US gal, USD)",
+  "collected_at": "2026-12-24",
+  "confidence": "Verified / Estimated"
+}

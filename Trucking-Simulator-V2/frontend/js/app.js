@@ -4,7 +4,8 @@ import { StoreRepository } from './repositories/storeRepo.js';
 import { renderSettingsView } from './views/settingsView.js';
 import { renderDealerView } from './views/dealerView.js';
 import { renderFleetView } from './views/fleetView.js';
-import { renderOperationsView } from './views/operationsView.js';
+import { renderOperationsView, clearOpsPreviews } from './views/operationsView.js';
+import { renderMaintenanceView } from './views/maintenanceView.js';
 
 async function fetchJson(url) {
   const res = await fetch(url, { cache: 'no-store' });
@@ -56,11 +57,12 @@ async function bootstrap() {
 
     statusEl.textContent = `Engine: ${wasmInfo.mode} · Storage: ${opfsLabel} · DB v${repo.state.schema_version}`;
 
-    const ctx = { terminals, routing, catalog, geoJson, repo, wasm, showBanner, renderAll: () => {} };
+    const ctx = { terminals, routing, catalog, geoJson, repo, wasm, showBanner, clearOpsPreviews, renderAll: () => {} };
     ctx.renderAll = () => {
       renderOperationsView(document.getElementById('tab-operations'), ctx);
       renderFleetView(document.getElementById('tab-fleet'), ctx);
       renderDealerView(document.getElementById('tab-dealer'), ctx);
+      renderMaintenanceView(document.getElementById('tab-maintenance'), ctx);
       renderSettingsView(document.getElementById('tab-settings'), ctx);
     };
 

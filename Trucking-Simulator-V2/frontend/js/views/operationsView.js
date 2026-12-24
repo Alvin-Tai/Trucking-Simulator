@@ -17,6 +17,11 @@ function formatUsd(val) {
   return num < 0 ? `-$${Math.abs(num).toFixed(2)}` : `$${num.toFixed(2)}`;
 }
 
+export function clearOpsPreviews() {
+  currentPlan = null;
+  currentRepoPlan = null;
+}
+
 export function renderOperationsView(container, ctx) {
   const s = ctx.repo.state.settings;
   const openOrders = ctx.repo.state.freight_orders.filter((o) => o.status === 'Open');
@@ -29,7 +34,7 @@ export function renderOperationsView(container, ctx) {
         <td><strong>${o.load_id}</strong></td>
         <td>${o.commodity}</td>
         <td>${o.origin_terminal} → ${o.destination_terminal} (${o.road_distance_miles} mi)</td>
-        <td>${o.weight_lbs.toLocaleString()} lbs · ${o.volume_cuft.toLocaleString()} cu ft · ${o.pallet_count} plt</td>
+        <td>${o.required_trailer_type === 'Tanker' ? `${o.weight_lbs.toLocaleString()} lbs · ${(o.volume_gal || 0).toLocaleString()} gal (${o.required_trailer_subtype || 'Food Grade'})` : `${o.weight_lbs.toLocaleString()} lbs · ${o.volume_cuft.toLocaleString()} cu ft · ${o.pallet_count} plt`}</td>
         <td>${Number(o.due_in_hours || 24)}h</td>
         <td>${formatUsd(o.revenue_usd)}</td>
         <td><button class="btn btn-danger btn-sm delete-order-btn" data-id="${o.id}">Delete</button></td>
@@ -68,10 +73,17 @@ export function renderOperationsView(container, ctx) {
     .join('');
 
   const modeSwitcher = `
-    <div class="card" style="padding:10px 14px;margin-bottom:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-      <span class="muted" style="font-size:12px;font-weight:600;">Operations Mode:</span>
-      <button id="modeFreightBtn" class="btn ${opsMode === 'freight' ? 'btn-primary' : 'btn-secondary'} btn-sm">Freight Dispatch</button>
-      <button id="modeRepoBtn" class="btn ${opsMode === 'reposition' ? 'btn-primary' : 'btn-secondary'} btn-sm">Equipment Repositioning</button>
+    <div class="ops-top-row">
+      <div class="card" style="margin:0;">
+        <h2 style="margin-top:0;">Lower 48 Map &amp; California Terminals</h2>
+        <div id="opsMap" class="map-box"></div>
+        <p class="muted" style="margin-top:8px;">Highway distances use the verified offline California 7-terminal matrix (straight-line fallback is strictly disabled). Effective speed: <strong>${s.avg_speed_mph || 45} mph</strong>.</p>
+      </div>
+      <div class="card ops-mode-panel" style="margin:0;">
+        <span class="muted" style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Operations Mode</span>
+        <button id="modeFreightBtn" class="btn ${opsMode === 'freight' ? 'btn-primary' : 'btn-secondary'}">Freight Dispatch</button>
+        <button id="modeRepoBtn" class="btn ${opsMode === 'reposition' ? 'btn-primary' : 'btn-secondary'}">Equipment Repositioning</button>
+      </div>
     </div>
   `;
 
@@ -82,14 +94,7 @@ export function renderOperationsView(container, ctx) {
 
   container.innerHTML = `
     ${modeSwitcher}
-    <div class="grid-2">
-      <div class="card">
-        <h2>Lower 48 Map &amp; California Terminals</h2>
-        <div id="opsMap" class="map-box"></div>
-        <p class="muted" style="margin-top:8px;">Highway distances use the verified offline California 7-terminal matrix (straight-line fallback is strictly disabled). Effective speed: <strong>${s.avg_speed_mph || 45} mph</strong>.</p>
-      </div>
-
-      <div class="card">
+    <div class="card">
         <h2>Create Freight Order</h2>
         <form id="orderForm" class="form-grid">
           <label class="field">Load ID (optional)
@@ -109,23 +114,31 @@ export function renderOperationsView(container, ctx) {
           <label class="field">Weight (lbs)
             <input name="weight_lbs" type="number" min="1" value="20000" required />
           </label>
-          <label class="field">Volume (cu ft)
-            <input name="volume_cuft" type="number" min="1" value="1500" required />
+          <label class="field" id="dryVanVolField">Volume (cu ft)
+            <input name="volume_cuft" type="number" min="1" value="1500" />
           </label>
-          <label class="field">Pallet Count (48x40)
-            <input name="pallet_count" type="number" min="0" value="10" required />
+          <label class="field" id="dryVanPalletField">Pallet Count (48x40)
+            <input name="pallet_count" type="number" min="0" value="10" />
+          </label>
+          <label class="field" id="tankerVolField" style="display:none;">Volume (US gal)
+            <input name="volume_gal" type="number" min="1" value="5000" />
+          </label>
+          <label class="field" id="tankerSubtypeField" style="display:none;">Tanker Subtype
+            <select name="required_trailer_subtype"><option value="Food Grade">Food Grade</option></select>
           </label>
           <label class="field">Delivery Deadline (hours)
             <input name="due_in_hours" type="number" min="0.5" step="0.5" value="24" required />
           </label>
           <label class="field">Trailer Type
-            <select name="required_trailer_type"><option value="Dry Van">Dry Van</option></select>
+            <select name="required_trailer_type" id="orderTrailerType">
+              <option value="Dry Van">Dry Van</option>
+              <option value="Tanker">Tanker</option>
+            </select>
           </label>
           <div style="grid-column: 1 / -1; margin-top: 6px;">
-            <button type="submit" class="btn btn-primary">Add Order (Rate $${s.default_rate_per_lb_mile}/lb/mi)</button>
+            <button type="submit" id="addOrderSubmitBtn" class="btn btn-primary">Add Order (Rate $${s.default_rate_per_lb_mile}/lb/mi)</button>
           </div>
         </form>
-      </div>
     </div>
 
     <div class="card">
@@ -163,6 +176,28 @@ export function renderOperationsView(container, ctx) {
 
   initMap(container.querySelector('#opsMap'), ctx);
 
+  const trailerTypeSel = container.querySelector('#orderTrailerType');
+  const syncOrderTypeFields = () => {
+    const isTanker = trailerTypeSel?.value === 'Tanker';
+    const dvVol = container.querySelector('#dryVanVolField');
+    const dvPlt = container.querySelector('#dryVanPalletField');
+    const tkVol = container.querySelector('#tankerVolField');
+    const tkSub = container.querySelector('#tankerSubtypeField');
+    const submitBtn = container.querySelector('#addOrderSubmitBtn');
+    if (dvVol) dvVol.style.display = isTanker ? 'none' : '';
+    if (dvPlt) dvPlt.style.display = isTanker ? 'none' : '';
+    if (tkVol) tkVol.style.display = isTanker ? '' : 'none';
+    if (tkSub) tkSub.style.display = isTanker ? '' : 'none';
+    if (submitBtn) {
+      const r = isTanker
+        ? (ctx.repo.state.settings.tanker_rate_per_lb_mile ?? 0.00014)
+        : ctx.repo.state.settings.default_rate_per_lb_mile;
+      submitBtn.textContent = `Add Order (Rate $${r}/lb/mi)`;
+    }
+  };
+  trailerTypeSel?.addEventListener('change', syncOrderTypeFields);
+  syncOrderTypeFields();
+
   container.querySelector('#orderForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
@@ -170,9 +205,13 @@ export function renderOperationsView(container, ctx) {
     const dest = String(fd.get('destination_terminal'));
     const weight = Number(fd.get('weight_lbs'));
     const dueInHours = Number(fd.get('due_in_hours'));
+    const reqType = String(fd.get('required_trailer_type'));
+    const isTanker = reqType === 'Tanker';
     try {
       const distInfo = ctx.routing.getDistance(origin, dest);
-      const rate = ctx.repo.state.settings.default_rate_per_lb_mile;
+      const rate = isTanker
+        ? (ctx.repo.state.settings.tanker_rate_per_lb_mile ?? 0.00014)
+        : ctx.repo.state.settings.default_rate_per_lb_mile;
       const revenue = Math.round((weight * distInfo.distance_miles * rate + Number.EPSILON) * 100) / 100;
       const ord = ctx.repo.addOrder({
         load_id: String(fd.get('load_id') || ''),
@@ -180,10 +219,12 @@ export function renderOperationsView(container, ctx) {
         origin_terminal: origin,
         destination_terminal: dest,
         weight_lbs: weight,
-        volume_cuft: Number(fd.get('volume_cuft')),
-        pallet_count: Number(fd.get('pallet_count')),
+        volume_cuft: isTanker ? 0 : Number(fd.get('volume_cuft')),
+        volume_gal: isTanker ? Number(fd.get('volume_gal')) : null,
+        pallet_count: isTanker ? 0 : Number(fd.get('pallet_count')),
         due_in_hours: dueInHours,
-        required_trailer_type: String(fd.get('required_trailer_type')),
+        required_trailer_type: reqType,
+        required_trailer_subtype: isTanker ? String(fd.get('required_trailer_subtype') || 'Food Grade') : null,
         road_distance_miles: distInfo.distance_miles,
         rate_per_lb_mile: rate,
         revenue_usd: revenue
@@ -236,7 +277,7 @@ export function renderOperationsView(container, ctx) {
     const routeMap = Object.fromEntries(ctx.routing.map.entries());
 
     if (dispatchWorker) dispatchWorker.terminate();
-    dispatchWorker = new Worker('js/workers/dispatch-worker.js?v=2.5.0', { type: 'module' });
+    dispatchWorker = new Worker('js/workers/dispatch-worker.js?v=2.8.0', { type: 'module' });
     const jobId = ++activeJobId;
     stopBtn.disabled = false;
 
@@ -332,7 +373,7 @@ function renderPlanPanel(plan) {
             <td>${leg.origin_terminal} → ${leg.destination_terminal} <span class="muted">(${leg.distance_mi} mi)</span></td>
             <td>${leg.tractor_unit_number}</td>
             <td>${leg.trailer_unit_number || '—'}</td>
-            <td>${formatMinutes(leg.start_min)} → ${formatMinutes(leg.end_min)}</td>
+            <td>${formatMinutes(isFirst && leg.load_start_min != null ? leg.load_start_min : leg.start_min)} → ${formatMinutes(leg.end_min)}</td>
             <td>${isLast ? deadlineLabel : '<span class="muted">In transit</span>'}</td>
             <td style="${isLast ? slackStyle : ''}">${isLast ? slackLabel : '—'}</td>
             <td>${isLast ? statusBadge : '<span class="muted">Transit</span>'}</td>
@@ -576,24 +617,19 @@ function renderRepositionMode(container, ctx, modeSwitcher, historyRows) {
         <div class="kpi"><div class="label">Total Legs</div><div class="val">${currentRepoPlan.trips.length}</div></div>
         <div class="kpi"><div class="label">Total Miles</div><div class="val">${currentRepoPlan.total_miles} mi</div></div>
         <div class="kpi"><div class="label">Makespan</div><div class="val">${formatMinutes(currentRepoPlan.makespan_min)}</div></div>
-        <div class="kpi"><div class="label">Driver + Fuel${(currentRepoPlan.day_cab_hotel_cost_usd || 0) > 0 ? ' + Hotel' : ''}</div><div class="val">${formatUsd(currentRepoPlan.total_driver_cost_usd)} + ${formatUsd(currentRepoPlan.total_fuel_cost_usd)}${(currentRepoPlan.day_cab_hotel_cost_usd || 0) > 0 ? ` + ${formatUsd(currentRepoPlan.day_cab_hotel_cost_usd)}` : ''}</div></div>
+        <div class="kpi"><div class="label">Driver + Fuel${(currentRepoPlan.day_cab_recovery_cost_usd || 0) > 0 ? ' + Recovery' : ''}${(currentRepoPlan.day_cab_hotel_cost_usd || 0) > 0 ? ' + Hotel' : ''}</div><div class="val">${formatUsd(currentRepoPlan.total_driver_cost_usd)} + ${formatUsd(currentRepoPlan.total_fuel_cost_usd)}${(currentRepoPlan.day_cab_recovery_cost_usd || 0) > 0 ? ` + ${formatUsd(currentRepoPlan.day_cab_recovery_cost_usd)}` : ''}${(currentRepoPlan.day_cab_hotel_cost_usd || 0) > 0 ? ` + ${formatUsd(currentRepoPlan.day_cab_hotel_cost_usd)}` : ''}</div></div>
         <div class="kpi"><div class="label">Total Cost</div><div class="val" style="color:var(--danger);">-${formatUsd(currentRepoPlan.total_cost_usd)}</div></div>
       </div>`
     : '<p class="muted" style="margin-top:10px;">Configure legs above, then click <strong>Calculate Cost &amp; Preview</strong>. Editing any row clears the preview until recalculated.</p>';
 
   container.innerHTML = `
     ${modeSwitcher}
-    <div class="card" style="margin-bottom:14px;">
-      <h2>Lower 48 Map &amp; California Terminals</h2>
-      <div id="opsMap" class="map-box"></div>
-      <p class="muted" style="margin-top:8px;">Highway distances use the verified offline California 7-terminal matrix (straight-line fallback is strictly disabled). Effective speed: <strong>${s.avg_speed_mph || 45} mph</strong>.</p>
-    </div>
 
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
         <div>
           <h2 style="margin:0;">Equipment Repositioning (Empty / Bobtail)</h2>
-          <p class="muted" style="margin:4px 0 0;">Move tractors alone (<strong>Bobtail</strong>) or pull empty trailers (<strong>Empty</strong>) at the same terminal. Day Cab: <strong>${s.day_cab_max_miles || 300} mi</strong> no-hotel / <strong>${s.day_cab_hard_max_miles || 450} mi</strong> hard max (hotel +$${s.day_cab_hotel_fee_usd ?? 150}).</p>
+          <p class="muted" style="margin:4px 0 0;">Move tractors alone (<strong>Bobtail</strong>) or pull empty trailers (<strong>Empty</strong>) at the same terminal. Day Cab: &le; <strong>${s.day_cab_short_recovery_miles ?? 100} mi</strong> recovery ($${s.day_cab_short_recovery_rate_usd_per_mile ?? 2}/mi, capped at $${s.day_cab_hotel_fee_usd ?? 150}); &gt; ${s.day_cab_short_recovery_miles ?? 100} mi hotel +$${s.day_cab_hotel_fee_usd ?? 150}; hard max <strong>${s.day_cab_hard_max_miles || 450} mi</strong>.</p>
         </div>
         <div class="row-actions">
           <button id="repoAddLegBtn" class="btn btn-secondary">+ Add Leg</button>

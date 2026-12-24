@@ -2,6 +2,63 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [2.8.0] - 2026-12-24
+### Added
+- **2022 Wabash Brenner 6500 gal Food-Grade Tanker (`data/vehicles/trailers/wabash_brenner_2022_6500_fg_tanker.json`, `index.json`)**:
+  - `manufacturer`: `Wabash` (reflecting July 2022 One Wabash brand unification), `model_name`: `Brenner 6500 gal (3A Sanitary)`, `year`: `2022`.
+  - 3-level badge: **`TRAILER · Tanker · Food Grade`** (`trailer_subtype: 'Food Grade'`).
+  - Specs: `6,500 gal` single-compartment insulated stainless steel, `14,700 lbs` empty (`Est`), `65,000 lbs` GVWR, `50,300 lbs` max structural payload, `~43 ft`, `$90,000` MSRP (`Est`, TruckPaper 2027 Wabash 6,500 gal sanitary reference `$89,352`). Pallet row intentionally omitted.
+- **Liquid Bulk Settings (`default_settings.json`, `settingsView.js`, `storeRepo.js`)**:
+  - `liquid_pump_rate_gpm`: default **`100 GPM`** (e.g. `6,000 gal` = `60m` pump + `15m Check-in/BOL`).
+  - `tanker_rate_per_lb_mile`: default **`$0.00014 / lb / mi`** (~40% above Dry Van, aligned with DAT 2026 Tanker benchmark).
+- **Order Form Tanker Mode (`operationsView.js`)**: Selecting `Tanker` shows `Tanker Subtype` (`Food Grade`) and `Volume (US gal)`, hides `Volume (cu ft)` and `Pallet Count`, and switches the rate label to `tanker_rate_per_lb_mile`.
+- **Dedicated Tanker Dispatch Rules (`engineService.js`)**:
+  - Strict `trailer_type` + `trailer_subtype` isolation and `max_volume_gal` + federal `80,000 lbs` GCWR enforcement.
+  - **No consolidation / Multi-Stop / PDP** (single-order dedicated legs only).
+  - **No Pre-load** (always Live Load / Live Unload timed via `liquid_pump_rate_gpm` + `Check-in/BOL`).
+- **Schema `v9` Migration (`storeRepo.js`)**: Adds `009_tanker_and_liquid_settings` and preserves `trailer_subtype` / `max_volume_gal` on acquisition.
+- **Tests**: Added `testV280WabashBrennerTankerRules` (JS **`26/26 PASS`**).
+
+### Changed
+- **3-Level Trailer Badges (`dealerView.js`, `fleetView.js`, `maintenanceView.js`)**: Displays `TRAILER · Tanker · Food Grade` and omits pallet counts for Tankers.
+- **Dispatch Worker Cache-Bust (`operationsView.js`)**: Bumped to `dispatch-worker.js?v=2.8.0`.
+
+## [2.7.0] - 2026-12-24
+### Added
+- **5th Main Tab — Maintenance (`frontend/js/views/maintenanceView.js`, `index.html`, `app.js`, `storeRepo.js`)**:
+  - Supports adding/removing **both Tractors and Trailers** at **any terminal** directly inside the Maintenance tab.
+  - Units in Maintenance switch to **`Maintenance`** status in Fleet (amber badge), cannot be archived while in Maintenance, and are **excluded from all dispatches** (Freight Dispatch and Equipment Repositioning).
+  - Adding a unit to Maintenance automatically clears any stale unsaved dispatch/reposition preview.
+  - Clicking **Inspect / Service** completes instantaneously and writes a record to `maintenance_records` with reserved future interface fields (`duration_min: 0`, `cost_usd: 0`, `status: 'Completed'`, `completed_at`, `note`) and updates `last_service_at`. Removing restores `Available`.
+- **Schema `v8` Migration (`storeRepo.js`)**: Adds `008_maintenance_module` (`maintenance_records: []`).
+- **Tests**: Added `testV270BreakdownOrderAndMaintenanceModule` (JS **`25/25 PASS`**).
+
+### Changed
+- **Chronological `Check-in/BOL` Stop Breakdown (`engineService.js`)**:
+  - Split `base_dock_minutes` (`Check-in/BOL`) from pallet load/unload time and trailer-wait time.
+  - Lists phases strictly in chronological order with **`Check-in/BOL` first** (after any trailer `Wait`), e.g. `Wait 0h 30m + Check-in/BOL 15m + Load 20m`.
+  - Deduplicates `Check-in/BOL` at intermediate stops when continuing straight from unload to load at the same terminal (`Check-in/BOL 15m + Unload 20m + Load 20m`).
+- **Fleet Action Lock (`fleetView.js`, `storeRepo.js`)**: Disables archiving a unit while it is in `Maintenance`.
+- **Dispatch Worker Cache-Bust (`operationsView.js`)**: Bumped to `dispatch-worker.js?v=2.7.0`.
+
+## [2.6.0] - 2026-12-24
+### Removed
+- **Legacy `300 mi` Day Cab Limit (`day_cab_max_miles`)**: Removed from `default_settings.json`, `settingsView.js`, `storeRepo.js` (Schema `v7` deletes legacy field), and the internal single-batch matcher in `engineService.js` (now uses `day_cab_hard_max_miles = 450`).
+
+### Added
+- **Manual Repositioning Day Cab Driver Recovery (`engineService.js`, `operationsView.js`, `default_settings.json`, `settingsView.js`)**:
+  - New editable settings: `day_cab_short_recovery_miles` (default **`100 mi`**) and `day_cab_short_recovery_rate_usd_per_mile` (default **`$2.00/mi`**).
+  - Charged once per Day Cab ending away from its starting terminal: `<= 100 mi` charges `min(miles × rate, hotel_fee)` (capped at **`$150`**, avoiding price inversion on routes like `OAK ↔ SAC` `81.1 mi`); `> 100 mi` charges flat **`$150`** overnight hotel fee. Sleeper and closed loops remain **`$0`**.
+  - Preview KPI summary now shows `Recovery` and `Hotel` separately when applicable.
+- **Order-Centric Loading Start Timestamp (`engineService.js`, `operationsView.js`)**: Added `load_start_min` (begins at trailer availability when pre-loaded) and displayed it as the start time on the order's first leg while keeping all column headers unchanged.
+- **Schema `v7` Migration (`storeRepo.js`)**: Adds `007_drop_300mi_and_short_recovery`.
+- **Tests**: Added `testV260ManualRecoveryCapNo300AndLoadStart` (JS **`24/24 PASS`**).
+
+### Changed
+- **Aligned Settings Layout (`settingsView.js`, `styles.css`)**: Organized all settings into 4 clean 2-column groups (`Company & HQ`, `Fuel, Rates & Speed`, `Day Cab Policy`, `Timing & Late Penalty`).
+- **Operations Top Layout (`operationsView.js`, `styles.css`)**: Placed the shared map on the **left** and Operations Mode toggle buttons on the **right**, with the active workspace rendered below (both modes share `#opsMap`).
+- **Dispatch Worker Cache-Bust (`operationsView.js`)**: Bumped to `dispatch-worker.js?v=2.6.0`.
+
 ## [2.5.0] - 2026-12-24
 ### Changed
 - **Day Cab Hard Max Range (`data/default_settings.json`, `storeRepo.js`, `settingsView.js`, `engineService.js`, `operationsView.js`)**: Raised default `day_cab_hard_max_miles` from **`420`** to **`450 mi`** (Schema `v6` non-destructively migrates legacy `420` → `450`).

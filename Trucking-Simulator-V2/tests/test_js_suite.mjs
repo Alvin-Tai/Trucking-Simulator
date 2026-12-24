@@ -7,7 +7,7 @@ import { calculateTripCost,
   canLoadOrder,
   allocateOrders,
   effectiveMaxPayloadLbs,
-  evaluateDispatchSequence, formatMinutes, compareDispatchPlans, calcDockMinutes, findPhysicallyInfeasibleOrders, annotatePlanWithTiming, buildTractorTerminalStops, evaluateManualRepositionPlan, calcDayCabHotelFee } from '../frontend/js/services/engineService.js';
+  evaluateDispatchSequence, formatMinutes, compareDispatchPlans, calcDockMinutes, findPhysicallyInfeasibleOrders, annotatePlanWithTiming, buildTractorTerminalStops, evaluateManualRepositionPlan, calcDayCabHotelFee, calcManualRepositionRecoveryCost } from '../frontend/js/services/engineService.js';
 import { StoreRepository } from '../frontend/js/repositories/storeRepo.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -443,7 +443,7 @@ function testV2TimingAndDualSchedules() {
     equipment_units: [{ id: 1, category: 'tractor', model_code: 'FC-2018-DC', status: 'Available' }],
     freight_orders: [{ id: 1, load_id: 'LD-OLD', origin_terminal: 'LA', destination_terminal: 'SD', weight_lbs: 10000, status: 'Open' }]
   });
-  assert.equal(migrated.schema_version, 6);
+  assert.equal(migrated.schema_version, 9);
   assert.equal(migrated.settings.avg_speed_mph, 45);
   assert.equal(migrated.settings.diesel_price_usd_per_gal, 4.1);
   assert.equal(migrated.freight_orders[0].due_in_hours, 24);
@@ -484,7 +484,8 @@ testV2TimingAndDualSchedules();
 function testV210SleeperCatalogAndDayCabRangeLimit() {
   // 1. CA Dec 2026 default diesel price and Day Cab 300 mi limit
   assert.equal(defaultSettings.diesel_price_usd_per_gal, 6.50);
-  assert.equal(defaultSettings.day_cab_max_miles, 300);
+  assert.equal(defaultSettings.day_cab_max_miles, undefined);
+  assert.equal(defaultSettings.day_cab_hard_max_miles, 450);
 
   // 2. 2016 Freightliner Cascadia Evolution (72" Sleeper) loaded from data/vehicles/
   const sleeperModel = catalog.find((m) => m.model_code === 'TRAC-FL-CAS-2016-SL');
@@ -548,7 +549,7 @@ function testV220DockPreloadPenaltyAndRejects() {
     equipment_units: [{ id: 1, category: 'tractor', model_code: 'TRAC-FL-CAS-2018-DC', mpg: 5.9, status: 'Available' }],
     freight_orders: []
   });
-  assert.equal(mig.schema_version, 6);
+  assert.equal(mig.schema_version, 9);
   assert.equal(mig.equipment_units[0].mpg, 6.8);
   assert.equal(mig.settings.late_penalty_usd_per_order, 300);
   assert.equal(mig.settings.base_dock_minutes, 15);
@@ -776,7 +777,7 @@ function testV250ReturnHomeBobtailAndLateCountPriority() {
 
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 6);
+  assert.equal(repo.state.schema_version, 9);
   assert.equal(repo.state.settings.day_cab_hard_max_miles, 450);
   assert.equal(repo.state.settings.day_cab_return_home_threshold_miles, 150);
 
@@ -841,5 +842,246 @@ function testV250ReturnHomeBobtailAndLateCountPriority() {
 }
 
 testV250ReturnHomeBobtailAndLateCountPriority();
+
+
+function testV260ManualRecoveryCapNo300AndLoadStart() {
+  // 1. Legacy 300 mi limit removed; new recovery defaults set
+  assert.equal(defaultSettings.day_cab_max_miles, undefined);
+  assert.equal(defaultSettings.day_cab_short_recovery_miles, 100);
+  assert.equal(defaultSettings.day_cab_short_recovery_rate_usd_per_mile, 2);
+
+  // 2. Helper: capped short recovery vs hotel fee vs sleeper/closed loop
+  const dc = { cab_type: 'Day Cab' };
+  const sl = { cab_type: 'Sleeper' };
+  assert.deepEqual(calcManualRepositionRecoveryCost(sl, 81.1, 100, 2, 150), { cost_usd: 0, type: 'none' });
+  assert.deepEqual(calcManualRepositionRecoveryCost(dc, 0, 100, 2, 150), { cost_usd: 0, type: 'none' });
+  assert.deepEqual(calcManualRepositionRecoveryCost(dc, 12.0, 100, 2, 150), { cost_usd: 24, type: 'recovery' });
+  assert.deepEqual(calcManualRepositionRecoveryCost(dc, 22.0, 100, 2, 150), { cost_usd: 44, type: 'recovery' });
+  // OAK <-> SAC = 81.1 mi: 81.1 * 2 = $162.20, capped at $150 hotel fee
+  assert.deepEqual(calcManualRepositionRecoveryCost(dc, 81.1, 100, 2, 150), { cost_usd: 150, type: 'recovery' });
+  // LA <-> SD = 120.8 mi > 100 mi threshold: flat $150 hotel
+  assert.deepEqual(calcManualRepositionRecoveryCost(dc, 120.8, 100, 2, 150), { cost_usd: 150, type: 'hotel' });
+
+  // 3. Schema v7 migration removes legacy day_cab_max_miles and backfills recovery settings
+  globalThis.localStorage._map.clear();
+  const seed = new StoreRepository({ terminals, catalog, defaultSettings });
+  seed.load();
+  seed.state.schema_version = 6;
+  seed.state.settings.day_cab_max_miles = 300;
+  delete seed.state.settings.day_cab_short_recovery_miles;
+  delete seed.state.settings.day_cab_short_recovery_rate_usd_per_mile;
+  seed.save();
+
+  const migrated7 = new StoreRepository({ terminals, catalog, defaultSettings });
+  migrated7.load();
+  assert.equal(migrated7.state.schema_version, 9);
+  assert.equal(migrated7.state.settings.day_cab_max_miles, undefined);
+  assert.equal(migrated7.state.settings.day_cab_short_recovery_miles, 100);
+  assert.equal(migrated7.state.settings.day_cab_short_recovery_rate_usd_per_mile, 2);
+
+  // 4. End-of-plan manual reposition recovery & closed-loop $0
+  const routing = new RoutingService(matrix);
+  const dist = (a, b) => routing.getDistance(a, b);
+  const dcTrk = [{ id: 1, unit_number: 'T-DC', cab_type: 'Day Cab', mpg: 6.8, current_terminal: 'LA' }];
+  const oakTrk = [{ id: 2, unit_number: 'T-OAK', cab_type: 'Day Cab', mpg: 6.8, current_terminal: 'OAK' }];
+
+  // LA -> LB (22 mi): recovery $44, hotel $0
+  const lbRepo = evaluateManualRepositionPlan({
+    legs: [{ tractor_unit_id: 1, trailer_unit_id: '', destination_terminal: 'LB' }],
+    tractorsInput: dcTrk, trailersInput: [], distanceLookup: dist, settings: defaultSettings
+  });
+  assert.equal(lbRepo.day_cab_recovery_cost_usd, 44);
+  assert.equal(lbRepo.day_cab_hotel_cost_usd, 0);
+
+  // OAK -> SAC (81.1 mi): recovery capped at $150
+  const sacRepo = evaluateManualRepositionPlan({
+    legs: [{ tractor_unit_id: 2, trailer_unit_id: '', destination_terminal: 'SAC' }],
+    tractorsInput: oakTrk, trailersInput: [], distanceLookup: dist, settings: defaultSettings
+  });
+  assert.equal(sacRepo.day_cab_recovery_cost_usd, 150);
+  assert.equal(sacRepo.day_cab_hotel_cost_usd, 0);
+
+  // LA -> LB -> LA closed loop: $0 recovery, $0 hotel
+  const loopRepo = evaluateManualRepositionPlan({
+    legs: [
+      { tractor_unit_id: 1, trailer_unit_id: '', destination_terminal: 'LB' },
+      { tractor_unit_id: 1, trailer_unit_id: '', destination_terminal: 'LA' }
+    ],
+    tractorsInput: dcTrk, trailersInput: [], distanceLookup: dist, settings: defaultSettings
+  });
+  assert.equal(loopRepo.day_cab_recovery_cost_usd, 0);
+  assert.equal(loopRepo.day_cab_hotel_cost_usd, 0);
+
+  // 5. Order-centric load_start_min starts at trailer availability when pre-loaded
+  const plan = {
+    trips: [{
+      sequence_no: 1, leg_type: 'Loaded',
+      tractor_unit_id: 1, tractor_unit_number: 'T-DC',
+      trailer_unit_id: 10, trailer_unit_number: 'TRL-1',
+      origin_terminal: 'LA', destination_terminal: 'SD',
+      loaded_miles: 120.8, empty_miles: 0,
+      order_ids: ['LD-PRE'], pickup_ids: ['LD-PRE'],
+      economics: { revenue_usd: 500, driver_cost_usd: 80, fuel_cost_usd: 110, estimated_profit_usd: 310 }
+    }],
+    total_estimated_profit_usd: 310
+  };
+  const preOrd = [{ id: 1, load_id: 'LD-PRE', origin_terminal: 'LA', destination_terminal: 'SD', weight_lbs: 10000, pallet_count: 10, due_in_hours: 24 }];
+  annotatePlanWithTiming(plan, preOrd, [{ id: 1, available_at_min: 60 }], defaultSettings);
+  const leg0 = plan.order_schedules[0].legs[0];
+  assert.equal(leg0.preloaded, true);
+  assert.equal(leg0.load_start_min, 0);
+  assert.equal(leg0.start_min, 75); // tractor arrives at 60 + 15m drop & hook
+
+  console.log('[PASS] testV260ManualRecoveryCapNo300AndLoadStart');
+}
+
+testV260ManualRecoveryCapNo300AndLoadStart();
+
+
+function testV270BreakdownOrderAndMaintenanceModule() {
+  // 1. Chronological Check-in/BOL breakdown (Check-in/BOL first, intermediate stop deduplicated)
+  const stops = buildTractorTerminalStops({
+    tractor_unit_number: 'T-01',
+    legs: [
+      {
+        origin_terminal: 'LA', destination_terminal: 'FRS',
+        trailer_wait_min: 30, origin_wait_min: 65,
+        load_min: 35, load_dock_base_min: 15, load_pallet_min: 20,
+        unload_min: 35, unload_dock_base_min: 15, unload_pallet_min: 20,
+        drop_hook_min: 0, preloaded: false,
+        start_min: 65, arrive_min: 359, end_min: 394
+      },
+      {
+        origin_terminal: 'FRS', destination_terminal: 'SF',
+        trailer_wait_min: 0, origin_wait_min: 0,
+        load_min: 35, load_dock_base_min: 15, load_pallet_min: 20,
+        unload_min: 25, unload_dock_base_min: 15, unload_pallet_min: 10,
+        drop_hook_min: 0, preloaded: false,
+        start_min: 414, arrive_min: 660, end_min: 685
+      }
+    ]
+  });
+  assert.equal(stops[0].breakdown, 'Wait 0h 30m + Check-in/BOL 15m + Load 20m');
+  assert.equal(stops[1].breakdown, 'Check-in/BOL 15m + Unload 20m + Load 20m');
+  assert.equal(stops[2].breakdown, 'Check-in/BOL 15m + Unload 10m');
+
+  // 2. Maintenance module: Schema v8, add/run/remove, Archive lock, reserved fields
+  globalThis.localStorage._map.clear();
+  const seed = new StoreRepository({ terminals, catalog, defaultSettings });
+  seed.load();
+  seed.state.schema_version = 7;
+  delete seed.state.maintenance_records;
+  seed.save();
+
+  const repo = new StoreRepository({ terminals, catalog, defaultSettings });
+  repo.load();
+  assert.equal(repo.state.schema_version, 9);
+  assert.ok(Array.isArray(repo.state.maintenance_records));
+
+  const unit = repo.state.equipment_units[0];
+  repo.addUnitToMaintenance(unit.id);
+  assert.equal(unit.status, 'Maintenance');
+
+  // Cannot archive while in Maintenance
+  assert.throws(() => repo.archiveUnit(unit.id), /Maintenance/i);
+
+  // Instant inspection/service with reserved future duration_min / cost_usd fields
+  const rec = repo.runUnitMaintenance(unit.id, 'PM Inspection / Service');
+  assert.equal(rec.status, 'Completed');
+  assert.equal(rec.duration_min, 0);
+  assert.equal(rec.cost_usd, 0);
+  assert.equal(unit.status, 'Maintenance'); // stays in Maintenance until removed
+  assert.ok(unit.last_service_at);
+  assert.equal(repo.state.maintenance_records.length, 1);
+
+  // Remove restores Available status
+  repo.removeUnitFromMaintenance(unit.id);
+  assert.equal(unit.status, 'Available');
+
+  console.log('[PASS] testV270BreakdownOrderAndMaintenanceModule');
+}
+
+testV270BreakdownOrderAndMaintenanceModule();
+
+
+function testV280WabashBrennerTankerRules() {
+  // 1. Catalog loads 2022 Wabash Brenner 6500 gal Food Grade Tanker (no pallets key)
+  const brenner = catalog.find((m) => m.model_code === 'TRL-WAB-BRN-2022-6500-FG');
+  assert.ok(brenner);
+  assert.equal(brenner.manufacturer, 'Wabash');
+  assert.equal(brenner.year, 2022);
+  assert.equal(brenner.trailer_type, 'Tanker');
+  assert.equal(brenner.trailer_subtype, 'Food Grade');
+  assert.equal(brenner.specs.volume_gal, 6500);
+  assert.equal(brenner.specs.empty_weight_lbs, 14700);
+  assert.equal(brenner.specs.gvwr_lbs, 65000);
+  assert.equal(brenner.specs.max_payload_lbs, 50300);
+  assert.equal(brenner.specs.msrp_usd, 90000);
+  assert.equal(brenner.specs.max_pallets_48x40, undefined);
+
+  // 2. Default liquid & rate settings
+  assert.equal(defaultSettings.liquid_pump_rate_gpm, 100);
+  assert.equal(defaultSettings.tanker_rate_per_lb_mile, 0.00014);
+
+  // 3. Schema v9 migration backfills liquid settings & preserves subtype on acquire
+  globalThis.localStorage._map.clear();
+  const seed = new StoreRepository({ terminals, catalog, defaultSettings });
+  seed.load();
+  seed.state.schema_version = 8;
+  delete seed.state.settings.liquid_pump_rate_gpm;
+  delete seed.state.settings.tanker_rate_per_lb_mile;
+  seed.save();
+
+  const repo = new StoreRepository({ terminals, catalog, defaultSettings });
+  repo.load();
+  assert.equal(repo.state.schema_version, 9);
+  assert.equal(repo.state.settings.liquid_pump_rate_gpm, 100);
+  assert.equal(repo.state.settings.tanker_rate_per_lb_mile, 0.00014);
+
+  const unit = repo.acquireEquipment(brenner);
+  assert.equal(unit.trailer_type, 'Tanker');
+  assert.equal(unit.trailer_subtype, 'Food Grade');
+  assert.equal(unit.max_volume_gal, 6500);
+
+  // 4. Strict type/subtype isolation, gallon capacity, and no consolidation
+  const dryVan = repo.state.equipment_units.find((u) => u.trailer_type === 'Dry Van');
+  const tractor = repo.state.equipment_units.find((u) => u.category === 'tractor');
+  const liquidOrder = {
+    load_id: 'LD-LIQ-1', origin_terminal: 'LA', destination_terminal: 'SD',
+    required_trailer_type: 'Tanker', required_trailer_subtype: 'Food Grade',
+    weight_lbs: 45000, volume_gal: 6000, volume_cuft: 0, pallet_count: 0, due_in_hours: 24
+  };
+  assert.equal(canLoadOrder(dryVan, liquidOrder, tractor).ok, false);
+  assert.equal(canLoadOrder(unit, liquidOrder, tractor).ok, true);
+  assert.equal(canLoadOrder(unit, { ...liquidOrder, volume_gal: 6600 }, tractor).ok, false);
+  assert.equal(canLoadOrder(unit, { ...liquidOrder, required_trailer_subtype: 'Chemical' }, tractor).ok, false);
+  assert.equal(canLoadOrder({ ...unit, used_orders_count: 1 }, liquidOrder, tractor).ok, false);
+
+  // 5. Liquid pump timing: 6,000 gal @ 100 GPM = 60m + 15m Check-in/BOL = 75m; NO Pre-load
+  const plan = {
+    trips: [{
+      sequence_no: 1, leg_type: 'Loaded',
+      tractor_unit_id: tractor.id, tractor_unit_number: tractor.unit_number,
+      trailer_unit_id: unit.id, trailer_unit_number: unit.unit_number,
+      origin_terminal: 'LA', destination_terminal: 'SD',
+      loaded_miles: 120.8, empty_miles: 0,
+      order_ids: ['LD-LIQ-1'], pickup_ids: ['LD-LIQ-1'],
+      economics: { revenue_usd: 761.04, driver_cost_usd: 80, fuel_cost_usd: 115, estimated_profit_usd: 566.04 }
+    }],
+    total_estimated_profit_usd: 566.04
+  };
+  annotatePlanWithTiming(plan, [liquidOrder], [{ id: tractor.id, available_at_min: 60 }], defaultSettings);
+  const leg0 = plan.trips[0];
+  assert.equal(leg0.preloaded, false); // Pre-load disabled for Tanker
+  assert.equal(leg0.load_dock_base_min, 15);
+  assert.equal(leg0.load_pallet_min, 60); // 6,000 gal / 100 GPM
+  assert.equal(leg0.load_min, 75);
+  assert.equal(leg0.start_min, 60 + 75); // tractor arrives at 60 + live load 75
+  assert.equal(leg0.unload_min, 75);
+
+  console.log('[PASS] testV280WabashBrennerTankerRules');
+}
+
+testV280WabashBrennerTankerRules();
 
 console.log('All JS integration tests passed.');

@@ -14,7 +14,7 @@ export function renderDealerView(container, ctx) {
           <div style="display:flex;justify-content:space-between;align-items:start;gap:10px;flex-wrap:wrap;">
             <div>
               <h3 style="margin-bottom:4px;">${m.year} ${m.manufacturer} ${m.model_name}</h3>
-              <span class="badge badge-info">${m.category.toUpperCase()}${m.cab_type ? ' · ' + m.cab_type : m.trailer_type ? ' · ' + m.trailer_type : ''}</span>
+              <span class="badge badge-info">${m.category.toUpperCase()}${m.cab_type ? ' · ' + m.cab_type : m.trailer_type ? ' · ' + m.trailer_type + (m.trailer_subtype ? ' · ' + m.trailer_subtype : '') : ''}</span>
               <span class="badge badge-warn">${m.confidence}</span>
             </div>
             <div class="row-actions">

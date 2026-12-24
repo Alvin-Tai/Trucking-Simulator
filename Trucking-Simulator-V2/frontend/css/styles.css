@@ -137,3 +137,25 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; }
 .kpi .label { font-size: 11px; color: var(--muted); }
 .kpi .val { font-size: 18px; font-weight: 700; margin-top: 2px; }
 .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* V2.6.0: Aligned Settings groups & Operations top map/mode split */
+.settings-group {
+  border: 1px solid var(--border); border-radius: 8px;
+  padding: 12px 14px; margin-bottom: 12px; background: rgba(255,255,255,0.015);
+}
+.settings-group h3 { margin: 0 0 10px 0; font-size: 13px; color: var(--accent); letter-spacing: 0.02em; }
+.settings-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start;
+}
+.settings-grid label.field { height: 100%; }
+.ops-top-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 14px; margin-bottom: 14px; align-items: stretch;
+}
+.ops-mode-panel {
+  display: flex; flex-direction: column; gap: 8px; justify-content: center;
+}
+.ops-mode-panel .btn { width: 100%; justify-content: flex-start; }
+@media (max-width: 820px) {
+  .settings-grid { grid-template-columns: 1fr; }
+  .ops-top-row { grid-template-columns: 1fr; }
+}

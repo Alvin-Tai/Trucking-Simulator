@@ -15,7 +15,7 @@ export function renderFleetView(container, ctx) {
       const cap =
         u.category === 'tractor'
           ? `${u.mpg} MPG`
-          : `${u.max_payload_lbs?.toLocaleString()} lbs · ${u.max_volume_cuft?.toLocaleString()} cu ft · ${u.max_pallets} plt`;
+          : u.trailer_type === 'Tanker' ? `${u.max_payload_lbs?.toLocaleString()} lbs · ${(u.max_volume_gal || 0).toLocaleString()} gal` : `${u.max_payload_lbs?.toLocaleString()} lbs · ${u.max_volume_cuft?.toLocaleString()} cu ft · ${u.max_pallets} plt`;
       const statusBadge = u.status === 'Available' ? 'badge-ok' : u.status === 'Archived' ? 'badge-err' : 'badge-warn';
 
       return `
@@ -27,7 +27,7 @@ export function renderFleetView(container, ctx) {
             </div>
             <div class="muted" style="margin-top:4px;">${u.year} ${u.manufacturer} ${u.model_name}</div>
           </td>
-          <td><span class="badge badge-info">${u.category.toUpperCase()}${u.cab_type ? ' · ' + u.cab_type : u.trailer_type ? ' · ' + u.trailer_type : ''}</span></td>
+          <td><span class="badge badge-info">${u.category.toUpperCase()}${u.cab_type ? ' · ' + u.cab_type : u.trailer_type ? ' · ' + u.trailer_type + (u.trailer_subtype ? ' · ' + u.trailer_subtype : '') : ''}</span></td>
           <td><code>${u.simulated_vin}</code></td>
           <td>${cap}</td>
           <td><span class="badge ${statusBadge}">${u.status}</span></td>
@@ -37,7 +37,9 @@ export function renderFleetView(container, ctx) {
           <td>
             ${u.status === 'Archived'
               ? '<span class="muted">Archived</span>'
-              : `<button class="btn btn-danger btn-sm archive-btn" data-id="${u.id}">Archive</button>`}
+              : u.status === 'Maintenance'
+                ? '<span class="muted">In Maintenance</span>'
+                : `<button class="btn btn-danger btn-sm archive-btn" data-id="${u.id}">Archive</button>`}
           </td>
         </tr>
       `;
