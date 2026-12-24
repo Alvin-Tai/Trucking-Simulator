@@ -79,6 +79,9 @@ export function canLoadOrder(trailer, order, tractor = null) {
   if (trailer.status !== 'Available') {
     return { ok: false, reason: `Trailer ${trailer.unit_number} status is ${trailer.status} (must be Available).` };
   }
+  if (trailer.trailer_type === 'Tanker' && trailer.tank_clean_status === 'Dirty') {
+    return { ok: false, reason: `Tanker ${trailer.unit_number} is Dirty. Wash it at a certified Tank Washout terminal first.` };
+  }
   if (trailer.current_terminal !== order.origin_terminal) {
     return { ok: false, reason: `Trailer ${trailer.unit_number} is at ${trailer.current_terminal}, not ${order.origin_terminal}.` };
   }
@@ -120,6 +123,7 @@ export function canLoadOrder(trailer, order, tractor = null) {
 
 function canTrailerFitBatch(trailer, batch, tractor = null) {
   if (trailer.status !== 'Available') return false;
+  if (trailer.trailer_type === 'Tanker' && trailer.tank_clean_status === 'Dirty') return false;
   if (trailer.trailer_type !== batch.trailer_type) return false;
   if (batch.trailer_subtype && trailer.trailer_subtype !== batch.trailer_subtype) return false;
   const maxPayload = effectiveMaxPayloadLbs(trailer, tractor);
@@ -430,11 +434,12 @@ function simulateBatchSequence({
   let total_driver_cost_usd = 0;
   let total_fuel_cost_usd = 0;
   let total_estimated_profit_usd = 0;
+  const usedTankerIds = new Set();
 
   for (let bIdx = 0; bIdx < batches.length; bIdx++) {
     const batch = batches[bIdx];
     const forced = Array.isArray(forcedAssignments) ? forcedAssignments[bIdx] : null;
-    const compatibleTrailers = trailers.filter((t) => canTrailerFitBatch(t, batch));
+    const compatibleTrailers = trailers.filter((t) => canTrailerFitBatch(t, batch) && !(t.trailer_type === 'Tanker' && usedTankerIds.has(t.id)));
     if (compatibleTrailers.length === 0) {
       throw new Error(
         `No available ${batch.trailer_type} trailer has sufficient capacity for batch at ${batch.origin_terminal}.`
@@ -488,6 +493,7 @@ function simulateBatchSequence({
     }
 
     const { trk, trl, bobtailInfo, emptyInfo } = bestPair;
+    if (trl.trailer_type === 'Tanker') usedTankerIds.add(trl.id);
     const wasReserved =
       trl.current_terminal === batch.origin_terminal &&
       trl.reserved_from_loads &&
@@ -1057,7 +1063,7 @@ export function evaluateDispatchSequence({
 
   const dayCabHardMaxMiles = Number(settings?.day_cab_hard_max_miles) > 0 ? Number(settings.day_cab_hard_max_miles) : DEFAULT_DAY_CAB_HARD_MAX_MILES;
   const availTractors = tractorsInput.filter((t) => t.status === 'Available');
-  const availTrailers = trailersInput.filter((t) => t.status === 'Available');
+  const availTrailers = trailersInput.filter((t) => t.status === 'Available' && !(t.trailer_type === 'Tanker' && t.tank_clean_status === 'Dirty'));
   const MAX_JOINT_CANDIDATES = 400;
   let jointCandidatesAdded = 0;
   let exactSearchComplete = true;
@@ -1127,6 +1133,7 @@ export function evaluateDispatchSequence({
           const bLastStop = chooseBestStopOrder(b, distanceLookup).slice(-1)[0] || b.origin_terminal;
           for (const trl of availTrailers) {
             if (!canTrailerFitBatch(trl, b)) continue;
+            if (trl.trailer_type === 'Tanker' && chosen.some((c) => c.trailer_id === trl.id)) continue;
             for (const trk of availTractors) {
               if (!canTrailerFitBatch(trl, b, trk)) continue;
               const prevTrkLoc = trkLocSoFar.get(trk.id);

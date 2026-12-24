@@ -9,7 +9,12 @@
     "is_hq": true,
     "is_active": true,
     "source": "US Census / Standard City Center Coordinates",
-    "confidence": "Verified"
+    "confidence": "Verified",
+    "has_truck_wash": true,
+    "has_tank_washout": true,
+    "tank_washout_types": [
+      "Food Grade"
+    ]
   },
   {
     "code": "SF",
@@ -21,7 +26,10 @@
     "is_hq": false,
     "is_active": true,
     "source": "US Census / Standard City Center Coordinates",
-    "confidence": "Verified"
+    "confidence": "Verified",
+    "has_truck_wash": true,
+    "has_tank_washout": false,
+    "tank_washout_types": []
   },
   {
     "code": "SD",
@@ -33,7 +41,10 @@
     "is_hq": false,
     "is_active": true,
     "source": "US Census / Standard City Center Coordinates",
-    "confidence": "Verified"
+    "confidence": "Verified",
+    "has_truck_wash": true,
+    "has_tank_washout": false,
+    "tank_washout_types": []
   },
   {
     "code": "SAC",
@@ -45,7 +56,10 @@
     "is_hq": false,
     "is_active": true,
     "source": "US Census / Standard City Center Coordinates",
-    "confidence": "Verified"
+    "confidence": "Verified",
+    "has_truck_wash": true,
+    "has_tank_washout": false,
+    "tank_washout_types": []
   },
   {
     "code": "FRS",
@@ -57,7 +71,12 @@
     "is_hq": false,
     "is_active": true,
     "source": "US Census / Standard City Center Coordinates",
-    "confidence": "Verified"
+    "confidence": "Verified",
+    "has_truck_wash": true,
+    "has_tank_washout": true,
+    "tank_washout_types": [
+      "Food Grade"
+    ]
   },
   {
     "code": "LB",
@@ -69,7 +88,12 @@
     "is_hq": false,
     "is_active": true,
     "source": "US Census / Standard City Center Coordinates",
-    "confidence": "Verified"
+    "confidence": "Verified",
+    "has_truck_wash": true,
+    "has_tank_washout": true,
+    "tank_washout_types": [
+      "Food Grade"
+    ]
   },
   {
     "code": "OAK",
@@ -81,6 +105,11 @@
     "is_hq": false,
     "is_active": true,
     "source": "US Census / Standard City Center Coordinates",
-    "confidence": "Verified"
+    "confidence": "Verified",
+    "has_truck_wash": true,
+    "has_tank_washout": true,
+    "tank_washout_types": [
+      "Food Grade"
+    ]
   }
 ]

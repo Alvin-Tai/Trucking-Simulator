@@ -1,7 +1,7 @@
 import { generateSimulatedVin } from '../services/vinService.js';
 
 const STORAGE_KEY = 'trucking_simulator_v1_state';
-const CURRENT_SCHEMA_VERSION = 9;
+const CURRENT_SCHEMA_VERSION = 10;
 
 export class StoreRepository {
   constructor({ terminals, catalog, defaultSettings }) {
@@ -125,7 +125,8 @@ export class StoreRepository {
         { version: 6, name: '006_day_cab_return_home', applied_at: now },
         { version: 7, name: '007_drop_300mi_and_short_recovery', applied_at: now },
         { version: 8, name: '008_maintenance_module', applied_at: now },
-        { version: 9, name: '009_tanker_and_liquid_settings', applied_at: now }
+        { version: 9, name: '009_tanker_and_liquid_settings', applied_at: now },
+        { version: 10, name: '010_wash_module_and_tank_clean_status', applied_at: now }
       ],
       settings: structuredClone(this.defaultSettings),
       equipment_units: starterUnits,
@@ -134,6 +135,7 @@ export class StoreRepository {
       freight_orders: [],
       dispatch_history: [],
       maintenance_records: [],
+      wash_records: [],
       next_ids: {
         unit: starterUnits.length + 1,
         history: starterHistory.length + 1,
@@ -200,6 +202,11 @@ export class StoreRepository {
       copy.migrations.push({ version: 9, name: '009_tanker_and_liquid_settings', applied_at: now });
       copy.schema_version = 9;
     }
+    if (!Array.isArray(copy.wash_records)) copy.wash_records = [];
+    if (copy.schema_version < 10) {
+      copy.migrations.push({ version: 10, name: '010_wash_module_and_tank_clean_status', applied_at: now });
+      copy.schema_version = 10;
+    }
     if (!Array.isArray(copy.maintenance_records)) copy.maintenance_records = [];
     // Non-destructive backfill of V2.x timing & Day Cab settings
     if (!copy.settings) copy.settings = structuredClone(this.defaultSettings);
@@ -248,6 +255,7 @@ export class StoreRepository {
           if (u.rest_until_min == null) u.rest_until_min = 0;
         } else if (u.category === 'trailer') {
           if (u.empty_weight_lbs == null) u.empty_weight_lbs = snap.empty_weight_lbs ?? cat.empty_weight_lbs ?? null;
+          if (u.trailer_type === 'Tanker' && !u.tank_clean_status) u.tank_clean_status = 'Clean';
         }
       }
     }
@@ -300,6 +308,7 @@ export class StoreRepository {
       trailer_type: model.trailer_type || null,
       trailer_subtype: model.trailer_subtype || model.specs?.trailer_subtype || null,
       max_volume_gal: model.specs?.volume_gal ?? null,
+      tank_clean_status: model.trailer_type === 'Tanker' ? 'Clean' : null,
       unit_number: unitNumber,
       simulated_vin: generateSimulatedVin(model.category, id),
       is_simulated_vin: true,
@@ -410,6 +419,9 @@ export class StoreRepository {
     if (unit.status === 'Maintenance') {
       throw new Error(`Unit ${unit.unit_number} is currently in Maintenance. Remove it from Maintenance first.`);
     }
+    if (unit.status === 'Washing') {
+      throw new Error(`Unit ${unit.unit_number} is currently in Wash. Remove it from Wash first.`);
+    }
     const activeConsist = this.state.consists.find(
       (c) => c.status === 'Active' && c.member_ids.includes(unitId)
     );
@@ -441,6 +453,7 @@ export class StoreRepository {
       commodity: orderInput.commodity.trim() || 'General Freight',
       required_trailer_type: orderInput.required_trailer_type || 'Dry Van',
       required_trailer_subtype: orderInput.required_trailer_subtype || null,
+      dedicated_only: Boolean(orderInput.dedicated_only),
       volume_gal: orderInput.volume_gal != null ? Number(orderInput.volume_gal) : null,
       weight_lbs: Number(orderInput.weight_lbs),
       volume_cuft: Number(orderInput.volume_cuft),
@@ -527,6 +540,11 @@ export class StoreRepository {
         });
         trailer.current_terminal = trip.destination_terminal;
         trailer.status = 'Available';
+        if (trailer.trailer_type === 'Tanker' && trip.leg_type === 'Loaded') {
+          trailer.tank_clean_status = 'Dirty';
+          const firstOrd = (trip.order_ids || []).map((oid) => this.state.freight_orders.find((o) => o.id === oid || o.load_id === oid)).find(Boolean);
+          if (firstOrd?.commodity) trailer.last_cargo_commodity = firstOrd.commodity;
+        }
       }
     }
 
@@ -543,6 +561,7 @@ export class StoreRepository {
     if (!unit) throw new Error('Equipment unit not found.');
     if (unit.status === 'Archived') throw new Error(`Unit ${unit.unit_number} is archived.`);
     if (unit.status === 'Maintenance') throw new Error(`Unit ${unit.unit_number} is already in Maintenance.`);
+    if (unit.status === 'Washing') throw new Error(`Unit ${unit.unit_number} is currently in Wash. Remove it from Wash first.`);
     unit.status = 'Maintenance';
     unit.maintenance_entered_at = new Date().toISOString();
     this.save();
@@ -583,6 +602,75 @@ export class StoreRepository {
     };
     this.state.maintenance_records.unshift(record);
     unit.last_service_at = now;
+    this.save();
+    return record;
+  }
+
+  addUnitToWash(unitId, washMode = 'truck_wash', terminals = []) {
+    const unit = this.state.equipment_units.find((u) => u.id === Number(unitId));
+    if (!unit) throw new Error('Equipment unit not found.');
+    if (unit.status === 'Archived') throw new Error(`Unit ${unit.unit_number} is archived.`);
+    if (unit.status === 'Maintenance') throw new Error(`Unit ${unit.unit_number} is in Maintenance. Remove it from Maintenance first.`);
+    if (unit.status === 'Washing') throw new Error(`Unit ${unit.unit_number} is already in Wash.`);
+    const term = (terminals || []).find((t) => t.code === unit.current_terminal);
+    if (washMode === 'tank_washout') {
+      if (unit.category !== 'trailer' || unit.trailer_type !== 'Tanker') {
+        throw new Error(`Only Tanker trailers can enter Tank Washout (${unit.unit_number} is not a Tanker).`);
+      }
+      if (term && !term.has_tank_washout) {
+        const certList = (terminals || []).filter((t) => t.has_tank_washout).map((t) => t.code).join(', ');
+        throw new Error(`Terminal ${unit.current_terminal} has no certified Tank Washout facility. Move ${unit.unit_number} via Equipment Repositioning to: ${certList}.`);
+      }
+    }
+    unit.status = 'Washing';
+    unit.wash_mode = washMode;
+    unit.wash_entered_at = new Date().toISOString();
+    this.save();
+    return unit;
+  }
+
+  removeUnitFromWash(unitId) {
+    const unit = this.state.equipment_units.find((u) => u.id === Number(unitId));
+    if (!unit) throw new Error('Equipment unit not found.');
+    if (unit.status !== 'Washing') throw new Error(`Unit ${unit.unit_number} is not in Wash.`);
+    unit.status = 'Available';
+    delete unit.wash_mode;
+    delete unit.wash_entered_at;
+    this.save();
+    return unit;
+  }
+
+  runUnitWash(unitId, note = '') {
+    const unit = this.state.equipment_units.find((u) => u.id === Number(unitId));
+    if (!unit) throw new Error('Equipment unit not found.');
+    if (unit.status !== 'Washing') {
+      throw new Error(`Add ${unit.unit_number} to Wash before starting a wash.`);
+    }
+    if (!Array.isArray(this.state.wash_records)) this.state.wash_records = [];
+    const now = new Date().toISOString();
+    const isTankWashout = unit.wash_mode === 'tank_washout';
+    const record = {
+      id: Date.now() + Math.floor(Math.random() * 1000),
+      unit_id: unit.id,
+      unit_number: unit.unit_number,
+      category: unit.category,
+      terminal: unit.current_terminal,
+      wash_type: isTankWashout ? 'Tank Washout (CIP / Interior)' : 'Truck Wash (Exterior)',
+      // Reserved interface fields for future duration & cost simulation
+      duration_min: 0,
+      cost_usd: 0,
+      status: 'Completed',
+      note: String(note || '').trim(),
+      completed_at: now
+    };
+    this.state.wash_records.unshift(record);
+    if (isTankWashout) {
+      unit.tank_clean_status = 'Clean';
+      unit.last_washed_at = now;
+      unit.last_cargo_commodity = null;
+    } else {
+      unit.last_exterior_wash_at = now;
+    }
     this.save();
     return record;
   }

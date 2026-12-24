@@ -38,7 +38,7 @@ export function renderOperationsView(container, ctx) {
         <td><strong>${o.load_id}</strong></td>
         <td>${o.commodity}</td>
         <td>${o.origin_terminal} → ${o.destination_terminal} (${o.road_distance_miles} mi)</td>
-        <td>${o.required_trailer_type === 'Tanker' ? `${o.weight_lbs.toLocaleString()} lbs · ${(o.volume_gal || 0).toLocaleString()} gal (${o.required_trailer_subtype || 'Food Grade'})` : `${o.weight_lbs.toLocaleString()} lbs · ${o.volume_cuft.toLocaleString()} cu ft · ${o.pallet_count} plt`}</td>
+        <td>${o.required_trailer_type === 'Tanker' ? `${o.weight_lbs.toLocaleString()} lbs · ${(o.volume_gal || 0).toLocaleString()} gal (${o.required_trailer_subtype || 'Food Grade'})` : `${o.weight_lbs.toLocaleString()} lbs · ${o.volume_cuft.toLocaleString()} cu ft · ${o.pallet_count} plt${o.dedicated_only ? ' · <span class="badge warn" style="font-size:0.7rem;">Dedicated</span>' : ''}`}</td>
         <td>${Number(o.due_in_hours || 24)}h</td>
         <td>${formatUsd(o.revenue_usd)}</td>
         <td><button class="btn btn-danger btn-sm delete-order-btn" data-id="${o.id}">Delete</button></td>
@@ -139,6 +139,10 @@ export function renderOperationsView(container, ctx) {
               <option value="Tanker">Tanker</option>
             </select>
           </label>
+          <label class="field" id="dryVanConsolidationField" style="display:flex;align-items:center;gap:8px;padding-top:20px;cursor:pointer;">
+            <input name="allow_consolidation" type="checkbox" checked style="width:auto;" />
+            <span>Allow Consolidation (LTL / Multi-Stop)</span>
+          </label>
           <div style="grid-column: 1 / -1; margin-top: 6px;">
             <button type="submit" id="addOrderSubmitBtn" class="btn btn-primary">Add Order (Rate $${s.default_rate_per_lb_mile}/lb/mi)</button>
           </div>
@@ -187,9 +191,11 @@ export function renderOperationsView(container, ctx) {
     const dvPlt = container.querySelector('#dryVanPalletField');
     const tkVol = container.querySelector('#tankerVolField');
     const tkSub = container.querySelector('#tankerSubtypeField');
+    const dvCons = container.querySelector('#dryVanConsolidationField');
     const submitBtn = container.querySelector('#addOrderSubmitBtn');
     if (dvVol) dvVol.style.display = isTanker ? 'none' : '';
     if (dvPlt) dvPlt.style.display = isTanker ? 'none' : '';
+    if (dvCons) dvCons.style.display = isTanker ? 'none' : 'flex';
     if (tkVol) tkVol.style.display = isTanker ? '' : 'none';
     if (tkSub) tkSub.style.display = isTanker ? '' : 'none';
     if (submitBtn) {
@@ -229,6 +235,7 @@ export function renderOperationsView(container, ctx) {
         due_in_hours: dueInHours,
         required_trailer_type: reqType,
         required_trailer_subtype: isTanker ? String(fd.get('required_trailer_subtype') || 'Food Grade') : null,
+        dedicated_only: isTanker ? true : !fd.get('allow_consolidation'),
         road_distance_miles: distInfo.distance_miles,
         rate_per_lb_mile: rate,
         revenue_usd: revenue
@@ -281,7 +288,7 @@ export function renderOperationsView(container, ctx) {
     const routeMap = Object.fromEntries(ctx.routing.map.entries());
 
     if (dispatchWorker) dispatchWorker.terminate();
-    dispatchWorker = new Worker('js/workers/dispatch-worker.js?v=3.1.1', { type: 'module' });
+    dispatchWorker = new Worker('js/workers/dispatch-worker.js?v=3.2.0', { type: 'module' });
     const jobId = ++activeJobId;
     stopBtn.disabled = false;
 

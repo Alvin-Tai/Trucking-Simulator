@@ -1,10 +1,10 @@
 # Trucking Simulator
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V3.1.1**。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V3.2.0**。
 
 ## 1. 项目介绍
 
-Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理与物流调度模拟软件。围绕 **Operations、Fleet、Dealer、Maintenance、Settings** 五大核心模块展开，基于加州 7 个枢纽（`LA`、`SF`、`SD`、`SAC`、`FRS`、`LB`、`OAK`，默认总部 `LA`）与已核验的双向公路里程矩阵，支持：
+Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理与物流调度模拟软件。围绕 **Operations、Fleet、Dealer、Maintenance、Wash、Settings** 六大核心模块展开，基于加州 7 个枢纽（`LA`、`SF`、`SD`、`SAC`、`FRS`、`LB`、`OAK`，默认总部 `LA`）与已核验的双向公路里程矩阵，支持：
 
 - 多订单拼箱、**Multi-Stop 顺路卸货**、**PDP 中途顺路装货 / 先卸后装**
 - **Trailer 预定复用**、**Empty 空挂调配** 与 **Bobtail 单放牵引车**
@@ -17,10 +17,10 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 - **前端界面**：原生 HTML + CSS + JavaScript（ES Modules，无重型框架）
 - **核心业务与算法**：纯 **C11**（`core/`）与 JS 引擎（`frontend/js/services/engineService.js`）双端逻辑对齐；预置 Emscripten 编译脚本（`wasm/build.sh`），未编译 `.wasm` 时通过 `frontend/js/adapters/wasmAdapter.js` 无缝切换至 `js-mirror` 模式
-- **多线程调度**：`frontend/js/workers/dispatch-worker.js`（带版本号防旧缓存 `?v=3.1.1`，支持进度上报与随时 **Stop Optimization** 保留最佳方案）
+- **多线程调度**：`frontend/js/workers/dispatch-worker.js`（带版本号防旧缓存 `?v=3.2.0`，支持进度上报与随时 **Stop Optimization** 保留最佳方案）
 - **数据与持久化**：
   - `database/migrations/` 提供 SQLite 版本化 Schema 与 Migration（`001`/`002`，已通过 Python `sqlite3` 验证）
-  - 浏览器开箱使用 `localStorage`（**Schema `v9`**，支持从旧存档无损迁移补全默认值、同步最新车型显示名与 Day Cab MPG），并提供一键 JSON 导入/导出备份
+  - 浏览器开箱使用 `localStorage`（**Schema `v10`**，支持从旧存档无损迁移补全默认值、同步最新车型显示名与 Day Cab MPG），并提供一键 JSON 导入/导出备份
 - **地图与里程**：Leaflet + OpenStreetMap（在线自动加载瓦片）+ 内置离线美国本土 Lower 48 GeoJSON SVG 降级渲染 + 本地预置已核验加州 7 城（21 条双向航线）公路里程矩阵（严禁静默退化为直线距离）
 
 ## 3. 启动方式（严禁直接双击 `file://` 打开）

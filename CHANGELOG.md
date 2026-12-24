@@ -2,6 +2,35 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [3.2.0] - 2026-12-24
+### Added
+- **Unified `Wash` Tab (`frontend/js/views/washView.js`, `index.html`, `app.js`, `storeRepo.js`)**:
+  - Single main tab with 2 sub-modes: **`Tank Washout (Interior)`** (Tanker-only) and **`Truck Wash (Exterior)`** (all Tractors & Trailers).
+  - Reserves future simulation fields (`duration_min: 0`, `cost_usd: 0`, `status: 'Completed'`, `completed_at`, `wash_type`, `note`) in `wash_records`.
+  - Mutual-exclusion lock with `Maintenance` (`status: 'Washing'` blocks archiving, Maintenance entry, and all dispatches; clears stale Operations previews).
+- **Real California Washout Facility Geography (`data/terminals_ca.json`)**:
+  - Added `has_truck_wash: true` to all 7 terminals.
+  - Added `has_tank_washout: true` + `tank_washout_types: ['Food Grade']` on certified terminals **`LA`, `LB`, `FRS`, `OAK`** (`false` on **`SD`, `SF`, `SAC`**).
+  - Tankers outside certified terminals are blocked from entering Tank Washout with a clear banner directing players to **Operations → Equipment Repositioning**.
+- **Tanker `Clean` / `Dirty` Status & Single-Use-Per-Dispatch (`storeRepo.js`, `engineService.js`, `fleetView.js`)**:
+  - New and migrated Tankers default to **`Clean`** (compact green `Clean` / red `Dirty` badge in Fleet and Wash; hidden on Dry Vans/Tractors).
+  - Completing a `Loaded` Freight Dispatch marks the Tanker **`Dirty`** and stores `last_cargo_commodity`.
+  - Freight Dispatch excludes `Dirty` Tankers and enforces **at most 1 Loaded leg per Tanker per dispatch run** (no auto-wash in Operations yet). `Dirty` Tankers remain movable via **Equipment Repositioning**.
+- **Bundled from V3.1.2**: Includes the Dry Van **`Allow Consolidation (LTL / Multi-Stop)`** toggle (default checked; hidden for Tanker; writes `dedicated_only: true` and shows `Dedicated` badge).
+- **Schema `v10` Migration (`010_wash_module_and_tank_clean_status`)**: Non-destructively backfills `wash_records: []` and `tank_clean_status: 'Clean'` on existing Tankers.
+- **Tests**: Added `testV320WashModuleAndTankerOncePerDispatch` and updated synthetic V3.0/V3.1 Tanker fixture counts for the single-use rule. JS **`32/32 PASS`**.
+
+### Changed
+- **Dispatch Worker Cache-Bust (`operationsView.js`)**: Bumped to `dispatch-worker.js?v=3.2.0`.
+
+## [3.1.2] - 2026-12-24
+### Added
+- **Dry Van Allow Consolidation Toggle (`operationsView.js`, `storeRepo.js`)**: Added an `Allow Consolidation (LTL / Multi-Stop)` checkbox (default **checked**) when creating Dry Van orders; hidden automatically when `Tanker` is selected. Unchecking persists `dedicated_only: true` and shows a `Dedicated` badge in the Open Orders table, reusing the existing `isDedicatedOrder` isolation across Multi-Stop, PDP, and joint search.
+- **Tests**: Added `testV312DryVanDedicatedToggle` verifying a `dedicated_only: true` Dry Van order never consolidates with an LTL order on the same terminal. JS **`31/31 PASS`**.
+
+### Changed
+- **Dispatch Worker Cache-Bust (`operationsView.js`)**: Bumped to `dispatch-worker.js?v=3.1.2`.
+
 ## [3.1.1] - 2026-12-24
 ### Added
 - **Multi-Option Plan Selector (`engineService.js`, `operationsView.js`)**:

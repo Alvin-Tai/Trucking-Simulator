@@ -6,6 +6,7 @@ import { renderDealerView } from './views/dealerView.js';
 import { renderFleetView } from './views/fleetView.js';
 import { renderOperationsView, clearOpsPreviews } from './views/operationsView.js';
 import { renderMaintenanceView } from './views/maintenanceView.js';
+import { renderWashView } from './views/washView.js';
 
 async function fetchJson(url) {
   const res = await fetch(url, { cache: 'no-store' });
@@ -63,6 +64,7 @@ async function bootstrap() {
       renderFleetView(document.getElementById('tab-fleet'), ctx);
       renderDealerView(document.getElementById('tab-dealer'), ctx);
       renderMaintenanceView(document.getElementById('tab-maintenance'), ctx);
+      renderWashView(document.getElementById('tab-wash'), ctx);
       renderSettingsView(document.getElementById('tab-settings'), ctx);
     };
 

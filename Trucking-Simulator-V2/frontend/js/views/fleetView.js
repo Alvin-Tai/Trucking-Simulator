@@ -30,7 +30,7 @@ export function renderFleetView(container, ctx) {
           <td><span class="badge badge-info">${u.category.toUpperCase()}${u.cab_type ? ' · ' + u.cab_type : u.trailer_type ? ' · ' + u.trailer_type + (u.trailer_subtype ? ' · ' + u.trailer_subtype : '') : ''}</span></td>
           <td><code>${u.simulated_vin}</code></td>
           <td>${cap}</td>
-          <td><span class="badge ${statusBadge}">${u.status}</span></td>
+          <td><span class="badge ${statusBadge}">${u.status}</span>${u.trailer_type === 'Tanker' ? (u.tank_clean_status === 'Dirty' ? ' <span class="badge badge-err">Dirty</span>' : ' <span class="badge badge-ok">Clean</span>') : ''}</td>
           <td>
             <strong>${u.current_terminal}</strong>
           </td>
@@ -39,6 +39,8 @@ export function renderFleetView(container, ctx) {
               ? '<span class="muted">Archived</span>'
               : u.status === 'Maintenance'
                 ? '<span class="muted">In Maintenance</span>'
+              : u.status === 'Washing'
+                ? '<span class="muted">In Wash</span>'
                 : `<button class="btn btn-danger btn-sm archive-btn" data-id="${u.id}">Archive</button>`}
           </td>
         </tr>
