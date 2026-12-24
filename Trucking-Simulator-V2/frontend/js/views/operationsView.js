@@ -236,7 +236,7 @@ export function renderOperationsView(container, ctx) {
     const routeMap = Object.fromEntries(ctx.routing.map.entries());
 
     if (dispatchWorker) dispatchWorker.terminate();
-    dispatchWorker = new Worker('js/workers/dispatch-worker.js?v=2.4.0', { type: 'module' });
+    dispatchWorker = new Worker('js/workers/dispatch-worker.js?v=2.5.0', { type: 'module' });
     const jobId = ++activeJobId;
     stopBtn.disabled = false;
 
@@ -377,7 +377,8 @@ function renderPlanPanel(plan) {
 
   const latePenaltyUsd = Number(plan.late_penalty_usd) || 0;
   const hotelCostUsd = Number(plan.day_cab_hotel_cost_usd) || 0;
-  const penaltyText = (latePenaltyUsd > 0 ? ` · Late Penalty: -${formatUsd(latePenaltyUsd)}` : '') + (hotelCostUsd > 0 ? ` · Hotel: -${formatUsd(hotelCostUsd)}` : '');
+  const retBobtailMi = Number(plan.day_cab_return_bobtail_miles) || 0;
+  const penaltyText = (latePenaltyUsd > 0 ? ` · Late Penalty: -${formatUsd(latePenaltyUsd)}` : '') + (hotelCostUsd > 0 ? ` · Hotel: -${formatUsd(hotelCostUsd)}` : '') + (retBobtailMi > 0 ? ` · Return Bobtail: ${retBobtailMi} mi` : '');
   const lateBanner = lateCount > 0
     ? `<div class="banner error" style="margin:10px 0;"><strong>Deadline Alert:</strong> ${lateCount} order(s) exceed their delivery deadline (total late: ${formatMinutes(plan.total_late_min || 0)}). Fixed penalty applied: -${formatUsd(latePenaltyUsd)}. Showing best-found fallback plan minimizing total lateness.</div>`
     : '';
@@ -592,7 +593,7 @@ function renderRepositionMode(container, ctx, modeSwitcher, historyRows) {
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
         <div>
           <h2 style="margin:0;">Equipment Repositioning (Empty / Bobtail)</h2>
-          <p class="muted" style="margin:4px 0 0;">Move tractors alone (<strong>Bobtail</strong>) or pull empty trailers (<strong>Empty</strong>) at the same terminal. Day Cab: <strong>${s.day_cab_max_miles || 300} mi</strong> no-hotel / <strong>${s.day_cab_hard_max_miles || 420} mi</strong> hard max (hotel +$${s.day_cab_hotel_fee_usd ?? 150}).</p>
+          <p class="muted" style="margin:4px 0 0;">Move tractors alone (<strong>Bobtail</strong>) or pull empty trailers (<strong>Empty</strong>) at the same terminal. Day Cab: <strong>${s.day_cab_max_miles || 300} mi</strong> no-hotel / <strong>${s.day_cab_hard_max_miles || 450} mi</strong> hard max (hotel +$${s.day_cab_hotel_fee_usd ?? 150}).</p>
         </div>
         <div class="row-actions">
           <button id="repoAddLegBtn" class="btn btn-secondary">+ Add Leg</button>

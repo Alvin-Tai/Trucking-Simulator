@@ -1016,11 +1016,11 @@ void ts_annotate_plan_timing(
 }
 
 int ts_compare_plans(const ts_dispatch_result_t *a, const ts_dispatch_result_t *b) {
-    if (a->total_late_min != b->total_late_min) {
-        return (a->total_late_min < b->total_late_min) ? -1 : 1;
-    }
     if (a->late_order_count != b->late_order_count) {
         return (a->late_order_count < b->late_order_count) ? -1 : 1;
+    }
+    if (a->total_late_min != b->total_late_min) {
+        return (a->total_late_min < b->total_late_min) ? -1 : 1;
     }
     if (a->total_profit > b->total_profit + 1e-6) return -1;
     if (b->total_profit > a->total_profit + 1e-6) return 1;

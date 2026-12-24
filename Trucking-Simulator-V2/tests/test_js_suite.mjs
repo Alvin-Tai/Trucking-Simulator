@@ -352,7 +352,8 @@ function testDispatchAndHistorySnapshot() {
     settings: repo.state.settings
   });
   const saved = repo.recordCompletedDispatch(plan);
-  assert.equal(repo.state.equipment_units.find((u) => u.category === 'tractor').current_terminal, 'SD');
+  // V2.5.0: Day Cab returns home via paid Bobtail when LA->SD (120.8 mi) <= 150 mi threshold; trailer stays at SD
+  assert.equal(repo.state.equipment_units.find((u) => u.category === 'tractor').current_terminal, 'LA');
   assert.equal(repo.state.equipment_units.find((u) => u.category === 'trailer').current_terminal, 'SD');
   const oldProfit = saved.total_estimated_profit_usd;
   repo.updateSettings({ diesel_price_usd_per_gal: 9.99, driver_cpm_usd: 5.00 });
@@ -442,7 +443,7 @@ function testV2TimingAndDualSchedules() {
     equipment_units: [{ id: 1, category: 'tractor', model_code: 'FC-2018-DC', status: 'Available' }],
     freight_orders: [{ id: 1, load_id: 'LD-OLD', origin_terminal: 'LA', destination_terminal: 'SD', weight_lbs: 10000, status: 'Open' }]
   });
-  assert.equal(migrated.schema_version, 5);
+  assert.equal(migrated.schema_version, 6);
   assert.equal(migrated.settings.avg_speed_mph, 45);
   assert.equal(migrated.settings.diesel_price_usd_per_gal, 4.1);
   assert.equal(migrated.freight_orders[0].due_in_hours, 24);
@@ -547,7 +548,7 @@ function testV220DockPreloadPenaltyAndRejects() {
     equipment_units: [{ id: 1, category: 'tractor', model_code: 'TRAC-FL-CAS-2018-DC', mpg: 5.9, status: 'Available' }],
     freight_orders: []
   });
-  assert.equal(mig.schema_version, 5);
+  assert.equal(mig.schema_version, 6);
   assert.equal(mig.equipment_units[0].mpg, 6.8);
   assert.equal(mig.settings.late_penalty_usd_per_order, 300);
   assert.equal(mig.settings.base_dock_minutes, 15);
@@ -736,5 +737,109 @@ function testV240TerminalsKenworthAndHotelTier() {
 }
 
 testV240TerminalsKenworthAndHotelTier();
+
+
+function testV250ReturnHomeBobtailAndLateCountPriority() {
+  // 1. Default settings updated for V2.5.0
+  assert.equal(defaultSettings.day_cab_hard_max_miles, 450);
+  assert.equal(defaultSettings.day_cab_return_home_threshold_miles, 150);
+
+  // 2. 4-tier compareDispatchPlans: late_order_count beats total_late_min & profit
+  const fewerLateOrders = {
+    late_order_count: 1,
+    total_late_min: 90,
+    total_estimated_profit_usd: 100,
+    day_cab_return_bobtail_miles: 120
+  };
+  const lessLateMin = {
+    late_order_count: 2,
+    total_late_min: 10,
+    total_estimated_profit_usd: 5000,
+    day_cab_return_bobtail_miles: 0
+  };
+  assert.ok(compareDispatchPlans(fewerLateOrders, lessLateMin) < 0);
+  assert.ok(compareDispatchPlans(lessLateMin, fewerLateOrders) > 0);
+
+  // Tie-breaker #4: fewest day_cab_return_bobtail_miles
+  const a = { late_order_count: 0, total_late_min: 0, total_estimated_profit_usd: 1000, day_cab_return_bobtail_miles: 0 };
+  const b = { late_order_count: 0, total_late_min: 0, total_estimated_profit_usd: 1000, day_cab_return_bobtail_miles: 120.8 };
+  assert.ok(compareDispatchPlans(a, b) < 0);
+
+  // 3. Schema v6 migration upgrades legacy 420 -> 450 and backfills threshold 150
+  globalThis.localStorage._map.clear();
+  const seedRepo = new StoreRepository({ terminals, catalog, defaultSettings });
+  seedRepo.load();
+  seedRepo.state.schema_version = 5;
+  seedRepo.state.settings.day_cab_hard_max_miles = 420;
+  delete seedRepo.state.settings.day_cab_return_home_threshold_miles;
+  seedRepo.save();
+
+  const repo = new StoreRepository({ terminals, catalog, defaultSettings });
+  repo.load();
+  assert.equal(repo.state.schema_version, 6);
+  assert.equal(repo.state.settings.day_cab_hard_max_miles, 450);
+  assert.equal(repo.state.settings.day_cab_return_home_threshold_miles, 150);
+
+  // 4. Return-home Bobtail vs Hotel logic in evaluateDispatchSequence
+  const routing = new RoutingService(matrix);
+  const dist = (x, y) => routing.getDistance(x, y);
+  const baseRepo = new StoreRepository({ terminals, catalog, defaultSettings });
+  baseRepo.load();
+  const slSpec = catalog.find((m) => m.model_code === 'TRAC-FL-CAS-2016-SL');
+  const dcTrk = baseRepo.state.equipment_units.filter((u) => u.category === 'tractor').map((u) => ({ ...u, current_terminal: 'LA' }));
+  const slTrk = [{ ...dcTrk[0], unit_id: 99, model_code: slSpec.model_code, model_name: slSpec.model_name, cab_type: 'Sleeper', specs: { ...slSpec.specs }, current_terminal: 'LA' }];
+  const trl = baseRepo.state.equipment_units.filter((u) => u.category === 'trailer').map((u) => ({ ...u, current_terminal: 'LA' }));
+
+  const mkOrder = (id, orig, dest, wt, pal, rev) => ({
+    load_id: id, commodity: 'General Freight', required_trailer_type: 'Dry Van',
+    origin_terminal: orig, destination_terminal: dest, weight_lbs: wt,
+    volume_cuft: pal * 120, pallet_count: pal,
+    road_distance_miles: routing.getDistance(orig, dest).distance_miles,
+    rate_per_lb_mile: 0.00010, revenue_usd: rev
+  });
+
+  // 4a. LA -> SD (120.8 mi <= 150 threshold, total 241.6 <= 450): auto-append paid Bobtail return, $0 hotel
+  const sdRes = evaluateDispatchSequence({
+    orders: [mkOrder('O-SD', 'LA', 'SD', 30000, 10, 2000)],
+    tractorsInput: dcTrk, trailersInput: trl, distanceLookup: dist, settings: defaultSettings
+  });
+  assert.equal(sdRes.range_feasible, true);
+  assert.equal(sdRes.day_cab_hotel_cost_usd, 0);
+  assert.ok(Math.abs(sdRes.day_cab_return_bobtail_miles - 120.8) < 0.05);
+
+  // 4b. LA -> SF (383.5 mi > 150 threshold, within 450): stay overnight $150 hotel, 0 return bobtail
+  const sfRes = evaluateDispatchSequence({
+    orders: [mkOrder('O-SF', 'LA', 'SF', 30000, 10, 3000)],
+    tractorsInput: dcTrk, trailersInput: trl, distanceLookup: dist, settings: defaultSettings
+  });
+  assert.equal(sfRes.range_feasible, true);
+  assert.equal(sfRes.day_cab_hotel_cost_usd, 150);
+  assert.equal(sfRes.day_cab_return_bobtail_miles, 0);
+
+  // 4c. LA -> SD -> LA closed loop (241.6 mi): $0 hotel, 0 return bobtail
+  const loopRes = evaluateDispatchSequence({
+    orders: [
+      mkOrder('O-1', 'LA', 'SD', 20000, 6, 1500),
+      mkOrder('O-2', 'SD', 'LA', 20000, 6, 1500)
+    ],
+    tractorsInput: dcTrk, trailersInput: trl, distanceLookup: dist, settings: defaultSettings
+  });
+  assert.equal(loopRes.range_feasible, true);
+  assert.equal(loopRes.day_cab_hotel_cost_usd, 0);
+  assert.equal(loopRes.day_cab_return_bobtail_miles, 0);
+
+  // 4d. Sleeper never incurs hotel or return bobtail
+  const slRes = evaluateDispatchSequence({
+    orders: [mkOrder('O-SF-SL', 'LA', 'SF', 30000, 10, 3000)],
+    tractorsInput: slTrk, trailersInput: trl, distanceLookup: dist, settings: defaultSettings
+  });
+  assert.equal(slRes.range_feasible, true);
+  assert.equal(slRes.day_cab_hotel_cost_usd, 0);
+  assert.equal(slRes.day_cab_return_bobtail_miles, 0);
+
+  console.log('[PASS] testV250ReturnHomeBobtailAndLateCountPriority');
+}
+
+testV250ReturnHomeBobtailAndLateCountPriority();
 
 console.log('All JS integration tests passed.');

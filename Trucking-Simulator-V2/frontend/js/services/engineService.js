@@ -1018,6 +1018,9 @@ export function evaluateDispatchSequence({
     Number(settings?.day_cab_hard_max_miles) > 0 ? Number(settings.day_cab_hard_max_miles) : DEFAULT_DAY_CAB_HARD_MAX_MILES
   );
   const dayCabHotelFeeUsd = readNonNegativeSetting(settings, 'day_cab_hotel_fee_usd', DEFAULT_DAY_CAB_HOTEL_FEE_USD);
+  const dayCabReturnThresholdMi = readNonNegativeSetting(settings, 'day_cab_return_home_threshold_miles', DEFAULT_DAY_CAB_RETURN_HOME_THRESHOLD_MI);
+  const driverCpm = Number(settings?.driver_cpm_usd) >= 0 ? Number(settings.driver_cpm_usd) : 0.65;
+  const dieselPrice = Number(settings?.diesel_price_usd_per_gal) >= 0 ? Number(settings.diesel_price_usd_per_gal) : 6.50;
   const tractorById = new Map((tractorsInput || []).map((t) => [t.id, t]));
   const rangeFeasible = [];
   for (const cand of candidates) {
@@ -1025,6 +1028,10 @@ export function evaluateDispatchSequence({
     const violations = [];
     let hotelCost = 0;
     let hotelCount = 0;
+    let returnBobtailMiles = 0;
+    let returnBobtailCost = 0;
+    let appendedAny = false;
+
     for (const ts of cand.tractor_schedules || []) {
       const trk = tractorById.get(ts.tractor_unit_id);
       if (!trk) continue;
@@ -1035,22 +1042,92 @@ export function evaluateDispatchSequence({
           total_miles: ts.total_miles,
           limit_miles: dayCabHardMaxMiles
         });
+        continue;
+      }
+      if (trk.cab_type !== 'Day Cab') {
+        ts.hotel_cost_usd = 0;
+        continue;
+      }
+      const legs = ts.legs || [];
+      if (legs.length === 0) continue;
+      const homeTerm = trk.current_terminal;
+      const endTerm = legs[legs.length - 1].destination_terminal;
+
+      if (endTerm === homeTerm) {
+        // Closed loop back at starting/home terminal: $0 hotel fee
+        ts.hotel_cost_usd = 0;
+        continue;
+      }
+
+      const rawRet = distanceLookup(endTerm, homeTerm);
+      const retMiles = Number(typeof rawRet === 'object' && rawRet !== null ? rawRet.distance_miles : rawRet) || 0;
+      const canReturn = retMiles > 0 && (ts.total_miles + retMiles <= dayCabHardMaxMiles + 1e-6);
+      const retEcon = retMiles > 0
+        ? calculateTripCost({
+            weight_lbs: 0,
+            loaded_miles: 0,
+            empty_miles: retMiles,
+            rate_per_lb_mile: 0,
+            driver_cpm: driverCpm,
+            diesel_price: dieselPrice,
+            tractor_mpg: trk.mpg,
+            revenue_override_usd: 0
+          })
+        : null;
+      const retCost = retEcon ? round2(retEcon.driver_cost_usd + retEcon.fuel_cost_usd) : Infinity;
+
+      const mustReturnByThreshold = canReturn && retMiles <= dayCabReturnThresholdMi + 1e-6;
+      const returnIsCheaper = canReturn && retMiles > dayCabReturnThresholdMi + 1e-6 && retCost < dayCabHotelFeeUsd;
+
+      if (mustReturnByThreshold || returnIsCheaper) {
+        // Append paid Bobtail return-home leg
+        cand.trips.push({
+          sequence_no: cand.trips.length + 1,
+          leg_type: 'Bobtail',
+          is_empty_reposition: true,
+          is_return_home_bobtail: true,
+          tractor_unit_id: trk.id,
+          tractor_unit_number: trk.unit_number,
+          trailer_unit_id: null,
+          trailer_unit_number: null,
+          origin_terminal: endTerm,
+          destination_terminal: homeTerm,
+          empty_miles: round2(retMiles),
+          loaded_miles: 0,
+          weight_lbs: 0,
+          volume_cuft: 0,
+          pallet_count: 0,
+          order_ids: [],
+          pickup_ids: [],
+          economics: retEcon
+        });
+        cand.total_driver_cost_usd = round2((cand.total_driver_cost_usd || 0) + retEcon.driver_cost_usd);
+        cand.total_fuel_cost_usd = round2((cand.total_fuel_cost_usd || 0) + retEcon.fuel_cost_usd);
+        cand.base_profit_usd = round2((cand.base_profit_usd || 0) - retCost);
+        returnBobtailMiles = round2(returnBobtailMiles + retMiles);
+        returnBobtailCost = round2(returnBobtailCost + retCost);
+        ts.hotel_cost_usd = 0;
+        appendedAny = true;
       } else {
-        const fee = calcDayCabHotelFee(trk, ts.total_miles, dayCabMaxMiles, dayCabHardMaxMiles, dayCabHotelFeeUsd);
-        if (fee > 0) {
-          ts.hotel_cost_usd = fee;
-          hotelCost = round2(hotelCost + fee);
-          hotelCount++;
-        } else {
-          ts.hotel_cost_usd = 0;
-        }
+        // Stay overnight away from home terminal: apply hotel fee
+        ts.hotel_cost_usd = dayCabHotelFeeUsd;
+        hotelCost = round2(hotelCost + dayCabHotelFeeUsd);
+        hotelCount++;
       }
     }
+
+    if (appendedAny) {
+      annotatePlanWithTiming(cand, orders, tractorsInput, settings);
+    }
+
     cand.day_cab_max_miles_used = dayCabMaxMiles;
     cand.day_cab_hard_max_miles_used = dayCabHardMaxMiles;
     cand.day_cab_hotel_fee_usd_used = dayCabHotelFeeUsd;
+    cand.day_cab_return_home_threshold_miles_used = dayCabReturnThresholdMi;
     cand.day_cab_hotel_cost_usd = hotelCost;
     cand.day_cab_hotel_count = hotelCount;
+    cand.day_cab_return_bobtail_miles = returnBobtailMiles;
+    cand.day_cab_return_bobtail_cost_usd = returnBobtailCost;
     cand.total_estimated_profit_usd = round2((cand.total_estimated_profit_usd || 0) - hotelCost);
     cand.range_violations = violations;
     cand.range_feasible = violations.length === 0;
@@ -1072,7 +1149,8 @@ export function evaluateDispatchSequence({
 
 export const DEFAULT_AVG_SPEED_MPH = 45;
 export const DEFAULT_DAY_CAB_MAX_MILES = 300;
-export const DEFAULT_DAY_CAB_HARD_MAX_MILES = 420;
+export const DEFAULT_DAY_CAB_HARD_MAX_MILES = 450;
+export const DEFAULT_DAY_CAB_RETURN_HOME_THRESHOLD_MI = 150;
 export const DEFAULT_DAY_CAB_HOTEL_FEE_USD = 150;
 
 export function calcDayCabHotelFee(
@@ -1155,17 +1233,20 @@ export function formatMinutes(totalMin) {
 }
 
 /**
- * Compares two annotated dispatch plans for V2.2.0:
- * 1. Fewest total late minutes (0 always beats > 0)
- * 2. Fewest late orders
- * 3. Highest estimated net profit (after fixed late-order penalties)
+ * Compares two annotated dispatch plans for V2.5.0:
+ * 1. Fewest late orders (matches fixed per-order late penalty)
+ * 2. Fewest total late minutes
+ * 3. Highest estimated net profit (after late penalty, hotel fee, and return-home Bobtail cost)
+ * 4. Fewest Day Cab Bobtail return-home miles (tie-breaker)
  */
 export function compareDispatchPlans(a, b) {
-  const lateMinDiff = (a.total_late_min || 0) - (b.total_late_min || 0);
-  if (lateMinDiff !== 0) return lateMinDiff;
   const lateCntDiff = (a.late_order_count || 0) - (b.late_order_count || 0);
   if (lateCntDiff !== 0) return lateCntDiff;
-  return (b.total_estimated_profit_usd || 0) - (a.total_estimated_profit_usd || 0);
+  const lateMinDiff = (a.total_late_min || 0) - (b.total_late_min || 0);
+  if (lateMinDiff !== 0) return lateMinDiff;
+  const profDiff = (b.total_estimated_profit_usd || 0) - (a.total_estimated_profit_usd || 0);
+  if (Math.abs(profDiff) > 1e-6) return profDiff;
+  return (a.day_cab_return_bobtail_miles || 0) - (b.day_cab_return_bobtail_miles || 0);
 }
 
 /**

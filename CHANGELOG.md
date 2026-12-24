@@ -2,6 +2,23 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [2.5.0] - 2026-12-24
+### Changed
+- **Day Cab Hard Max Range (`data/default_settings.json`, `storeRepo.js`, `settingsView.js`, `engineService.js`, `operationsView.js`)**: Raised default `day_cab_hard_max_miles` from **`420`** to **`450 mi`** (Schema `v6` non-destructively migrates legacy `420` → `450`).
+- **4-Tier Dispatch Ranking Priority (`engineService.js`, `core/src/dispatch.c`)**: Reordered plan comparison to prioritize **`late_order_count` ASC** first (since late chargebacks are billed per late order), followed by `total_late_min` ASC → `total_estimated_profit_usd` DESC → `day_cab_return_bobtail_miles` ASC (JS tie-breaker).
+- **Dispatch Worker Cache-Bust (`operationsView.js`)**: Bumped to `dispatch-worker.js?v=2.5.0`.
+
+### Added
+- **Non-HOS Day Cab Return-Home Policy (`default_settings.json`, `settingsView.js`, `engineService.js`, `operationsView.js`)**:
+  - Added editable setting **`day_cab_return_home_threshold_miles`** (default **`150 mi`**).
+  - Closed loop (`end === home`): `$0` hotel fee (within `450 mi`).
+  - Away from home with return distance `<= 150 mi` (and total `<= 450 mi`): auto-appends a **paid `Bobtail` return-home leg** (`driver_cpm + fuel`), `$0` hotel.
+  - Away from home with return distance `> 150 mi` (within `450 mi`): compares overnight `$150` hotel vs paid `Bobtail` return-home leg and selects the cheaper option.
+  - Sleeper tractors remain unaffected (`$0` hotel, no return-home Bobtail).
+- **UI Summary (`operationsView.js`)**: Displays `Return Bobtail: X mi` when a Day Cab return-home leg is appended.
+- **Schema `v6` Migration (`storeRepo.js`)**: Adds `006_day_cab_return_home` migration.
+- **Tests**: Added `testV250ReturnHomeBobtailAndLateCountPriority` (JS **`23/23 PASS`**) and `test_v250_compare_late_count_first` (C11 **`14/14 PASS`**, 0 warnings under `-Werror`).
+
 ## [2.4.0] - 2026-12-24
 ### Added
 - **Two New California Port Terminals (`data/terminals_ca.json`, `data/mileage_ca_matrix.json`)**: Added **`Long Beach (LB)`** and **`Oakland (OAK)`**, expanding the verified bidirectional highway matrix from 5 terminals / 10 routes to **7 terminals / 21 routes** (zero Haversine fallback).

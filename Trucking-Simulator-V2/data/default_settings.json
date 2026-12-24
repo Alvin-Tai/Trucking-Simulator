@@ -15,10 +15,11 @@
   "unit_system": "US Customary",
   "currency": "USD",
   "confidence": "User Defined / Editable",
-  "note": "Default diesel price $6.50/gal reflects December 2026 California retail diesel (EIA weekly $6.522/gal, AAA $6.80/gal). Default effective average speed is 45 mph for California-only routes (statutory truck max 55 mph under CVC 22406, adjusted conservatively for ramps, grades, traffic, and stops). Day Cab tractors have a two-tier range limit: <= 300 mi normal, 300-420 mi incurs a $150 overnight hotel fee, > 420 mi requires a Sleeper cab. Default late penalty is $300/order. Dock service uses 15 min fixed + 2 min/pallet, with 15 min drop-and-hook when pre-loaded. HOS fields remain reserved for future releases.",
+  "note": "Default diesel price $6.50/gal reflects December 2026 California retail diesel (EIA weekly $6.522/gal, AAA $6.80/gal). Default effective average speed is 45 mph for California-only routes (statutory truck max 55 mph under CVC 22406, adjusted conservatively for ramps, grades, traffic, and stops). Day Cab policy: <= 450 mi hard max; ending at home terminal incurs $0 hotel; ending away with return distance <= 150 mi (within hard max) auto-adds a paid Bobtail return leg; beyond 150 mi compares $150 overnight hotel vs Bobtail return. Default late penalty is $300/order. Dock service uses 15 min fixed + 2 min/pallet, with 15 min drop-and-hook when pre-loaded. HOS fields remain reserved for future releases.",
   "late_penalty_usd_per_order": 300,
   "base_dock_minutes": 15,
   "minutes_per_pallet": 2,
-  "day_cab_hard_max_miles": 420,
-  "day_cab_hotel_fee_usd": 150
+  "day_cab_hard_max_miles": 450,
+  "day_cab_hotel_fee_usd": 150,
+  "day_cab_return_home_threshold_miles": 150
 }

@@ -1,7 +1,7 @@
 import { generateSimulatedVin } from '../services/vinService.js';
 
 const STORAGE_KEY = 'trucking_simulator_v1_state';
-const CURRENT_SCHEMA_VERSION = 5;
+const CURRENT_SCHEMA_VERSION = 6;
 
 export class StoreRepository {
   constructor({ terminals, catalog, defaultSettings }) {
@@ -121,7 +121,8 @@ export class StoreRepository {
         { version: 2, name: '002_seed_ca_terminals', applied_at: now },
         { version: 3, name: '003_time_scheduling_fields', applied_at: now },
         { version: 4, name: '004_dock_penalty_fields', applied_at: now },
-        { version: 5, name: '005_day_cab_hotel_tier', applied_at: now }
+        { version: 5, name: '005_day_cab_hotel_tier', applied_at: now },
+        { version: 6, name: '006_day_cab_return_home', applied_at: now }
       ],
       settings: structuredClone(this.defaultSettings),
       equipment_units: starterUnits,
@@ -175,11 +176,17 @@ export class StoreRepository {
       copy.migrations.push({ version: 5, name: '005_day_cab_hotel_tier', applied_at: now });
       copy.schema_version = 5;
     }
+    const isPreV6 = (copy.schema_version || 0) < 6;
+    if (isPreV6) {
+      copy.migrations.push({ version: 6, name: '006_day_cab_return_home', applied_at: now });
+      copy.schema_version = 6;
+    }
     // Non-destructive backfill of V2.0.0 timing settings
     if (!copy.settings) copy.settings = structuredClone(this.defaultSettings);
     if (!(copy.settings.avg_speed_mph > 0)) copy.settings.avg_speed_mph = this.defaultSettings?.avg_speed_mph || 45;
     if (!(copy.settings.day_cab_max_miles > 0)) copy.settings.day_cab_max_miles = this.defaultSettings?.day_cab_max_miles || 300;
-    if (!(copy.settings.day_cab_hard_max_miles > 0)) copy.settings.day_cab_hard_max_miles = this.defaultSettings?.day_cab_hard_max_miles || 420;
+    if (!(copy.settings.day_cab_hard_max_miles > 0) || (isPreV6 && copy.settings.day_cab_hard_max_miles === 420)) copy.settings.day_cab_hard_max_miles = this.defaultSettings?.day_cab_hard_max_miles || 450;
+    if (copy.settings.day_cab_return_home_threshold_miles == null) copy.settings.day_cab_return_home_threshold_miles = this.defaultSettings?.day_cab_return_home_threshold_miles ?? 150;
     if (copy.settings.day_cab_hotel_fee_usd == null) copy.settings.day_cab_hotel_fee_usd = this.defaultSettings?.day_cab_hotel_fee_usd ?? 150;
     if (copy.settings.default_service_minutes == null) copy.settings.default_service_minutes = 0;
     if (copy.settings.late_penalty_usd_per_order == null) {

@@ -2,6 +2,7 @@
 #include <math.h>
 #include <assert.h>
 #include "trucking_core.h"
+#include <string.h>
 
 /* Terminal indices: 0=LA, 1=SF, 2=SD, 3=SAC, 4=FRS */
 static const double CA_DIST[25] = {
@@ -306,6 +307,34 @@ static void test_v240_day_cab_two_tier_hotel_fee(void) {
     printf("[PASS] test_v240_day_cab_two_tier_hotel_fee\n");
 }
 
+static void test_v250_compare_late_count_first(void) {
+    ts_dispatch_result_t fewer_late;
+    ts_dispatch_result_t less_late_min;
+    memset(&fewer_late, 0, sizeof(fewer_late));
+    memset(&less_late_min, 0, sizeof(less_late_min));
+
+    fewer_late.late_order_count = 1;
+    fewer_late.total_late_min = 90;
+    fewer_late.total_profit = 100.0;
+
+    less_late_min.late_order_count = 2;
+    less_late_min.total_late_min = 10;
+    less_late_min.total_profit = 5000.0;
+
+    assert(ts_compare_plans(&fewer_late, &less_late_min) < 0);
+    assert(ts_compare_plans(&less_late_min, &fewer_late) > 0);
+
+    /* Same late_order_count: lower total_late_min wins */
+    less_late_min.late_order_count = 1;
+    assert(ts_compare_plans(&less_late_min, &fewer_late) < 0);
+
+    /* Same late_order_count & total_late_min: higher profit wins */
+    fewer_late.total_late_min = 10;
+    assert(ts_compare_plans(&less_late_min, &fewer_late) < 0);
+
+    printf("[PASS] test_v250_compare_late_count_first\n");
+}
+
 int main(void) {
     test_cost_calculation();
     test_allocation_constraints_and_gcwr();
@@ -318,8 +347,9 @@ int main(void) {
     test_v2_timing_45mph_and_late_fallback();
     test_v201_parallel_time_aware_uses_idle_tractor();
     test_v210_day_cab_300mi_limit_requires_sleeper();
-    printf("All C11 core tests passed (11/11).\n");
-        test_v220_dock_preload_penalty_and_rejects();
+    test_v220_dock_preload_penalty_and_rejects();
     test_v240_day_cab_two_tier_hotel_fee();
+    test_v250_compare_late_count_first();
+    printf("All C11 core tests passed (14/14).\n");
     return 0;
 }

@@ -1,6 +1,6 @@
 # Trucking Simulator
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V2.4.0**。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V2.5.0**。
 
 ## 1. 项目介绍
 
@@ -8,7 +8,7 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 - 多订单拼箱、**Multi-Stop 顺路卸货**、**PDP 中途顺路装货 / 先卸后装**
 - **Trailer 预定复用**、**Empty 空挂调配** 与 **Bobtail 单放牵引车**
-- 联邦 **`80,000 lbs` GCWR** 总重限制与 **`Day Cab 300 / 420 mi` 两段式** 里程约束
+- 联邦 **`80,000 lbs` GCWR** 总重限制与 **`Day Cab 300 / 450 mi` 与返程 Bobtail/住宿规则** 里程约束
 - **时间感知调度**：托盘装卸耗时、**Pre-load 预装挂车**、**Drop & Hook 进场挂车时间**、固定迟到罚款（`$300/单`）与物理不可行订单**建议拒接**提示
 - **双模式运营**：**Freight Dispatch**（货运优化调度）与 **Equipment Repositioning**（手动空车/空挂调车，先预览成本再存档）
 - 不可变成本利润快照、设备位置历史记录与 JSON 导入/导出备份
@@ -17,10 +17,10 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 - **前端界面**：原生 HTML + CSS + JavaScript（ES Modules，无重型框架）
 - **核心业务与算法**：纯 **C11**（`core/`）与 JS 引擎（`frontend/js/services/engineService.js`）双端逻辑对齐；预置 Emscripten 编译脚本（`wasm/build.sh`），未编译 `.wasm` 时通过 `frontend/js/adapters/wasmAdapter.js` 无缝切换至 `js-mirror` 模式
-- **多线程调度**：`frontend/js/workers/dispatch-worker.js`（带版本号防旧缓存 `?v=2.4.0`，支持进度上报与随时 **Stop Optimization** 保留最佳方案）
+- **多线程调度**：`frontend/js/workers/dispatch-worker.js`（带版本号防旧缓存 `?v=2.5.0`，支持进度上报与随时 **Stop Optimization** 保留最佳方案）
 - **数据与持久化**：
   - `database/migrations/` 提供 SQLite 版本化 Schema 与 Migration（`001`/`002`，已通过 Python `sqlite3` 验证）
-  - 浏览器开箱使用 `localStorage`（**Schema `v5`**，支持从旧存档无损迁移补全默认值、同步最新车型显示名与 Day Cab MPG），并提供一键 JSON 导入/导出备份
+  - 浏览器开箱使用 `localStorage`（**Schema `v6`**，支持从旧存档无损迁移补全默认值、同步最新车型显示名与 Day Cab MPG），并提供一键 JSON 导入/导出备份
 - **地图与里程**：Leaflet + OpenStreetMap（在线自动加载瓦片）+ 内置离线美国本土 Lower 48 GeoJSON SVG 降级渲染 + 本地预置已核验加州 7 城（21 条双向航线）公路里程矩阵（严禁静默退化为直线距离）
 
 ## 3. 启动方式（严禁直接双击 `file://` 打开）
@@ -49,7 +49,7 @@ npm start
   - **Driver Cost Per Mile**：默认 **`$0.65 / mi`**
   - **Default Rate**：默认 **`$0.00010 / lb / mi`**
   - **Average Effective Speed**：默认 **`45 mph`**（基于加州 `55 mph` 法定卡车限速保守折算匝道、坡道与拥堵）
-  - **Day Cab No-Hotel Range / Hard Max / Overnight Hotel Fee**：默认 **`300 mi`（无住宿） / `420 mi`（硬上限） / `$150/晚`**（`300–420 mi` 自动计入住宿费并单独显示 `Hotel: -$XXX`，超过 `420 mi` 强制使用 `Sleeper`）
+  - **Day Cab No-Hotel Range / Hard Max / Overnight Hotel Fee**：默认 **`300 mi`（无住宿） / `450 mi`（硬上限） / `$150/晚` / `150 mi`（强制返程 Bobtail 阈值）**。闭环回到起点无住宿费；停在外地且返程 `<= 150 mi`（含返程总里程 `<= 450 mi`）自动追加付费 `Bobtail` 回家；返程 `> 150 mi` 时在「住一晚 `$150` 酒店」与「付费 `Bobtail` 回家」间择低；超过 `450 mi` 强制使用 `Sleeper`
   - **Late Penalty**：默认 **`$300 / Late Order`**（扣除至净利润并单独展示，`0` 可关闭）
   - **Fixed Dock Time**：默认 **`15 min / stop`**（门卫登记、靠台、开关门与 BOL，同站多单只收 1 次）
   - **Pallet Service Rate**：默认 **`2 min / pallet`**（叉车装卸效率，`0` 可关闭）
@@ -76,7 +76,7 @@ npm start
 
 #### 模式一：Freight Dispatch（货运优化调度）
 - **订单管理**：创建订单需填写重量、容积、托盘数与 **Delivery Deadline（`due_in_hours`，默认 `24h`）**；支持 **Delete** 移除 Open 订单（已完成订单受保护）。
-- **容量与里程约束**：校验挂车容积、托盘、结构载重、联邦 `80,000 lbs` GCWR 限重（`车头自重 + 挂车空重 + 当前货重 ≤ min(80,000, tractor.gcwr_lbs)`）以及 **`Day Cab 300 / 420 mi` 两段式** 排班总里程限制。
+- **容量与里程约束**：校验挂车容积、托盘、结构载重、联邦 `80,000 lbs` GCWR 限重（`车头自重 + 挂车空重 + 当前货重 ≤ min(80,000, tractor.gcwr_lbs)`）以及 **`Day Cab 300 / 450 mi` 与返程 Bobtail/住宿规则** 排班总里程限制。
   - 以 `Utility 4000D-X` 为例：搭配 Day Cab 合法载重上限为 **`50,820 lbs`**，搭配 Sleeper 为 **`48,120 lbs`**。
   - 以 `Wabash DuraPlate` 为例：搭配 Day Cab 合法载重上限为 **`49,600 lbs`**，搭配 Sleeper 为 **`46,900 lbs`**。
 - **时间、装卸与预装规则**：
@@ -84,7 +84,7 @@ npm start
   - 停靠装卸耗时：`base_dock_minutes + 托盘数 × minutes_per_pallet`（同站多单只收 1 次固定时间；`Empty` / `Bobtail` 记 `0m`）。
   - **Pre-load 预装与 Drop & Hook**：当起点站已有空挂且早于车头可用时，挂车从 `t = 0`（或可用时刻）立即开始装货；若车头到站时已装完，只需耗时 `drop_hook_minutes`（默认 `15m`）即可离场。
   - **完成判定与罚款**：每单以**卸货完成时刻**（`arrive_min + unload_min`）判定是否准点；超时订单按 `late_penalty_usd_per_order`（默认 `$300/单`）从净利润中扣除并单独展示 `Late Penalty: -$XXX`。
-- **排序优先级与兜底策略**：严格按「最小化总超时分钟数 → 最小化超时单数 → 最大化净利润」排序；若无法全部准时，返回 **`Best Found (With Late Orders)`** 并标红提示；多单启发式结果统一标注为 `Feasible` / `Best Found`（仅单订单标注 `Optimal`）。
+- **排序优先级与兜底策略**：严格按「最小化超时单数 → 最小化总超时分钟数 → 最大化净利润 → 最少 Day Cab 返程 Bobtail 里程」4 级优先级排序；若无法全部准时，返回 **`Best Found (With Late Orders)`** 并标红提示；多单启发式结果统一标注为 `Feasible` / `Best Found`（仅单订单标注 `Optimal`）。
 - **建议拒接提示区**：当订单截止时间小于纯物理下界（`装货 + 直达行驶 + 卸货`）时，在 **`Recommended to Reject (Physically Infeasible)`** 区域列出缺口时长，由用户手动决定是否删单。
 - **三表联动展示**：
   1. **Order Dispatch Schedule（订单视角）**：每单逐段路线、`Tractor`、`Trailer`、`Depart → Arrive`、`Deadline`、`Slack` 与状态。
@@ -93,7 +93,7 @@ npm start
 
 #### 模式二：Equipment Repositioning（手动空车/空挂调车）
 - 不拉货，支持手动添加一条或多条 **`Bobtail`**（单放牵引车）或 **`Empty`**（牵引车拉空挂）调车任务。
-- 严格校验挂车必须有牵引车、起点位置顺序串联（上一腿终点作为下一腿可用起点），并遵守 **`Day Cab 300 / 420 mi` 两段式** 限制。
+- 严格校验挂车必须有牵引车、起点位置顺序串联（上一腿终点作为下一腿可用起点），并遵守 **`Day Cab 300 / 450 mi` 与返程 Bobtail/住宿规则** 限制。
 - 点击 **`Calculate Cost & Preview`** 可在表格最后一列 **`Est. Cost`** 查看每一趟的真实成本（司机工资 + 油费）及汇总；任意修改/增删都会清空预览并禁用保存，重算确认满意后再点击 **`Complete & Save Dispatch`** 移动设备并写入历史快照。
 
 ### 预留扩展字段（暂未启用，默认 `0` / `null` / `false`）
@@ -102,8 +102,8 @@ npm start
 ## 5. 测试命令
 
 ```bash
-npm run test:c    # 编译并运行纯 C11 核心单元测试（当前 13/13 通过，-Wall -Wextra -Werror 0 警告）
-npm test          # 运行 JS 业务逻辑、拼车、PDP、GCWR、装卸预装、罚款、拒接与手动调车测试（当前 22/22 通过）
+npm run test:c    # 编译并运行纯 C11 核心单元测试（当前 14/14 通过，-Wall -Wextra -Werror 0 警告）
+npm test          # 运行 JS 业务逻辑、拼车、PDP、GCWR、装卸预装、罚款、拒接与手动调车测试（当前 23/23 通过）
 npm run test:db   # 运行 SQLite Migration 001/002 UP/DOWN 与约束测试
 ```
 
