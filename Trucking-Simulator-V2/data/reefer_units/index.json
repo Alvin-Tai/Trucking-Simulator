@@ -1,0 +1,7 @@
+{
+  "version": "1.0.0",
+  "units": [
+    "thermoking_precedent_s600.json",
+    "carrier_x4_7500.json"
+  ]
+}

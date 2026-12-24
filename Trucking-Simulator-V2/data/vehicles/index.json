@@ -1,5 +1,5 @@
 {
-  "version": "1.4.0",
+  "version": "1.5.0",
   "models": [
     "tractors/freightliner_cascadia_2018_dc.json",
     "tractors/freightliner_cascadia_2016_sl.json",
@@ -7,6 +7,8 @@
     "trailers/wabash_duraplate_2018_53_dv.json",
     "tractors/kenworth_t680_2017_dc.json",
     "tractors/kenworth_t680_2017_sl.json",
-    "trailers/wabash_brenner_2022_6500_fg_tanker.json"
+    "trailers/wabash_brenner_2022_6500_fg_tanker.json",
+    "trailers/utility_3000r_2022_53_rf.json",
+    "trailers/wabash_arcticlite_2022_53_rf.json"
   ]
 }

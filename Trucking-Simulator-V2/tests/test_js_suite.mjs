@@ -443,7 +443,7 @@ function testV2TimingAndDualSchedules() {
     equipment_units: [{ id: 1, category: 'tractor', model_code: 'FC-2018-DC', status: 'Available' }],
     freight_orders: [{ id: 1, load_id: 'LD-OLD', origin_terminal: 'LA', destination_terminal: 'SD', weight_lbs: 10000, status: 'Open' }]
   });
-  assert.equal(migrated.schema_version, 11);
+  assert.equal(migrated.schema_version, 12);
   assert.equal(migrated.settings.avg_speed_mph, 45);
   assert.equal(migrated.settings.diesel_price_usd_per_gal, 4.1);
   assert.equal(migrated.freight_orders[0].due_in_hours, 24);
@@ -549,7 +549,7 @@ function testV220DockPreloadPenaltyAndRejects() {
     equipment_units: [{ id: 1, category: 'tractor', model_code: 'TRAC-FL-CAS-2018-DC', mpg: 5.9, status: 'Available' }],
     freight_orders: []
   });
-  assert.equal(mig.schema_version, 11);
+  assert.equal(mig.schema_version, 12);
   assert.equal(mig.equipment_units[0].mpg, 6.8);
   assert.equal(mig.settings.late_penalty_usd_per_order, 300);
   assert.equal(mig.settings.base_dock_minutes, 15);
@@ -784,7 +784,7 @@ function testV250ReturnHomeBobtailAndLateCountPriority() {
 
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 11);
+  assert.equal(repo.state.schema_version, 12);
   assert.equal(repo.state.settings.day_cab_hard_max_miles, 450);
   assert.equal(repo.state.settings.day_cab_return_home_threshold_miles, 150);
 
@@ -881,7 +881,7 @@ function testV260ManualRecoveryCapNo300AndLoadStart() {
 
   const migrated7 = new StoreRepository({ terminals, catalog, defaultSettings });
   migrated7.load();
-  assert.equal(migrated7.state.schema_version, 11);
+  assert.equal(migrated7.state.schema_version, 12);
   assert.equal(migrated7.state.settings.day_cab_max_miles, undefined);
   assert.equal(migrated7.state.settings.day_cab_short_recovery_miles, 100);
   assert.equal(migrated7.state.settings.day_cab_short_recovery_rate_usd_per_mile, 2);
@@ -982,7 +982,7 @@ function testV270BreakdownOrderAndMaintenanceModule() {
 
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 11);
+  assert.equal(repo.state.schema_version, 12);
   assert.ok(Array.isArray(repo.state.maintenance_records));
 
   const unit = repo.state.equipment_units[0];
@@ -1041,7 +1041,7 @@ function testV280WabashBrennerTankerRules() {
 
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 11);
+  assert.equal(repo.state.schema_version, 12);
   assert.equal(repo.state.settings.liquid_pump_rate_gpm, 100);
   assert.equal(repo.state.settings.tanker_rate_per_lb_mile, 0.00014);
 
@@ -1390,7 +1390,7 @@ function testV330PartsInventoryAndSideSkirts() {
   globalThis.localStorage._map.clear();
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 11);
+  assert.equal(repo.state.schema_version, 12);
 
   // Buy 1x Wabash AeroSkirt CX
   const row = repo.buyPart(cx, 1);
@@ -1440,5 +1440,58 @@ function testV330PartsInventoryAndSideSkirts() {
 }
 
 testV330PartsInventoryAndSideSkirts();
+
+
+function testV340ReeferTrailersAndTruConfig() {
+  const truIdx = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/reefer_units/index.json'), 'utf8'));
+  const truUnits = truIdx.units.map((f) => JSON.parse(fs.readFileSync(path.join(__dirname, '../data/reefer_units', f), 'utf8')));
+  assert.equal(truUnits.length, 2);
+
+  const utilReefer = catalog.find((m) => m.model_code === 'TRL-UTIL-3000R-2022-53-RF');
+  const wabashReefer = catalog.find((m) => m.model_code === 'TRL-WAB-ARCTIC-2022-53-RF');
+  assert.ok(utilReefer && wabashReefer);
+  assert.equal(utilReefer.specs.msrp_usd, 58000);
+  assert.equal(wabashReefer.specs.msrp_usd, 60000);
+  assert.equal(utilReefer.specs.carb_compliant, undefined);
+  assert.equal(wabashReefer.specs.carb_compliant, undefined);
+
+  const tkS600 = truUnits.find((t) => t.unit_code === 'TRU-TK-S600');
+  const carrier7500 = truUnits.find((t) => t.unit_code === 'TRU-CAR-X4-7500');
+  assert.ok(tkS600 && carrier7500);
+  assert.equal(tkS600.specs.carb_compliant, undefined);
+  assert.equal(carrier7500.specs.carb_compliant, undefined);
+
+  globalThis.localStorage._map.clear();
+  const repo = new StoreRepository({ terminals, catalog, defaultSettings });
+  repo.load();
+  assert.equal(repo.state.schema_version, 12);
+
+  const u1 = repo.acquireEquipment(utilReefer, 'RF-001', { reeferUnit: tkS600 });
+  assert.equal(u1.trailer_type, 'Reefer');
+  assert.equal(u1.reefer_unit_label, 'TK S-600');
+  assert.equal(u1.empty_weight_lbs, 13700 + 1948);
+  assert.equal(u1.max_payload_lbs, 65000 - (13700 + 1948));
+  assert.equal(u1.purchase_snapshot.msrp_usd, 58000 + 25000);
+  assert.equal(u1.reefer_fuel_tank_gal, 50);
+  assert.equal(u1.reefer_fuel_burn_gph, 0.8);
+  assert.equal(u1.reefer_engine_hours, 0);
+
+  const u2 = repo.acquireEquipment(wabashReefer, 'RF-002', { reeferUnit: carrier7500 });
+  assert.equal(u2.reefer_unit_label, 'Carrier X4 7500');
+  assert.equal(u2.empty_weight_lbs, 14000 + 1805);
+  assert.equal(u2.max_payload_lbs, 68000 - (14000 + 1805));
+  assert.equal(u2.purchase_snapshot.msrp_usd, 60000 + 25000);
+
+  // Verify index.html tab order: dealer sits between wash and settings
+  const html = fs.readFileSync(path.join(__dirname, '../frontend/index.html'), 'utf8');
+  const iWash = html.indexOf('data-tab="wash"');
+  const iDealer = html.indexOf('data-tab="dealer"');
+  const iSettings = html.indexOf('data-tab="settings"');
+  assert.ok(iWash > 0 && iDealer > iWash && iSettings > iDealer, 'Expected Dealer tab between Wash and Settings');
+
+  console.log('[PASS] testV340ReeferTrailersAndTruConfig');
+}
+
+testV340ReeferTrailersAndTruConfig();
 
 console.log('All JS integration tests passed.');

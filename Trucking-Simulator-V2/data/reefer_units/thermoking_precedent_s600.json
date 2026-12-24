@@ -1,0 +1,32 @@
+{
+  "unit_code": "TRU-TK-S600",
+  "short_label": "TK S-600",
+  "manufacturer": "Thermo King",
+  "model_name": "Precedent S-600",
+  "specs": {
+    "weight_lbs": 1872,
+    "fuel_tank_gal": 50,
+    "fuel_tank_weight_lbs": 76,
+    "total_added_weight_lbs": 1948,
+    "cooling_35f_btu": 60000,
+    "cooling_0f_btu": 32000,
+    "cooling_m20f_btu": 20000,
+    "avg_fuel_burn_gph": 0.8,
+    "msrp_usd": 25000
+  },
+  "field_confidence": {
+    "weight_lbs": "Verified",
+    "fuel_tank_gal": "Verified",
+    "fuel_tank_weight_lbs": "Verified",
+    "total_added_weight_lbs": "Calculated (1,872 + 76)",
+    "cooling_35f_btu": "Verified",
+    "cooling_0f_btu": "Verified",
+    "cooling_m20f_btu": "Verified",
+    "avg_fuel_burn_gph": "Estimated (typical 0.4–1.1 gal/hr industry range)",
+    "msrp_usd": "Estimated (typical new installed TRU range $20k–$30k)"
+  },
+  "source_url": "https://www.thermoking.com/content/dam/strategic-brands/thermo-king/americas-asset-library/document/spec-sheet/precedent-s600-trailer-specification-sheet-55822.pdf",
+  "unit_system": "US Customary (lbs, BTU/hr, gal, gal/hr, USD)",
+  "collected_at": "2026-12-25",
+  "confidence": "Verified / Estimated"
+}

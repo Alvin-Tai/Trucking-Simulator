@@ -1,0 +1,34 @@
+{
+  "unit_code": "TRU-CAR-X4-7500",
+  "short_label": "Carrier X4 7500",
+  "manufacturer": "Carrier Transicold",
+  "model_name": "X4 7500",
+  "specs": {
+    "weight_lbs": 1690,
+    "battery_weight_lbs": 50,
+    "fuel_tank_gal": 50,
+    "fuel_tank_weight_lbs": 65,
+    "total_added_weight_lbs": 1805,
+    "cooling_35f_btu": 68000,
+    "cooling_0f_btu": 37000,
+    "cooling_m20f_btu": 25000,
+    "avg_fuel_burn_gph": 0.8,
+    "msrp_usd": 25000
+  },
+  "field_confidence": {
+    "weight_lbs": "Verified",
+    "battery_weight_lbs": "Verified",
+    "fuel_tank_gal": "Verified",
+    "fuel_tank_weight_lbs": "Verified",
+    "total_added_weight_lbs": "Calculated (1,690 + 50 + 65)",
+    "cooling_35f_btu": "Verified",
+    "cooling_0f_btu": "Verified",
+    "cooling_m20f_btu": "Verified",
+    "avg_fuel_burn_gph": "Estimated (typical 0.4–1.1 gal/hr industry range)",
+    "msrp_usd": "Estimated (typical new installed TRU range $20k–$30k)"
+  },
+  "source_url": "https://mctcompanies.com/carrier-transicold-product/x4-7500-trailer-refrigeration-unit/",
+  "unit_system": "US Customary (lbs, BTU/hr, gal, gal/hr, USD)",
+  "collected_at": "2026-12-25",
+  "confidence": "Verified / Estimated"
+}

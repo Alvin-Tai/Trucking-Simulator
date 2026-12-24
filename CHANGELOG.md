@@ -2,6 +2,25 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [3.4.0] - 2026-12-25
+### Added
+- **2022 Reefer Trailers (`data/vehicles/trailers/`, `data/vehicles/index.json` v1.5.0)**:
+  - `2022 Utility 3000R (53 ft Reefer)` (`TRL-UTIL-3000R-2022-53-RF`): Bare box `13,700 lbs`, `65,000 lbs` GVWR, `4" / 2" / 3" / 3"` insulation, `$58,000` Base MSRP (`Est`).
+  - `2022 Wabash ArcticLite (53 ft Reefer)` (`TRL-WAB-ARCTIC-2022-53-RF`): Bare box `14,000 lbs`, `68,000 lbs` GVWR, `4" / 2" / 3.5" / 3"` insulation, `$60,000` Base MSRP (`Est`).
+- **Configurable Refrigeration Units / TRUs (`data/reefer_units/`)**:
+  - `Thermo King Precedent S-600` (`TRU-TK-S600`): `1,872 lbs` + `76 lbs` 50 gal tank (`+1,948 lbs`), `60,000 / 32,000 / 20,000 BTU/hr`, `0.8 gal/hr` (`Est`), `$25,000` (`Est`).
+  - `Carrier Transicold X4 7500` (`TRU-CAR-X4-7500`): `1,690 lbs` + `50 lbs` battery + `65 lbs` 50 gal tank (`+1,805 lbs`), `68,000 / 37,000 / 25,000 BTU/hr`, `0.8 gal/hr` (`Est`), `$25,000` (`Est`).
+- **Dealer Reefer Unit Configurator (`dealerView.js`, `storeRepo.js`, `app.js`)**:
+  - Factory-order style selector when acquiring a Reefer trailer (freely pick **Thermo King** or **Carrier** before delivery).
+  - Compact dynamic summary shows only the selected TRU's specs and combined `Total Weight`, `Max Payload (GVWR)`, `Reefer Fuel Burn`, and `Total MSRP` (no CARB/compliance column).
+- **Fleet Reefer TRU Badge & Metadata (`fleetView.js`)**: Shows compact **`TK S-600`** / **`Carrier X4 7500`** tag, fuel burn (`gal/hr`), and reserved `reefer_engine_hours: 0`.
+- **Schema `v12` Migration (`012_reefer_trailers_and_tru_config`)**.
+- **Tests**: Added `testV340ReeferTrailersAndTruConfig`. JS **`34/34 PASS`**.
+
+### Changed
+- **Top Navigation Order (`frontend/index.html`)**: Moved **`Dealer`** tab between **`Wash`** and **`Settings`** (`Operations | Fleet | Maintenance | Wash | Dealer | Settings`).
+- **Startup Error Label (`app.js`)**: Updated fallback message from `V2` to `V3`.
+
 ## [3.3.1] - 2026-12-25
 ### Fixed
 - **Stable Sub-Tab Toggle Alignment (`dealerView.js`, `fleetView.js`, `washView.js`)**: Separated the header title + toggle buttons into a fixed top flex row (`flex-shrink: 0; white-space: nowrap`) with the variable-length description placed underneath, eliminating button jumping/shifting when switching modes.

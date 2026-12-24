@@ -1,0 +1,43 @@
+{
+  "model_code": "TRL-UTIL-3000R-2022-53-RF",
+  "category": "trailer",
+  "manufacturer": "Utility Trailer",
+  "model_name": "3000R (53 ft Reefer)",
+  "year": 2022,
+  "trailer_type": "Reefer",
+  "specs": {
+    "trailer_type": "Reefer",
+    "empty_weight_lbs": 13700,
+    "gvwr_lbs": 65000,
+    "max_payload_lbs": 51300,
+    "federal_bridge_note": "Actual tractor+trailer+cargo GCWR capped at 80,000 lbs on US Interstates.",
+    "overall_length_ft": 53.0,
+    "overall_width_in": 102.375,
+    "overall_height_ft": 13.5,
+    "inside_width_in": 97.5,
+    "insulation": "4\" Nose / 2\" Walls / 3\" Roof / 3\" Floor",
+    "compatible_reefer_units": "Thermo King / Carrier Transicold",
+    "msrp_usd": 58000
+  },
+  "field_confidence": {
+    "overall_length_ft": "Verified",
+    "overall_width_in": "Verified",
+    "overall_height_ft": "Verified",
+    "inside_width_in": "Verified",
+    "gvwr_lbs": "Verified",
+    "insulation": "Verified",
+    "compatible_reefer_units": "Verified",
+    "empty_weight_lbs": "Estimated (bare insulated box w/o TRU; derived from ~15,651 lb assembled 3000R spec minus TRU & 50 gal tank)",
+    "max_payload_lbs": "Estimated (bare box GVWR 65,000 - 13,700; reduced further after TRU installation)",
+    "msrp_usd": "Estimated (bare new insulated box without refrigeration unit)"
+  },
+  "source_url": "https://www.utilitytrailer.com/reefers/",
+  "secondary_sources": [
+    "http://www2.oceantrailer.com/inventory/trailer_pdf/97630.pdf",
+    "https://pedigreetrucksales.com/blog/wabash-vs-utility-reefer-trailer/",
+    "https://loadoptima.com/en/blog/reefer-container-refrigerated-trailer-dimensions"
+  ],
+  "unit_system": "US Customary (lbs, ft, in, USD)",
+  "collected_at": "2026-12-25",
+  "confidence": "Verified / Estimated"
+}

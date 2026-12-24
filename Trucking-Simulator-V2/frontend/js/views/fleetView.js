@@ -19,10 +19,18 @@ export function renderFleetView(container, ctx) {
       const cap =
         u.category === 'tractor'
           ? `${u.mpg} MPG`
-          : u.trailer_type === 'Tanker' ? `${u.max_payload_lbs?.toLocaleString()} lbs · ${(u.max_volume_gal || 0).toLocaleString()} gal` : `${u.max_payload_lbs?.toLocaleString()} lbs · ${u.max_volume_cuft?.toLocaleString()} cu ft · ${u.max_pallets} plt`;
+          : u.trailer_type === 'Tanker'
+            ? `${u.max_payload_lbs?.toLocaleString()} lbs · ${(u.max_volume_gal || 0).toLocaleString()} gal`
+            : u.trailer_type === 'Reefer'
+              ? `${u.max_payload_lbs?.toLocaleString()} lbs${u.reefer_fuel_burn_gph != null ? ` · ${u.reefer_fuel_burn_gph} gal/hr` : ''}`
+              : `${u.max_payload_lbs?.toLocaleString()} lbs · ${u.max_volume_cuft?.toLocaleString()} cu ft · ${u.max_pallets} plt`;
       const statusBadge = u.status === 'Available' ? 'badge-ok' : u.status === 'Archived' ? 'badge-err' : 'badge-warn';
       const tankBadge = u.trailer_type === 'Tanker' ? (u.tank_clean_status === 'Dirty' ? ' <span class="badge badge-err">Dirty</span>' : ' <span class="badge badge-ok">Clean</span>') : '';
+      const truBadge = u.trailer_type === 'Reefer' && u.reefer_unit_label ? ` <span class="badge badge-info">${u.reefer_unit_label}</span>` : '';
       const skirtBadge = u.has_side_skirt ? ' <span class="badge badge-ok">Skirted</span>' : '';
+      const reeferMeta = u.trailer_type === 'Reefer' && u.reefer_unit_label
+        ? ` · ${u.reefer_unit_brand || ''} ${u.reefer_unit_model || ''}${u.reefer_fuel_tank_gal ? ` (${u.reefer_fuel_tank_gal} gal tank` : ''}${u.reefer_engine_hours != null ? ` · ${u.reefer_engine_hours} hr)` : u.reefer_fuel_tank_gal ? ')' : ''}`
+        : '';
 
       return `
         <tr>
@@ -31,9 +39,9 @@ export function renderFleetView(container, ctx) {
               <input type="text" class="unit-rename-input" data-id="${u.id}" value="${escapeAttr(u.unit_number)}" style="width:120px;padding:4px 8px;" />
               <button class="btn btn-secondary btn-sm rename-btn" data-id="${u.id}">Save #</button>
             </div>
-            <div class="muted" style="margin-top:4px;">${u.year} ${u.manufacturer} ${u.model_name}${u.has_side_skirt && u.side_skirt_name ? ` · ${u.side_skirt_name}` : ''}</div>
+            <div class="muted" style="margin-top:4px;">${u.year} ${u.manufacturer} ${u.model_name}${reeferMeta}${u.has_side_skirt && u.side_skirt_name ? ` · ${u.side_skirt_name}` : ''}</div>
           </td>
-          <td><span class="badge badge-info">${u.category.toUpperCase()}${u.cab_type ? ' · ' + u.cab_type : u.trailer_type ? ' · ' + u.trailer_type + (u.trailer_subtype ? ' · ' + u.trailer_subtype : '') : ''}</span>${skirtBadge}</td>
+          <td><span class="badge badge-info">${u.category.toUpperCase()}${u.cab_type ? ' · ' + u.cab_type : u.trailer_type ? ' · ' + u.trailer_type + (u.trailer_subtype ? ' · ' + u.trailer_subtype : '') : ''}</span>${truBadge}${skirtBadge}</td>
           <td><code>${u.simulated_vin}</code></td>
           <td>${cap}</td>
           <td><span class="badge ${statusBadge}">${u.status}</span>${tankBadge}</td>

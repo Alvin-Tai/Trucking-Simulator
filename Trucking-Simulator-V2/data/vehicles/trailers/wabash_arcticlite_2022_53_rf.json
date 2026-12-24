@@ -1,0 +1,40 @@
+{
+  "model_code": "TRL-WAB-ARCTIC-2022-53-RF",
+  "category": "trailer",
+  "manufacturer": "Wabash",
+  "model_name": "ArcticLite (53 ft Reefer)",
+  "year": 2022,
+  "trailer_type": "Reefer",
+  "specs": {
+    "trailer_type": "Reefer",
+    "empty_weight_lbs": 14000,
+    "gvwr_lbs": 68000,
+    "max_payload_lbs": 54000,
+    "federal_bridge_note": "Actual tractor+trailer+cargo GCWR capped at 80,000 lbs on US Interstates.",
+    "overall_length_ft": 53.0,
+    "overall_width_in": 102.375,
+    "overall_height_ft": 13.5,
+    "insulation": "4\" Nose / 2\" Walls / 3.5\" Roof / 3\" Floor",
+    "compatible_reefer_units": "Thermo King / Carrier Transicold",
+    "msrp_usd": 60000
+  },
+  "field_confidence": {
+    "overall_length_ft": "Verified",
+    "overall_width_in": "Verified",
+    "overall_height_ft": "Verified",
+    "gvwr_lbs": "Verified",
+    "insulation": "Verified",
+    "compatible_reefer_units": "Verified",
+    "empty_weight_lbs": "Estimated (bare insulated box w/o TRU; comparable lightweight composite reefer spec)",
+    "max_payload_lbs": "Estimated (bare box GVWR 68,000 - 14,000; reduced further after TRU installation)",
+    "msrp_usd": "Estimated (bare new insulated box without refrigeration unit)"
+  },
+  "source_url": "https://truckequipmentatlas.com/wabash-arcticlite-refrigerated-trailer/",
+  "secondary_sources": [
+    "https://pedigreetrucksales.com/blog/wabash-vs-utility-reefer-trailer/",
+    "https://equipmentfinancinghq.com/cost/reefer-trailer/"
+  ],
+  "unit_system": "US Customary (lbs, ft, in, USD)",
+  "collected_at": "2026-12-25",
+  "confidence": "Verified / Estimated"
+}

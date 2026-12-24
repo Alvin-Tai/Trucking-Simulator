@@ -1,7 +1,7 @@
 import { generateSimulatedVin } from '../services/vinService.js';
 
 const STORAGE_KEY = 'trucking_simulator_v1_state';
-const CURRENT_SCHEMA_VERSION = 11;
+const CURRENT_SCHEMA_VERSION = 12;
 
 export class StoreRepository {
   constructor({ terminals, catalog, defaultSettings }) {
@@ -127,7 +127,8 @@ export class StoreRepository {
         { version: 8, name: '008_maintenance_module', applied_at: now },
         { version: 9, name: '009_tanker_and_liquid_settings', applied_at: now },
         { version: 10, name: '010_wash_module_and_tank_clean_status', applied_at: now },
-        { version: 11, name: '011_parts_inventory_and_side_skirts', applied_at: now }
+        { version: 11, name: '011_parts_inventory_and_side_skirts', applied_at: now },
+        { version: 12, name: '012_reefer_trailers_and_tru_config', applied_at: now }
       ],
       settings: structuredClone(this.defaultSettings),
       equipment_units: starterUnits,
@@ -214,6 +215,10 @@ export class StoreRepository {
       copy.migrations.push({ version: 11, name: '011_parts_inventory_and_side_skirts', applied_at: now });
       copy.schema_version = 11;
     }
+    if (copy.schema_version < 12) {
+      copy.migrations.push({ version: 12, name: '012_reefer_trailers_and_tru_config', applied_at: now });
+      copy.schema_version = 12;
+    }
     if (!Array.isArray(copy.maintenance_records)) copy.maintenance_records = [];
     // Non-destructive backfill of V2.x timing & Day Cab settings
     if (!copy.settings) copy.settings = structuredClone(this.defaultSettings);
@@ -292,7 +297,7 @@ export class StoreRepository {
     return this.state.settings;
   }
 
-  acquireEquipment(model, customUnitNumber = '') {
+  acquireEquipment(model, customUnitNumber = '', options = {}) {
     const id = this.state.next_ids.unit++;
     const unitNumber =
       (customUnitNumber || '').trim() ||
@@ -300,6 +305,22 @@ export class StoreRepository {
 
     if (this.state.equipment_units.some((u) => u.unit_number === unitNumber)) {
       throw new Error(`Unit number "${unitNumber}" already exists.`);
+    }
+
+    const tru = model.trailer_type === 'Reefer' ? (options?.reeferUnit || null) : null;
+    const baseEmptyWeight = Number(model.specs?.empty_weight_lbs || 0);
+    const gvwrLbs = Number(model.specs?.gvwr_lbs || 0);
+    const truAddedWeight = tru ? Number(tru.specs?.total_added_weight_lbs || 0) : 0;
+    const combinedEmptyWeight = tru ? baseEmptyWeight + truAddedWeight : (model.specs.empty_weight_lbs || null);
+    const combinedMaxPayload = tru && gvwrLbs > 0 ? Math.max(0, gvwrLbs - combinedEmptyWeight) : (model.specs.max_payload_lbs || null);
+    const purchaseSnapshot = structuredClone(model.specs);
+    if (tru) {
+      purchaseSnapshot.base_empty_weight_lbs = baseEmptyWeight;
+      purchaseSnapshot.empty_weight_lbs = combinedEmptyWeight;
+      purchaseSnapshot.max_payload_lbs = combinedMaxPayload;
+      purchaseSnapshot.base_msrp_usd = Number(model.specs?.msrp_usd || 0);
+      purchaseSnapshot.reefer_unit_msrp_usd = Number(tru.specs?.msrp_usd || 0);
+      purchaseSnapshot.msrp_usd = purchaseSnapshot.base_msrp_usd + purchaseSnapshot.reefer_unit_msrp_usd;
     }
 
     const hq = this.state.settings.hq_terminal_code || 'LA';
@@ -316,6 +337,17 @@ export class StoreRepository {
       trailer_subtype: model.trailer_subtype || model.specs?.trailer_subtype || null,
       max_volume_gal: model.specs?.volume_gal ?? null,
       tank_clean_status: model.trailer_type === 'Tanker' ? 'Clean' : null,
+      ...(tru ? {
+        reefer_unit_code: tru.unit_code,
+        reefer_unit_brand: tru.manufacturer,
+        reefer_unit_model: tru.model_name,
+        reefer_unit_label: tru.short_label || `${tru.manufacturer} ${tru.model_name}`,
+        reefer_unit_weight_lbs: truAddedWeight,
+        reefer_fuel_tank_gal: Number(tru.specs?.fuel_tank_gal || 50),
+        reefer_fuel_burn_gph: Number(tru.specs?.avg_fuel_burn_gph || 0.8),
+        reefer_engine_hours: 0,
+        reefer_unit_snapshot: structuredClone(tru.specs)
+      } : {}),
       unit_number: unitNumber,
       simulated_vin: generateSimulatedVin(model.category, id),
       is_simulated_vin: true,
@@ -324,14 +356,14 @@ export class StoreRepository {
       mpg: model.specs.mpg || null,
       curb_weight_lbs: model.specs.curb_weight_lbs || null,
       gcwr_lbs: model.specs.gcwr_lbs || null,
-      empty_weight_lbs: model.specs.empty_weight_lbs || null,
-      max_payload_lbs: model.specs.max_payload_lbs || null,
+      empty_weight_lbs: combinedEmptyWeight,
+      max_payload_lbs: combinedMaxPayload,
       max_volume_cuft: model.specs.volume_cuft || null,
       max_pallets: model.specs.max_pallets_48x40 || null,
       ...(model.category === 'tractor'
         ? { available_at_min: 0, hos_drive_used_min: 0, rest_until_min: 0 }
         : {}),
-      purchase_snapshot: structuredClone(model.specs),
+      purchase_snapshot: purchaseSnapshot,
       acquired_at: now,
       archived_at: null
     };
