@@ -2,6 +2,43 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [3.1.0] - 2026-12-24
+### Added
+- **Large-Order Local Search Engine (`frontend/js/services/engineService.js`)**:
+  - Upgraded the `> 4` batches branch inside `evaluateDispatchSequence` to a **time-budgeted Simulated Annealing (SA) Local Search** (`timeBudgetMs`, default `1500 ms`, hard cap `600` SA steps) with deterministic Mulberry32 PRNG and **Top-K (`K = 6`) nearest compatible `(tractor, trailer)` pair pruning**.
+  - Neighborhood moves: **Swap** (`35%`), **Relocate** (`30%`), **Top-K Reassign** (`27%`), and **Mode Toggle (`preferTime`)** (`8%`).
+  - Strictly preserves the `<= 4` batch exact DFS path, Day Cab `450 mi / 150 mi Bobtail / $150 hotel` rules, Tanker isolation, and V3.0.0 economic-first `compareDispatchPlans` ranking.
+  - Reports `search_mode` (`exact-dfs` / `local-search-sa`), real `iterations`, `elapsed_ms`, and `stopped_by_user`.
+- **Tests**: Added `testV310LargeOrderLocalSearch` (12-order mixed Dry Van + Food-Grade Tanker fleet): jumped profit from baseline **`-$886.58`** (`20` iter) to **`-$68.62`** (**`+$817.96`**, `620` iter) in **`230 ms`** with zero Tanker consolidation violations. Verified 20-order mixed fleet benchmark: **`$1,954.65` → `$2,269.22`** (**`+$314.57`**, `583` iter) in **`1,502 ms`**. JS **`29/29 PASS`**.
+
+### Changed
+- **Dispatch Worker (`frontend/js/workers/dispatch-worker.js`)**: Removed the redundant outer 80× pairwise swap loop that previously overwrote `best.iterations`; now calls `evaluateDispatchSequence` once with `timeBudgetMs: 1500`, `onProgress`, and `shouldStop`.
+- **Operations View (`frontend/js/views/operationsView.js`)**: Bumped Worker URL to `dispatch-worker.js?v=3.1.0` and displays `elapsed_ms` next to `Iterations` in the schedule summary line.
+- **PDP Dedicated-Order Guard (`engineService.js`)**: `buildPdpCandidate` now checks `isDedicatedOrder(order)` and `required_trailer_subtype` so dedicated/Tanker orders are never inserted into active shared routes.
+
+## [3.0.0] - 2026-12-24
+### Added
+- **Joint Multi-Ordering Search Engine (`frontend/js/services/engineService.js`)**:
+  - Upgraded `evaluateDispatchSequence` on top of the existing architecture while keeping **100%** of the Day Cab `450 mi / 150 mi Bobtail / $150 hotel` rules and baseline candidates intact as a strict floor.
+  - Added multi-ordering batch generation: Original, **EDF** (Earliest Deadline First), **Longest-Route-First**, and **Dedicated-First**.
+  - For small batch counts (`<= 4`), runs **bounded exact DFS** over `(batch order × tractor × trailer)` with Day Cab hard-max pruning (cap `400` joint candidates); for larger counts (`> 4`), evaluates all alternate orderings across cost/time modes.
+  - Reports real evaluated candidate count in `best.iterations` (e.g., `97` vs old `4`).
+- **Extensible Dedicated Trailer Registry (`DEDICATED_TRAILER_TYPES`, `isDedicatedOrder`)**: Clean hook for future trailer types (opt in via registry or `order.dedicated_only = true`); subtype and `volume_gal` checks added to `canTrailerFitBatch` and dedicated isolation enforced inside `buildBatches`.
+- **Tests**: Added `testV300JointSearchAvoids505miRescue` verifying `97` joint candidates evaluated, zero `505 mi` rescue Bobtail (`maxBobtail = 22 mi`), and net profit **`-$990.32`** (up from legacy `-$1,794.02`, saving **`$803.70`**). Updated `testV2TimingAndDualSchedules`, `testV201ParallelTimeAwareUsesIdleTractor` (`late_penalty_usd_per_order: 1000`), and `testV250ReturnHomeBobtailAndLateCountPriority` for economic-first ranking. JS **`28/28 PASS`**.
+
+### Changed
+- **Economic-First Plan Ranking (`engineService.js`, `operationsView.js`)**: Reordered `compareDispatchPlans` to prioritize net profit after fixed late penalties instead of forcing expensive empty rescues: `total_estimated_profit_usd` DESC → `late_order_count` ASC → `total_late_min` ASC → `day_cab_return_bobtail_miles` ASC. Updated Deadline Alert banner wording accordingly.
+- **UI Major Version Badge (`frontend/index.html`)**: Updated `<span class="version-pill">V2</span>` → **`V3`** and page title to `Trucking Simulator V3`.
+- **Dispatch Worker Cache-Bust (`operationsView.js`)**: Bumped to `dispatch-worker.js?v=3.0.0`.
+
+## [2.8.1] - 2026-12-24
+### Fixed
+- **Tanker Order `load_start_min` After Check-in/BOL (`engineService.js`)**: For **Tanker legs only** (since tankers cannot pre-load), `load_start_min` now starts *after* `Check-in/BOL` finishes (`readyMin + base_dock_minutes`), e.g. `LD-0069` shows `5h 09m` instead of `4h 54m`. Dry Van logic remains completely unchanged.
+- **Bobtail → Empty Trailer `Drop & Hook` Time (`engineService.js`)**: When a tractor arrives `Bobtail` and couples onto an `Empty` trailer mid-plan (e.g., `T03` picking up `TK01FG` at `SAC`), `drop_hook_minutes` (`15m`) is now applied and displayed as `Drop & Hook 15m` instead of `Turnaround (0m)`.
+- **Dispatch Summary Text (`operationsView.js`)**: Added `Liquid Pump: X GPM` to the schedule summary header.
+- **Dispatch Worker Cache-Bust (`operationsView.js`)**: Bumped to `dispatch-worker.js?v=2.8.1`.
+- **Tests**: Added `testV281TankerLoadStartAfterBolAndEmptyDropHook` (JS **`27/27 PASS`**).
+
 ## [2.8.0] - 2026-12-24
 ### Added
 - **2022 Wabash Brenner 6500 gal Food-Grade Tanker (`data/vehicles/trailers/wabash_brenner_2022_6500_fg_tanker.json`, `index.json`)**:

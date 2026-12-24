@@ -430,10 +430,10 @@ function testV2TimingAndDualSchedules() {
   assert.equal(latePlan.order_schedules[0].status, 'Late');
   assert.equal(latePlan.order_schedules[0].slack_min, -151);
 
-  // 3. Comparator strictly prefers on-time lower-profit plan over higher-profit late plan
+  // 3. V3.0.0 comparator prefers higher net profit (after late penalty) over avoiding a late order at higher cost
   const cmpOnTime = { total_late_min: 0, late_order_count: 0, total_estimated_profit_usd: 100 };
   const cmpLate = { total_late_min: 10, late_order_count: 1, total_estimated_profit_usd: 9999 };
-  assert.ok(compareDispatchPlans(cmpOnTime, cmpLate) < 0);
+  assert.ok(compareDispatchPlans(cmpLate, cmpOnTime) < 0);
 
   // 4. Schema v2 -> v3 migration backfills avg_speed_mph=45 and due_in_hours=24 non-destructively
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
@@ -468,8 +468,8 @@ function testV201ParallelTimeAwareUsesIdleTractor() {
     { id: 3, load_id: 'LD-0048', origin_terminal: 'LA', destination_terminal: 'FRS', weight_lbs: 20000, volume_cuft: 1000, pallet_count: 10, required_trailer_type: 'Dry Van', due_in_hours: 15 }
   ];
   const dist = (a, b) => new RoutingService(matrix).getDistance(a, b);
-  const res = evaluateDispatchSequence({ orders, tractorsInput: tractors, trailersInput: trailers, distanceLookup: dist, settings: { ...defaultSettings, avg_speed_mph: 45, base_dock_minutes: 0, minutes_per_pallet: 0, drop_hook_minutes: 0, late_penalty_usd_per_order: 0 } });
-  // Must dispatch BOTH tractors in parallel: only unavoidable LD-0049 is late (3h 12m = 192 min)
+  const res = evaluateDispatchSequence({ orders, tractorsInput: tractors, trailersInput: trailers, distanceLookup: dist, settings: { ...defaultSettings, avg_speed_mph: 45, base_dock_minutes: 0, minutes_per_pallet: 0, drop_hook_minutes: 0, late_penalty_usd_per_order: 1000 } });
+  // Under economic-first ranking (V3.0.0), when penalty ($1,000) exceeds extra empty-move cost, BOTH tractors dispatch in parallel
   assert.equal(res.tractor_schedules.length, 2);
   assert.equal(res.late_order_count, 1);
   assert.equal(res.total_late_min, 192);
@@ -745,21 +745,28 @@ function testV250ReturnHomeBobtailAndLateCountPriority() {
   assert.equal(defaultSettings.day_cab_hard_max_miles, 450);
   assert.equal(defaultSettings.day_cab_return_home_threshold_miles, 150);
 
-  // 2. 4-tier compareDispatchPlans: late_order_count beats total_late_min & profit
-  const fewerLateOrders = {
+  // 2. 4-tier V3.0.0 compareDispatchPlans: profit DESC beats late_order_count & total_late_min
+  const lowerProfitFewerLate = {
     late_order_count: 1,
     total_late_min: 90,
     total_estimated_profit_usd: 100,
     day_cab_return_bobtail_miles: 120
   };
-  const lessLateMin = {
+  const higherProfitMoreLate = {
     late_order_count: 2,
     total_late_min: 10,
     total_estimated_profit_usd: 5000,
     day_cab_return_bobtail_miles: 0
   };
-  assert.ok(compareDispatchPlans(fewerLateOrders, lessLateMin) < 0);
-  assert.ok(compareDispatchPlans(lessLateMin, fewerLateOrders) > 0);
+  assert.ok(compareDispatchPlans(higherProfitMoreLate, lowerProfitFewerLate) < 0);
+  assert.ok(compareDispatchPlans(lowerProfitFewerLate, higherProfitMoreLate) > 0);
+
+  // Tie-breaker #2 & #3: equal profit -> fewer late orders -> fewer late minutes
+  const eqProf1 = { late_order_count: 1, total_late_min: 90, total_estimated_profit_usd: 500, day_cab_return_bobtail_miles: 0 };
+  const eqProf2 = { late_order_count: 2, total_late_min: 10, total_estimated_profit_usd: 500, day_cab_return_bobtail_miles: 0 };
+  assert.ok(compareDispatchPlans(eqProf1, eqProf2) < 0);
+  const eqLate1 = { late_order_count: 1, total_late_min: 30, total_estimated_profit_usd: 500, day_cab_return_bobtail_miles: 0 };
+  assert.ok(compareDispatchPlans(eqLate1, eqProf1) < 0);
 
   // Tie-breaker #4: fewest day_cab_return_bobtail_miles
   const a = { late_order_count: 0, total_late_min: 0, total_estimated_profit_usd: 1000, day_cab_return_bobtail_miles: 0 };
@@ -1083,5 +1090,160 @@ function testV280WabashBrennerTankerRules() {
 }
 
 testV280WabashBrennerTankerRules();
+
+
+function testV281TankerLoadStartAfterBolAndEmptyDropHook() {
+  // 1. Tanker order load_start_min starts AFTER Check-in/BOL (15m) completes
+  const liquidOrder = {
+    load_id: 'LD-0069', origin_terminal: 'FRS', destination_terminal: 'SAC',
+    required_trailer_type: 'Tanker', required_trailer_subtype: 'Food Grade',
+    weight_lbs: 20000, volume_gal: 5000, volume_cuft: 0, pallet_count: 0, due_in_hours: 9
+  };
+  const plan = {
+    trips: [
+      {
+        sequence_no: 1, leg_type: 'Empty', is_empty_reposition: true,
+        tractor_unit_id: 1, tractor_unit_number: 'T01',
+        trailer_unit_id: 10, trailer_unit_number: 'TK01FG',
+        origin_terminal: 'LA', destination_terminal: 'FRS',
+        empty_miles: 220.2, loaded_miles: 0, order_ids: [], pickup_ids: [],
+        economics: { revenue_usd: 0, driver_cost_usd: 143, fuel_cost_usd: 210, estimated_profit_usd: -353 }
+      },
+      {
+        sequence_no: 2, leg_type: 'Loaded',
+        tractor_unit_id: 1, tractor_unit_number: 'T01',
+        trailer_unit_id: 10, trailer_unit_number: 'TK01FG',
+        origin_terminal: 'FRS', destination_terminal: 'SAC',
+        empty_miles: 0, loaded_miles: 169.6, order_ids: ['LD-0069'], pickup_ids: ['LD-0069'],
+        economics: { revenue_usd: 474.88, driver_cost_usd: 110, fuel_cost_usd: 162, estimated_profit_usd: 202.88 }
+      },
+      // T03 Bobtail SD -> SAC, then hooks empty TK01FG at SAC -> must pay 15m Drop & Hook!
+      {
+        sequence_no: 3, leg_type: 'Bobtail', is_empty_reposition: true,
+        tractor_unit_id: 3, tractor_unit_number: 'T03',
+        trailer_unit_id: null, trailer_unit_number: null,
+        origin_terminal: 'SD', destination_terminal: 'SAC',
+        empty_miles: 505, loaded_miles: 0, order_ids: [], pickup_ids: [],
+        economics: { revenue_usd: 0, driver_cost_usd: 328, fuel_cost_usd: 521, estimated_profit_usd: -849 }
+      },
+      {
+        sequence_no: 4, leg_type: 'Empty', is_empty_reposition: true,
+        tractor_unit_id: 3, tractor_unit_number: 'T03',
+        trailer_unit_id: 10, trailer_unit_number: 'TK01FG',
+        origin_terminal: 'SAC', destination_terminal: 'FRS',
+        empty_miles: 169.6, loaded_miles: 0, order_ids: [], pickup_ids: [],
+        economics: { revenue_usd: 0, driver_cost_usd: 110, fuel_cost_usd: 175, estimated_profit_usd: -285 }
+      }
+    ],
+    total_estimated_profit_usd: -1284.12
+  };
+  annotatePlanWithTiming(plan, [liquidOrder], [{ id: 1, available_at_min: 0 }, { id: 3, available_at_min: 0 }], defaultSettings);
+  // T01 arrives FRS at 294m (4h 54m); Check-in/BOL is 15m; actual liquid loading begins at 309m (5h 09m)
+  const ordLeg = plan.order_schedules[0].legs[0];
+  assert.equal(ordLeg.load_start_min, 294 + 15);
+  assert.equal(ordLeg.start_min, 294 + 15 + 50);
+
+  // T03 arrives Bobtail at SAC at 673m (11h 13m), hooks empty TK01FG (+15m Drop & Hook = 688m)
+  assert.equal(plan.trips[3].drop_hook_min, 15);
+  assert.equal(plan.trips[3].start_min, 673 + 15);
+  const t03Stops = buildTractorTerminalStops(plan.tractor_schedules.find((t) => t.tractor_unit_id === 3));
+  assert.equal(t03Stops[1].wait_min, 15);
+  assert.equal(t03Stops[1].breakdown, 'Drop & Hook 15m');
+
+  assert.equal(plan.liquid_pump_rate_gpm_used, 100);
+  console.log('[PASS] testV281TankerLoadStartAfterBolAndEmptyDropHook');
+}
+
+testV281TankerLoadStartAfterBolAndEmptyDropHook();
+
+
+function testV300JointSearchAvoids505miRescue() {
+  const routing = new RoutingService(matrix);
+  const dist = (a, b) => routing.getDistance(a, b);
+  const tractors = [
+    { id: 1, unit_number: 'T01', category: 'tractor', cab_type: 'Day Cab', status: 'Available', current_terminal: 'LA', mpg: 6.8, curb_weight_lbs: 16800, gcwr_lbs: 80000 },
+    { id: 2, unit_number: 'T02', category: 'tractor', cab_type: 'Day Cab', status: 'Available', current_terminal: 'LA', mpg: 6.9, curb_weight_lbs: 17100, gcwr_lbs: 80000 },
+    { id: 3, unit_number: 'T03', category: 'tractor', cab_type: 'Sleeper', status: 'Available', current_terminal: 'SD', mpg: 6.4, curb_weight_lbs: 19800, gcwr_lbs: 80000 }
+  ];
+  const trailers = [
+    { id: 10, unit_number: 'D001', category: 'trailer', trailer_type: 'Dry Van', status: 'Available', current_terminal: 'LA', empty_weight_lbs: 13600, max_payload_lbs: 54400, max_volume_cuft: 4050, max_pallets: 26 },
+    { id: 11, unit_number: 'TK01FG', category: 'trailer', trailer_type: 'Tanker', trailer_subtype: 'Food Grade', status: 'Available', current_terminal: 'LA', empty_weight_lbs: 14700, max_payload_lbs: 50300, max_volume_gal: 6500, max_volume_cuft: 0, max_pallets: 0 }
+  ];
+  const orders = [
+    { id: 1, load_id: 'LD-0065', required_trailer_type: 'Dry Van', origin_terminal: 'LA', destination_terminal: 'LB', weight_lbs: 30000, volume_cuft: 2300, pallet_count: 14, due_in_hours: 6, revenue_usd: 66.00 },
+    { id: 2, load_id: 'LD-0067', required_trailer_type: 'Tanker', required_trailer_subtype: 'Food Grade', origin_terminal: 'FRS', destination_terminal: 'LA', weight_lbs: 20000, volume_gal: 5000, volume_cuft: 0, pallet_count: 0, due_in_hours: 11, revenue_usd: 616.56 },
+    { id: 3, load_id: 'LD-0069', required_trailer_type: 'Tanker', required_trailer_subtype: 'Food Grade', origin_terminal: 'FRS', destination_terminal: 'SAC', weight_lbs: 20000, volume_gal: 5000, volume_cuft: 0, pallet_count: 0, due_in_hours: 9, revenue_usd: 474.88 }
+  ];
+  const res = evaluateDispatchSequence({ orders, tractorsInput: tractors, trailersInput: trailers, distanceLookup: dist, settings: defaultSettings });
+  const maxBobtailLeg = Math.max(0, ...res.trips.filter((t) => t.leg_type === 'Bobtail').map((t) => t.empty_miles || 0));
+  console.log(`  [V3.0.0 Alvin Scenario] status=${res.solver_status}, iter=${res.iterations}, late=${res.late_order_count} (${res.total_late_min}m), profit=$${res.total_estimated_profit_usd}, maxBobtail=${maxBobtailLeg} mi`);
+  assert.ok(res.iterations > 10, 'Expected joint search to evaluate many candidates');
+  // V3.0.0 economic-first ranking (profit DESC) avoids the expensive 505 mi SD->SAC Bobtail rescue
+  // and picks the T03-only tanker chain (~-$1008.29 vs -$1774.19).
+  assert.ok(maxBobtailLeg < 500, `Expected no 505 mi rescue Bobtail, got ${maxBobtailLeg} mi`);
+  assert.ok(res.total_estimated_profit_usd > -1100, `Expected profit > -$1100, got $${res.total_estimated_profit_usd}`);
+  console.log('[PASS] testV300JointSearchAvoids505miRescue');
+}
+
+testV300JointSearchAvoids505miRescue();
+
+function testV310LargeOrderLocalSearch() {
+  const routing = new RoutingService(matrix);
+  const dist = (a, b) => routing.getDistance(a, b);
+  const tractors = [
+    { id: 1, unit_number: 'T01', category: 'tractor', cab_type: 'Day Cab', status: 'Available', current_terminal: 'LA', mpg: 6.8, curb_weight_lbs: 16800, gcwr_lbs: 80000 },
+    { id: 2, unit_number: 'T02', category: 'tractor', cab_type: 'Day Cab', status: 'Available', current_terminal: 'LA', mpg: 6.9, curb_weight_lbs: 17100, gcwr_lbs: 80000 },
+    { id: 3, unit_number: 'T03', category: 'tractor', cab_type: 'Sleeper', status: 'Available', current_terminal: 'SD', mpg: 6.4, curb_weight_lbs: 19800, gcwr_lbs: 80000 },
+    { id: 4, unit_number: 'T04', category: 'tractor', cab_type: 'Sleeper', status: 'Available', current_terminal: 'SF', mpg: 6.3, curb_weight_lbs: 19600, gcwr_lbs: 80000 },
+    { id: 5, unit_number: 'T05', category: 'tractor', cab_type: 'Day Cab', status: 'Available', current_terminal: 'SAC', mpg: 6.8, curb_weight_lbs: 16800, gcwr_lbs: 80000 }
+  ];
+  const trailers = [
+    { id: 10, unit_number: 'D001', category: 'trailer', trailer_type: 'Dry Van', status: 'Available', current_terminal: 'LA', empty_weight_lbs: 13600, max_payload_lbs: 54400, max_volume_cuft: 4050, max_pallets: 26 },
+    { id: 11, unit_number: 'D002', category: 'trailer', trailer_type: 'Dry Van', status: 'Available', current_terminal: 'SF', empty_weight_lbs: 13600, max_payload_lbs: 54400, max_volume_cuft: 4050, max_pallets: 26 },
+    { id: 12, unit_number: 'D003', category: 'trailer', trailer_type: 'Dry Van', status: 'Available', current_terminal: 'SAC', empty_weight_lbs: 12380, max_payload_lbs: 52620, max_volume_cuft: 4066, max_pallets: 26 },
+    { id: 13, unit_number: 'TK01FG', category: 'trailer', trailer_type: 'Tanker', trailer_subtype: 'Food Grade', status: 'Available', current_terminal: 'LA', empty_weight_lbs: 14700, max_payload_lbs: 50300, max_volume_gal: 6500, max_volume_cuft: 0, max_pallets: 0 },
+    { id: 14, unit_number: 'TK02FG', category: 'trailer', trailer_type: 'Tanker', trailer_subtype: 'Food Grade', status: 'Available', current_terminal: 'FRS', empty_weight_lbs: 14700, max_payload_lbs: 50300, max_volume_gal: 6500, max_volume_cuft: 0, max_pallets: 0 }
+  ];
+  const orders = [
+    { id: 1, load_id: 'LD-101', required_trailer_type: 'Dry Van', origin_terminal: 'LA', destination_terminal: 'LB', weight_lbs: 18000, volume_cuft: 1200, pallet_count: 10, due_in_hours: 8 },
+    { id: 2, load_id: 'LD-102', required_trailer_type: 'Dry Van', origin_terminal: 'LA', destination_terminal: 'SD', weight_lbs: 16000, volume_cuft: 1100, pallet_count: 8, due_in_hours: 12 },
+    { id: 3, load_id: 'LD-103', required_trailer_type: 'Dry Van', origin_terminal: 'LA', destination_terminal: 'FRS', weight_lbs: 22000, volume_cuft: 1600, pallet_count: 12, due_in_hours: 18 },
+    { id: 4, load_id: 'LD-104', required_trailer_type: 'Dry Van', origin_terminal: 'SF', destination_terminal: 'OAK', weight_lbs: 15000, volume_cuft: 1000, pallet_count: 8, due_in_hours: 6 },
+    { id: 5, load_id: 'LD-105', required_trailer_type: 'Dry Van', origin_terminal: 'SF', destination_terminal: 'SAC', weight_lbs: 19000, volume_cuft: 1400, pallet_count: 10, due_in_hours: 14 },
+    { id: 6, load_id: 'LD-106', required_trailer_type: 'Dry Van', origin_terminal: 'SAC', destination_terminal: 'FRS', weight_lbs: 21000, volume_cuft: 1500, pallet_count: 11, due_in_hours: 20 },
+    { id: 7, load_id: 'LD-107', required_trailer_type: 'Dry Van', origin_terminal: 'SD', destination_terminal: 'LA', weight_lbs: 20000, volume_cuft: 1300, pallet_count: 10, due_in_hours: 16 },
+    { id: 8, load_id: 'LD-108', required_trailer_type: 'Dry Van', origin_terminal: 'OAK', destination_terminal: 'SAC', weight_lbs: 14000, volume_cuft: 900, pallet_count: 6, due_in_hours: 15 },
+    { id: 9, load_id: 'LD-109', required_trailer_type: 'Tanker', required_trailer_subtype: 'Food Grade', origin_terminal: 'FRS', destination_terminal: 'LA', weight_lbs: 38000, volume_gal: 5200, volume_cuft: 0, pallet_count: 0, due_in_hours: 20 },
+    { id: 10, load_id: 'LD-110', required_trailer_type: 'Tanker', required_trailer_subtype: 'Food Grade', origin_terminal: 'FRS', destination_terminal: 'SAC', weight_lbs: 35000, volume_gal: 4800, volume_cuft: 0, pallet_count: 0, due_in_hours: 24 },
+    { id: 11, load_id: 'LD-111', required_trailer_type: 'Tanker', required_trailer_subtype: 'Food Grade', origin_terminal: 'LA', destination_terminal: 'SD', weight_lbs: 32000, volume_gal: 4500, volume_cuft: 0, pallet_count: 0, due_in_hours: 18 },
+    { id: 12, load_id: 'LD-112', required_trailer_type: 'Dry Van', origin_terminal: 'LB', destination_terminal: 'SD', weight_lbs: 17000, volume_cuft: 1100, pallet_count: 9, due_in_hours: 22 }
+  ];
+
+  // Baseline (timeBudgetMs = 0 disables SA loop)
+  const baseline = evaluateDispatchSequence({ orders, tractorsInput: tractors, trailersInput: trailers, distanceLookup: dist, settings: defaultSettings, timeBudgetMs: 0 });
+  // V3.1.0 SA local search (900ms budget for fast test run)
+  const sa = evaluateDispatchSequence({ orders, tractorsInput: tractors, trailersInput: trailers, distanceLookup: dist, settings: defaultSettings, timeBudgetMs: 900 });
+
+  console.log(`  [V3.1.0 12-order] baseline: iter=${baseline.iterations}, profit=$${baseline.total_estimated_profit_usd} | SA: mode=${sa.search_mode}, iter=${sa.iterations}, elapsed=${sa.elapsed_ms}ms, profit=$${sa.total_estimated_profit_usd}, late=${sa.late_order_count}`);
+  assert.equal(sa.search_mode, 'local-search-sa');
+  assert.equal(sa.range_feasible, true);
+  assert.equal(sa.order_schedules.length, 12);
+  assert.ok(sa.elapsed_ms < 2000, `Expected < 2000ms, got ${sa.elapsed_ms}ms`);
+  assert.ok(sa.iterations > baseline.iterations + 10, `Expected SA to evaluate many more candidates (${sa.iterations} vs ${baseline.iterations})`);
+  assert.ok(compareDispatchPlans(sa, baseline) <= 0, 'SA must never be worse than baseline!');
+
+  // Verify strict Tanker isolation: no Tanker order shares a Loaded trip leg with another order
+  const tankerLoadIds = new Set(['LD-109', 'LD-110', 'LD-111']);
+  for (const trip of sa.trips) {
+    if (trip.leg_type !== 'Loaded') continue;
+    const ids = (trip.order_ids || []).map((id) => orders.find((o) => o.id === id)?.load_id);
+    if (ids.some((lid) => tankerLoadIds.has(lid))) {
+      assert.equal(ids.length, 1, `Tanker leg must never consolidate: ${ids.join(',')}`);
+    }
+  }
+  console.log('[PASS] testV310LargeOrderLocalSearch');
+}
+
+testV310LargeOrderLocalSearch();
 
 console.log('All JS integration tests passed.');

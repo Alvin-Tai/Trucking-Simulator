@@ -48,6 +48,14 @@ export function calculateTripCost({
 
 export const FEDERAL_MAX_GCWR_LBS = 80000;
 
+// Extensible registry of trailer types that cannot consolidate/multi-stop/PDP.
+// Future trailer types can also opt in per order via order.dedicated_only = true.
+export const DEDICATED_TRAILER_TYPES = new Set(['Tanker']);
+
+export function isDedicatedOrder(order) {
+  return Boolean(order && (order.dedicated_only === true || DEDICATED_TRAILER_TYPES.has(order.required_trailer_type)));
+}
+
 /**
  * Computes legal maximum cargo payload (lbs) for a trailer, optionally paired with a tractor.
  * Enforces US Interstate federal gross weight limit:
@@ -113,8 +121,14 @@ export function canLoadOrder(trailer, order, tractor = null) {
 function canTrailerFitBatch(trailer, batch, tractor = null) {
   if (trailer.status !== 'Available') return false;
   if (trailer.trailer_type !== batch.trailer_type) return false;
+  if (batch.trailer_subtype && trailer.trailer_subtype !== batch.trailer_subtype) return false;
   const maxPayload = effectiveMaxPayloadLbs(trailer, tractor);
   if (batch.total_weight > maxPayload + 1e-6) return false;
+  if (batch.trailer_type === 'Tanker') {
+    const maxGal = Number(trailer.max_volume_gal) || 0;
+    const batchGal = Number(batch.total_volume_gal) || 0;
+    return maxGal <= 0 || batchGal <= maxGal + 1e-6;
+  }
   if (batch.total_volume > trailer.max_volume_cuft + 1e-6) return false;
   if (batch.total_pallets > trailer.max_pallets) return false;
   return true;
@@ -284,6 +298,7 @@ function buildBatches(orders, trailers, allowMultiStop, tractors = null) {
     const cap = capByType.get(order.required_trailer_type);
     let placed = false;
     for (const b of batches) {
+      if (isDedicatedOrder(order) || b.dedicated_only) continue;
       if (b.origin_terminal !== order.origin_terminal) continue;
       if (b.trailer_type !== order.required_trailer_type) continue;
       if (!allowMultiStop && b.destinations[0] !== order.destination_terminal) continue;
@@ -306,10 +321,13 @@ function buildBatches(orders, trailers, allowMultiStop, tractors = null) {
       batches.push({
         origin_terminal: order.origin_terminal,
         trailer_type: order.required_trailer_type,
+        trailer_subtype: order.required_trailer_subtype || null,
+        dedicated_only: isDedicatedOrder(order),
         orders: [order],
         destinations: [order.destination_terminal],
         total_weight: order.weight_lbs,
-        total_volume: order.volume_cuft,
+        total_volume: order.volume_cuft || 0,
+        total_volume_gal: Number(order.volume_gal) || 0,
         total_pallets: order.pallet_count || 0
       });
     }
@@ -380,7 +398,8 @@ function simulateBatchSequence({
   distanceLookup,
   settings,
   algorithmLabel,
-  preferTime = false
+  preferTime = false,
+  forcedAssignments = null
 }) {
   const tractors = tractorsInput.map((t) => ({
     ...t,
@@ -412,7 +431,9 @@ function simulateBatchSequence({
   let total_fuel_cost_usd = 0;
   let total_estimated_profit_usd = 0;
 
-  for (const batch of batches) {
+  for (let bIdx = 0; bIdx < batches.length; bIdx++) {
+    const batch = batches[bIdx];
+    const forced = Array.isArray(forcedAssignments) ? forcedAssignments[bIdx] : null;
     const compatibleTrailers = trailers.filter((t) => canTrailerFitBatch(t, batch));
     if (compatibleTrailers.length === 0) {
       throw new Error(
@@ -430,8 +451,10 @@ function simulateBatchSequence({
 
     let bestPair = null;
     for (const trl of compatibleTrailers) {
+      if (forced && forced.trailer_id != null && trl.id !== forced.trailer_id) continue;
       for (const trk of tractors) {
         if (trk.status !== 'Available') continue;
+        if (forced && forced.tractor_id != null && trk.id !== forced.tractor_id) continue;
         if (!canTrailerFitBatch(trl, batch, trk)) continue;
         const bobtailInfo = distanceLookup(trk.current_terminal, trl.current_terminal);
         const emptyInfo = distanceLookup(trl.current_terminal, batch.origin_terminal);
@@ -749,9 +772,11 @@ function buildPdpCandidate({ orders, tractorsInput, trailersInput, distanceLooku
   for (const order of orders) {
     let bestInsertion = null;
 
-    // 1. Try inserting into any already-active compatible trailer route
-    for (const r of activeRoutes) {
+    // 1. Try inserting into any already-active compatible non-dedicated trailer route
+    if (!isDedicatedOrder(order)) for (const r of activeRoutes) {
+      if (r.orders.some((ro) => isDedicatedOrder(ro))) continue;
       if (r.trailer.trailer_type !== order.required_trailer_type) continue;
+      if (order.required_trailer_subtype && r.trailer.trailer_subtype !== order.required_trailer_subtype) continue;
       const curMiles = pdpRouteTotalMiles(r.stops, distanceLookup);
       const res = tryInsertOrderIntoStops(r.stops, order, r.trailer, distanceLookup, r.tractor);
       if (!res) continue;
@@ -988,14 +1013,20 @@ export function evaluateDispatchSequence({
   tractorsInput,
   trailersInput,
   distanceLookup,
-  settings
+  settings,
+  timeBudgetMs = 1500,
+  onProgress = null,
+  shouldStop = null
 }) {
   if (!orders || orders.length === 0) {
     throw new Error('At least one open order is required to run dispatch.');
   }
 
+  const tStart = Date.now();
   const candidates = [];
   const errors = [];
+  let searchMode = 'exact-dfs';
+  let stoppedByUser = false;
 
   for (const allowMultiStop of [false, true]) {
     for (const preferTime of [false, true]) {
@@ -1024,19 +1055,134 @@ export function evaluateDispatchSequence({
     errors.push(err.message);
   }
 
+  const dayCabHardMaxMiles = Number(settings?.day_cab_hard_max_miles) > 0 ? Number(settings.day_cab_hard_max_miles) : DEFAULT_DAY_CAB_HARD_MAX_MILES;
+  const availTractors = tractorsInput.filter((t) => t.status === 'Available');
+  const availTrailers = trailersInput.filter((t) => t.status === 'Available');
+  const MAX_JOINT_CANDIDATES = 400;
+  let jointCandidatesAdded = 0;
+  let exactSearchComplete = true;
+
+  const batchDueHours = (b) => Math.min(...(b.orders || []).map((o) => Number(o.due_in_hours) > 0 ? Number(o.due_in_hours) : 24));
+  const batchEstMiles = (b) => {
+    const stops = chooseBestStopOrder(b, distanceLookup);
+    let m = 0, cur = b.origin_terminal;
+    for (const st of stops) { m += distanceLookup(cur, st).distance_miles; cur = st; }
+    return m;
+  };
+  const dedupeBatchOrderings = (baseBatches) => {
+    const sigs = new Set();
+    const out = [];
+    const add = (arr) => {
+      const sig = arr.map((b) => b.orders.map((o) => o.load_id).sort().join('+')).join('|');
+      if (!sigs.has(sig)) { sigs.add(sig); out.push(arr); }
+    };
+    add(baseBatches);
+    add(baseBatches.slice().sort((a, b) => batchDueHours(a) - batchDueHours(b)));
+    add(baseBatches.slice().sort((a, b) => batchEstMiles(b) - batchEstMiles(a)));
+    add(baseBatches.slice().sort((a, b) => (b.dedicated_only ? 1 : 0) - (a.dedicated_only ? 1 : 0) || batchDueHours(a) - batchDueHours(b)));
+    return out;
+  };
+
+  for (const allowMultiStop of [false, true]) {
+    let baseBatches;
+    try {
+      baseBatches = buildBatches(orders, trailersInput, allowMultiStop, tractorsInput);
+    } catch {
+      continue;
+    }
+    const orderings = dedupeBatchOrderings(baseBatches);
+    const labelBase = allowMultiStop ? 'Multi-Stop LTL [V3 Joint Search]' : 'Point-to-Point [V3 Joint Search]';
+
+    if (baseBatches.length <= 4 && availTractors.length > 0 && availTrailers.length > 0) {
+      for (const orderedBatches of orderings) {
+        const chosen = [];
+        const trkMilesSoFar = new Map();
+        const trkLocSoFar = new Map(availTractors.map((t) => [t.id, t.current_terminal]));
+        const trlLocSoFar = new Map(availTrailers.map((t) => [t.id, t.current_terminal]));
+        const bMiles = orderedBatches.map(batchEstMiles);
+
+        const dfs = (idx) => {
+          if (jointCandidatesAdded >= MAX_JOINT_CANDIDATES) {
+            exactSearchComplete = false;
+            return;
+          }
+          if (idx === orderedBatches.length) {
+            try {
+              candidates.push(simulateBatchSequence({
+                batches: orderedBatches,
+                tractorsInput,
+                trailersInput,
+                distanceLookup,
+                settings,
+                algorithmLabel: labelBase,
+                forcedAssignments: chosen.slice()
+              }));
+              jointCandidatesAdded++;
+            } catch {
+              // skip infeasible assignment
+            }
+            return;
+          }
+          const b = orderedBatches[idx];
+          const bLastStop = chooseBestStopOrder(b, distanceLookup).slice(-1)[0] || b.origin_terminal;
+          for (const trl of availTrailers) {
+            if (!canTrailerFitBatch(trl, b)) continue;
+            for (const trk of availTractors) {
+              if (!canTrailerFitBatch(trl, b, trk)) continue;
+              const prevTrkLoc = trkLocSoFar.get(trk.id);
+              const prevTrlLoc = trlLocSoFar.get(trl.id);
+              const prevMiles = trkMilesSoFar.get(trk.id) || 0;
+              const legDeadhead = distanceLookup(prevTrkLoc, prevTrlLoc).distance_miles + distanceLookup(prevTrlLoc, b.origin_terminal).distance_miles;
+              const nextMiles = prevMiles + legDeadhead + bMiles[idx];
+              if (!isDayCabRangeOk(trk, nextMiles, dayCabHardMaxMiles)) continue;
+
+              chosen.push({ tractor_id: trk.id, trailer_id: trl.id });
+              trkMilesSoFar.set(trk.id, nextMiles);
+              trkLocSoFar.set(trk.id, bLastStop);
+              trlLocSoFar.set(trl.id, bLastStop);
+              dfs(idx + 1);
+              chosen.pop();
+              trkMilesSoFar.set(trk.id, prevMiles);
+              trkLocSoFar.set(trk.id, prevTrkLoc);
+              trlLocSoFar.set(trl.id, prevTrlLoc);
+            }
+          }
+        };
+        dfs(0);
+      }
+    } else if (baseBatches.length > 4) {
+      exactSearchComplete = false;
+      searchMode = 'local-search-sa';
+      for (const orderedBatches of orderings) {
+        for (const preferTime of [false, true]) {
+          if (jointCandidatesAdded >= MAX_JOINT_CANDIDATES) break;
+          if (typeof shouldStop === 'function' && shouldStop()) {
+            stoppedByUser = true;
+            break;
+          }
+          try {
+            candidates.push(simulateBatchSequence({
+              batches: orderedBatches, tractorsInput, trailersInput, distanceLookup, settings, algorithmLabel: labelBase, preferTime
+            }));
+            jointCandidatesAdded++;
+          } catch {}
+        }
+      }
+    }
+  }
+
   if (candidates.length === 0) {
     throw new Error(errors[0] || 'No feasible dispatch plan found.');
   }
 
-  const dayCabHardMaxMiles = Number(settings?.day_cab_hard_max_miles) > 0 ? Number(settings.day_cab_hard_max_miles) : DEFAULT_DAY_CAB_HARD_MAX_MILES;
   const dayCabMaxMiles = dayCabHardMaxMiles;
   const dayCabHotelFeeUsd = readNonNegativeSetting(settings, 'day_cab_hotel_fee_usd', DEFAULT_DAY_CAB_HOTEL_FEE_USD);
   const dayCabReturnThresholdMi = readNonNegativeSetting(settings, 'day_cab_return_home_threshold_miles', DEFAULT_DAY_CAB_RETURN_HOME_THRESHOLD_MI);
   const driverCpm = Number(settings?.driver_cpm_usd) >= 0 ? Number(settings.driver_cpm_usd) : 0.65;
   const dieselPrice = Number(settings?.diesel_price_usd_per_gal) >= 0 ? Number(settings.diesel_price_usd_per_gal) : 6.50;
   const tractorById = new Map((tractorsInput || []).map((t) => [t.id, t]));
-  const rangeFeasible = [];
-  for (const cand of candidates) {
+
+  const finalizeCandidate = (cand) => {
     annotatePlanWithTiming(cand, orders, tractorsInput, settings);
     const violations = [];
     let hotelCost = 0;
@@ -1067,7 +1213,6 @@ export function evaluateDispatchSequence({
       const endTerm = legs[legs.length - 1].destination_terminal;
 
       if (endTerm === homeTerm) {
-        // Closed loop back at starting/home terminal: $0 hotel fee
         ts.hotel_cost_usd = 0;
         continue;
       }
@@ -1093,7 +1238,6 @@ export function evaluateDispatchSequence({
       const returnIsCheaper = canReturn && retMiles > dayCabReturnThresholdMi + 1e-6 && retCost < dayCabHotelFeeUsd;
 
       if (mustReturnByThreshold || returnIsCheaper) {
-        // Append paid Bobtail return-home leg
         cand.trips.push({
           sequence_no: cand.trips.length + 1,
           leg_type: 'Bobtail',
@@ -1122,7 +1266,6 @@ export function evaluateDispatchSequence({
         ts.hotel_cost_usd = 0;
         appendedAny = true;
       } else {
-        // Stay overnight away from home terminal: apply hotel fee
         ts.hotel_cost_usd = dayCabHotelFeeUsd;
         hotelCost = round2(hotelCost + dayCabHotelFeeUsd);
         hotelCount++;
@@ -1144,13 +1287,178 @@ export function evaluateDispatchSequence({
     cand.total_estimated_profit_usd = round2((cand.total_estimated_profit_usd || 0) - hotelCost);
     cand.range_violations = violations;
     cand.range_feasible = violations.length === 0;
+    return cand;
+  };
+
+  const rangeFeasible = [];
+  for (const cand of candidates) {
+    finalizeCandidate(cand);
     if (cand.range_feasible) rangeFeasible.push(cand);
   }
   if (rangeFeasible.length === 0) {
     throw new Error(`All feasible routes exceed the Day Cab hard max range (${dayCabHardMaxMiles} mi). A Sleeper tractor is required.`);
   }
   rangeFeasible.sort(compareDispatchPlans);
-  const best = rangeFeasible[0];
+  let best = rangeFeasible[0];
+  let totalEvaluated = candidates.length;
+
+  // V3.1.0: Time-budgeted Simulated Annealing + Top-K Local Search for > 4 batches
+  const budgetMs = Math.max(0, Number(timeBudgetMs) || 0);
+  if (searchMode === 'local-search-sa' && budgetMs > 0 && !stoppedByUser && availTractors.length > 0 && availTrailers.length > 0) {
+    const TOP_K_PAIRS = 6;
+    const saLabel = 'Multi-Stop / P2P [V3.1 Local Search SA]';
+    const batchPools = [];
+    for (const allowMS of [false, true]) {
+      try {
+        const b = buildBatches(orders, trailersInput, allowMS, tractorsInput);
+        if (b.length > 0) {
+          const topPairsByBatch = b.map((batch) => {
+            const pairs = [];
+            for (const trl of availTrailers) {
+              if (!canTrailerFitBatch(trl, batch)) continue;
+              const trlDist = distanceLookup(trl.current_terminal, batch.origin_terminal).distance_miles;
+              for (const trk of availTractors) {
+                if (!canTrailerFitBatch(trl, batch, trk)) continue;
+                const deadhead = distanceLookup(trk.current_terminal, trl.current_terminal).distance_miles + trlDist;
+                pairs.push({ tractor_id: trk.id, trailer_id: trl.id, deadhead });
+              }
+            }
+            pairs.sort((p1, p2) => p1.deadhead - p2.deadhead);
+            return pairs.slice(0, TOP_K_PAIRS);
+          });
+          batchPools.push({ allowMS, batches: b, topPairsByBatch });
+        }
+      } catch {}
+    }
+
+    if (batchPools.length > 0) {
+      // Deterministic lightweight PRNG (Mulberry32) so tests stay repeatable
+      let rngState = 0x5f3759df ^ (orders.length * 2654435761);
+      const rand = () => {
+        rngState = (rngState + 0x6d2b79f5) | 0;
+        let t = Math.imul(rngState ^ (rngState >>> 15), 1 | rngState);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+
+      const pool = batchPools[batchPools.length - 1];
+      let curIndices = pool.batches.map((_, idx) => idx);
+      let curPreferTime = false;
+      let curPlan = best;
+      const tInit = Math.max(150, Math.abs(best.total_estimated_profit_usd || 0) * 0.12);
+      const tMin = 10;
+
+      // Seed initial assignment vector from Top-K closest pairs
+      let curAssign = pool.batches.map((_, idx) => {
+        const opts = pool.topPairsByBatch[idx];
+        return opts.length > 0 ? { tractor_id: opts[0].tractor_id, trailer_id: opts[0].trailer_id } : null;
+      });
+      const canUseAssign = curAssign.every(Boolean);
+
+      if (typeof onProgress === 'function') {
+        onProgress({ ...best, iterations: totalEvaluated, search_mode: searchMode, elapsed_ms: Date.now() - tStart });
+      }
+
+      const SA_HARD_CAP = 600;
+      let saStep = 0;
+      while (saStep < SA_HARD_CAP && (Date.now() - tStart) < budgetMs) {
+        if (typeof shouldStop === 'function' && shouldStop()) {
+          stoppedByUser = true;
+          break;
+        }
+        saStep++;
+        const nextIndices = curIndices.slice();
+        const nextAssign = curAssign.slice();
+        let nextPreferTime = curPreferTime;
+        const moveRoll = rand();
+        const n = nextIndices.length;
+
+        if (n >= 2 && moveRoll < 0.35) {
+          // Swap two batch positions
+          const i = Math.floor(rand() * n);
+          let j = Math.floor(rand() * (n - 1));
+          if (j >= i) j++;
+          [nextIndices[i], nextIndices[j]] = [nextIndices[j], nextIndices[i]];
+        } else if (n >= 2 && moveRoll < 0.65) {
+          // Relocate a batch to another position
+          const i = Math.floor(rand() * n);
+          const j = Math.floor(rand() * n);
+          if (i !== j) {
+            const [item] = nextIndices.splice(i, 1);
+            nextIndices.splice(j, 0, item);
+          }
+        } else if (canUseAssign && moveRoll < 0.92) {
+          // Reassign one batch to a Top-K compatible (tractor, trailer) pair
+          const bi = Math.floor(rand() * n);
+          const bOrigIdx = nextIndices[bi];
+          const opts = pool.topPairsByBatch[bOrigIdx];
+          if (opts && opts.length > 1) {
+            const pick = opts[Math.floor(rand() * opts.length)];
+            nextAssign[bOrigIdx] = { tractor_id: pick.tractor_id, trailer_id: pick.trailer_id };
+          }
+        } else {
+          nextPreferTime = !nextPreferTime;
+        }
+
+        const usePool = (saStep % 7 === 0 && batchPools.length > 1) ? batchPools[0] : pool;
+        const orderedBatches = (usePool === pool)
+          ? nextIndices.map((idx) => pool.batches[idx])
+          : usePool.batches.slice().sort(() => rand() - 0.5);
+        const forcedAssignments = (usePool === pool && canUseAssign && saStep % 2 === 1)
+          ? nextIndices.map((idx) => nextAssign[idx])
+          : null;
+
+        try {
+          const cand = simulateBatchSequence({
+            batches: orderedBatches,
+            tractorsInput,
+            trailersInput,
+            distanceLookup,
+            settings,
+            algorithmLabel: saLabel,
+            preferTime: nextPreferTime,
+            forcedAssignments
+          });
+          totalEvaluated++;
+          finalizeCandidate(cand);
+          if (!cand.range_feasible) continue;
+
+          if (compareDispatchPlans(cand, best) < 0) {
+            best = cand;
+            curPlan = cand;
+            curIndices = nextIndices;
+            curAssign = nextAssign;
+            curPreferTime = nextPreferTime;
+            if (typeof onProgress === 'function') {
+              onProgress({ ...best, iterations: totalEvaluated, search_mode: searchMode, elapsed_ms: Date.now() - tStart });
+            }
+          } else if (compareDispatchPlans(cand, curPlan) < 0) {
+            curPlan = cand;
+            curIndices = nextIndices;
+            curAssign = nextAssign;
+            curPreferTime = nextPreferTime;
+          } else {
+            const progress = Math.min(1, (Date.now() - tStart) / budgetMs);
+            const temp = tInit * Math.pow(tMin / tInit, progress);
+            const loss = (curPlan.total_estimated_profit_usd || 0) - (cand.total_estimated_profit_usd || 0);
+            if (loss >= 0 && rand() < Math.exp(-loss / temp)) {
+              curPlan = cand;
+              curIndices = nextIndices;
+              curAssign = nextAssign;
+              curPreferTime = nextPreferTime;
+            }
+          }
+        } catch {
+          totalEvaluated++;
+        }
+      }
+    }
+  }
+
+  best.iterations = totalEvaluated;
+  best.search_mode = searchMode;
+  best.elapsed_ms = Math.max(0, Date.now() - tStart);
+  best.stopped_by_user = stoppedByUser;
   if (best.late_order_count > 0) {
     best.solver_status = 'Best Found (With Late Orders)';
   } else {
@@ -1276,19 +1584,19 @@ export function formatMinutes(totalMin) {
 }
 
 /**
- * Compares two annotated dispatch plans for V2.5.0:
- * 1. Fewest late orders (matches fixed per-order late penalty)
- * 2. Fewest total late minutes
- * 3. Highest estimated net profit (after late penalty, hotel fee, and return-home Bobtail cost)
+ * Compares two annotated dispatch plans (V3.0.0 economic-first ranking):
+ * 1. Highest estimated net profit (already net of fixed late penalty, hotel fee, and return-home Bobtail cost)
+ * 2. Fewest late orders (tie-breaker)
+ * 3. Fewest total late minutes (tie-breaker)
  * 4. Fewest Day Cab Bobtail return-home miles (tie-breaker)
  */
 export function compareDispatchPlans(a, b) {
+  const profDiff = (b.total_estimated_profit_usd || 0) - (a.total_estimated_profit_usd || 0);
+  if (Math.abs(profDiff) > 1e-6) return profDiff;
   const lateCntDiff = (a.late_order_count || 0) - (b.late_order_count || 0);
   if (lateCntDiff !== 0) return lateCntDiff;
   const lateMinDiff = (a.total_late_min || 0) - (b.total_late_min || 0);
   if (lateMinDiff !== 0) return lateMinDiff;
-  const profDiff = (b.total_estimated_profit_usd || 0) - (a.total_estimated_profit_usd || 0);
-  if (Math.abs(profDiff) > 1e-6) return profDiff;
   return (a.day_cab_return_bobtail_miles || 0) - (b.day_cab_return_bobtail_miles || 0);
 }
 
@@ -1314,6 +1622,7 @@ export function annotatePlanWithTiming(plan, orders, tractorsInput = [], setting
   }
   const trailerTimeMin = new Map();
   const onboardByTrailer = new Map();
+  const lastTrailerByTractor = new Map();
   const orderLegsMap = new Map((orders || []).map((o) => [o.load_id, []]));
   const tractorMap = new Map();
 
@@ -1377,8 +1686,17 @@ export function annotatePlanWithTiming(plan, orders, tractorsInput = [], setting
       }
     } else {
       const readyMin = Math.max(startTrk, startTrl);
-      loadStartMin = readyMin;
-      departMin = readyMin + loadMin;
+      const prevTrlId = lastTrailerByTractor.has(trkId) ? lastTrailerByTractor.get(trkId) : undefined;
+      if (!isLoadedLeg && legType === 'Empty' && trlId != null && prevTrlId === null) {
+        // Tractor arrived Bobtail and hooks onto an empty trailer (e.g. T03 picking up TK01FG at SAC)
+        dropHookUsed = Math.round(dropHookMin);
+        loadStartMin = readyMin;
+        departMin = readyMin + dropHookUsed;
+      } else {
+        // Tanker cannot pre-load: actual loading begins AFTER Check-in/BOL completes
+        loadStartMin = isTankerLeg ? (readyMin + loadDockBaseMin) : readyMin;
+        departMin = readyMin + loadMin;
+      }
     }
 
     const originWaitMin = Math.max(0, departMin - startTrk);
@@ -1423,6 +1741,7 @@ export function annotatePlanWithTiming(plan, orders, tractorsInput = [], setting
     trip.end_min = endMin;
 
     tractorTimeMin.set(trkId, endMin);
+    lastTrailerByTractor.set(trkId, trlId != null ? trlId : null);
     if (trlId != null) trailerTimeMin.set(trlId, endMin);
     if (endMin > makespanMin) makespanMin = endMin;
 
@@ -1563,6 +1882,7 @@ export function annotatePlanWithTiming(plan, orders, tractorsInput = [], setting
   plan.base_dock_minutes_used = baseDockMin;
   plan.minutes_per_pallet_used = minPerPallet;
   plan.drop_hook_minutes_used = dropHookMin;
+  plan.liquid_pump_rate_gpm_used = liquidPumpRateGpm;
   plan.makespan_min = makespanMin;
   plan.late_order_count = lateOrderCount;
   plan.total_late_min = totalLateMin;
@@ -1601,6 +1921,7 @@ export function buildTractorTerminalStops(tractorSchedule) {
     const loadTotal = Math.max(0, Number(leg.load_min) || 0);
     if (loadTotal <= 0) {
       if (waitTrl > 0) parts.push(`Wait ${formatMinutes(waitTrl)}`);
+      if ((leg.drop_hook_min || 0) > 0) parts.push(`Drop & Hook ${leg.drop_hook_min}m`);
       return;
     }
     const base = leg.load_dock_base_min != null ? Math.max(0, Number(leg.load_dock_base_min) || 0) : 0;
@@ -1658,7 +1979,7 @@ export function buildTractorTerminalStops(tractorSchedule) {
       // Avoid double-counting Check-in/BOL when continuing straight from unload to load at the same stop
       const skipNextCheckIn = hadUnloadCheckIn && !next.preloaded;
       const nextBaseDedup = skipNextCheckIn ? Math.max(0, Number(next.load_dock_base_min) || 0) : 0;
-      const nextWork = next.preloaded ? nextHook : Math.max(0, nextLoad - nextBaseDedup);
+      const nextWork = (next.preloaded || nextLoad <= 0) ? nextHook : Math.max(0, nextLoad - nextBaseDedup);
       const idleGap = Math.max(0, totalWait - unload - nextWork);
       if (idleGap > 0) parts.push(`Wait ${formatMinutes(idleGap)}`);
       pushLoadParts(next, parts, skipNextCheckIn, true);

@@ -277,7 +277,7 @@ export function renderOperationsView(container, ctx) {
     const routeMap = Object.fromEntries(ctx.routing.map.entries());
 
     if (dispatchWorker) dispatchWorker.terminate();
-    dispatchWorker = new Worker('js/workers/dispatch-worker.js?v=2.8.0', { type: 'module' });
+    dispatchWorker = new Worker('js/workers/dispatch-worker.js?v=3.1.0', { type: 'module' });
     const jobId = ++activeJobId;
     stopBtn.disabled = false;
 
@@ -421,7 +421,7 @@ function renderPlanPanel(plan) {
   const retBobtailMi = Number(plan.day_cab_return_bobtail_miles) || 0;
   const penaltyText = (latePenaltyUsd > 0 ? ` · Late Penalty: -${formatUsd(latePenaltyUsd)}` : '') + (hotelCostUsd > 0 ? ` · Hotel: -${formatUsd(hotelCostUsd)}` : '') + (retBobtailMi > 0 ? ` · Return Bobtail: ${retBobtailMi} mi` : '');
   const lateBanner = lateCount > 0
-    ? `<div class="banner error" style="margin:10px 0;"><strong>Deadline Alert:</strong> ${lateCount} order(s) exceed their delivery deadline (total late: ${formatMinutes(plan.total_late_min || 0)}). Fixed penalty applied: -${formatUsd(latePenaltyUsd)}. Showing best-found fallback plan minimizing total lateness.</div>`
+    ? `<div class="banner error" style="margin:10px 0;"><strong>Deadline Alert:</strong> ${lateCount} order(s) exceed their delivery deadline (total late: ${formatMinutes(plan.total_late_min || 0)}). Fixed penalty applied: -${formatUsd(latePenaltyUsd)}. Showing best-found plan maximizing net profit after penalties.</div>`
     : '';
 
   const rejects = plan.recommended_rejects || [];
@@ -445,7 +445,7 @@ function renderPlanPanel(plan) {
     </div>
     ${lateBanner}
     ${rejectSection}
-    <p class="muted">Algorithm: ${plan.algorithm_name} · Iterations: ${plan.iterations || 1} · Revenue: ${formatUsd(plan.total_revenue_usd)} · Driver: ${formatUsd(plan.total_driver_cost_usd)} · Fuel: ${formatUsd(plan.total_fuel_cost_usd)}${penaltyText} · Clock starts at t = 0h 00m (Dock: ${plan.base_dock_minutes_used ?? 15}m + ${plan.minutes_per_pallet_used ?? 2}m/plt, Drop &amp; Hook: ${plan.drop_hook_minutes_used ?? 15}m).${plan.stopped_by_user ? ' · Stopped by user (best found retained)' : ''}</p>
+    <p class="muted">Algorithm: ${plan.algorithm_name} · Iterations: ${plan.iterations || 1}${plan.elapsed_ms != null ? ` (${plan.elapsed_ms} ms)` : ''} · Revenue: ${formatUsd(plan.total_revenue_usd)} · Driver: ${formatUsd(plan.total_driver_cost_usd)} · Fuel: ${formatUsd(plan.total_fuel_cost_usd)}${penaltyText} · Clock starts at t = 0h 00m (Dock: ${plan.base_dock_minutes_used ?? 15}m + ${plan.minutes_per_pallet_used ?? 2}m/plt, Drop &amp; Hook: ${plan.drop_hook_minutes_used ?? 15}m, Liquid Pump: ${plan.liquid_pump_rate_gpm_used ?? 100} GPM).${plan.stopped_by_user ? ' · Stopped by user (best found retained)' : ''}</p>
     <h4>Order Dispatch Schedule (Order-Centric)</h4>
     <div class="table-wrap">
       <table>

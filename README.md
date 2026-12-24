@@ -1,6 +1,6 @@
 # Trucking Simulator
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V2.8.0**。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V3.1.0**。
 
 ## 1. 项目介绍
 
@@ -17,7 +17,7 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 - **前端界面**：原生 HTML + CSS + JavaScript（ES Modules，无重型框架）
 - **核心业务与算法**：纯 **C11**（`core/`）与 JS 引擎（`frontend/js/services/engineService.js`）双端逻辑对齐；预置 Emscripten 编译脚本（`wasm/build.sh`），未编译 `.wasm` 时通过 `frontend/js/adapters/wasmAdapter.js` 无缝切换至 `js-mirror` 模式
-- **多线程调度**：`frontend/js/workers/dispatch-worker.js`（带版本号防旧缓存 `?v=2.8.0`，支持进度上报与随时 **Stop Optimization** 保留最佳方案）
+- **多线程调度**：`frontend/js/workers/dispatch-worker.js`（带版本号防旧缓存 `?v=3.1.0`，支持进度上报与随时 **Stop Optimization** 保留最佳方案）
 - **数据与持久化**：
   - `database/migrations/` 提供 SQLite 版本化 Schema 与 Migration（`001`/`002`，已通过 Python `sqlite3` 验证）
   - 浏览器开箱使用 `localStorage`（**Schema `v9`**，支持从旧存档无损迁移补全默认值、同步最新车型显示名与 Day Cab MPG），并提供一键 JSON 导入/导出备份
@@ -103,7 +103,7 @@ npm start
 
 ```bash
 npm run test:c    # 编译并运行纯 C11 核心单元测试（当前 14/14 通过，-Wall -Wextra -Werror 0 警告）
-npm test          # 运行 JS 业务逻辑、拼车、PDP、GCWR、装卸预装、罚款、拒接与手动调车测试（当前 26/26 通过）
+npm test          # 运行 JS 业务逻辑、拼车、PDP、GCWR、装卸预装、罚款、拒接与手动调车测试（当前 28/28 通过）
 npm run test:db   # 运行 SQLite Migration 001/002 UP/DOWN 与约束测试
 ```
 
