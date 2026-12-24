@@ -13,7 +13,12 @@ extern "C" {
 #define TS_MAX_STOPS             64
 #define TS_FEDERAL_MAX_GCWR_LBS  80000.0
 #define TS_DEFAULT_AVG_SPEED_MPH 45.0
-#define TS_DEFAULT_DAY_CAB_MAX_MILES 300.0
+#define TS_DEFAULT_DAY_CAB_HARD_MAX_MILES 450.0
+#define TS_DEFAULT_DAY_CAB_RETURN_THRESHOLD_MILES 150.0
+#define TS_DEFAULT_SHORT_RECOVERY_MILES 100.0
+#define TS_DEFAULT_SHORT_RECOVERY_RATE 2.0
+#define TS_DEFAULT_LIQUID_PUMP_GPM 100.0
+#define TS_DEFAULT_DAY_CAB_MAX_MILES TS_DEFAULT_DAY_CAB_HARD_MAX_MILES
 #define TS_DEFAULT_DUE_HOURS     24.0
 
 typedef enum {
@@ -25,8 +30,21 @@ typedef enum {
 } ts_solver_status_t;
 
 typedef enum {
-    TS_TRAILER_DRY_VAN = 1
+    TS_TRAILER_DRY_VAN = 1,
+    TS_TRAILER_REEFER = 2,
+    TS_TRAILER_TANKER = 3
 } ts_trailer_type_t;
+
+typedef enum {
+    TS_SUBTYPE_NONE = 0,
+    TS_SUBTYPE_FOOD_GRADE = 1,
+    TS_SUBTYPE_CHEMICAL = 2
+} ts_trailer_subtype_t;
+
+typedef enum {
+    TS_TANK_CLEAN = 0,
+    TS_TANK_DIRTY = 1
+} ts_tank_clean_status_t;
 
 typedef enum {
     TS_CAB_UNKNOWN = 0,
@@ -41,7 +59,8 @@ typedef enum {
     TS_EQUIP_LOADING = 3,
     TS_EQUIP_UNLOADING = 4,
     TS_EQUIP_MAINTENANCE = 5,
-    TS_EQUIP_ARCHIVED = 6
+    TS_EQUIP_ARCHIVED = 6,
+    TS_EQUIP_WASHING = 7
 } ts_equip_status_t;
 
 typedef enum {
@@ -58,6 +77,7 @@ typedef struct {
     double driver_cpm;
     double diesel_price;
     double tractor_mpg;
+    double trailer_fuel_bonus_pct; /* V3.3.0: e.g., 0.056 for +5.6% MPG (0 for Bobtail) */
 } ts_trip_cost_input_t;
 
 typedef struct {
@@ -80,6 +100,10 @@ typedef struct {
     double due_in_hours;
     int earliest_pickup_min; /* reserved (-1 or 0 = unused) */
     int service_minutes;     /* reserved (0 = unused) */
+    /* V2.8.0–V3.1.2 Tanker & Dedicated fields */
+    ts_trailer_subtype_t required_subtype;
+    double volume_gal;
+    int dedicated_only;
 } ts_order_t;
 
 typedef struct {
@@ -94,6 +118,19 @@ typedef struct {
     double used_weight_lbs;
     double used_volume_cuft;
     int used_pallets;
+    /* V2.8.0–V3.4.0 Tanker, Wash, Side Skirt & Reefer fields */
+    ts_trailer_subtype_t subtype;
+    ts_tank_clean_status_t tank_clean_status;
+    double max_volume_gal;
+    double used_volume_gal;
+    int used_orders_count;
+    int has_side_skirt;
+    double skirt_weight_lbs;
+    double skirt_fuel_bonus_pct;
+    double reefer_unit_weight_lbs;
+    double reefer_fuel_tank_gal;
+    double reefer_fuel_burn_gph;
+    double reefer_engine_hours;
 } ts_trailer_t;
 
 typedef struct {
@@ -178,6 +215,7 @@ typedef struct {
     int total_late_min;
     int all_on_time;
     double day_cab_max_miles_used;
+    double day_cab_return_bobtail_miles;
     int range_feasible;
     int order_schedule_count;
     ts_order_schedule_t order_schedules[TS_MAX_ORDERS];
@@ -249,6 +287,15 @@ double ts_calc_day_cab_hotel_fee_usd(
     int is_day_cab, double total_miles,
     double soft_max_miles, double hard_max_miles,
     double hotel_fee_usd
+);
+
+/* V2.6.0–V3.4.0 synced helpers */
+int ts_is_dedicated_order(const ts_order_t *order);
+int ts_calc_liquid_pump_minutes(double volume_gal, double pump_rate_gpm);
+double ts_calc_manual_reposition_recovery_cost_usd(
+    int is_day_cab, double return_miles,
+    double short_recovery_miles, double short_recovery_rate_usd_per_mile,
+    double hotel_fee_usd, int *out_type /* 0=none, 1=recovery, 2=hotel */
 );
 
 #ifdef __cplusplus

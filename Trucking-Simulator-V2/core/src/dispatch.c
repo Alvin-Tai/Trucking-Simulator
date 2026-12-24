@@ -1015,15 +1015,18 @@ void ts_annotate_plan_timing(
     plan->all_on_time = (late_count == 0) ? 1 : 0;
 }
 
+/* V3.0.0 Economic-first comparator (Plan A): profit DESC -> late_order_count ASC -> total_late_min ASC -> return_bobtail_miles ASC */
 int ts_compare_plans(const ts_dispatch_result_t *a, const ts_dispatch_result_t *b) {
+    if (a->total_profit > b->total_profit + 1e-6) return -1;
+    if (b->total_profit > a->total_profit + 1e-6) return 1;
     if (a->late_order_count != b->late_order_count) {
         return (a->late_order_count < b->late_order_count) ? -1 : 1;
     }
     if (a->total_late_min != b->total_late_min) {
         return (a->total_late_min < b->total_late_min) ? -1 : 1;
     }
-    if (a->total_profit > b->total_profit + 1e-6) return -1;
-    if (b->total_profit > a->total_profit + 1e-6) return 1;
+    if (a->day_cab_return_bobtail_miles < b->day_cab_return_bobtail_miles - 1e-6) return -1;
+    if (b->day_cab_return_bobtail_miles < a->day_cab_return_bobtail_miles - 1e-6) return 1;
     return 0;
 }
 
@@ -1181,4 +1184,38 @@ double ts_calc_day_cab_hotel_fee_usd(
         return round(hotel_fee_usd * 100.0) / 100.0;
     }
     return 0.0;
+}
+
+/* V2.6.0–V3.4.0 synced helpers */
+int ts_is_dedicated_order(const ts_order_t *order) {
+    if (!order) return 0;
+    return (order->required_type == TS_TRAILER_TANKER || order->dedicated_only) ? 1 : 0;
+}
+
+int ts_calc_liquid_pump_minutes(double volume_gal, double pump_rate_gpm) {
+    if (volume_gal <= 0.0) return 0;
+    double gpm = pump_rate_gpm > 0.0 ? pump_rate_gpm : TS_DEFAULT_LIQUID_PUMP_GPM;
+    return (int)llround(volume_gal / gpm);
+}
+
+double ts_calc_manual_reposition_recovery_cost_usd(
+    int is_day_cab, double return_miles,
+    double short_recovery_miles, double short_recovery_rate_usd_per_mile,
+    double hotel_fee_usd, int *out_type
+) {
+    if (!is_day_cab || return_miles <= 1e-6) {
+        if (out_type) *out_type = 0;
+        return 0.0;
+    }
+    double fee = hotel_fee_usd > 0.0 ? hotel_fee_usd : 0.0;
+    double threshold = short_recovery_miles >= 0.0 ? short_recovery_miles : TS_DEFAULT_SHORT_RECOVERY_MILES;
+    if (return_miles <= threshold + 1e-6) {
+        double rate = short_recovery_rate_usd_per_mile >= 0.0 ? short_recovery_rate_usd_per_mile : TS_DEFAULT_SHORT_RECOVERY_RATE;
+        double rec = round(return_miles * rate * 100.0) / 100.0;
+        if (fee > 0.0 && rec > fee) rec = fee;
+        if (out_type) *out_type = 1;
+        return rec;
+    }
+    if (out_type) *out_type = 2;
+    return round(fee * 100.0) / 100.0;
 }

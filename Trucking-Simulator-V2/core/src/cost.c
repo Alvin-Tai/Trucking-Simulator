@@ -7,9 +7,11 @@ int ts_calculate_trip_cost(const ts_trip_cost_input_t *in, ts_trip_cost_result_t
     if (in->rate_per_lb_mile < 0.0 || in->driver_cpm < 0.0 || in->diesel_price < 0.0) return -4;
 
     double total_miles = in->loaded_miles + in->empty_miles;
+    double bonus = in->trailer_fuel_bonus_pct > 0.0 ? in->trailer_fuel_bonus_pct : 0.0;
+    double effective_mpg = in->tractor_mpg * (1.0 + bonus);
     double revenue = in->weight_lbs * in->loaded_miles * in->rate_per_lb_mile;
     double driver_cost = total_miles * in->driver_cpm;
-    double fuel_cost = (total_miles / in->tractor_mpg) * in->diesel_price;
+    double fuel_cost = (total_miles / effective_mpg) * in->diesel_price;
 
     out->total_actual_miles = total_miles;
     out->revenue_usd = revenue;

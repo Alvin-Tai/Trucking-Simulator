@@ -11,7 +11,7 @@ export function renderDealerView(container, ctx) {
     return truList.find((t) => t.unit_code === saved) || truList[0];
   };
 
-  const renderTruPanel = (m, tru) => {
+  const renderTruConfigurator = (m, tru) => {
     if (!tru) return '';
     const sp = tru.specs || {};
     const baseWeight = Number(m.specs?.empty_weight_lbs || 0);
@@ -38,18 +38,31 @@ export function renderDealerView(container, ctx) {
             ${options}
           </select>
         </div>
-        <div class="muted" style="font-size:12px;display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px;">
-          <span>Cooling: <strong>${Number(sp.cooling_35f_btu || 0).toLocaleString()} / ${Number(sp.cooling_0f_btu || 0).toLocaleString()} / ${Number(sp.cooling_m20f_btu || 0).toLocaleString()}</strong> BTU/hr</span>
-          <span>Unit + ${sp.fuel_tank_gal || 50} gal Tank: <strong>+${addedWeight.toLocaleString()} lbs</strong></span>
-          <span>Unit MSRP: <strong>$${unitMsrp.toLocaleString()}</strong></span>
-        </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;padding-top:8px;border-top:1px solid var(--border);font-size:12px;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;padding-top:6px;border-top:1px solid var(--border);font-size:12px;">
           <div><span class="muted">Total Weight</span><div><strong>${totalWeight.toLocaleString()} lbs</strong></div></div>
           <div><span class="muted">Max Payload (GVWR)</span><div><strong>${maxPayload.toLocaleString()} lbs</strong></div></div>
           <div><span class="muted">Reefer Fuel Burn</span><div><strong>${sp.avg_fuel_burn_gph ?? 0.8} gal/hr</strong></div></div>
           <div><span class="muted">Total MSRP</span><div><strong>$${totalMsrp.toLocaleString()}</strong></div></div>
         </div>
       </div>
+    `;
+  };
+
+  const renderTruSpecDetails = (tru) => {
+    if (!tru) return '';
+    const specRows = Object.entries(tru.specs || {})
+      .map(([k, v]) => {
+        const conf = tru.field_confidence?.[k] || tru.confidence;
+        const badgeCls = String(conf).startsWith('Verified') ? 'badge-ok' : 'badge-warn';
+        return `<tr><td>${k}</td><td><strong>${v}</strong></td><td><span class="badge ${badgeCls}">${conf}</span></td></tr>`;
+      })
+      .join('');
+    return `
+      <details style="flex:1 1 240px;">
+        <summary style="cursor:pointer;color:var(--accent);font-size:0.9rem;font-weight:500;user-select:none;">View Reefer Unit Specifications (${tru.short_label || tru.model_name})</summary>
+        <p class="muted" style="margin-top:8px;">Units: ${tru.unit_system} · Collected: ${tru.collected_at} · <a href="${tru.source_url}" target="_blank" style="color:var(--accent);">Primary Source</a></p>
+        <div class="table-wrap"><table><thead><tr><th>Specification</th><th>Value</th><th>Provenance</th></tr></thead><tbody>${specRows}</tbody></table></div>
+      </details>
     `;
   };
 
@@ -65,6 +78,14 @@ export function renderDealerView(container, ctx) {
         })
         .join('');
 
+      const bodyDetails = `
+        <details style="${isReefer ? 'flex:1 1 240px;' : 'margin-top:10px;'}">
+          <summary style="cursor:pointer;color:var(--accent);font-size:0.9rem;font-weight:500;user-select:none;">View ${isReefer ? 'Body ' : ''}Specifications</summary>
+          <p class="muted" style="margin-top:8px;">Units: ${m.unit_system} · Collected: ${m.collected_at} · <a href="${m.source_url}" target="_blank" style="color:var(--accent);">Primary Source</a></p>
+          <div class="table-wrap"><table><thead><tr><th>Specification</th><th>Value</th><th>Provenance</th></tr></thead><tbody>${specRows}</tbody></table></div>
+        </details>
+      `;
+
       return `
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:start;gap:10px;flex-wrap:wrap;">
@@ -78,12 +99,10 @@ export function renderDealerView(container, ctx) {
               <button class="btn btn-primary btn-sm acquire-btn" data-model="${m.model_code}">Acquire to HQ (${ctx.repo.state.settings.hq_terminal_code})</button>
             </div>
           </div>
-          ${isReefer ? renderTruPanel(m, selectedTru) : ''}
-          <details style="margin-top:10px;">
-            <summary style="cursor:pointer;color:var(--accent);font-size:0.9rem;font-weight:500;user-select:none;">View ${isReefer ? 'Body ' : ''}Specifications</summary>
-            <p class="muted" style="margin-top:8px;">Units: ${m.unit_system} · Collected: ${m.collected_at} · <a href="${m.source_url}" target="_blank" style="color:var(--accent);">Primary Source</a></p>
-            <div class="table-wrap"><table><thead><tr><th>Specification</th><th>Value</th><th>Provenance</th></tr></thead><tbody>${specRows}</tbody></table></div>
-          </details>
+          ${isReefer ? renderTruConfigurator(m, selectedTru) : ''}
+          ${isReefer
+            ? `<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;margin-top:10px;">${bodyDetails}${renderTruSpecDetails(selectedTru)}</div>`
+            : bodyDetails}
         </div>
       `;
     })

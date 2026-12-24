@@ -2,6 +2,18 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [3.4.1] - 2026-12-25
+### Changed
+- **Dealer Reefer Spec Panels (`frontend/js/views/dealerView.js`)**: Collapsed Reefer Unit (TRU) specifications by default and placed **`View Reefer Unit Specifications`** side-by-side next to **`View Body Specifications`** in a clean flex row.
+- **C11 Core Sync (`core/include/trucking_core.h`, `core/src/cost.c`, `core/src/allocation.c`, `core/src/dispatch.c`, `core/tests/test_core.c`)**:
+  - Added `TS_TRAILER_REEFER`, `TS_TRAILER_TANKER`, `ts_trailer_subtype_t`, `ts_tank_clean_status_t`, and `TS_EQUIP_WASHING`.
+  - Synced Side Skirt payload deduction (`-skirt_weight_lbs`) & `Empty`/`Loaded` MPG bonus (`effective_mpg = tractor_mpg * (1 + trailer_fuel_bonus_pct)`).
+  - Synced Tanker subtype matching, `Dirty` washout rejection, gallon capacity, and `dedicated_only` non-consolidation rules.
+  - Updated `ts_compare_plans` to **V3.0.0 economic-first ranking (Plan A)** (`total_profit` DESC → `late_order_count` ASC → `total_late_min` ASC → `day_cab_return_bobtail_miles` ASC).
+  - Updated Day Cab default constants to **`450 mi` hard max / `150 mi` return threshold / `100 mi` short recovery (`$2/mi`, capped at `$150`)**, and added `ts_calc_liquid_pump_minutes`, `ts_calc_manual_reposition_recovery_cost_usd`, and `ts_is_dedicated_order`.
+  - Verified with `gcc -std=c11 -O2 -Wall -Wextra -Werror`: **C11 `15/15 PASS`**, **JS `34/34 PASS`**.
+  - *Note*: The multi-ordering DFS, Simulated Annealing local search, and 3-option plan selector remain in the JS mirror (`engineService.js`); C11 now matches the full data model, physics, constraints, comparator, and helper formulas.
+
 ## [3.4.0] - 2026-12-25
 ### Added
 - **2022 Reefer Trailers (`data/vehicles/trailers/`, `data/vehicles/index.json` v1.5.0)**:
