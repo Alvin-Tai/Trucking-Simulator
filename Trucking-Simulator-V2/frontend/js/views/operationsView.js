@@ -288,7 +288,7 @@ export function renderOperationsView(container, ctx) {
     const routeMap = Object.fromEntries(ctx.routing.map.entries());
 
     if (dispatchWorker) dispatchWorker.terminate();
-    dispatchWorker = new Worker('js/workers/dispatch-worker.js?v=3.2.0', { type: 'module' });
+    dispatchWorker = new Worker('js/workers/dispatch-worker.js?v=3.3.0', { type: 'module' });
     const jobId = ++activeJobId;
     stopBtn.disabled = false;
 

@@ -443,7 +443,7 @@ function testV2TimingAndDualSchedules() {
     equipment_units: [{ id: 1, category: 'tractor', model_code: 'FC-2018-DC', status: 'Available' }],
     freight_orders: [{ id: 1, load_id: 'LD-OLD', origin_terminal: 'LA', destination_terminal: 'SD', weight_lbs: 10000, status: 'Open' }]
   });
-  assert.equal(migrated.schema_version, 10);
+  assert.equal(migrated.schema_version, 11);
   assert.equal(migrated.settings.avg_speed_mph, 45);
   assert.equal(migrated.settings.diesel_price_usd_per_gal, 4.1);
   assert.equal(migrated.freight_orders[0].due_in_hours, 24);
@@ -549,7 +549,7 @@ function testV220DockPreloadPenaltyAndRejects() {
     equipment_units: [{ id: 1, category: 'tractor', model_code: 'TRAC-FL-CAS-2018-DC', mpg: 5.9, status: 'Available' }],
     freight_orders: []
   });
-  assert.equal(mig.schema_version, 10);
+  assert.equal(mig.schema_version, 11);
   assert.equal(mig.equipment_units[0].mpg, 6.8);
   assert.equal(mig.settings.late_penalty_usd_per_order, 300);
   assert.equal(mig.settings.base_dock_minutes, 15);
@@ -784,7 +784,7 @@ function testV250ReturnHomeBobtailAndLateCountPriority() {
 
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 10);
+  assert.equal(repo.state.schema_version, 11);
   assert.equal(repo.state.settings.day_cab_hard_max_miles, 450);
   assert.equal(repo.state.settings.day_cab_return_home_threshold_miles, 150);
 
@@ -881,7 +881,7 @@ function testV260ManualRecoveryCapNo300AndLoadStart() {
 
   const migrated7 = new StoreRepository({ terminals, catalog, defaultSettings });
   migrated7.load();
-  assert.equal(migrated7.state.schema_version, 10);
+  assert.equal(migrated7.state.schema_version, 11);
   assert.equal(migrated7.state.settings.day_cab_max_miles, undefined);
   assert.equal(migrated7.state.settings.day_cab_short_recovery_miles, 100);
   assert.equal(migrated7.state.settings.day_cab_short_recovery_rate_usd_per_mile, 2);
@@ -982,7 +982,7 @@ function testV270BreakdownOrderAndMaintenanceModule() {
 
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 10);
+  assert.equal(repo.state.schema_version, 11);
   assert.ok(Array.isArray(repo.state.maintenance_records));
 
   const unit = repo.state.equipment_units[0];
@@ -1041,7 +1041,7 @@ function testV280WabashBrennerTankerRules() {
 
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 10);
+  assert.equal(repo.state.schema_version, 11);
   assert.equal(repo.state.settings.liquid_pump_rate_gpm, 100);
   assert.equal(repo.state.settings.tanker_rate_per_lb_mile, 0.00014);
 
@@ -1377,5 +1377,68 @@ function testV320WashModuleAndTankerOncePerDispatch() {
 }
 
 testV320WashModuleAndTankerOncePerDispatch();
+
+function testV330PartsInventoryAndSideSkirts() {
+  const partsIdx = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/parts/index.json'), 'utf8'));
+  const partsCatalog = partsIdx.parts.map((f) => JSON.parse(fs.readFileSync(path.join(__dirname, '../data/parts', f), 'utf8')));
+  assert.equal(partsCatalog.length, 3);
+
+  const cx = partsCatalog.find((p) => p.part_code === 'PRT-WAB-CX-53');
+  assert.equal(cx.specs.weight_lbs, 180);
+  assert.equal(cx.specs.fuel_bonus_pct, 0.056);
+
+  globalThis.localStorage._map.clear();
+  const repo = new StoreRepository({ terminals, catalog, defaultSettings });
+  repo.load();
+  assert.equal(repo.state.schema_version, 11);
+
+  // Buy 1x Wabash AeroSkirt CX
+  const row = repo.buyPart(cx, 1);
+  assert.equal(row.quantity, 1);
+
+  const dv = repo.state.equipment_units.find((u) => u.category === 'trailer' && u.trailer_type === 'Dry Van');
+  const trk = repo.state.equipment_units.find((u) => u.category === 'tractor');
+  const tankerModel = catalog.find((m) => m.trailer_type === 'Tanker');
+  const tk = repo.acquireEquipment(tankerModel);
+
+  const basePayload = effectiveMaxPayloadLbs(dv, trk);
+
+  // Tanker & Tractor cannot install Side Skirts
+  repo.addUnitToMaintenance(tk.id);
+  assert.throws(() => repo.installSideSkirt(tk.id, cx.part_code), /Dry Van or Reefer/);
+  repo.removeUnitFromMaintenance(tk.id);
+
+  // Must be in Maintenance to install
+  assert.throws(() => repo.installSideSkirt(dv.id, cx.part_code), /Maintenance/);
+
+  repo.addUnitToMaintenance(dv.id);
+  const { unit: skirtedDv, record } = repo.installSideSkirt(dv.id, cx.part_code);
+  assert.equal(skirtedDv.has_side_skirt, true);
+  assert.equal(skirtedDv.skirt_weight_lbs, 180);
+  assert.equal(skirtedDv.skirt_fuel_bonus_pct, 0.056);
+  assert.equal(record.duration_min, 0);
+  assert.equal(record.cost_usd, 0);
+  assert.equal(repo.state.parts_inventory.find((p) => p.part_code === cx.part_code).quantity, 0);
+
+  // Double install blocked
+  assert.throws(() => repo.installSideSkirt(dv.id, cx.part_code), /already has a Side Skirt/);
+
+  // Payload drops by exactly 180 lbs
+  assert.equal(effectiveMaxPayloadLbs(skirtedDv, trk), basePayload - 180);
+
+  // Fuel cost strictly lower on Loaded/Empty leg, unchanged on Bobtail
+  const baseLoaded = calculateTripCost({ weight_lbs: 20000, loaded_miles: 200, empty_miles: 0, rate_per_lb_mile: 0.0001, driver_cpm: 0.65, diesel_price: 6.5, tractor_mpg: 6.8 });
+  const skirtLoaded = calculateTripCost({ weight_lbs: 20000, loaded_miles: 200, empty_miles: 0, rate_per_lb_mile: 0.0001, driver_cpm: 0.65, diesel_price: 6.5, tractor_mpg: 6.8, trailer_fuel_bonus_pct: 0.056 });
+  assert.ok(skirtLoaded.fuel_cost_usd < baseLoaded.fuel_cost_usd);
+
+  // Remove skirt restores inventory, clears badge, restores payload
+  repo.removeSideSkirt(dv.id);
+  assert.equal(dv.has_side_skirt, false);
+  assert.equal(repo.state.parts_inventory.find((p) => p.part_code === cx.part_code).quantity, 1);
+  assert.equal(effectiveMaxPayloadLbs(dv, trk), basePayload);
+  console.log('[PASS] testV330PartsInventoryAndSideSkirts');
+}
+
+testV330PartsInventoryAndSideSkirts();
 
 console.log('All JS integration tests passed.');

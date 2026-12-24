@@ -19,6 +19,7 @@ export function calculateTripCost({
   driver_cpm,
   diesel_price,
   tractor_mpg,
+  trailer_fuel_bonus_pct = 0,
   revenue_override_usd = null
 }) {
   if (!(tractor_mpg > 0)) throw new Error('Tractor MPG must be greater than 0.');
@@ -34,7 +35,9 @@ export function calculateTripCost({
       ? revenue_override_usd
       : weight_lbs * loaded_miles * rate_per_lb_mile;
   const driver_cost_usd = total_actual_miles * driver_cpm;
-  const fuel_cost_usd = (total_actual_miles / tractor_mpg) * diesel_price;
+  const bonusPct = Math.max(0, Number(trailer_fuel_bonus_pct) || 0);
+  const effectiveMpg = tractor_mpg * (1 + bonusPct);
+  const fuel_cost_usd = (total_actual_miles / effectiveMpg) * diesel_price;
   const estimated_profit_usd = revenue_usd - driver_cost_usd - fuel_cost_usd;
 
   return {
@@ -63,12 +66,13 @@ export function isDedicatedOrder(order) {
  */
 export function effectiveMaxPayloadLbs(trailer, tractor = null) {
   if (!trailer) return 0;
-  let cap = trailer.max_payload_lbs;
+  const skirtWt = Math.max(0, Number(trailer.skirt_weight_lbs) || 0);
+  let cap = Math.max(0, (Number(trailer.max_payload_lbs) || 0) - skirtWt);
   if (tractor && tractor.curb_weight_lbs > 0 && trailer.empty_weight_lbs > 0) {
     const maxGcwr = tractor.gcwr_lbs > 0
       ? Math.min(FEDERAL_MAX_GCWR_LBS, tractor.gcwr_lbs)
       : FEDERAL_MAX_GCWR_LBS;
-    const legalCargo = maxGcwr - tractor.curb_weight_lbs - trailer.empty_weight_lbs;
+    const legalCargo = maxGcwr - tractor.curb_weight_lbs - (trailer.empty_weight_lbs + skirtWt);
     if (legalCargo < cap) cap = legalCargo;
   }
   return Math.max(0, cap);
@@ -530,7 +534,8 @@ function simulateBatchSequence({
     if (emptyInfo.distance_miles > 0 && trl.current_terminal !== batch.origin_terminal) {
       const econ = calculateTripCost({
         weight_lbs: 0, loaded_miles: 0, empty_miles: emptyInfo.distance_miles,
-        rate_per_lb_mile: rate, driver_cpm, diesel_price, tractor_mpg: trk.mpg
+        rate_per_lb_mile: rate, driver_cpm, diesel_price, tractor_mpg: trk.mpg,
+        trailer_fuel_bonus_pct: trl.has_side_skirt ? (trl.skirt_fuel_bonus_pct || 0) : 0
       });
       trips.push({
         sequence_no: seq++, is_empty_reposition: true, leg_type: 'Empty',
@@ -583,6 +588,7 @@ function simulateBatchSequence({
       const econ = calculateTripCost({
         weight_lbs: carriedWeight, loaded_miles: legMiles, empty_miles: 0,
         rate_per_lb_mile: rate, driver_cpm, diesel_price, tractor_mpg: trk.mpg,
+        trailer_fuel_bonus_pct: trl.has_side_skirt ? (trl.skirt_fuel_bonus_pct || 0) : 0,
         revenue_override_usd: legRevenue
       });
 
@@ -906,7 +912,8 @@ function buildPdpCandidate({ orders, tractorsInput, trailersInput, distanceLooku
     if (bestEmpty.distance_miles > 0 && trl.current_terminal !== firstTerminal) {
       const econ = calculateTripCost({
         weight_lbs: 0, loaded_miles: 0, empty_miles: bestEmpty.distance_miles,
-        rate_per_lb_mile: rate, driver_cpm, diesel_price, tractor_mpg: bestTrk.mpg
+        rate_per_lb_mile: rate, driver_cpm, diesel_price, tractor_mpg: bestTrk.mpg,
+        trailer_fuel_bonus_pct: bestTrl.has_side_skirt ? (bestTrl.skirt_fuel_bonus_pct || 0) : 0
       });
       trips.push({
         sequence_no: seq++, is_empty_reposition: true, leg_type: 'Empty',
@@ -2152,6 +2159,7 @@ export function evaluateManualRepositionPlan({ legs, tractorsInput, trailersInpu
       driver_cpm: driverCpm,
       diesel_price: dieselPrice,
       tractor_mpg: trk.mpg,
+      trailer_fuel_bonus_pct: trl && trl.has_side_skirt ? (trl.skirt_fuel_bonus_pct || 0) : 0,
       revenue_override_usd: 0
     });
     const driveMin = Math.round((miles / avgSpeedMph) * 60);

@@ -1,0 +1,38 @@
+{
+  "part_code": "PRT-WAB-CX-53",
+  "category": "part",
+  "part_type": "Side Skirt",
+  "manufacturer": "Wabash",
+  "model_name": "AeroSkirt CX (53 ft)",
+  "compatible_trailer_types": [
+    "Dry Van",
+    "Reefer"
+  ],
+  "compatibility_note": "Fits all van trailer makes and models (53 ft / 48 ft).",
+  "confidence": "Verified / Est Price",
+  "unit_system": "US Imperial",
+  "collected_at": "2026-12-25",
+  "source_url": "https://onewabash.com/products/trailers/trailer-aerodynamics",
+  "specs": {
+    "material": "Glass-reinforced thermoplastic composite",
+    "length_in": 273,
+    "height_in": 32,
+    "ground_clearance_in": 12,
+    "weight_lbs": 180,
+    "fuel_bonus_pct": 0.056,
+    "fuel_savings_display": "5.6% (up to 6% SAE J1321 / SmartWay)",
+    "install_time_ref": "< 2 man-hours",
+    "msrp_usd": 1400
+  },
+  "field_confidence": {
+    "material": "Verified",
+    "length_in": "Verified",
+    "height_in": "Verified",
+    "ground_clearance_in": "Verified",
+    "weight_lbs": "Verified",
+    "fuel_bonus_pct": "Verified",
+    "fuel_savings_display": "Verified",
+    "install_time_ref": "Verified",
+    "msrp_usd": "Estimated"
+  }
+}

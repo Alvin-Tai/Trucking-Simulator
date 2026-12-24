@@ -2,6 +2,25 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [3.3.0] - 2026-12-25
+### Added
+- **Verified Side Skirt Parts Catalog (`data/parts/`)**:
+  - `Wabash DuraPlate AeroSkirt (53 ft)` (`PRT-WAB-DPA-53`): `250 lbs`, `273" × 32.5"`, `5.6%` fuel savings (`SAE J1321 / SmartWay`), `$1,200` MSRP (`Est`).
+  - `Wabash AeroSkirt CX (53 ft)` (`PRT-WAB-CX-53`): `180 lbs`, `273" × 32"`, `5.6%` (up to `6%` `SAE J1321 / SmartWay`), `$1,400` MSRP (`Est`).
+  - `Transtex EDGE Skirt (18 ft / 48–53 ft)` (`PRT-TTX-EDGE-53`): `121 lbs`, `216" × 30"`, `5.0%` (`SmartWay`; `5.22%` MVT 48 ft test), `$750` (`MVT ref`).
+- **Dealer `Vehicles` | `Parts & Accessories` Split (`dealerView.js`)**: Expandable specification dropdowns with primary sources and provenance badges, stock count pill, and **`Buy (+1 to Inventory)`**.
+- **Fleet `Vehicles` | `Parts Inventory` Split & Green `Skirted` Badge (`fleetView.js`)**: Global company parts inventory view; installed trailers show a clean green **`Skirted`** badge (uninstalled trailers show no badge).
+- **Maintenance Retrofit Controls (`maintenanceView.js`, `storeRepo.js`)**: Install/remove Side Skirts on eligible **`Dry Van / Reefer`** trailers inside Maintenance (blocks `Tanker`/`Tractor` and double-installs; removing returns the part to inventory; reserves `duration_min: 0` & `cost_usd: 0`).
+- **Physics & Fuel Economy (`engineService.js`)**:
+  - `effectiveMaxPayloadLbs` deducts `skirt_weight_lbs` against federal **`80,000 lbs` GCWR**.
+  - `calculateTripCost` applies `effectiveMpg = tractor_mpg * (1 + trailer_fuel_bonus_pct)` on **`Empty` and `Loaded`** legs only (`Bobtail` unaffected).
+- **Schema `v11` Migration (`011_parts_inventory_and_side_skirts`)**: Non-destructively initializes `parts_inventory: []`.
+- **Tests**: Added `testV330PartsInventoryAndSideSkirts`. JS **`33/33 PASS`**.
+
+### Changed
+- **Dispatch Worker Cache-Bust (`operationsView.js`)**: Bumped to `dispatch-worker.js?v=3.3.0`.
+- **App Bootstrap (`app.js`)**: Loads `data/parts/index.json` into `ctx.partsCatalog`.
+
 ## [3.2.0] - 2026-12-24
 ### Added
 - **Unified `Wash` Tab (`frontend/js/views/washView.js`, `index.html`, `app.js`, `storeRepo.js`)**:

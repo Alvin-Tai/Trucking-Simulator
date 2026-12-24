@@ -1,0 +1,38 @@
+{
+  "part_code": "PRT-WAB-DPA-53",
+  "category": "part",
+  "part_type": "Side Skirt",
+  "manufacturer": "Wabash",
+  "model_name": "DuraPlate AeroSkirt (53 ft)",
+  "compatible_trailer_types": [
+    "Dry Van",
+    "Reefer"
+  ],
+  "compatibility_note": "Fits all van trailer makes and models (53 ft).",
+  "confidence": "Verified / Est Price",
+  "unit_system": "US Imperial",
+  "collected_at": "2026-12-25",
+  "source_url": "https://onewabash.com/docs/default-source/composite-product-downloads/duraplate-aeroskirt.pdf?sfvrsn=97b16e6c_21",
+  "specs": {
+    "material": "2.5 mm DuraPlate steel/HDPE composite",
+    "length_in": 273,
+    "height_in": 32.5,
+    "ground_clearance_in": 11.5,
+    "weight_lbs": 250,
+    "fuel_bonus_pct": 0.056,
+    "fuel_savings_display": "5.6% (SAE J1321 / SmartWay)",
+    "install_time_ref": "< 2 man-hours",
+    "msrp_usd": 1200
+  },
+  "field_confidence": {
+    "material": "Verified",
+    "length_in": "Verified",
+    "height_in": "Verified",
+    "ground_clearance_in": "Verified",
+    "weight_lbs": "Verified",
+    "fuel_bonus_pct": "Verified",
+    "fuel_savings_display": "Verified",
+    "install_time_ref": "Verified",
+    "msrp_usd": "Estimated"
+  }
+}

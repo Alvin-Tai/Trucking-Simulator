@@ -1,0 +1,38 @@
+{
+  "part_code": "PRT-TTX-EDGE-53",
+  "category": "part",
+  "part_type": "Side Skirt",
+  "manufacturer": "Transtex",
+  "model_name": "EDGE Skirt (18 ft / 48\u201353 ft)",
+  "compatible_trailer_types": [
+    "Dry Van",
+    "Reefer"
+  ],
+  "compatibility_note": "Fits standard dry van and reefer trailers.",
+  "confidence": "Verified",
+  "unit_system": "US Imperial",
+  "collected_at": "2026-12-25",
+  "source_url": "https://transtex-llc.com/products/edge-skirts/",
+  "specs": {
+    "material": "Glass-reinforced thermoplastic composite",
+    "length_in": 216,
+    "height_in": 30,
+    "ground_clearance_in": 12,
+    "weight_lbs": 121,
+    "fuel_bonus_pct": 0.05,
+    "fuel_savings_display": "5.0% (EPA SmartWay; 5.22% MVT 48 ft test)",
+    "install_time_ref": "25\u201330 min (2 technicians)",
+    "msrp_usd": 750
+  },
+  "field_confidence": {
+    "material": "Verified",
+    "length_in": "Verified",
+    "height_in": "Verified",
+    "ground_clearance_in": "Verified",
+    "weight_lbs": "Verified",
+    "fuel_bonus_pct": "Verified",
+    "fuel_savings_display": "Verified",
+    "install_time_ref": "Verified",
+    "msrp_usd": "Verified (MVT ref)"
+  }
+}

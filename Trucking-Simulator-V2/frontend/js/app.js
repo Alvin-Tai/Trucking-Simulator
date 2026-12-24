@@ -23,16 +23,18 @@ async function bootstrap() {
   };
 
   try {
-    const [terminals, matrix, vehicleIndex, defaultSettings, geoJson] = await Promise.all([
+    const [terminals, matrix, vehicleIndex, partsIndex, defaultSettings, geoJson] = await Promise.all([
       fetchJson('../data/terminals_ca.json'),
       fetchJson('../data/mileage_ca_matrix.json'),
       fetchJson('../data/vehicles/index.json'),
+      fetchJson('../data/parts/index.json'),
       fetchJson('../data/default_settings.json'),
       fetchJson('../data/us_lower48.geojson')
     ]);
-    const catalog = await Promise.all(
-      vehicleIndex.models.map((rel) => fetchJson(`../data/vehicles/${rel}`))
-    );
+    const [catalog, partsCatalog] = await Promise.all([
+      Promise.all(vehicleIndex.models.map((rel) => fetchJson(`../data/vehicles/${rel}`))),
+      Promise.all(partsIndex.parts.map((rel) => fetchJson(`../data/parts/${rel}`)))
+    ]);
 
     const routing = new RoutingService(matrix);
     const wasm = new WasmAdapter();
@@ -58,7 +60,7 @@ async function bootstrap() {
 
     statusEl.textContent = `Engine: ${wasmInfo.mode} · Storage: ${opfsLabel} · DB v${repo.state.schema_version}`;
 
-    const ctx = { terminals, routing, catalog, geoJson, repo, wasm, showBanner, clearOpsPreviews, renderAll: () => {} };
+    const ctx = { terminals, routing, catalog, partsCatalog, geoJson, repo, wasm, showBanner, clearOpsPreviews, renderAll: () => {} };
     ctx.renderAll = () => {
       renderOperationsView(document.getElementById('tab-operations'), ctx);
       renderFleetView(document.getElementById('tab-fleet'), ctx);

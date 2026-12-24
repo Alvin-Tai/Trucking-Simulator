@@ -3,6 +3,9 @@ export function renderMaintenanceView(container, ctx) {
   const availableUnits = units.filter((u) => u.status === 'Available');
   const inMaintUnits = units.filter((u) => u.status === 'Maintenance');
   const records = ctx.repo.state.maintenance_records || [];
+  const skirtStock = (ctx.repo.state.parts_inventory || []).filter(
+    (p) => p.part_type === 'Side Skirt' && (p.quantity || 0) > 0
+  );
 
   const addOptions = availableUnits
     .map((u) => `<option value="${u.id}">${u.unit_number} (${u.category.toUpperCase()} · ${u.current_terminal}) — ${u.year} ${u.manufacturer} ${u.model_name}</option>`)
@@ -13,11 +16,30 @@ export function renderMaintenanceView(container, ctx) {
       const lastSvc = u.last_service_at
         ? new Date(u.last_service_at).toLocaleString()
         : 'Never';
+      const isSkirtEligible = u.category === 'trailer' && ['Dry Van', 'Reefer'].includes(u.trailer_type);
+      let aeroHtml = '';
+      if (isSkirtEligible) {
+        if (u.has_side_skirt) {
+          aeroHtml = `<button class="btn btn-secondary btn-sm remove-skirt-btn" data-id="${u.id}">Remove Skirt</button>`;
+        } else if (skirtStock.length > 0) {
+          const opts = skirtStock
+            .map((p) => `<option value="${p.part_code}">${p.manufacturer} ${p.model_name} (Qty: ${p.quantity})</option>`)
+            .join('');
+          aeroHtml = `
+            <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-top:4px;">
+              <select class="skirt-select" data-id="${u.id}" style="font-size:0.8rem;padding:3px 6px;">${opts}</select>
+              <button class="btn btn-primary btn-sm install-skirt-btn" data-id="${u.id}">Install Skirt</button>
+            </div>`;
+        } else {
+          aeroHtml = `<span class="muted" style="font-size:12px;">No skirts in stock</span>`;
+        }
+      }
+      const skirtBadge = u.has_side_skirt ? ' <span class="badge badge-ok">Skirted</span>' : '';
       return `
       <tr>
         <td>
-          <strong>${u.unit_number}</strong>
-          <div class="muted" style="font-size:12px;">${u.year} ${u.manufacturer} ${u.model_name}</div>
+          <strong>${u.unit_number}</strong>${skirtBadge}
+          <div class="muted" style="font-size:12px;">${u.year} ${u.manufacturer} ${u.model_name}${u.has_side_skirt && u.side_skirt_name ? ` · ${u.side_skirt_name}` : ''}</div>
         </td>
         <td><span class="badge badge-info">${u.category.toUpperCase()}${u.cab_type ? ' · ' + u.cab_type : u.trailer_type ? ' · ' + u.trailer_type + (u.trailer_subtype ? ' · ' + u.trailer_subtype : '') : ''}</span></td>
         <td><strong>${u.current_terminal}</strong></td>
@@ -28,6 +50,7 @@ export function renderMaintenanceView(container, ctx) {
             <button class="btn btn-primary btn-sm run-maint-btn" data-id="${u.id}">Inspect / Service</button>
             <button class="btn btn-secondary btn-sm remove-maint-btn" data-id="${u.id}">Remove</button>
           </div>
+          ${aeroHtml}
         </td>
       </tr>`;
     })
@@ -50,7 +73,7 @@ export function renderMaintenanceView(container, ctx) {
   container.innerHTML = `
     <div class="card">
       <h2>Maintenance &amp; Inspection Bay</h2>
-      <p class="muted">Any tractor or trailer at any terminal added here is locked to <strong>Maintenance</strong> status in Fleet and excluded from all dispatches until removed. Future updates will attach repair duration and cost to the reserved record interface.</p>
+      <p class="muted">Any tractor or trailer at any terminal added here is locked to <strong>Maintenance</strong> status in Fleet and excluded from all dispatches until removed. Eligible <strong>Dry Van / Reefer</strong> trailers can also install or remove Side Skirts from your <strong>Parts Inventory</strong> (duration &amp; cost reserved).</p>
       <form id="addMaintForm" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:12px;">
         <label class="field" style="flex:1;min-width:260px;">Select Available Vehicle (Tractor / Trailer)
           <select name="unit_id" ${availableUnits.length === 0 ? 'disabled' : ''}>
@@ -101,6 +124,34 @@ export function renderMaintenanceView(container, ctx) {
       try {
         const rec = ctx.repo.runUnitMaintenance(Number(btn.dataset.id), 'PM Inspection / Service');
         ctx.showBanner(`Inspection & service completed instantaneously for ${rec.unit_number} (Time: 0m, Cost: $0.00 — placeholder). Vehicle remains in Maintenance until removed.`, 'success');
+        ctx.renderAll();
+      } catch (err) {
+        ctx.showBanner(err.message, 'error');
+      }
+    });
+  });
+
+  container.querySelectorAll('.install-skirt-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = Number(btn.dataset.id);
+      const sel = container.querySelector(`.skirt-select[data-id="${id}"]`);
+      if (!sel?.value) return;
+      try {
+        const { unit } = ctx.repo.installSideSkirt(id, sel.value);
+        ctx.showBanner(`Installed ${unit.side_skirt_name} on ${unit.unit_number} (Time: 0m, Cost: $0.00 — placeholder). Fuel bonus: +${((unit.skirt_fuel_bonus_pct || 0) * 100).toFixed(1)}%, added weight: +${unit.skirt_weight_lbs} lbs.`, 'success');
+        ctx.renderAll();
+      } catch (err) {
+        ctx.showBanner(err.message, 'error');
+      }
+    });
+  });
+
+  container.querySelectorAll('.remove-skirt-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = Number(btn.dataset.id);
+      try {
+        const { unit } = ctx.repo.removeSideSkirt(id);
+        ctx.showBanner(`Removed Side Skirt from ${unit.unit_number} and returned it to Parts Inventory.`, 'success');
         ctx.renderAll();
       } catch (err) {
         ctx.showBanner(err.message, 'error');

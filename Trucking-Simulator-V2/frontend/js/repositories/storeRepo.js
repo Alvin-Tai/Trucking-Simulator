@@ -1,7 +1,7 @@
 import { generateSimulatedVin } from '../services/vinService.js';
 
 const STORAGE_KEY = 'trucking_simulator_v1_state';
-const CURRENT_SCHEMA_VERSION = 10;
+const CURRENT_SCHEMA_VERSION = 11;
 
 export class StoreRepository {
   constructor({ terminals, catalog, defaultSettings }) {
@@ -126,7 +126,8 @@ export class StoreRepository {
         { version: 7, name: '007_drop_300mi_and_short_recovery', applied_at: now },
         { version: 8, name: '008_maintenance_module', applied_at: now },
         { version: 9, name: '009_tanker_and_liquid_settings', applied_at: now },
-        { version: 10, name: '010_wash_module_and_tank_clean_status', applied_at: now }
+        { version: 10, name: '010_wash_module_and_tank_clean_status', applied_at: now },
+        { version: 11, name: '011_parts_inventory_and_side_skirts', applied_at: now }
       ],
       settings: structuredClone(this.defaultSettings),
       equipment_units: starterUnits,
@@ -136,6 +137,7 @@ export class StoreRepository {
       dispatch_history: [],
       maintenance_records: [],
       wash_records: [],
+      parts_inventory: [],
       next_ids: {
         unit: starterUnits.length + 1,
         history: starterHistory.length + 1,
@@ -206,6 +208,11 @@ export class StoreRepository {
     if (copy.schema_version < 10) {
       copy.migrations.push({ version: 10, name: '010_wash_module_and_tank_clean_status', applied_at: now });
       copy.schema_version = 10;
+    }
+    if (!Array.isArray(copy.parts_inventory)) copy.parts_inventory = [];
+    if (copy.schema_version < 11) {
+      copy.migrations.push({ version: 11, name: '011_parts_inventory_and_side_skirts', applied_at: now });
+      copy.schema_version = 11;
     }
     if (!Array.isArray(copy.maintenance_records)) copy.maintenance_records = [];
     // Non-destructive backfill of V2.x timing & Day Cab settings
@@ -673,6 +680,127 @@ export class StoreRepository {
     }
     this.save();
     return record;
+  }
+
+  buyPart(partModel, qty = 1) {
+    if (!partModel || !partModel.part_code) throw new Error('Invalid part model.');
+    const addQty = Math.max(1, Math.floor(Number(qty) || 1));
+    if (!Array.isArray(this.state.parts_inventory)) this.state.parts_inventory = [];
+    let row = this.state.parts_inventory.find((p) => p.part_code === partModel.part_code);
+    const now = new Date().toISOString();
+    if (!row) {
+      row = {
+        part_code: partModel.part_code,
+        part_type: partModel.part_type || 'Side Skirt',
+        manufacturer: partModel.manufacturer,
+        model_name: partModel.model_name,
+        compatible_trailer_types: [...(partModel.compatible_trailer_types || [])],
+        specs_snapshot: structuredClone(partModel.specs || {}),
+        quantity: 0,
+        last_purchased_at: now
+      };
+      this.state.parts_inventory.push(row);
+    }
+    row.quantity += addQty;
+    row.last_purchased_at = now;
+    this.save();
+    return row;
+  }
+
+  installSideSkirt(unitId, partCode) {
+    const unit = this.state.equipment_units.find((u) => u.id === Number(unitId));
+    if (!unit) throw new Error('Equipment unit not found.');
+    if (unit.status !== 'Maintenance') {
+      throw new Error(`Add ${unit.unit_number} to Maintenance before installing a Side Skirt.`);
+    }
+    if (unit.category !== 'trailer' || !['Dry Van', 'Reefer'].includes(unit.trailer_type)) {
+      throw new Error(`Side Skirts can only be installed on Dry Van or Reefer trailers (${unit.unit_number} is not eligible).`);
+    }
+    if (unit.has_side_skirt) {
+      throw new Error(`${unit.unit_number} already has a Side Skirt installed. Remove it first.`);
+    }
+    if (!Array.isArray(this.state.parts_inventory)) this.state.parts_inventory = [];
+    const part = this.state.parts_inventory.find((p) => p.part_code === partCode && p.quantity > 0);
+    if (!part) throw new Error('Selected Side Skirt is out of stock. Buy it from Dealer → Parts & Accessories first.');
+
+    part.quantity -= 1;
+    const now = new Date().toISOString();
+    unit.has_side_skirt = true;
+    unit.side_skirt_part_code = part.part_code;
+    unit.side_skirt_name = `${part.manufacturer} ${part.model_name}`;
+    unit.skirt_weight_lbs = Number(part.specs_snapshot?.weight_lbs) || 0;
+    unit.skirt_fuel_bonus_pct = Number(part.specs_snapshot?.fuel_bonus_pct) || 0;
+
+    if (!Array.isArray(this.state.maintenance_records)) this.state.maintenance_records = [];
+    const record = {
+      id: Date.now() + Math.floor(Math.random() * 1000),
+      unit_id: unit.id,
+      unit_number: unit.unit_number,
+      category: unit.category,
+      terminal: unit.current_terminal,
+      service_type: `Install Side Skirt: ${unit.side_skirt_name}`,
+      duration_min: 0,
+      cost_usd: 0,
+      status: 'Completed',
+      note: '',
+      completed_at: now
+    };
+    this.state.maintenance_records.unshift(record);
+    this.save();
+    return { unit, record };
+  }
+
+  removeSideSkirt(unitId) {
+    const unit = this.state.equipment_units.find((u) => u.id === Number(unitId));
+    if (!unit) throw new Error('Equipment unit not found.');
+    if (unit.status !== 'Maintenance') {
+      throw new Error(`Add ${unit.unit_number} to Maintenance before removing a Side Skirt.`);
+    }
+    if (!unit.has_side_skirt) throw new Error(`${unit.unit_number} does not have a Side Skirt installed.`);
+
+    if (!Array.isArray(this.state.parts_inventory)) this.state.parts_inventory = [];
+    const partCode = unit.side_skirt_part_code;
+    const partName = unit.side_skirt_name || partCode;
+    let part = this.state.parts_inventory.find((p) => p.part_code === partCode);
+    if (part) {
+      part.quantity += 1;
+    } else if (partCode) {
+      this.state.parts_inventory.push({
+        part_code: partCode,
+        part_type: 'Side Skirt',
+        manufacturer: '',
+        model_name: partName,
+        compatible_trailer_types: ['Dry Van', 'Reefer'],
+        specs_snapshot: { weight_lbs: unit.skirt_weight_lbs || 0, fuel_bonus_pct: unit.skirt_fuel_bonus_pct || 0 },
+        quantity: 1,
+        last_purchased_at: new Date().toISOString()
+      });
+    }
+
+    unit.has_side_skirt = false;
+    delete unit.side_skirt_part_code;
+    delete unit.side_skirt_name;
+    unit.skirt_weight_lbs = 0;
+    unit.skirt_fuel_bonus_pct = 0;
+
+    if (!Array.isArray(this.state.maintenance_records)) this.state.maintenance_records = [];
+    const now = new Date().toISOString();
+    const record = {
+      id: Date.now() + Math.floor(Math.random() * 1000),
+      unit_id: unit.id,
+      unit_number: unit.unit_number,
+      category: unit.category,
+      terminal: unit.current_terminal,
+      service_type: `Remove Side Skirt: ${partName}`,
+      duration_min: 0,
+      cost_usd: 0,
+      status: 'Completed',
+      note: 'Returned to Parts Inventory',
+      completed_at: now
+    };
+    this.state.maintenance_records.unshift(record);
+    this.save();
+    return { unit, record };
   }
 
   exportBackupJson() {

@@ -1,0 +1,8 @@
+{
+  "version": "1.0.0",
+  "parts": [
+    "wabash_duraplate_aeroskirt_53.json",
+    "wabash_aeroskirt_cx_53.json",
+    "transtex_edge_skirt_53.json"
+  ]
+}

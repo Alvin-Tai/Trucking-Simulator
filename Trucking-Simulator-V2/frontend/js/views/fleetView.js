@@ -1,5 +1,9 @@
+let fleetMode = 'vehicles'; // 'vehicles' | 'parts'
+
 export function renderFleetView(container, ctx) {
+  const isVehicles = fleetMode === 'vehicles';
   const units = ctx.repo.state.equipment_units;
+  const partsInv = ctx.repo.state.parts_inventory || [];
   const history = ctx.repo.state.location_history.slice().reverse();
 
   const categoryOrder = { tractor: 0, trailer: 1, converter_dolly: 2 };
@@ -17,6 +21,8 @@ export function renderFleetView(container, ctx) {
           ? `${u.mpg} MPG`
           : u.trailer_type === 'Tanker' ? `${u.max_payload_lbs?.toLocaleString()} lbs · ${(u.max_volume_gal || 0).toLocaleString()} gal` : `${u.max_payload_lbs?.toLocaleString()} lbs · ${u.max_volume_cuft?.toLocaleString()} cu ft · ${u.max_pallets} plt`;
       const statusBadge = u.status === 'Available' ? 'badge-ok' : u.status === 'Archived' ? 'badge-err' : 'badge-warn';
+      const tankBadge = u.trailer_type === 'Tanker' ? (u.tank_clean_status === 'Dirty' ? ' <span class="badge badge-err">Dirty</span>' : ' <span class="badge badge-ok">Clean</span>') : '';
+      const skirtBadge = u.has_side_skirt ? ' <span class="badge badge-ok">Skirted</span>' : '';
 
       return `
         <tr>
@@ -25,12 +31,12 @@ export function renderFleetView(container, ctx) {
               <input type="text" class="unit-rename-input" data-id="${u.id}" value="${escapeAttr(u.unit_number)}" style="width:120px;padding:4px 8px;" />
               <button class="btn btn-secondary btn-sm rename-btn" data-id="${u.id}">Save #</button>
             </div>
-            <div class="muted" style="margin-top:4px;">${u.year} ${u.manufacturer} ${u.model_name}</div>
+            <div class="muted" style="margin-top:4px;">${u.year} ${u.manufacturer} ${u.model_name}${u.has_side_skirt && u.side_skirt_name ? ` · ${u.side_skirt_name}` : ''}</div>
           </td>
-          <td><span class="badge badge-info">${u.category.toUpperCase()}${u.cab_type ? ' · ' + u.cab_type : u.trailer_type ? ' · ' + u.trailer_type + (u.trailer_subtype ? ' · ' + u.trailer_subtype : '') : ''}</span></td>
+          <td><span class="badge badge-info">${u.category.toUpperCase()}${u.cab_type ? ' · ' + u.cab_type : u.trailer_type ? ' · ' + u.trailer_type + (u.trailer_subtype ? ' · ' + u.trailer_subtype : '') : ''}</span>${skirtBadge}</td>
           <td><code>${u.simulated_vin}</code></td>
           <td>${cap}</td>
-          <td><span class="badge ${statusBadge}">${u.status}</span>${u.trailer_type === 'Tanker' ? (u.tank_clean_status === 'Dirty' ? ' <span class="badge badge-err">Dirty</span>' : ' <span class="badge badge-ok">Clean</span>') : ''}</td>
+          <td><span class="badge ${statusBadge}">${u.status}</span>${tankBadge}</td>
           <td>
             <strong>${u.current_terminal}</strong>
           </td>
@@ -43,6 +49,25 @@ export function renderFleetView(container, ctx) {
                 ? '<span class="muted">In Wash</span>'
                 : `<button class="btn btn-danger btn-sm archive-btn" data-id="${u.id}">Archive</button>`}
           </td>
+        </tr>
+      `;
+    })
+    .join('');
+
+  const partRows = partsInv
+    .filter((p) => (p.quantity || 0) > 0)
+    .map((p) => {
+      const sp = p.specs_snapshot || {};
+      const savings = sp.fuel_savings_display || (sp.fuel_bonus_pct ? `${(sp.fuel_bonus_pct * 100).toFixed(1)}%` : '—');
+      return `
+        <tr>
+          <td><strong>${p.manufacturer} ${p.model_name}</strong><div class="muted" style="font-size:12px;">${p.part_code}</div></td>
+          <td><span class="badge badge-info">${p.part_type}</span></td>
+          <td>${(p.compatible_trailer_types || []).join(', ')}</td>
+          <td>${sp.weight_lbs ? `${sp.weight_lbs} lbs` : '—'}</td>
+          <td>${savings}</td>
+          <td><strong>${p.quantity}</strong></td>
+          <td class="muted">${sp.msrp_usd ? `$${Number(sp.msrp_usd).toLocaleString()}` : '—'}</td>
         </tr>
       `;
     })
@@ -62,18 +87,42 @@ export function renderFleetView(container, ctx) {
     )
     .join('');
 
-  container.innerHTML = `
-    <div class="card">
-      <h2>Fleet Management</h2>
-      <p class="muted">Tractors and Trailers have independent locations and statuses. Edit any Unit # inline and click <strong>Save #</strong> anytime. Equipment locations are locked to real dispatches; use <strong>Operations → Equipment Repositioning</strong> to move empty tractors or trailers. Deleting archives the unit to protect historical dispatch records.</p>
+  const bodyHtml = isVehicles
+    ? `
       <div class="table-wrap">
         <table>
           <thead><tr><th>Unit # &amp; Model</th><th>Category</th><th>VIN (Simulated)</th><th>Capacity / MPG</th><th>Status</th><th>Terminal</th><th>Actions</th></tr></thead>
           <tbody>${rows || '<tr><td colspan="7" class="muted">No equipment acquired yet. Visit Dealer to add units.</td></tr>'}</tbody>
         </table>
+      </div>`
+    : `
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Part &amp; Code</th><th>Type</th><th>Compatible Trailers</th><th>Weight</th><th>Fuel Savings</th><th>Qty</th><th>Unit Price (Ref)</th></tr></thead>
+          <tbody>${partRows || '<tr><td colspan="7" class="muted">No parts in inventory yet. Visit <strong>Dealer → Parts &amp; Accessories</strong> to purchase.</td></tr>'}</tbody>
+        </table>
+      </div>`;
+
+  container.innerHTML = `
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:8px;">
+        <div>
+          <h2 style="margin:0;">Fleet Management</h2>
+          <p class="muted" style="margin:4px 0 0;">
+            ${isVehicles
+              ? 'Tractors and Trailers have independent locations and statuses. Edit any Unit # inline and click <strong>Save #</strong> anytime. Equipment locations are locked to real dispatches; use <strong>Operations → Equipment Repositioning</strong> to move empty units.'
+              : 'Global company parts inventory. Move an eligible Dry Van / Reefer into <strong>Maintenance</strong> to install or remove Side Skirts.'}
+          </p>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button id="fleetVehiclesBtn" class="btn ${isVehicles ? 'btn-primary' : 'btn-secondary'}">Vehicles</button>
+          <button id="fleetPartsBtn" class="btn ${!isVehicles ? 'btn-primary' : 'btn-secondary'}">Parts Inventory</button>
+        </div>
       </div>
+      ${bodyHtml}
     </div>
 
+    ${isVehicles ? `
     <div class="card">
       <h3>Equipment Location History</h3>
       <div class="table-wrap">
@@ -82,8 +131,17 @@ export function renderFleetView(container, ctx) {
           <tbody>${histRows || '<tr><td colspan="5" class="muted">No history entries yet.</td></tr>'}</tbody>
         </table>
       </div>
-    </div>
+    </div>` : ''}
   `;
+
+  container.querySelector('#fleetVehiclesBtn')?.addEventListener('click', () => {
+    fleetMode = 'vehicles';
+    renderFleetView(container, ctx);
+  });
+  container.querySelector('#fleetPartsBtn')?.addEventListener('click', () => {
+    fleetMode = 'parts';
+    renderFleetView(container, ctx);
+  });
 
   container.querySelectorAll('.rename-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
