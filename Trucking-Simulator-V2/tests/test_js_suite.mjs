@@ -443,7 +443,7 @@ function testV2TimingAndDualSchedules() {
     equipment_units: [{ id: 1, category: 'tractor', model_code: 'FC-2018-DC', status: 'Available' }],
     freight_orders: [{ id: 1, load_id: 'LD-OLD', origin_terminal: 'LA', destination_terminal: 'SD', weight_lbs: 10000, status: 'Open' }]
   });
-  assert.equal(migrated.schema_version, 12);
+  assert.equal(migrated.schema_version, 13);
   assert.equal(migrated.settings.avg_speed_mph, 45);
   assert.equal(migrated.settings.diesel_price_usd_per_gal, 4.1);
   assert.equal(migrated.freight_orders[0].due_in_hours, 24);
@@ -549,7 +549,7 @@ function testV220DockPreloadPenaltyAndRejects() {
     equipment_units: [{ id: 1, category: 'tractor', model_code: 'TRAC-FL-CAS-2018-DC', mpg: 5.9, status: 'Available' }],
     freight_orders: []
   });
-  assert.equal(mig.schema_version, 12);
+  assert.equal(mig.schema_version, 13);
   assert.equal(mig.equipment_units[0].mpg, 6.8);
   assert.equal(mig.settings.late_penalty_usd_per_order, 300);
   assert.equal(mig.settings.base_dock_minutes, 15);
@@ -784,7 +784,7 @@ function testV250ReturnHomeBobtailAndLateCountPriority() {
 
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 12);
+  assert.equal(repo.state.schema_version, 13);
   assert.equal(repo.state.settings.day_cab_hard_max_miles, 450);
   assert.equal(repo.state.settings.day_cab_return_home_threshold_miles, 150);
 
@@ -881,7 +881,7 @@ function testV260ManualRecoveryCapNo300AndLoadStart() {
 
   const migrated7 = new StoreRepository({ terminals, catalog, defaultSettings });
   migrated7.load();
-  assert.equal(migrated7.state.schema_version, 12);
+  assert.equal(migrated7.state.schema_version, 13);
   assert.equal(migrated7.state.settings.day_cab_max_miles, undefined);
   assert.equal(migrated7.state.settings.day_cab_short_recovery_miles, 100);
   assert.equal(migrated7.state.settings.day_cab_short_recovery_rate_usd_per_mile, 2);
@@ -982,7 +982,7 @@ function testV270BreakdownOrderAndMaintenanceModule() {
 
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 12);
+  assert.equal(repo.state.schema_version, 13);
   assert.ok(Array.isArray(repo.state.maintenance_records));
 
   const unit = repo.state.equipment_units[0];
@@ -1041,7 +1041,7 @@ function testV280WabashBrennerTankerRules() {
 
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 12);
+  assert.equal(repo.state.schema_version, 13);
   assert.equal(repo.state.settings.liquid_pump_rate_gpm, 100);
   assert.equal(repo.state.settings.tanker_rate_per_lb_mile, 0.00014);
 
@@ -1390,7 +1390,7 @@ function testV330PartsInventoryAndSideSkirts() {
   globalThis.localStorage._map.clear();
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 12);
+  assert.equal(repo.state.schema_version, 13);
 
   // Buy 1x Wabash AeroSkirt CX
   const row = repo.buyPart(cx, 1);
@@ -1464,7 +1464,7 @@ function testV340ReeferTrailersAndTruConfig() {
   globalThis.localStorage._map.clear();
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 12);
+  assert.equal(repo.state.schema_version, 13);
 
   const u1 = repo.acquireEquipment(utilReefer, 'RF-001', { reeferUnit: tkS600 });
   assert.equal(u1.trailer_type, 'Reefer');
@@ -1493,5 +1493,84 @@ function testV340ReeferTrailersAndTruConfig() {
 }
 
 testV340ReeferTrailersAndTruConfig();
+
+
+function testV350ReeferOperationsAndTempModes() {
+  const truIdx = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/reefer_units/index.json'), 'utf8'));
+  const tkS600 = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/reefer_units', truIdx.units[0]), 'utf8'));
+
+  // 1. Default Reefer settings
+  assert.equal(defaultSettings.reefer_rate_per_lb_mile, 0.00013);
+  assert.equal(defaultSettings.reefer_diesel_price_usd_per_gal, 5.9);
+  assert.equal(defaultSettings.reefer_ambient_fuel_burn_gph, 0.2);
+
+  // 2. Schema v13 migration & Reefer capacity backfill
+  globalThis.localStorage._map.clear();
+  const repo = new StoreRepository({ terminals, catalog, defaultSettings });
+  repo.load();
+  assert.equal(repo.state.schema_version, 13);
+
+  const utilReefer = catalog.find((m) => m.model_code === 'TRL-UTIL-3000R-2022-53-RF');
+  const rfUnit = repo.acquireEquipment(utilReefer, 'RF-101', { reeferUnit: tkS600 });
+  const trk = repo.state.equipment_units.find((u) => u.category === 'tractor');
+  assert.equal(rfUnit.max_volume_cuft, 3720);
+  assert.equal(rfUnit.max_pallets, 26);
+
+  // 3. Strict isolation: Reefer cannot haul Dry Van orders
+  const dvOrd = {
+    load_id: 'LD-DV-ONLY', origin_terminal: 'LA', destination_terminal: 'SD',
+    required_trailer_type: 'Dry Van', weight_lbs: 10000, volume_cuft: 800, pallet_count: 6
+  };
+  assert.equal(canLoadOrder(rfUnit, dvOrd, trk).ok, false);
+
+  // 4. Single-temp compatibility check
+  const chilled1 = { load_id: 'LD-RF-C1', origin_terminal: 'LA', destination_terminal: 'SD', required_trailer_type: 'Reefer', temp_mode: 'Chilled', weight_lbs: 15000, volume_cuft: 1000, pallet_count: 8, due_in_hours: 24, revenue_usd: 250 };
+  const chilled2 = { load_id: 'LD-RF-C2', origin_terminal: 'LA', destination_terminal: 'SD', required_trailer_type: 'Reefer', temp_mode: 'Chilled', weight_lbs: 15000, volume_cuft: 1000, pallet_count: 8, due_in_hours: 24, revenue_usd: 250 };
+  const frozen1 = { load_id: 'LD-RF-F1', origin_terminal: 'LA', destination_terminal: 'SD', required_trailer_type: 'Reefer', temp_mode: 'Frozen', weight_lbs: 10000, volume_cuft: 800, pallet_count: 6, due_in_hours: 24, revenue_usd: 200 };
+  const ambient1 = { load_id: 'LD-RF-A1', origin_terminal: 'LA', destination_terminal: 'SD', required_trailer_type: 'Reefer', temp_mode: 'Ambient', weight_lbs: 10000, volume_cuft: 800, pallet_count: 6, due_in_hours: 24, revenue_usd: 200 };
+
+  assert.equal(canLoadOrder({ ...rfUnit, active_temp_mode: 'Chilled' }, frozen1, trk).ok, false);
+  assert.equal(canLoadOrder({ ...rfUnit, active_temp_mode: 'Chilled' }, chilled2, trk).ok, true);
+
+  // 5. Batching / consolidation: Chilled+Chilled share 1 trip; Frozen & Ambient stay separate
+  const routing = new RoutingService(matrix);
+  const dist = (a, b) => routing.getDistance(a, b);
+  const resSame = evaluateDispatchSequence({
+    orders: [chilled1, chilled2],
+    tractorsInput: [trk], trailersInput: [rfUnit],
+    distanceLookup: dist, settings: defaultSettings
+  });
+  assert.equal(resSame.trips.filter((t) => t.leg_type === 'Loaded').length, 1);
+  assert.ok(resSame.total_reefer_fuel_cost_usd > 0);
+  // Chilled burn = 0.8 gal/hr; Ambient burn = 0.2 gal/hr -> strictly cheaper fuel
+  const resAmb = evaluateDispatchSequence({
+    orders: [ambient1],
+    tractorsInput: [trk], trailersInput: [rfUnit],
+    distanceLookup: dist, settings: defaultSettings
+  });
+  const resFroz = evaluateDispatchSequence({
+    orders: [frozen1],
+    tractorsInput: [trk], trailersInput: [rfUnit],
+    distanceLookup: dist, settings: defaultSettings
+  });
+  assert.ok(resAmb.total_reefer_fuel_cost_usd < resFroz.total_reefer_fuel_cost_usd);
+
+  // Mixing Chilled + Frozen MUST NOT consolidate onto the same Loaded leg
+  const rfUnit2 = repo.acquireEquipment(utilReefer, 'RF-102', { reeferUnit: tkS600 });
+  const trk2 = { ...trk, id: 99, unit_number: 'TRK-099' };
+  const resMix = evaluateDispatchSequence({
+    orders: [chilled1, frozen1],
+    tractorsInput: [trk, trk2], trailersInput: [rfUnit, rfUnit2],
+    distanceLookup: dist, settings: defaultSettings
+  });
+  for (const trip of resMix.trips.filter((t) => t.leg_type === 'Loaded')) {
+    const ids = trip.order_ids || [];
+    assert.ok(!(ids.includes('LD-RF-C1') && ids.includes('LD-RF-F1')), 'Must not mix Chilled and Frozen on single-temp Reefer');
+  }
+
+  console.log('[PASS] testV350ReeferOperationsAndTempModes');
+}
+
+testV350ReeferOperationsAndTempModes();
 
 console.log('All JS integration tests passed.');

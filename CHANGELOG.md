@@ -2,6 +2,21 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [3.5.0] - 2026-12-25
+### Added
+- **Reefer Operations & 3 Temperature Modes (`engineService.js`, `operationsView.js`, `storeRepo.js`)**:
+  - Added **`Reefer`** option to **Operations → Add Freight Order** with **`Temperature Mode`** selector: **`Chilled (36°F)`**, **`Frozen (0°F)`**, **`Ambient (55–65°F)`**.
+  - **Strict Isolation**: `Reefer` trailers cannot haul `Dry Van` orders (and vice versa).
+  - **Single-Temp Consolidation (LTL / Multi-Stop)**: Follows **`Allow Consolidation (LTL / Multi-Stop)`** (default checked) while enforcing exact `temp_mode` matching on `canLoadOrder`, batching, and PDP en-route pickups (never mixes e.g. `Chilled` with `Frozen`).
+  - **Independent Reefer Fuel Burn (Dyed Diesel)**: On `Loaded` Reefer legs, charges `drive_hours × burn_gph × reefer_diesel_price_usd_per_gal` (`0.8 gal/hr` for `Chilled`/`Frozen`, `0.2 gal/hr` for `Ambient`; default `$5.90/gal` tax-exempt dyed diesel), idempotently deducted from `total_estimated_profit_usd` and shown as a KPI card when > 0.
+- **Reefer Capacity Specs (`utility_3000r_2022_53_rf.json`, `wabash_arcticlite_2022_53_rf.json`)**: Added `volume_cuft: 3720` and `max_pallets_48x40: 26` (`Estimated`) with automatic backfill on existing owned Reefers.
+- **Settings (`data/default_settings.json`, `settingsView.js`)**: Added `reefer_rate_per_lb_mile: 0.00013`, `reefer_diesel_price_usd_per_gal: 5.90`, `reefer_ambient_fuel_burn_gph: 0.2`.
+- **Schema `v13` Migration (`013_reefer_operations_and_temp_modes`)**.
+- **Tests**: Added `testV350ReeferOperationsAndTempModes`. JS **`35/35 PASS`**, C11 **`15/15 PASS`**.
+
+### Changed
+- **Dispatch Worker Cache-Bust (`operationsView.js`)**: Bumped to `dispatch-worker.js?v=3.5.0`.
+
 ## [3.4.1] - 2026-12-25
 ### Changed
 - **Dealer Reefer Spec Panels (`frontend/js/views/dealerView.js`)**: Collapsed Reefer Unit (TRU) specifications by default and placed **`View Reefer Unit Specifications`** side-by-side next to **`View Body Specifications`** in a clean flex row.

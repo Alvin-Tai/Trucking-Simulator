@@ -100,6 +100,9 @@ export function canLoadOrder(trailer, order, tractor = null) {
       return { ok: false, reason: 'Food-grade tanker cannot consolidate multiple orders.' };
     }
   }
+  if (order.required_trailer_type === 'Reefer' && trailer.active_temp_mode && order.temp_mode && trailer.active_temp_mode !== order.temp_mode) {
+    return { ok: false, reason: `Single-temp Reefer set to ${trailer.active_temp_mode}; cannot mix with ${order.temp_mode} order.` };
+  }
   const maxPayload = effectiveMaxPayloadLbs(trailer, tractor);
   if ((trailer.used_weight_lbs || 0) + order.weight_lbs > maxPayload + 1e-6) {
     const reason =
@@ -309,6 +312,7 @@ function buildBatches(orders, trailers, allowMultiStop, tractors = null) {
       if (isDedicatedOrder(order) || b.dedicated_only) continue;
       if (b.origin_terminal !== order.origin_terminal) continue;
       if (b.trailer_type !== order.required_trailer_type) continue;
+      if (order.required_trailer_type === 'Reefer' && b.temp_mode !== (order.temp_mode || 'Chilled')) continue;
       if (!allowMultiStop && b.destinations[0] !== order.destination_terminal) continue;
       if (b.total_weight + order.weight_lbs > cap.max_payload_lbs + 1e-6) continue;
       if (b.total_volume + order.volume_cuft > cap.max_volume_cuft + 1e-6) continue;
@@ -330,6 +334,7 @@ function buildBatches(orders, trailers, allowMultiStop, tractors = null) {
         origin_terminal: order.origin_terminal,
         trailer_type: order.required_trailer_type,
         trailer_subtype: order.required_trailer_subtype || null,
+        temp_mode: order.required_trailer_type === 'Reefer' ? (order.temp_mode || 'Chilled') : null,
         dedicated_only: isDedicatedOrder(order),
         orders: [order],
         destinations: [order.destination_terminal],
@@ -788,6 +793,7 @@ function buildPdpCandidate({ orders, tractorsInput, trailersInput, distanceLooku
     if (!isDedicatedOrder(order)) for (const r of activeRoutes) {
       if (r.orders.some((ro) => isDedicatedOrder(ro))) continue;
       if (r.trailer.trailer_type !== order.required_trailer_type) continue;
+      if (order.required_trailer_type === 'Reefer' && r.orders.some((ro) => (ro.temp_mode || 'Chilled') !== (order.temp_mode || 'Chilled'))) continue;
       if (order.required_trailer_subtype && r.trailer.trailer_subtype !== order.required_trailer_subtype) continue;
       const curMiles = pdpRouteTotalMiles(r.stops, distanceLookup);
       const res = tryInsertOrderIntoStops(r.stops, order, r.trailer, distanceLookup, r.tractor);
@@ -1944,14 +1950,51 @@ export function annotatePlanWithTiming(plan, orders, tractorsInput = [], setting
     });
   }
 
-  // Idempotent late-order penalty deduction
+  // Idempotent Reefer fuel cost calculation (dyed diesel, charged by runtime hours on Loaded Reefer legs)
+  const reeferDieselPrice = Number(settings.reefer_diesel_price_usd_per_gal ?? 5.9);
+  const reeferAmbientGph = Number(settings.reefer_ambient_fuel_burn_gph ?? 0.2);
+  let totalReeferFuelCostUsd = 0;
+  let totalReeferFuelGal = 0;
+  for (const trip of plan.trips || []) {
+    const legIds = (Array.isArray(trip.carried_order_ids) && trip.carried_order_ids.length > 0)
+      ? trip.carried_order_ids
+      : (Array.isArray(trip.order_ids) ? trip.order_ids : []);
+    const reeferOrders = legIds.map((oid) => orderByLoadId.get(oid)).filter((o) => o && o.required_trailer_type === 'Reefer');
+    const isReeferLoaded = (trip.leg_type === 'Loaded' || !trip.is_empty_reposition) && reeferOrders.length > 0 && (trip.drive_min || 0) > 0;
+    if (isReeferLoaded) {
+      const tempMode = reeferOrders[0].temp_mode || 'Chilled';
+      const baseGph = Number(trip.reefer_fuel_burn_gph ?? 0.8);
+      const burnGph = tempMode === 'Ambient' ? reeferAmbientGph : baseGph;
+      const runHrs = (Number(trip.drive_min) || 0) / 60.0;
+      const gal = round2(runHrs * burnGph);
+      const cost = round2(gal * reeferDieselPrice);
+      trip.reefer_temp_mode = tempMode;
+      trip.reefer_runtime_hours = round2(runHrs);
+      trip.reefer_fuel_gal = gal;
+      trip.reefer_fuel_cost_usd = cost;
+      if (trip.economics) {
+        if (trip.economics.base_profit_usd == null) {
+          trip.economics.base_profit_usd = round2(trip.economics.estimated_profit_usd || 0);
+        }
+        trip.economics.reefer_fuel_cost_usd = cost;
+        trip.economics.estimated_profit_usd = round2(trip.economics.base_profit_usd - cost);
+      }
+      totalReeferFuelGal = round2(totalReeferFuelGal + gal);
+      totalReeferFuelCostUsd = round2(totalReeferFuelCostUsd + cost);
+    }
+  }
+  plan.total_reefer_fuel_gal = totalReeferFuelGal;
+  plan.total_reefer_fuel_cost_usd = totalReeferFuelCostUsd;
+  plan.reefer_diesel_price_usd_per_gal_used = reeferDieselPrice;
+
+  // Idempotent late-order penalty & Reefer fuel deduction
   if (plan.base_profit_usd == null) {
     plan.base_profit_usd = round2(plan.total_estimated_profit_usd || 0);
   }
   const latePenaltyUsd = round2(lateOrderCount * latePenaltyPerOrder);
   plan.late_penalty_per_order_usd = latePenaltyPerOrder;
   plan.late_penalty_usd = latePenaltyUsd;
-  plan.total_estimated_profit_usd = round2(plan.base_profit_usd - latePenaltyUsd);
+  plan.total_estimated_profit_usd = round2(plan.base_profit_usd - latePenaltyUsd - totalReeferFuelCostUsd);
 
   plan.avg_speed_mph_used = avgSpeedMph;
   plan.base_dock_minutes_used = baseDockMin;

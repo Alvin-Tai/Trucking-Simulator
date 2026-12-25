@@ -38,7 +38,7 @@ export function renderOperationsView(container, ctx) {
         <td><strong>${o.load_id}</strong></td>
         <td>${o.commodity}</td>
         <td>${o.origin_terminal} → ${o.destination_terminal} (${o.road_distance_miles} mi)</td>
-        <td>${o.required_trailer_type === 'Tanker' ? `${o.weight_lbs.toLocaleString()} lbs · ${(o.volume_gal || 0).toLocaleString()} gal (${o.required_trailer_subtype || 'Food Grade'})` : `${o.weight_lbs.toLocaleString()} lbs · ${o.volume_cuft.toLocaleString()} cu ft · ${o.pallet_count} plt${o.dedicated_only ? ' · <span class="badge warn" style="font-size:0.7rem;">Dedicated</span>' : ''}`}</td>
+        <td>${o.required_trailer_type === 'Tanker' ? `${o.weight_lbs.toLocaleString()} lbs · ${(o.volume_gal || 0).toLocaleString()} gal (${o.required_trailer_subtype || 'Food Grade'})` : `${o.weight_lbs.toLocaleString()} lbs · ${o.volume_cuft.toLocaleString()} cu ft · ${o.pallet_count} plt${o.required_trailer_type === 'Reefer' ? ` · <span class="badge badge-info" style="font-size:0.7rem;">${o.temp_mode || 'Chilled'}</span>` : ''}${o.dedicated_only ? ' · <span class="badge warn" style="font-size:0.7rem;">Dedicated</span>' : ''}`}</td>
         <td>${Number(o.due_in_hours || 24)}h</td>
         <td>${formatUsd(o.revenue_usd)}</td>
         <td><button class="btn btn-danger btn-sm delete-order-btn" data-id="${o.id}">Delete</button></td>
@@ -130,12 +130,20 @@ export function renderOperationsView(container, ctx) {
           <label class="field" id="tankerSubtypeField" style="display:none;">Tanker Subtype
             <select name="required_trailer_subtype"><option value="Food Grade">Food Grade</option></select>
           </label>
+          <label class="field" id="reeferTempField" style="display:none;">Temperature Mode
+            <select name="temp_mode">
+              <option value="Chilled">Chilled (36°F · full burn)</option>
+              <option value="Frozen">Frozen (0°F · full burn)</option>
+              <option value="Ambient">Ambient (55–65°F · light burn)</option>
+            </select>
+          </label>
           <label class="field">Delivery Deadline (hours)
             <input name="due_in_hours" type="number" min="0.5" step="0.5" value="24" required />
           </label>
           <label class="field">Trailer Type
             <select name="required_trailer_type" id="orderTrailerType">
               <option value="Dry Van">Dry Van</option>
+              <option value="Reefer">Reefer</option>
               <option value="Tanker">Tanker</option>
             </select>
           </label>
@@ -186,11 +194,14 @@ export function renderOperationsView(container, ctx) {
 
   const trailerTypeSel = container.querySelector('#orderTrailerType');
   const syncOrderTypeFields = () => {
-    const isTanker = trailerTypeSel?.value === 'Tanker';
+    const val = trailerTypeSel?.value;
+    const isTanker = val === 'Tanker';
+    const isReefer = val === 'Reefer';
     const dvVol = container.querySelector('#dryVanVolField');
     const dvPlt = container.querySelector('#dryVanPalletField');
     const tkVol = container.querySelector('#tankerVolField');
     const tkSub = container.querySelector('#tankerSubtypeField');
+    const rfTemp = container.querySelector('#reeferTempField');
     const dvCons = container.querySelector('#dryVanConsolidationField');
     const submitBtn = container.querySelector('#addOrderSubmitBtn');
     if (dvVol) dvVol.style.display = isTanker ? 'none' : '';
@@ -198,10 +209,13 @@ export function renderOperationsView(container, ctx) {
     if (dvCons) dvCons.style.display = isTanker ? 'none' : 'flex';
     if (tkVol) tkVol.style.display = isTanker ? '' : 'none';
     if (tkSub) tkSub.style.display = isTanker ? '' : 'none';
+    if (rfTemp) rfTemp.style.display = isReefer ? '' : 'none';
     if (submitBtn) {
       const r = isTanker
         ? (ctx.repo.state.settings.tanker_rate_per_lb_mile ?? 0.00014)
-        : ctx.repo.state.settings.default_rate_per_lb_mile;
+        : isReefer
+          ? (ctx.repo.state.settings.reefer_rate_per_lb_mile ?? 0.00013)
+          : ctx.repo.state.settings.default_rate_per_lb_mile;
       submitBtn.textContent = `Add Order (Rate $${r}/lb/mi)`;
     }
   };
@@ -217,11 +231,14 @@ export function renderOperationsView(container, ctx) {
     const dueInHours = Number(fd.get('due_in_hours'));
     const reqType = String(fd.get('required_trailer_type'));
     const isTanker = reqType === 'Tanker';
+    const isReefer = reqType === 'Reefer';
     try {
       const distInfo = ctx.routing.getDistance(origin, dest);
       const rate = isTanker
         ? (ctx.repo.state.settings.tanker_rate_per_lb_mile ?? 0.00014)
-        : ctx.repo.state.settings.default_rate_per_lb_mile;
+        : isReefer
+          ? (ctx.repo.state.settings.reefer_rate_per_lb_mile ?? 0.00013)
+          : ctx.repo.state.settings.default_rate_per_lb_mile;
       const revenue = Math.round((weight * distInfo.distance_miles * rate + Number.EPSILON) * 100) / 100;
       const ord = ctx.repo.addOrder({
         load_id: String(fd.get('load_id') || ''),
@@ -235,6 +252,7 @@ export function renderOperationsView(container, ctx) {
         due_in_hours: dueInHours,
         required_trailer_type: reqType,
         required_trailer_subtype: isTanker ? String(fd.get('required_trailer_subtype') || 'Food Grade') : null,
+        temp_mode: isReefer ? String(fd.get('temp_mode') || 'Chilled') : null,
         dedicated_only: isTanker ? true : !fd.get('allow_consolidation'),
         road_distance_miles: distInfo.distance_miles,
         rate_per_lb_mile: rate,
@@ -288,7 +306,7 @@ export function renderOperationsView(container, ctx) {
     const routeMap = Object.fromEntries(ctx.routing.map.entries());
 
     if (dispatchWorker) dispatchWorker.terminate();
-    dispatchWorker = new Worker('js/workers/dispatch-worker.js?v=3.3.0', { type: 'module' });
+    dispatchWorker = new Worker('js/workers/dispatch-worker.js?v=3.5.0', { type: 'module' });
     const jobId = ++activeJobId;
     stopBtn.disabled = false;
 

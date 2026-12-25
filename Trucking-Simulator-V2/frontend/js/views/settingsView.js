@@ -46,6 +46,18 @@ export function renderSettingsView(container, ctx) {
               <input name="tanker_rate_per_lb_mile" type="number" step="0.00001" min="0" value="${s.tanker_rate_per_lb_mile ?? 0.00014}" required />
               <span class="muted" style="font-size:11px;">~40% higher than Dry Van (DAT 2026 tanker benchmark).</span>
             </label>
+            <label class="field">Reefer Rate ($ / lb / mi)
+              <input name="reefer_rate_per_lb_mile" type="number" step="0.00001" min="0" value="${s.reefer_rate_per_lb_mile ?? 0.00013}" required />
+              <span class="muted" style="font-size:11px;">~30% higher than Dry Van (cold-chain benchmark).</span>
+            </label>
+            <label class="field">Reefer Fuel Price ($ / US gal dyed diesel)
+              <input name="reefer_diesel_price_usd_per_gal" type="number" step="0.01" min="0" value="${s.reefer_diesel_price_usd_per_gal ?? 5.9}" required />
+              <span class="muted" style="font-size:11px;">Off-highway tax-exempt dyed diesel for TRU unit.</span>
+            </label>
+            <label class="field">Reefer Ambient Burn (gal / hr)
+              <input name="reefer_ambient_fuel_burn_gph" type="number" step="0.05" min="0" value="${s.reefer_ambient_fuel_burn_gph ?? 0.2}" required />
+              <span class="muted" style="font-size:11px;">Intermittent Start-Stop burn for Ambient mode (Chilled/Frozen use TRU rating).</span>
+            </label>
             <label class="field" style="grid-column: 1 / -1;">Average Effective Speed (mph)
               <input name="avg_speed_mph" type="number" step="1" min="1" max="80" value="${s.avg_speed_mph || 45}" required />
               <span class="muted" style="font-size:11px;">CA truck limit: 55 mph (CVC 22406). Default 45 mph accounts for grades, ramps, and traffic.</span>
@@ -135,6 +147,9 @@ export function renderSettingsView(container, ctx) {
       driver_cpm_usd: Number(fd.get('driver_cpm_usd')),
       default_rate_per_lb_mile: Number(fd.get('default_rate_per_lb_mile')),
       tanker_rate_per_lb_mile: Math.max(0, Number(fd.get('tanker_rate_per_lb_mile')) || 0),
+      reefer_rate_per_lb_mile: Math.max(0, Number(fd.get('reefer_rate_per_lb_mile')) || 0),
+      reefer_diesel_price_usd_per_gal: Math.max(0, Number(fd.get('reefer_diesel_price_usd_per_gal')) || 0),
+      reefer_ambient_fuel_burn_gph: Math.max(0, Number(fd.get('reefer_ambient_fuel_burn_gph')) || 0),
       liquid_pump_rate_gpm: Math.max(1, Number(fd.get('liquid_pump_rate_gpm')) || 100),
       avg_speed_mph: avgSpeed,
       day_cab_hard_max_miles: Math.max(1, Number(fd.get('day_cab_hard_max_miles')) || 450),

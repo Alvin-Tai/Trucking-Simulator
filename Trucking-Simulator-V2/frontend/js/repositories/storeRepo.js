@@ -1,7 +1,7 @@
 import { generateSimulatedVin } from '../services/vinService.js';
 
 const STORAGE_KEY = 'trucking_simulator_v1_state';
-const CURRENT_SCHEMA_VERSION = 12;
+const CURRENT_SCHEMA_VERSION = 13;
 
 export class StoreRepository {
   constructor({ terminals, catalog, defaultSettings }) {
@@ -128,7 +128,8 @@ export class StoreRepository {
         { version: 9, name: '009_tanker_and_liquid_settings', applied_at: now },
         { version: 10, name: '010_wash_module_and_tank_clean_status', applied_at: now },
         { version: 11, name: '011_parts_inventory_and_side_skirts', applied_at: now },
-        { version: 12, name: '012_reefer_trailers_and_tru_config', applied_at: now }
+        { version: 12, name: '012_reefer_trailers_and_tru_config', applied_at: now },
+        { version: 13, name: '013_reefer_operations_and_temp_modes', applied_at: now }
       ],
       settings: structuredClone(this.defaultSettings),
       equipment_units: starterUnits,
@@ -219,6 +220,10 @@ export class StoreRepository {
       copy.migrations.push({ version: 12, name: '012_reefer_trailers_and_tru_config', applied_at: now });
       copy.schema_version = 12;
     }
+    if (copy.schema_version < 13) {
+      copy.migrations.push({ version: 13, name: '013_reefer_operations_and_temp_modes', applied_at: now });
+      copy.schema_version = 13;
+    }
     if (!Array.isArray(copy.maintenance_records)) copy.maintenance_records = [];
     // Non-destructive backfill of V2.x timing & Day Cab settings
     if (!copy.settings) copy.settings = structuredClone(this.defaultSettings);
@@ -231,6 +236,9 @@ export class StoreRepository {
     if (copy.settings.day_cab_hotel_fee_usd == null) copy.settings.day_cab_hotel_fee_usd = this.defaultSettings?.day_cab_hotel_fee_usd ?? 150;
     if (!(copy.settings.liquid_pump_rate_gpm > 0)) copy.settings.liquid_pump_rate_gpm = this.defaultSettings?.liquid_pump_rate_gpm ?? 100;
     if (!(copy.settings.tanker_rate_per_lb_mile >= 0)) copy.settings.tanker_rate_per_lb_mile = this.defaultSettings?.tanker_rate_per_lb_mile ?? 0.00014;
+    if (!(copy.settings.reefer_rate_per_lb_mile >= 0)) copy.settings.reefer_rate_per_lb_mile = this.defaultSettings?.reefer_rate_per_lb_mile ?? 0.00013;
+    if (!(copy.settings.reefer_diesel_price_usd_per_gal >= 0)) copy.settings.reefer_diesel_price_usd_per_gal = this.defaultSettings?.reefer_diesel_price_usd_per_gal ?? 5.9;
+    if (!(copy.settings.reefer_ambient_fuel_burn_gph >= 0)) copy.settings.reefer_ambient_fuel_burn_gph = this.defaultSettings?.reefer_ambient_fuel_burn_gph ?? 0.2;
     if (copy.settings.default_service_minutes == null) copy.settings.default_service_minutes = 0;
     if (copy.settings.late_penalty_usd_per_order == null) {
       copy.settings.late_penalty_usd_per_order = this.defaultSettings?.late_penalty_usd_per_order ?? 300;
@@ -268,6 +276,10 @@ export class StoreRepository {
         } else if (u.category === 'trailer') {
           if (u.empty_weight_lbs == null) u.empty_weight_lbs = snap.empty_weight_lbs ?? cat.empty_weight_lbs ?? null;
           if (u.trailer_type === 'Tanker' && !u.tank_clean_status) u.tank_clean_status = 'Clean';
+          if (u.trailer_type === 'Reefer') {
+            if (!(u.max_volume_cuft > 0)) u.max_volume_cuft = snap.volume_cuft ?? cat.volume_cuft ?? 3720;
+            if (!(u.max_pallets > 0)) u.max_pallets = snap.max_pallets_48x40 ?? cat.max_pallets_48x40 ?? 26;
+          }
         }
       }
     }
@@ -492,6 +504,7 @@ export class StoreRepository {
       commodity: orderInput.commodity.trim() || 'General Freight',
       required_trailer_type: orderInput.required_trailer_type || 'Dry Van',
       required_trailer_subtype: orderInput.required_trailer_subtype || null,
+      temp_mode: orderInput.required_trailer_type === 'Reefer' ? (orderInput.temp_mode || 'Chilled') : null,
       dedicated_only: Boolean(orderInput.dedicated_only),
       volume_gal: orderInput.volume_gal != null ? Number(orderInput.volume_gal) : null,
       weight_lbs: Number(orderInput.weight_lbs),

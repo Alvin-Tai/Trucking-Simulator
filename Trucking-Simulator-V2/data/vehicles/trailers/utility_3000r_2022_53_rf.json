@@ -17,7 +17,9 @@
     "inside_width_in": 97.5,
     "insulation": "4\" Nose / 2\" Walls / 3\" Roof / 3\" Floor",
     "compatible_reefer_units": "Thermo King / Carrier Transicold",
-    "msrp_usd": 58000
+    "msrp_usd": 58000,
+    "volume_cuft": 3720,
+    "max_pallets_48x40": 26
   },
   "field_confidence": {
     "overall_length_ft": "Verified",
@@ -29,7 +31,9 @@
     "compatible_reefer_units": "Verified",
     "empty_weight_lbs": "Estimated (bare insulated box w/o TRU; derived from ~15,651 lb assembled 3000R spec minus TRU & 50 gal tank)",
     "max_payload_lbs": "Estimated (bare box GVWR 65,000 - 13,700; reduced further after TRU installation)",
-    "msrp_usd": "Estimated (bare new insulated box without refrigeration unit)"
+    "msrp_usd": "Estimated (bare new insulated box without refrigeration unit)",
+    "volume_cuft": "Estimated (typical 53 ft insulated reefer interior volume)",
+    "max_pallets_48x40": "Estimated (standard 53 ft single-layer 48x40 GMA pallet floor capacity)"
   },
   "source_url": "https://www.utilitytrailer.com/reefers/",
   "secondary_sources": [
