@@ -2,6 +2,20 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [4.2.3] - 2026-12-25
+### Changed
+- **Active Dispatches `By Order` Header (`operationsView.js`)**: Renamed `Cargo` column header to **`Detail`**.
+- **Wash Bay Action Visibility (`washView.js`)**: Hidden `Run CIP Washout` button while a Tank Washout is actively running or already `Clean` waiting for manual release (prevents accidental clicks).
+- **Fleet Tank Washout Status Progression (`fleetView.js`)**: Shows **`Waiting to Wash`** after adding a Tanker to the bay, **`Washing · XX%`** once CIP starts, and **`Wash Complete · Clean`** when finished awaiting manual release.
+- **Script Cache-Bust (`index.html`)**: Updated `js/app.js?v=4.2.3`.
+
+## [4.2.2] - 2026-12-25
+### Added
+- **Active Dispatches `By Order` Cargo Column (`operationsView.js`)**: Added a type-aware `Cargo` column right next to `Commodity` in `By Order` mode (mirrors `Open Freight Orders`: Tanker shows `lbs · gal (subtype)` without pallets/cu ft; Dry Van shows `lbs · cu ft · plt`; Reefer adds `temp_mode` badge; `Dedicated` badge when applicable).
+
+### Changed
+- **Script Cache-Bust (`index.html`)**: Updated `js/app.js?v=4.2.2`.
+
 ## [4.2.1] - 2026-12-25
 ### Changed
 - **Active Dispatches `By Order` Commodity Column (`operationsView.js`)**: Added a `Commodity` column exclusively in `By Order` mode on Freight cards.

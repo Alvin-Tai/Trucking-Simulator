@@ -91,7 +91,9 @@ export function renderWashView(container, ctx) {
         <td data-wash-live="${u.id}">${buildWashBayStatusHtml(u, isTankMode, simNow)}</td>
         <td class="muted">${lastLabel}</td>
         <td>
-          <button class="btn btn-primary btn-sm run-wash-btn" data-id="${u.id}" ${isBusy ? 'disabled' : ''}>${isTankMode ? `Run CIP Washout (${washDurMin}m · $${washCostUsd})` : 'Run Exterior Wash'}</button>
+          ${(isTankMode && (isBusy || u.tank_clean_status === 'Clean'))
+            ? ''
+            : `<button class="btn btn-primary btn-sm run-wash-btn" data-id="${u.id}">${isTankMode ? `Run CIP Washout (${washDurMin}m · $${washCostUsd})` : 'Run Exterior Wash'}</button>`}
           <button class="btn btn-secondary btn-sm remove-wash-btn" data-id="${u.id}" ${isBusy ? 'disabled title="Wait for wash to complete"' : ''}>Remove</button>
         </td>
       </tr>`;

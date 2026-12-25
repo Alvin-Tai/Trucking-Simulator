@@ -878,16 +878,22 @@ function buildActiveDispatchesInnerHtml(ctx) {
     const bodyHtml = viewMode === 'order' && isFreight
       ? `<div class="table-wrap" style="margin-top:10px;">
           <table>
-            <thead><tr><th>Order</th><th>Commodity</th><th>Route</th><th>Live Status</th><th>Progress</th><th>ETA vs Deadline</th></tr></thead>
+            <thead><tr><th>Order</th><th>Commodity</th><th>Detail</th><th>Route</th><th>Live Status</th><th>Progress</th><th>ETA vs Deadline</th></tr></thead>
             <tbody>
               ${(plan.order_schedules || []).map((os) => {
                 const st = getOrderLiveState(plan, os, simTime);
                 const isLate = os.deadline_min != null && st.eta_min > os.deadline_min + 1e-3;
                 const ordObj = (ctx.repo.state.freight_orders || []).find((o) => o.load_id === os.load_id || o.id === os.order_id);
                 const commodity = ordObj?.commodity || os.commodity || '—';
+                const cargoTxt = !ordObj
+                  ? (os.weight_lbs != null ? `${Number(os.weight_lbs).toLocaleString()} lbs` : '—')
+                  : ordObj.required_trailer_type === 'Tanker'
+                    ? `${Number(ordObj.weight_lbs || 0).toLocaleString()} lbs · ${Number(ordObj.volume_gal || 0).toLocaleString()} gal (${ordObj.required_trailer_subtype || 'Food Grade'})`
+                    : `${Number(ordObj.weight_lbs || 0).toLocaleString()} lbs · ${Number(ordObj.volume_cuft || 0).toLocaleString()} cu ft · ${Number(ordObj.pallet_count || 0)} plt${ordObj.required_trailer_type === 'Reefer' ? ` · <span class="badge badge-info" style="font-size:0.7rem;">${ordObj.temp_mode || 'Chilled'}</span>` : ''}${ordObj.dedicated_only ? ' · <span class="badge badge-warn" style="font-size:0.7rem;">Dedicated</span>' : ''}`;
                 return `<tr>
                   <td><strong>${os.load_id}</strong></td>
                   <td>${commodity}</td>
+                  <td>${cargoTxt}</td>
                   <td>${os.origin_terminal} → ${os.destination_terminal}</td>
                   <td><span class="badge ${st.badgeCls}">${st.label}</span></td>
                   <td>${st.pct}%</td>

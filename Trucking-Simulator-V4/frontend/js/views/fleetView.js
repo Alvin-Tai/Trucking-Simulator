@@ -35,9 +35,11 @@ export function renderFleetView(container, ctx) {
       } else if (u.status === 'Washing' && u.active_wash) {
         const span = Math.max(1, Number(u.active_wash.end_at_min) - Number(u.active_wash.started_at_min));
         const pct = Math.min(100, Math.max(0, Math.round(((simNow - Number(u.active_wash.started_at_min)) / span) * 100)));
-        liveHtml = `<span class="badge badge-info">Wash · ${pct}%</span>`;
+        liveHtml = `<span class="badge badge-info">Washing · ${pct}%</span>`;
       } else if (u.status === 'Washing' && u.wash_mode === 'tank_washout' && u.tank_clean_status === 'Clean') {
         liveHtml = `<span class="badge badge-ok">Wash Complete · Clean</span>`;
+      } else if (u.status === 'Washing' && u.wash_mode === 'tank_washout') {
+        liveHtml = `<span class="badge badge-warn">Waiting to Wash</span>`;
       } else {
         liveHtml = `<span class="badge ${statusBadge}">${u.status}</span>`;
       }
@@ -212,9 +214,11 @@ export function updateFleetLiveCells(container, ctx) {
     } else if (u.status === 'Washing' && u.active_wash) {
       const span = Math.max(1, Number(u.active_wash.end_at_min) - Number(u.active_wash.started_at_min));
       const pct = Math.min(100, Math.max(0, Math.round(((simTimeMin - Number(u.active_wash.started_at_min)) / span) * 100)));
-      cell.innerHTML = `<span class="badge badge-info">Wash · ${pct}%</span>`;
+      cell.innerHTML = `<span class="badge badge-info">Washing · ${pct}%</span>`;
     } else if (u.status === 'Washing' && u.wash_mode === 'tank_washout' && u.tank_clean_status === 'Clean') {
       cell.innerHTML = `<span class="badge badge-ok">Wash Complete · Clean</span>`;
+    } else if (u.status === 'Washing' && u.wash_mode === 'tank_washout') {
+      cell.innerHTML = `<span class="badge badge-warn">Waiting to Wash</span>`;
     } else {
       const cls = u.status === 'Available' ? 'badge-ok' : u.status === 'Archived' ? 'badge-err' : 'badge-warn';
       cell.innerHTML = `<span class="badge ${cls}">${u.status}</span>`;
