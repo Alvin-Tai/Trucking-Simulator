@@ -3,6 +3,12 @@ import {
   buildTractorTerminalStops,
   evaluateManualRepositionPlan
 } from '../services/engineService.js';
+import {
+  formatSimClock,
+  formatDurationShort,
+  getTractorLiveState,
+  getOrderLiveState
+} from '../services/clockService.js';
 
 let leafletMap = null;
 let currentPlan = null;
@@ -10,7 +16,8 @@ let planOptions = [];
 let selectedOptionIdx = 0;
 let dispatchWorker = null;
 let activeJobId = 0;
-let opsMode = 'freight'; // 'freight' | 'reposition'
+let opsMode = 'freight'; // 'freight' | 'reposition' | 'active'
+const activeCardViewMode = {}; // { [planCode]: 'tractor' | 'order' }
 let repoLegs = []; // [{ tractor_unit_id, trailer_unit_id, destination_terminal }]
 let currentRepoPlan = null;
 
@@ -76,6 +83,7 @@ export function renderOperationsView(container, ctx) {
     )
     .join('');
 
+  const activeCount = (ctx.repo.state.active_dispatches || []).length;
   const modeSwitcher = `
     <div class="ops-top-row">
       <div class="card" style="margin:0;">
@@ -87,12 +95,17 @@ export function renderOperationsView(container, ctx) {
         <span class="muted" style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Operations Mode</span>
         <button id="modeFreightBtn" class="btn ${opsMode === 'freight' ? 'btn-primary' : 'btn-secondary'}">Freight Dispatch</button>
         <button id="modeRepoBtn" class="btn ${opsMode === 'reposition' ? 'btn-primary' : 'btn-secondary'}">Equipment Repositioning</button>
+        <button id="modeActiveBtn" class="btn ${opsMode === 'active' ? 'btn-primary' : 'btn-secondary'}">Active Dispatches (<span id="activeModeCount">${activeCount}</span>)</button>
       </div>
     </div>
   `;
 
   if (opsMode === 'reposition') {
     renderRepositionMode(container, ctx, modeSwitcher, historyRows);
+    return;
+  }
+  if (opsMode === 'active') {
+    renderActiveDispatchesMode(container, ctx, modeSwitcher, historyRows);
     return;
   }
 
@@ -163,7 +176,7 @@ export function renderOperationsView(container, ctx) {
         <div class="row-actions">
           <button id="runDispatchBtn" class="btn btn-primary" ${openOrders.length === 0 ? 'disabled' : ''}>Run Dispatch Optimizer</button>
           <button id="stopDispatchBtn" class="btn btn-secondary" disabled>Stop Optimization</button>
-          <button id="commitPlanBtn" class="btn btn-primary" ${currentPlan ? '' : 'disabled'}>Complete &amp; Save Dispatch</button>
+          <button id="commitPlanBtn" class="btn btn-primary" ${currentPlan ? '' : 'disabled'}>Start Dispatch</button>
         </div>
       </div>
       <div class="table-wrap">
@@ -175,7 +188,7 @@ export function renderOperationsView(container, ctx) {
     </div>
 
     <div class="card">
-      <h2>Dispatch Plan &amp; Time Schedule (V2)</h2>
+      <h2>Dispatch Plan &amp; Time Schedule</h2>
       <div id="planContainer">${planHtml}</div>
     </div>
 
@@ -296,6 +309,10 @@ export function renderOperationsView(container, ctx) {
     }
     renderOperationsView(container, ctx);
   });
+  container.querySelector('#modeActiveBtn')?.addEventListener('click', () => {
+    opsMode = 'active';
+    renderOperationsView(container, ctx);
+  });
 
   const stopBtn = container.querySelector('#stopDispatchBtn');
   const commitBtn = container.querySelector('#commitPlanBtn');
@@ -306,7 +323,7 @@ export function renderOperationsView(container, ctx) {
     const routeMap = Object.fromEntries(ctx.routing.map.entries());
 
     if (dispatchWorker) dispatchWorker.terminate();
-    dispatchWorker = new Worker('js/workers/dispatch-worker.js?v=3.5.0', { type: 'module' });
+    dispatchWorker = new Worker('js/workers/dispatch-worker.js?v=4.0.0', { type: 'module' });
     const jobId = ++activeJobId;
     stopBtn.disabled = false;
 
@@ -375,12 +392,17 @@ export function renderOperationsView(container, ctx) {
 
   commitBtn?.addEventListener('click', () => {
     if (!currentPlan) return;
-    const saved = ctx.repo.recordCompletedDispatch(currentPlan);
-    currentPlan = null;
-    planOptions = [];
-    selectedOptionIdx = 0;
-    ctx.showBanner(`Saved ${saved.plan_code}. Equipment moved to final terminals and cost snapshots saved.`, 'success');
-    ctx.renderAll();
+    try {
+      const started = ctx.repo.startDispatch(currentPlan);
+      currentPlan = null;
+      planOptions = [];
+      selectedOptionIdx = 0;
+      opsMode = 'active';
+      ctx.showBanner(`Started ${started.plan_code} at ${formatSimClock(started.started_at_min)}. Assigned units are now In Transit.`, 'success');
+      ctx.renderAll();
+    } catch (err) {
+      ctx.showBanner(err.message, 'error');
+    }
   });
 }
 
@@ -711,7 +733,7 @@ function renderRepositionMode(container, ctx, modeSwitcher, historyRows) {
         <div class="row-actions">
           <button id="repoAddLegBtn" class="btn btn-secondary">+ Add Leg</button>
           <button id="repoPreviewBtn" class="btn btn-primary" ${tractors.length === 0 ? 'disabled' : ''}>Calculate Cost &amp; Preview</button>
-          <button id="repoSaveBtn" class="btn btn-primary" ${currentRepoPlan ? '' : 'disabled'}>Complete &amp; Save Dispatch</button>
+          <button id="repoSaveBtn" class="btn btn-primary" ${currentRepoPlan ? '' : 'disabled'}>Start Reposition</button>
         </div>
       </div>
       <div class="table-wrap">
@@ -742,6 +764,10 @@ function renderRepositionMode(container, ctx, modeSwitcher, historyRows) {
   });
   container.querySelector('#modeRepoBtn')?.addEventListener('click', () => {
     opsMode = 'reposition';
+    renderOperationsView(container, ctx);
+  });
+  container.querySelector('#modeActiveBtn')?.addEventListener('click', () => {
+    opsMode = 'active';
     renderOperationsView(container, ctx);
   });
 
@@ -806,11 +832,176 @@ function renderRepositionMode(container, ctx, modeSwitcher, historyRows) {
 
   container.querySelector('#repoSaveBtn')?.addEventListener('click', () => {
     if (!currentRepoPlan) return;
-    const saved = ctx.repo.recordCompletedDispatch(currentRepoPlan);
-    currentRepoPlan = null;
-    repoLegs = [];
+    try {
+      const started = ctx.repo.startDispatch(currentRepoPlan);
+      currentRepoPlan = null;
+      repoLegs = [];
+      opsMode = 'active';
+      ctx.showBanner(`Started ${started.plan_code} (Reposition) at ${formatSimClock(started.started_at_min)}. Assigned units are now In Transit.`, 'success');
+      ctx.renderAll();
+    } catch (err) {
+      ctx.showBanner(err.message, 'error');
+    }
+  });
+}
+
+function buildActiveDispatchesInnerHtml(ctx) {
+  const active = ctx.repo.state.active_dispatches || [];
+  const simTime = ctx.repo.state.sim_clock?.sim_time_min || 0;
+  if (active.length === 0) {
+    return '<p class="muted">No active dispatches right now. Start a plan from <strong>Freight Dispatch</strong> or <strong>Equipment Repositioning</strong> to monitor live progress here.</p>';
+  }
+
+  return active.map((plan) => {
+    const startAt = Number(plan.started_at_min || 0);
+    const endAt = Number(plan.end_at_min || startAt);
+    const totalSpan = Math.max(1, endAt - startAt);
+    const overallPct = Math.min(100, Math.max(0, Math.round(((simTime - startAt) / totalSpan) * 100)));
+    const remainingMin = Math.max(0, endAt - simTime);
+    const isFreight = plan.plan_kind !== 'Reposition';
+    const viewMode = isFreight ? (activeCardViewMode[plan.plan_code] || 'tractor') : 'tractor';
+
+    const tractorIds = Array.from(new Set((plan.trips || []).map((t) => t.tractor_unit_id).filter((id) => id != null)));
+    const tractorRows = tractorIds.map((tid) => {
+      const unit = ctx.repo.state.equipment_units.find((u) => u.id === tid);
+      const tNum = unit?.unit_number || (plan.trips || []).find((t) => t.tractor_unit_id === tid)?.tractor_unit_number || `Tractor #${tid}`;
+      const st = getTractorLiveState(plan, tid, simTime);
+      return { tNum, st };
+    });
+
+    const phaseCounts = {};
+    for (const r of tractorRows) {
+      phaseCounts[r.st.phase] = (phaseCounts[r.st.phase] || 0) + 1;
+    }
+    const countsText = Object.entries(phaseCounts).map(([k, v]) => `${v} ${k}`).join(' · ');
+
+    const bodyHtml = viewMode === 'order' && isFreight
+      ? `<div class="table-wrap" style="margin-top:10px;">
+          <table>
+            <thead><tr><th>Order</th><th>Route</th><th>Live Status</th><th>Progress</th><th>ETA vs Deadline</th></tr></thead>
+            <tbody>
+              ${(plan.order_schedules || []).map((os) => {
+                const st = getOrderLiveState(plan, os, simTime);
+                const isLate = os.deadline_min != null && st.eta_min > os.deadline_min + 1e-3;
+                return `<tr>
+                  <td><strong>${os.load_id}</strong></td>
+                  <td>${os.origin_terminal} → ${os.destination_terminal}</td>
+                  <td><span class="badge ${st.badgeCls}">${st.label}</span></td>
+                  <td>${st.pct}%</td>
+                  <td style="${isLate ? 'color:var(--danger);font-weight:600;' : ''}">${formatSimClock(st.eta_min)} / ${formatSimClock(os.deadline_min)}</td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>`
+      : `<div class="table-wrap" style="margin-top:10px;">
+          <table>
+            <thead><tr><th>Tractor</th><th>Live Phase</th><th>Trailer</th><th>Orders</th><th>Progress</th><th>Next Milestone</th></tr></thead>
+            <tbody>
+              ${tractorRows.map(({ tNum, st }) => `<tr>
+                <td><strong>${tNum}</strong></td>
+                <td><span class="badge ${st.badgeCls}">${st.label}</span></td>
+                <td>${st.trailer || '<span class="muted">None</span>'}</td>
+                <td>${st.orders && st.orders.length > 0 ? st.orders.join(', ') : '<span class="muted">—</span>'}</td>
+                <td>${st.pct}%</td>
+                <td class="muted">${st.phase === 'Done' ? 'Completed' : formatDurationShort(st.remaining_min)}</td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>`;
+
+    const toggleHtml = isFreight
+      ? `<div style="display:flex;gap:6px;flex-shrink:0;">
+          <button type="button" class="btn btn-sm ${viewMode === 'tractor' ? 'btn-primary' : 'btn-secondary'} active-view-toggle" data-plan="${plan.plan_code}" data-view="tractor">By Tractor</button>
+          <button type="button" class="btn btn-sm ${viewMode === 'order' ? 'btn-primary' : 'btn-secondary'} active-view-toggle" data-plan="${plan.plan_code}" data-view="order">By Order</button>
+        </div>`
+      : '';
+
+    return `
+      <div class="card" style="background:rgba(255,255,255,0.02);border-color:var(--border);margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div>
+            <strong>${plan.plan_code}</strong>
+            <span class="badge ${isFreight ? 'badge-info' : 'badge-warn'}" style="margin-left:6px;">${plan.plan_kind}</span>
+            <span class="muted" style="margin-left:8px;font-size:12px;">${countsText || 'In Progress'}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+            <span class="muted" style="font-size:12px;">ETA: <strong>${formatSimClock(endAt)}</strong> (${formatDurationShort(remainingMin)} left) · <strong>${overallPct}%</strong></span>
+            ${toggleHtml}
+          </div>
+        </div>
+        <div class="active-progress-track">
+          <div class="active-progress-fill" style="width:${overallPct}%;"></div>
+        </div>
+        ${bodyHtml}
+      </div>
+    `;
+  }).join('');
+}
+
+function bindActiveToggles(container, ctx) {
+  container.querySelectorAll('.active-view-toggle').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const code = btn.dataset.plan;
+      const mode = btn.dataset.view;
+      if (code && (mode === 'tractor' || mode === 'order')) {
+        activeCardViewMode[code] = mode;
+        refreshActiveDispatchesPanel(container, ctx);
+      }
+    });
+  });
+}
+
+export function refreshActiveDispatchesPanel(container, ctx) {
+  if (!container) return;
+  const countEl = container.querySelector('#activeModeCount');
+  if (countEl) countEl.textContent = String((ctx.repo.state.active_dispatches || []).length);
+  if (opsMode !== 'active') return;
+  const box = container.querySelector('#activeDispatchesBox');
+  if (!box) return;
+  box.innerHTML = buildActiveDispatchesInnerHtml(ctx);
+  bindActiveToggles(container, ctx);
+}
+
+function renderActiveDispatchesMode(container, ctx, modeSwitcher, historyRows) {
+  container.innerHTML = `
+    ${modeSwitcher}
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+        <h2 style="margin:0;">Active Dispatches</h2>
+        <span class="muted" style="font-size:12px;">Live view updates automatically with the global simulation clock in the top header.</span>
+      </div>
+      <div id="activeDispatchesBox">${buildActiveDispatchesInnerHtml(ctx)}</div>
+    </div>
+    <div class="card">
+      <h3>Recent Completed Dispatch History</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Plan</th><th>Status</th><th>Legs</th><th>Late Orders</th><th>Revenue</th><th>Driver Cost</th><th>Fuel Cost</th><th>Est. Profit</th></tr></thead>
+          <tbody>${historyRows || '<tr><td colspan="8" class="muted">No completed dispatches yet.</td></tr>'}</tbody>
+        </table>
+      </div>
+    </div>
+  `;
+
+  initMap(container.querySelector('#opsMap'), ctx);
+  bindActiveToggles(container, ctx);
+
+  container.querySelector('#modeFreightBtn')?.addEventListener('click', () => {
     opsMode = 'freight';
-    ctx.showBanner(`Saved ${saved.plan_code} (Manual Reposition). Equipment locations and cost snapshot recorded.`, 'success');
-    ctx.renderAll();
+    renderOperationsView(container, ctx);
+  });
+  container.querySelector('#modeRepoBtn')?.addEventListener('click', () => {
+    opsMode = 'reposition';
+    if (repoLegs.length === 0) {
+      const firstTrk = ctx.repo.state.equipment_units.find((u) => u.category === 'tractor' && u.status === 'Available');
+      const altTerm = ctx.terminals.find((t) => t.code !== firstTrk?.current_terminal)?.code || ctx.terminals[0]?.code || 'SD';
+      repoLegs = [{ tractor_unit_id: firstTrk?.id || '', trailer_unit_id: '', destination_terminal: altTerm }];
+    }
+    renderOperationsView(container, ctx);
+  });
+  container.querySelector('#modeActiveBtn')?.addEventListener('click', () => {
+    opsMode = 'active';
+    renderOperationsView(container, ctx);
   });
 }

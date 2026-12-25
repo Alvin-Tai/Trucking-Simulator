@@ -1,3 +1,5 @@
+import { getLiveUnitActivity } from '../services/clockService.js';
+
 let fleetMode = 'vehicles'; // 'vehicles' | 'parts'
 
 export function renderFleetView(container, ctx) {
@@ -25,6 +27,8 @@ export function renderFleetView(container, ctx) {
               ? `${u.max_payload_lbs?.toLocaleString()} lbs${u.reefer_fuel_burn_gph != null ? ` · ${u.reefer_fuel_burn_gph} gal/hr` : ''}`
               : `${u.max_payload_lbs?.toLocaleString()} lbs · ${u.max_volume_cuft?.toLocaleString()} cu ft · ${u.max_pallets} plt`;
       const statusBadge = u.status === 'Available' ? 'badge-ok' : u.status === 'Archived' ? 'badge-err' : 'badge-warn';
+      const live = getLiveUnitActivity(u, ctx.repo.state.active_dispatches, ctx.repo.state.sim_clock?.sim_time_min || 0);
+      const liveHtml = live ? `<span class="badge ${live.badgeCls}">${live.text}</span>` : `<span class="badge ${statusBadge}">${u.status}</span>`;
       const tankBadge = u.trailer_type === 'Tanker' ? (u.tank_clean_status === 'Dirty' ? ' <span class="badge badge-err">Dirty</span>' : ' <span class="badge badge-ok">Clean</span>') : '';
       const truBadge = u.trailer_type === 'Reefer' && u.reefer_unit_label ? ` <span class="badge badge-info">${u.reefer_unit_label}</span>` : '';
       const skirtBadge = u.has_side_skirt ? ' <span class="badge badge-ok">Skirted</span>' : '';
@@ -44,7 +48,7 @@ export function renderFleetView(container, ctx) {
           <td><span class="badge badge-info">${u.category.toUpperCase()}${u.cab_type ? ' · ' + u.cab_type : u.trailer_type ? ' · ' + u.trailer_type + (u.trailer_subtype ? ' · ' + u.trailer_subtype : '') : ''}</span>${truBadge}${skirtBadge}</td>
           <td><code>${u.simulated_vin}</code></td>
           <td>${cap}</td>
-          <td><span class="badge ${statusBadge}">${u.status}</span>${tankBadge}</td>
+          <td><span data-live-status="${u.id}">${liveHtml}</span>${tankBadge}</td>
           <td>
             <strong>${u.current_terminal}</strong>
           </td>
@@ -55,6 +59,8 @@ export function renderFleetView(container, ctx) {
                 ? '<span class="muted">In Maintenance</span>'
               : u.status === 'Washing'
                 ? '<span class="muted">In Wash</span>'
+              : u.status === 'In Transit'
+                ? `<span class="muted">In Transit${u.active_plan_code ? ` (${u.active_plan_code})` : ''}</span>`
                 : `<button class="btn btn-danger btn-sm archive-btn" data-id="${u.id}">Archive</button>`}
           </td>
         </tr>
@@ -179,4 +185,21 @@ export function renderFleetView(container, ctx) {
 
 function escapeAttr(str) {
   return String(str).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+}
+
+export function updateFleetLiveCells(container, ctx) {
+  if (!container || fleetMode !== 'vehicles') return;
+  const activeDispatches = ctx.repo.state.active_dispatches || [];
+  const simTimeMin = ctx.repo.state.sim_clock?.sim_time_min || 0;
+  for (const u of ctx.repo.state.equipment_units) {
+    const cell = container.querySelector(`[data-live-status="${u.id}"]`);
+    if (!cell) continue;
+    const live = getLiveUnitActivity(u, activeDispatches, simTimeMin);
+    if (live) {
+      cell.innerHTML = `<span class="badge ${live.badgeCls}">${live.text}</span>`;
+    } else {
+      const cls = u.status === 'Available' ? 'badge-ok' : u.status === 'Archived' ? 'badge-err' : 'badge-warn';
+      cell.innerHTML = `<span class="badge ${cls}">${u.status}</span>`;
+    }
+  }
 }

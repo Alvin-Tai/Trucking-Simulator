@@ -3,8 +3,9 @@ import { WasmAdapter } from './adapters/wasmAdapter.js';
 import { StoreRepository } from './repositories/storeRepo.js';
 import { renderSettingsView } from './views/settingsView.js';
 import { renderDealerView } from './views/dealerView.js';
-import { renderFleetView } from './views/fleetView.js';
-import { renderOperationsView, clearOpsPreviews } from './views/operationsView.js';
+import { renderFleetView, updateFleetLiveCells } from './views/fleetView.js';
+import { renderOperationsView, clearOpsPreviews, refreshActiveDispatchesPanel } from './views/operationsView.js';
+import { formatSimClock } from './services/clockService.js';
 import { renderMaintenanceView } from './views/maintenanceView.js';
 import { renderWashView } from './views/washView.js';
 
@@ -44,6 +45,10 @@ async function bootstrap() {
 
     const repo = new StoreRepository({ terminals, catalog, defaultSettings });
     repo.load();
+    const initialSync = repo.syncClock(Date.now());
+    if (initialSync.settledPlans.length > 0) {
+      repo.save();
+    }
 
     // Probe OPFS capability via db-worker
     let opfsLabel = 'local-export';
@@ -73,6 +78,102 @@ async function bootstrap() {
     };
 
     ctx.renderAll();
+
+    // V4.0.0: Global Simulation Clock controls & lightweight 1s partial updater
+    const readoutEl = document.getElementById('simClockReadout');
+    const toggleBtn = document.getElementById('clockToggleBtn');
+    const scaleSel = document.getElementById('clockScaleSel');
+    const plus1hBtn = document.getElementById('clockPlus1hBtn');
+    const plus4hBtn = document.getElementById('clockPlus4hBtn');
+    const nextEventBtn = document.getElementById('clockNextEventBtn');
+
+    const syncClockUi = () => {
+      const clk = repo.ensureClockState();
+      if (readoutEl) readoutEl.textContent = formatSimClock(clk.sim_time_min);
+      if (toggleBtn) toggleBtn.textContent = clk.is_paused ? 'Play' : 'Pause';
+      if (scaleSel) scaleSel.value = String(clk.time_scale || 1);
+      if (nextEventBtn) nextEventBtn.disabled = (repo.state.active_dispatches || []).length === 0;
+    };
+
+    const handleSettled = (settledPlans) => {
+      if (!settledPlans || settledPlans.length === 0) return;
+      const codes = settledPlans.map((p) => p.plan_code).join(', ');
+      showBanner(`Completed & settled: ${codes}. Equipment released and locations updated.`, 'success');
+      ctx.renderAll();
+    };
+
+    if (initialSync.settledPlans.length > 0) {
+      handleSettled(initialSync.settledPlans);
+    }
+    syncClockUi();
+
+    toggleBtn?.addEventListener('click', () => {
+      const clk = repo.ensureClockState();
+      repo.setClockPaused(!clk.is_paused);
+      syncClockUi();
+    });
+
+    scaleSel?.addEventListener('change', () => {
+      repo.setClockScale(Number(scaleSel.value) || 1);
+      syncClockUi();
+    });
+
+    plus1hBtn?.addEventListener('click', () => {
+      const res = repo.advanceClock(60);
+      syncClockUi();
+      if (res.settledPlans.length > 0) handleSettled(res.settledPlans);
+      else {
+        refreshActiveDispatchesPanel(document.getElementById('tab-operations'), ctx);
+        updateFleetLiveCells(document.getElementById('tab-fleet'), ctx);
+      }
+    });
+
+    plus4hBtn?.addEventListener('click', () => {
+      const res = repo.advanceClock(240);
+      syncClockUi();
+      if (res.settledPlans.length > 0) handleSettled(res.settledPlans);
+      else {
+        refreshActiveDispatchesPanel(document.getElementById('tab-operations'), ctx);
+        updateFleetLiveCells(document.getElementById('tab-fleet'), ctx);
+      }
+    });
+
+    nextEventBtn?.addEventListener('click', () => {
+      const res = repo.advanceToNextEvent();
+      syncClockUi();
+      if (res.settledPlans.length > 0) handleSettled(res.settledPlans);
+      else if (res.advanced) {
+        refreshActiveDispatchesPanel(document.getElementById('tab-operations'), ctx);
+        updateFleetLiveCells(document.getElementById('tab-fleet'), ctx);
+      }
+    });
+
+    let lastSaveTs = Date.now();
+    const tickClock = () => {
+      const res = repo.syncClock(Date.now());
+      syncClockUi();
+      if (res.settledPlans.length > 0) {
+        repo.save();
+        handleSettled(res.settledPlans);
+        return;
+      }
+      // Persist clock anchor every 15s for closed-browser offline catch-up without thrashing localStorage
+      if (Date.now() - lastSaveTs >= 15000) {
+        repo.save();
+        lastSaveTs = Date.now();
+      }
+      const opsPanel = document.getElementById('tab-operations');
+      if (opsPanel?.classList.contains('active')) refreshActiveDispatchesPanel(opsPanel, ctx);
+      const fleetPanel = document.getElementById('tab-fleet');
+      if (fleetPanel?.classList.contains('active')) updateFleetLiveCells(fleetPanel, ctx);
+    };
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') tickClock();
+      else repo.save();
+    });
+    window.addEventListener('beforeunload', () => repo.save());
+    setInterval(tickClock, 1000);
 
     // Tab switching
     document.querySelectorAll('.tab-btn').forEach((btn) => {
@@ -115,7 +216,7 @@ async function bootstrap() {
     });
   } catch (err) {
     statusEl.textContent = 'Startup Error';
-    showBanner(`Failed to initialize Trucking Simulator V3: ${err.message}`, 'error');
+    showBanner(`Failed to initialize Trucking Simulator V4: ${err.message}`, 'error');
   }
 }
 

@@ -2,6 +2,32 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [4.0.0] - 2026-12-25
+### Added
+- **Global Simulation Clock (`clockService.js`, `storeRepo.js`, `index.html`, `app.js`, `styles.css`)**:
+  - Unified clock controls placed in the **top header right side** (visible across all 6 tabs): live `Day N · HH:MM` readout, **`Pause / Play`**, speed selector (**`1x / 10x / 60x`**), **`+1h`**, **`+4h`**, and **`Next Event`**.
+  - Default **`1x` real-time running** (`is_paused: false`), timestamp-anchored against wall-clock `Date.now()` with negative-drift guard for background tabs and closed-browser offline catch-up.
+- **Active Dispatches & Concurrent Execution (`operationsView.js`, `storeRepo.js`)**:
+  - Added **3rd pinned Operations sub-tab: `Active Dispatches (N)`** alongside `Freight Dispatch` and `Equipment Repositioning`.
+  - Starting a Freight or Reposition plan re-anchors relative timestamps to current `sim_time_min` (never starts in the past) and locks **only** assigned tractors, trailers, and orders (`status: 'In Transit'` / `'In Progress'`, `active_plan_code`), allowing idle equipment and open orders to run **concurrent dispatches**.
+  - `Freight` cards include a pinned **`By Tractor | By Order`** toggle (default `By Tractor`); `Reposition` cards show `By Tractor` directly.
+  - Idempotent automatic settlement moves units to final terminals, marks Tankers `Dirty` after Loaded trips, releases locks, and moves plans into `dispatch_history`.
+- **Fleet Real-Time Activity Status (`fleetView.js`)**:
+  - Derives live status badges (`Reserved`, `Waiting`, `Loading`, `Drop & Hook`, `Driving (LA → SD) · 42%`, `Unloading`) via pure `getLiveUnitActivity()` without mutating `localStorage` every second.
+  - Keeps existing Tanker **`Clean` / `Dirty`** badges and keeps `Wash` / `Maintenance` instant.
+- **Partial 1s UI Refresh (`app.js`)**: Updates only header clock text, `Active Dispatches` container (when active), and `Fleet` status cells (when active) without re-rendering forms or Leaflet map.
+- **Schema `v14` Migration (`014_sim_clock_and_active_dispatches`)**.
+- **Tests**: Added `testV400SimClockAndActiveDispatches`. JS **`36/36 PASS`**, C11 **`15/15 PASS`**.
+
+### Fixed
+- **`operationsView.js`**: Removed stale `(V2)` suffix from `Dispatch Plan & Time Schedule` heading.
+- **`engineService.js`**: Explicitly propagated `trailer.reefer_fuel_burn_gph` onto `Loaded` trip objects.
+- **`storeRepo.js`**: Guarded `syncClock()` against negative wall-clock drift so backward clock jumps never double-count elapsed time.
+
+### Changed
+- **UI Major Version Badge (`index.html`, `app.js`)**: Updated **`V3` → `V4`**.
+- **Dispatch Worker Cache-Bust (`operationsView.js`)**: Bumped to `dispatch-worker.js?v=4.0.0`.
+
 ## [3.5.0] - 2026-12-25
 ### Added
 - **Reefer Operations & 3 Temperature Modes (`engineService.js`, `operationsView.js`, `storeRepo.js`)**:

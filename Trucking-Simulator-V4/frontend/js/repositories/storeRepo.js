@@ -1,7 +1,8 @@
 import { generateSimulatedVin } from '../services/vinService.js';
+import { anchorPlanToSimTime, findNextEventMin } from '../services/clockService.js';
 
 const STORAGE_KEY = 'trucking_simulator_v1_state';
-const CURRENT_SCHEMA_VERSION = 13;
+const CURRENT_SCHEMA_VERSION = 14;
 
 export class StoreRepository {
   constructor({ terminals, catalog, defaultSettings }) {
@@ -25,6 +26,7 @@ export class StoreRepository {
       this.save();
     } else {
       this.state = this.migrateIfNeeded(saved);
+      this.syncClock();
       this.save();
     }
     return this.state;
@@ -129,7 +131,8 @@ export class StoreRepository {
         { version: 10, name: '010_wash_module_and_tank_clean_status', applied_at: now },
         { version: 11, name: '011_parts_inventory_and_side_skirts', applied_at: now },
         { version: 12, name: '012_reefer_trailers_and_tru_config', applied_at: now },
-        { version: 13, name: '013_reefer_operations_and_temp_modes', applied_at: now }
+        { version: 13, name: '013_reefer_operations_and_temp_modes', applied_at: now },
+        { version: 14, name: '014_sim_clock_and_active_dispatches', applied_at: now }
       ],
       settings: structuredClone(this.defaultSettings),
       equipment_units: starterUnits,
@@ -140,6 +143,13 @@ export class StoreRepository {
       maintenance_records: [],
       wash_records: [],
       parts_inventory: [],
+      sim_clock: {
+        sim_time_min: 0,
+        last_real_ts: Date.now(),
+        time_scale: 1,
+        is_paused: false
+      },
+      active_dispatches: [],
       next_ids: {
         unit: starterUnits.length + 1,
         history: starterHistory.length + 1,
@@ -223,6 +233,14 @@ export class StoreRepository {
     if (copy.schema_version < 13) {
       copy.migrations.push({ version: 13, name: '013_reefer_operations_and_temp_modes', applied_at: now });
       copy.schema_version = 13;
+    }
+    if (!copy.sim_clock || typeof copy.sim_clock !== 'object') {
+      copy.sim_clock = { sim_time_min: 0, last_real_ts: Date.now(), time_scale: 1, is_paused: false };
+    }
+    if (!Array.isArray(copy.active_dispatches)) copy.active_dispatches = [];
+    if (copy.schema_version < 14) {
+      copy.migrations.push({ version: 14, name: '014_sim_clock_and_active_dispatches', applied_at: now });
+      copy.schema_version = 14;
     }
     if (!Array.isArray(copy.maintenance_records)) copy.maintenance_records = [];
     // Non-destructive backfill of V2.x timing & Day Cab settings
@@ -473,6 +491,9 @@ export class StoreRepository {
     if (unit.status === 'Washing') {
       throw new Error(`Unit ${unit.unit_number} is currently in Wash. Remove it from Wash first.`);
     }
+    if (unit.status === 'In Transit') {
+      throw new Error(`Unit ${unit.unit_number} is currently In Transit (${unit.active_plan_code || 'active dispatch'}). Wait for completion first.`);
+    }
     const activeConsist = this.state.consists.find(
       (c) => c.status === 'Active' && c.member_ids.includes(unitId)
     );
@@ -516,6 +537,8 @@ export class StoreRepository {
       rate_per_lb_mile: Number(orderInput.rate_per_lb_mile),
       revenue_usd: Number(orderInput.revenue_usd),
       due_in_hours: dueInHours,
+      created_at_sim_min: Number(this.state.sim_clock?.sim_time_min || 0),
+      deadline_abs_min: Number(this.state.sim_clock?.sim_time_min || 0) + dueInHours * 60,
       // Reserved time-window fields (Phase 2+)
       earliest_pickup_min: orderInput.earliest_pickup_min ?? null,
       service_minutes: Number(orderInput.service_minutes || 0),
@@ -614,6 +637,7 @@ export class StoreRepository {
     if (unit.status === 'Archived') throw new Error(`Unit ${unit.unit_number} is archived.`);
     if (unit.status === 'Maintenance') throw new Error(`Unit ${unit.unit_number} is already in Maintenance.`);
     if (unit.status === 'Washing') throw new Error(`Unit ${unit.unit_number} is currently in Wash. Remove it from Wash first.`);
+    if (unit.status === 'In Transit') throw new Error(`Unit ${unit.unit_number} is currently In Transit (${unit.active_plan_code || 'active dispatch'}). Wait for completion first.`);
     unit.status = 'Maintenance';
     unit.maintenance_entered_at = new Date().toISOString();
     this.save();
@@ -663,6 +687,7 @@ export class StoreRepository {
     if (!unit) throw new Error('Equipment unit not found.');
     if (unit.status === 'Archived') throw new Error(`Unit ${unit.unit_number} is archived.`);
     if (unit.status === 'Maintenance') throw new Error(`Unit ${unit.unit_number} is in Maintenance. Remove it from Maintenance first.`);
+    if (unit.status === 'In Transit') throw new Error(`Unit ${unit.unit_number} is currently In Transit (${unit.active_plan_code || 'active dispatch'}). Wait for completion first.`);
     if (unit.status === 'Washing') throw new Error(`Unit ${unit.unit_number} is already in Wash.`);
     const term = (terminals || []).find((t) => t.code === unit.current_terminal);
     if (washMode === 'tank_washout') {
@@ -870,5 +895,259 @@ export class StoreRepository {
     this.state = this.migrateIfNeeded(payload);
     this.save();
     return this.state;
+  }
+
+  /* ==================== V4.0.0 Global Simulation Clock & Active Dispatches ==================== */
+
+  ensureClockState() {
+    if (!this.state.sim_clock || typeof this.state.sim_clock !== 'object') {
+      this.state.sim_clock = { sim_time_min: 0, last_real_ts: Date.now(), time_scale: 1, is_paused: false };
+    }
+    if (!Array.isArray(this.state.active_dispatches)) this.state.active_dispatches = [];
+    return this.state.sim_clock;
+  }
+
+  /**
+   * Synchronizes sim_clock against wall-clock Date.now() (handles background tabs & closed browser offline catch-up).
+   * Returns { settledPlans: [...], sim_time_min }.
+   */
+  syncClock(nowTs = Date.now()) {
+    const clk = this.ensureClockState();
+    const prevTs = Number(clk.last_real_ts || nowTs);
+    if (Number(nowTs) < prevTs) {
+      return { settledPlans: this.settleCompletedDispatches(), sim_time_min: clk.sim_time_min };
+    }
+    const elapsedMs = Number(nowTs) - prevTs;
+    clk.last_real_ts = Number(nowTs);
+    if (!clk.is_paused && elapsedMs > 0) {
+      const scale = Number(clk.time_scale) > 0 ? Number(clk.time_scale) : 1;
+      const deltaMin = (elapsedMs / 60000.0) * scale;
+      clk.sim_time_min = Math.round(((Number(clk.sim_time_min) || 0) + deltaMin) * 1000) / 1000;
+    }
+    const settledPlans = this.settleCompletedDispatches();
+    return { settledPlans, sim_time_min: clk.sim_time_min };
+  }
+
+  setClockPaused(paused, nowTs = Date.now()) {
+    this.syncClock(nowTs);
+    this.state.sim_clock.is_paused = Boolean(paused);
+    this.state.sim_clock.last_real_ts = Number(nowTs);
+    this.save();
+    return this.state.sim_clock;
+  }
+
+  setClockScale(scale, nowTs = Date.now()) {
+    this.syncClock(nowTs);
+    const s = Number(scale);
+    this.state.sim_clock.time_scale = s > 0 ? s : 1;
+    this.state.sim_clock.last_real_ts = Number(nowTs);
+    this.save();
+    return this.state.sim_clock;
+  }
+
+  advanceClock(deltaMinutes, nowTs = Date.now()) {
+    this.syncClock(nowTs);
+    const d = Math.max(0, Number(deltaMinutes) || 0);
+    this.state.sim_clock.sim_time_min = Math.round((this.state.sim_clock.sim_time_min + d) * 1000) / 1000;
+    this.state.sim_clock.last_real_ts = Number(nowTs);
+    const settledPlans = this.settleCompletedDispatches();
+    this.save();
+    return { settledPlans, sim_time_min: this.state.sim_clock.sim_time_min };
+  }
+
+  advanceToNextEvent(nowTs = Date.now()) {
+    this.syncClock(nowTs);
+    const next = findNextEventMin(this.state.active_dispatches, this.state.sim_clock.sim_time_min);
+    if (next == null) {
+      return { advanced: false, settledPlans: [], sim_time_min: this.state.sim_clock.sim_time_min };
+    }
+    this.state.sim_clock.sim_time_min = next;
+    this.state.sim_clock.last_real_ts = Number(nowTs);
+    const settledPlans = this.settleCompletedDispatches();
+    this.save();
+    return { advanced: true, settledPlans, sim_time_min: this.state.sim_clock.sim_time_min };
+  }
+
+  /**
+   * Starts a Freight Dispatch or Manual Repositioning plan into Active Dispatches.
+   * Re-anchors timestamps to current sim_time_min so no leg starts in the past.
+   * Locks ONLY the assigned tractors, trailers, and orders so idle fleet units can dispatch concurrently.
+   */
+  startDispatch(planResult, nowTs = Date.now()) {
+    this.syncClock(nowTs);
+    const clk = this.ensureClockState();
+    const trips = planResult?.trips || [];
+    if (trips.length === 0) throw new Error('Cannot start an empty dispatch plan.');
+
+    // Validate all referenced tractors, trailers, and orders are still free
+    const tractorIds = new Set();
+    const trailerIds = new Set();
+    const orderLoadIds = new Set();
+    for (const t of trips) {
+      if (t.tractor_unit_id != null) tractorIds.add(t.tractor_unit_id);
+      if (t.trailer_unit_id != null) trailerIds.add(t.trailer_unit_id);
+      for (const oid of t.order_ids || []) orderLoadIds.add(oid);
+      for (const pid of t.pickup_ids || []) orderLoadIds.add(pid);
+    }
+
+    for (const id of tractorIds) {
+      const u = this.state.equipment_units.find((x) => x.id === id);
+      if (!u) throw new Error(`Tractor #${id} not found.`);
+      if (u.status !== 'Available') {
+        throw new Error(`Tractor ${u.unit_number} is no longer Available (status: ${u.status}). Re-run optimization.`);
+      }
+    }
+    for (const id of trailerIds) {
+      const u = this.state.equipment_units.find((x) => x.id === id);
+      if (!u) throw new Error(`Trailer #${id} not found.`);
+      if (u.status !== 'Available') {
+        throw new Error(`Trailer ${u.unit_number} is no longer Available (status: ${u.status}). Re-run optimization.`);
+      }
+    }
+    for (const lid of orderLoadIds) {
+      const ord = this.state.freight_orders.find((o) => o.load_id === lid);
+      if (ord && ord.status !== 'Open') {
+        throw new Error(`Order ${lid} is no longer Open (status: ${ord.status}). Re-run optimization.`);
+      }
+    }
+
+    const planId = this.state.next_ids.plan++;
+    const planCode = `PLN-${String(planId).padStart(4, '0')}`;
+    const anchored = anchorPlanToSimTime(planResult, clk.sim_time_min);
+    const activeRecord = {
+      id: planId,
+      plan_code: planCode,
+      plan_kind: anchored.is_manual_reposition ? 'Reposition' : 'Freight',
+      status: 'In Progress',
+      created_at: new Date(nowTs).toISOString(),
+      ...anchored
+    };
+
+    // Lock only the assigned units & orders
+    for (const id of tractorIds) {
+      const u = this.state.equipment_units.find((x) => x.id === id);
+      if (u) {
+        u.status = 'In Transit';
+        u.active_plan_code = planCode;
+      }
+    }
+    for (const id of trailerIds) {
+      const u = this.state.equipment_units.find((x) => x.id === id);
+      if (u) {
+        u.status = 'In Transit';
+        u.active_plan_code = planCode;
+      }
+    }
+    for (const lid of orderLoadIds) {
+      const ord = this.state.freight_orders.find((o) => o.load_id === lid);
+      if (ord) {
+        ord.status = 'In Progress';
+        ord.active_plan_code = planCode;
+      }
+    }
+
+    this.state.active_dispatches.push(activeRecord);
+    this.save();
+    return activeRecord;
+  }
+
+  /**
+   * Idempotently settles any active dispatch whose final leg end_min <= sim_time_min.
+   */
+  settleCompletedDispatches() {
+    if (!Array.isArray(this.state.active_dispatches) || this.state.active_dispatches.length === 0) return [];
+    const nowSim = Number(this.state.sim_clock?.sim_time_min || 0);
+    const stillActive = [];
+    const settled = [];
+    const nowIso = new Date().toISOString();
+
+    for (const plan of this.state.active_dispatches) {
+      const endAt = Number(plan.end_at_min ?? 0);
+      if (nowSim + 1e-6 < endAt) {
+        stillActive.push(plan);
+        continue;
+      }
+
+      // Settle plan into dispatch_history (once!)
+      const finalTractorTerm = new Map();
+      const finalTrailerTerm = new Map();
+      const loadedTankerIds = new Set();
+      const lastCargoByTrailer = new Map();
+      const dispatchedLoadIds = new Set();
+
+      const sortedTrips = (plan.trips || []).slice().sort((a, b) => (a.end_min ?? 0) - (b.end_min ?? 0));
+      for (const trip of sortedTrips) {
+        for (const oid of trip.order_ids || []) dispatchedLoadIds.add(oid);
+        if (trip.tractor_unit_id != null) finalTractorTerm.set(trip.tractor_unit_id, trip.destination_terminal);
+        if (trip.trailer_unit_id != null) {
+          finalTrailerTerm.set(trip.trailer_unit_id, trip.destination_terminal);
+          const trl = this.state.equipment_units.find((u) => u.id === trip.trailer_unit_id);
+          if (trl?.trailer_type === 'Tanker' && trip.leg_type === 'Loaded') {
+            loadedTankerIds.add(trl.id);
+            const firstOrd = (trip.order_ids || [])
+              .map((oid) => this.state.freight_orders.find((o) => o.load_id === oid || o.id === oid))
+              .find(Boolean);
+            if (firstOrd?.commodity) lastCargoByTrailer.set(trl.id, firstOrd.commodity);
+          }
+        }
+      }
+
+      for (const [id, dest] of finalTractorTerm.entries()) {
+        const u = this.state.equipment_units.find((x) => x.id === id);
+        if (!u) continue;
+        this.state.location_history.push({
+          id: this.state.next_ids.history++,
+          equipment_unit_id: u.id,
+          unit_number: u.unit_number,
+          consist_id: null,
+          from_terminal: u.current_terminal,
+          to_terminal: dest,
+          reason: plan.is_manual_reposition ? 'reposition' : 'dispatch',
+          notes: `Completed ${plan.plan_code} (${plan.plan_kind})`,
+          changed_at: nowIso
+        });
+        u.current_terminal = dest;
+        u.status = 'Available';
+        delete u.active_plan_code;
+      }
+
+      for (const [id, dest] of finalTrailerTerm.entries()) {
+        const u = this.state.equipment_units.find((x) => x.id === id);
+        if (!u) continue;
+        this.state.location_history.push({
+          id: this.state.next_ids.history++,
+          equipment_unit_id: u.id,
+          unit_number: u.unit_number,
+          consist_id: null,
+          from_terminal: u.current_terminal,
+          to_terminal: dest,
+          reason: plan.is_manual_reposition ? 'reposition' : 'dispatch',
+          notes: `Completed ${plan.plan_code} (${plan.plan_kind})`,
+          changed_at: nowIso
+        });
+        u.current_terminal = dest;
+        u.status = 'Available';
+        delete u.active_plan_code;
+        if (loadedTankerIds.has(u.id)) {
+          u.tank_clean_status = 'Dirty';
+          if (lastCargoByTrailer.has(u.id)) u.last_cargo_commodity = lastCargoByTrailer.get(u.id);
+        }
+      }
+
+      for (const ord of this.state.freight_orders) {
+        if (dispatchedLoadIds.has(ord.load_id)) {
+          ord.status = 'Completed';
+          delete ord.active_plan_code;
+        }
+      }
+
+      plan.status = 'Completed';
+      plan.completed_at = nowIso;
+      this.state.dispatch_history.unshift(plan);
+      settled.push(plan);
+    }
+
+    this.state.active_dispatches = stillActive;
+    return settled;
   }
 }

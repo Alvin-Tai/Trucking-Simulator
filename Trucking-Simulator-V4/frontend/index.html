@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Trucking Simulator V3</title>
+  <title>Trucking Simulator V4</title>
   <link rel="stylesheet" href="css/styles.css" />
   <!-- Optional Leaflet CDN for online OSM tiles; offline GeoJSON map renders automatically if unreachable -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -13,11 +13,23 @@
     <div class="brand">
       <div class="brand-badge">TS</div>
       <div>
-        <h1>Trucking Simulator <span class="version-pill">V3</span></h1>
+        <h1>Trucking Simulator <span class="version-pill">V4</span></h1>
         <p class="subtitle">US Trucking Management &amp; Dispatch Simulator · Lower 48 / California Hub Network</p>
       </div>
     </div>
     <div class="header-actions">
+      <div id="simClockBar" class="sim-clock-bar" aria-label="Simulation Clock">
+        <span id="simClockReadout" class="sim-clock-readout">Day 1 · 00:00</span>
+        <button id="clockToggleBtn" class="btn btn-secondary btn-sm" title="Pause / Resume simulation clock">Pause</button>
+        <select id="clockScaleSel" class="sim-clock-select" title="Simulation speed">
+          <option value="1">1x</option>
+          <option value="10">10x</option>
+          <option value="60">60x</option>
+        </select>
+        <button id="clockPlus1hBtn" class="btn btn-secondary btn-sm" title="Advance 1 hour">+1h</button>
+        <button id="clockPlus4hBtn" class="btn btn-secondary btn-sm" title="Advance 4 hours">+4h</button>
+        <button id="clockNextEventBtn" class="btn btn-primary btn-sm" title="Jump to next dispatch event">Next Event</button>
+      </div>
       <span id="runtimeStatus" class="status-chip">Initializing…</span>
       <button id="exportBackupBtn" class="btn btn-secondary">Export Backup</button>
       <label class="btn btn-secondary file-label">

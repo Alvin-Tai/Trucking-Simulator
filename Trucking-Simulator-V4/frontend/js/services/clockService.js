@@ -1,0 +1,291 @@
+/**
+ * Global Simulation Clock & Live Activity Derivation (V4.0.0)
+ * Pure, deterministic helpers operating on absolute integer/float simulation minutes.
+ * Day 1 starts at 00:00 (sim_time_min = 0).
+ */
+
+export function formatSimClock(simTimeMin) {
+  const total = Math.max(0, Math.floor(Number(simTimeMin) || 0));
+  const day = Math.floor(total / 1440) + 1;
+  const rem = total % 1440;
+  const hh = String(Math.floor(rem / 60)).padStart(2, '0');
+  const mm = String(rem % 60).padStart(2, '0');
+  return `Day ${day} · ${hh}:${mm}`;
+}
+
+export function formatDurationShort(minutes) {
+  const m = Math.max(0, Math.round(Number(minutes) || 0));
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  const rm = m % 60;
+  return rm > 0 ? `${h}h ${rm}m` : `${h}h`;
+}
+
+/**
+ * Re-anchors a previewed dispatch/reposition plan's relative timestamps
+ * to the current absolute simTimeMin so no leg ever starts in the past.
+ */
+export function anchorPlanToSimTime(plan, simTimeMin) {
+  const startAt = Math.max(0, Number(simTimeMin) || 0);
+  const anchored = structuredClone(plan);
+  let maxEnd = startAt;
+
+  const shiftVal = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round((v + startAt) * 100) / 100 : v);
+
+  for (const trip of anchored.trips || []) {
+    const tLoadStart = trip.load_start_min != null ? trip.load_start_min : (trip.start_min || 0);
+    trip.load_start_min = shiftVal(tLoadStart);
+    trip.start_min = shiftVal(trip.start_min || 0);
+    trip.arrive_min = shiftVal(trip.arrive_min != null ? trip.arrive_min : (trip.start_min || 0) + (trip.drive_min || 0));
+    trip.end_min = shiftVal(trip.end_min != null ? trip.end_min : (trip.arrive_min || 0) + (trip.unload_min || 0));
+    if (trip.end_min > maxEnd) maxEnd = trip.end_min;
+  }
+
+  for (const ts of anchored.tractor_schedules || []) {
+    ts.end_min = shiftVal(ts.end_min || 0);
+    for (const leg of ts.legs || []) {
+      const lStart = leg.load_start_min != null ? leg.load_start_min : (leg.start_min || 0);
+      leg.load_start_min = shiftVal(lStart);
+      leg.start_min = shiftVal(leg.start_min || 0);
+      leg.arrive_min = shiftVal(leg.arrive_min != null ? leg.arrive_min : (leg.start_min || 0) + (leg.drive_min || 0));
+      leg.end_min = shiftVal(leg.end_min != null ? leg.end_min : (leg.arrive_min || 0) + (leg.unload_min || 0));
+    }
+  }
+
+  for (const os of anchored.order_schedules || []) {
+    os.deadline_min = shiftVal(os.deadline_min || 0);
+    os.delivery_min = shiftVal(os.delivery_min || 0);
+    for (const leg of os.legs || []) {
+      const lStart = leg.load_start_min != null ? leg.load_start_min : (leg.start_min || 0);
+      leg.load_start_min = shiftVal(lStart);
+      leg.start_min = shiftVal(leg.start_min || 0);
+      leg.arrive_min = shiftVal(leg.arrive_min != null ? leg.arrive_min : (leg.start_min || 0) + (leg.drive_min || 0));
+      leg.end_min = shiftVal(leg.end_min != null ? leg.end_min : (leg.arrive_min || 0) + (leg.unload_min || 0));
+    }
+  }
+
+  anchored.started_at_min = startAt;
+  anchored.end_at_min = maxEnd;
+  anchored.makespan_min = Math.max(0, Math.round(maxEnd - startAt));
+  return anchored;
+}
+
+/**
+ * Computes the next upcoming event timestamp (> simTimeMin) across all active dispatches.
+ */
+export function findNextEventMin(activeDispatches, simTimeMin) {
+  let next = null;
+  const eps = 1e-4;
+  for (const plan of activeDispatches || []) {
+    for (const trip of plan.trips || []) {
+      for (const t of [trip.load_start_min, trip.start_min, trip.arrive_min, trip.end_min]) {
+        if (typeof t === 'number' && t > simTimeMin + eps) {
+          if (next == null || t < next) next = t;
+        }
+      }
+    }
+  }
+  return next;
+}
+
+/**
+ * Derives a tractor's live phase inside a specific active dispatch plan.
+ */
+export function getTractorLiveState(plan, tractorId, simTimeMin) {
+  const legs = (plan.trips || [])
+    .filter((t) => t.tractor_unit_id === tractorId)
+    .sort((a, b) => (a.start_min ?? 0) - (b.start_min ?? 0));
+  if (legs.length === 0) {
+    return { phase: 'Done', badgeCls: 'badge-ok', label: 'Done', pct: 100, remaining_min: 0, route: '', trailer: null, orders: [] };
+  }
+
+  const first = legs[0];
+  const last = legs[legs.length - 1];
+  const firstStart = Math.min(first.load_start_min ?? first.start_min ?? 0, first.start_min ?? 0);
+
+  if (simTimeMin >= (last.end_min ?? 0)) {
+    return {
+      phase: 'Done',
+      badgeCls: 'badge-ok',
+      label: 'Done',
+      pct: 100,
+      remaining_min: 0,
+      route: last.destination_terminal,
+      trailer: last.trailer_unit_number || null,
+      orders: []
+    };
+  }
+
+  if (simTimeMin < firstStart) {
+    return {
+      phase: 'Waiting',
+      badgeCls: 'badge-warn',
+      label: 'Waiting',
+      pct: 0,
+      remaining_min: firstStart - simTimeMin,
+      route: first.origin_terminal,
+      trailer: first.trailer_unit_number || null,
+      orders: first.carried_order_ids || first.order_ids || []
+    };
+  }
+
+  for (let i = 0; i < legs.length; i++) {
+    const leg = legs[i];
+    const ls = leg.load_start_min ?? leg.start_min ?? 0;
+    const dep = leg.start_min ?? 0;
+    const arr = leg.arrive_min ?? dep;
+    const end = leg.end_min ?? arr;
+    const orders = leg.carried_order_ids || leg.order_ids || [];
+    const route = `${leg.origin_terminal} → ${leg.destination_terminal}`;
+
+    if (simTimeMin < ls) {
+      return {
+        phase: 'Waiting',
+        badgeCls: 'badge-warn',
+        label: `Waiting (${leg.origin_terminal})`,
+        pct: 0,
+        remaining_min: ls - simTimeMin,
+        route: leg.origin_terminal,
+        trailer: leg.trailer_unit_number || null,
+        orders
+      };
+    }
+    if (simTimeMin < dep) {
+      const span = Math.max(1, dep - ls);
+      const pct = Math.min(100, Math.max(0, Math.round(((simTimeMin - ls) / span) * 100)));
+      const label = leg.drop_hook_min > 0 && leg.preloaded ? 'Drop & Hook' : (leg.leg_type === 'Empty' ? 'Hookup' : 'Loading');
+      return {
+        phase: label,
+        badgeCls: 'badge-info',
+        label: `${label} (${leg.origin_terminal})`,
+        pct,
+        remaining_min: dep - simTimeMin,
+        route,
+        trailer: leg.trailer_unit_number || null,
+        orders
+      };
+    }
+    if (simTimeMin < arr) {
+      const span = Math.max(1, arr - dep);
+      const pct = Math.min(100, Math.max(0, Math.round(((simTimeMin - dep) / span) * 100)));
+      const legLbl = leg.leg_type === 'Bobtail' ? 'Bobtail' : (leg.leg_type === 'Empty' ? 'Empty' : 'Loaded');
+      return {
+        phase: 'Driving',
+        badgeCls: 'badge-info',
+        label: `Driving ${legLbl} (${route})`,
+        pct,
+        remaining_min: arr - simTimeMin,
+        route,
+        trailer: leg.trailer_unit_number || null,
+        orders
+      };
+    }
+    if (simTimeMin < end) {
+      const span = Math.max(1, end - arr);
+      const pct = Math.min(100, Math.max(0, Math.round(((simTimeMin - arr) / span) * 100)));
+      return {
+        phase: 'Unloading',
+        badgeCls: 'badge-warn',
+        label: `Unloading (${leg.destination_terminal})`,
+        pct,
+        remaining_min: end - simTimeMin,
+        route: leg.destination_terminal,
+        trailer: leg.trailer_unit_number || null,
+        orders
+      };
+    }
+  }
+
+  return { phase: 'Done', badgeCls: 'badge-ok', label: 'Done', pct: 100, remaining_min: 0, route: last.destination_terminal, trailer: null, orders: [] };
+}
+
+/**
+ * Derives an order's live phase inside an active Freight dispatch plan.
+ */
+export function getOrderLiveState(plan, orderSchedule, simTimeMin) {
+  const legs = orderSchedule?.legs || [];
+  if (legs.length === 0) {
+    return { phase: 'Scheduled', badgeCls: 'badge-warn', label: 'Scheduled', pct: 0, eta_min: orderSchedule?.delivery_min ?? 0 };
+  }
+  const first = legs[0];
+  const last = legs[legs.length - 1];
+  const ls = first.load_start_min ?? first.start_min ?? 0;
+  const end = last.end_min ?? orderSchedule?.delivery_min ?? 0;
+
+  if (simTimeMin >= end) {
+    return { phase: 'Delivered', badgeCls: 'badge-ok', label: 'Delivered', pct: 100, eta_min: end };
+  }
+  if (simTimeMin < ls) {
+    return { phase: 'Scheduled', badgeCls: 'badge-warn', label: 'Scheduled', pct: 0, eta_min: end };
+  }
+  for (const leg of legs) {
+    const legLs = leg.load_start_min ?? leg.start_min ?? 0;
+    const legDep = leg.start_min ?? 0;
+    const legArr = leg.arrive_min ?? legDep;
+    const legEnd = leg.end_min ?? legArr;
+    if (simTimeMin < legDep) {
+      return { phase: 'Loading', badgeCls: 'badge-info', label: `Loading (${leg.origin_terminal})`, pct: Math.round(((simTimeMin - legLs) / Math.max(1, legDep - legLs)) * 100), eta_min: end };
+    }
+    if (simTimeMin < legArr) {
+      return { phase: 'In Transit', badgeCls: 'badge-info', label: `In Transit (${leg.origin_terminal} → ${leg.destination_terminal})`, pct: Math.round(((simTimeMin - legDep) / Math.max(1, legArr - legDep)) * 100), eta_min: end };
+    }
+    if (simTimeMin < legEnd) {
+      return { phase: 'Unloading', badgeCls: 'badge-warn', label: `Unloading (${leg.destination_terminal})`, pct: Math.round(((simTimeMin - legArr) / Math.max(1, legEnd - legArr)) * 100), eta_min: end };
+    }
+  }
+  return { phase: 'Delivered', badgeCls: 'badge-ok', label: 'Delivered', pct: 100, eta_min: end };
+}
+
+/**
+ * Pure helper for Fleet view: derives the real-time displayed activity badge
+ * for any Tractor or Trailer without mutating localStorage every second.
+ */
+export function getLiveUnitActivity(unit, activeDispatches, simTimeMin) {
+  if (!unit || unit.status !== 'In Transit') return null;
+  const plan = (activeDispatches || []).find(
+    (p) => p.plan_code === unit.active_plan_code
+  ) || (activeDispatches || []).find(
+    (p) => (p.trips || []).some((t) => t.tractor_unit_id === unit.id || t.trailer_unit_id === unit.id)
+  );
+  if (!plan) {
+    return { badgeCls: 'badge-warn', text: `In Transit${unit.active_plan_code ? ` (${unit.active_plan_code})` : ''}` };
+  }
+
+  if (unit.category === 'tractor') {
+    const st = getTractorLiveState(plan, unit.id, simTimeMin);
+    const pctTxt = st.phase === 'Driving' ? ` · ${st.pct}%` : '';
+    return {
+      badgeCls: st.badgeCls,
+      text: `${st.label}${pctTxt} · ${plan.plan_code}`
+    };
+  }
+
+  // Trailer live activity
+  const legs = (plan.trips || [])
+    .filter((t) => t.trailer_unit_id === unit.id)
+    .sort((a, b) => (a.start_min ?? 0) - (b.start_min ?? 0));
+  if (legs.length === 0) {
+    return { badgeCls: 'badge-warn', text: `Reserved · ${plan.plan_code}` };
+  }
+  for (const leg of legs) {
+    const ls = leg.load_start_min ?? leg.start_min ?? 0;
+    const dep = leg.start_min ?? 0;
+    const arr = leg.arrive_min ?? dep;
+    const end = leg.end_min ?? arr;
+    if (simTimeMin < ls) {
+      return { badgeCls: 'badge-warn', text: `Reserved (${leg.origin_terminal}) · ${plan.plan_code}` };
+    }
+    if (simTimeMin < dep) {
+      const lbl = leg.leg_type === 'Empty' ? 'Hookup' : 'Loading';
+      return { badgeCls: 'badge-info', text: `${lbl} (${leg.origin_terminal}) · ${plan.plan_code}` };
+    }
+    if (simTimeMin < arr) {
+      const pct = Math.min(100, Math.max(0, Math.round(((simTimeMin - dep) / Math.max(1, arr - dep)) * 100)));
+      return { badgeCls: 'badge-info', text: `Driving (${leg.origin_terminal} → ${leg.destination_terminal}) · ${pct}% · ${plan.plan_code}` };
+    }
+    if (simTimeMin < end) {
+      return { badgeCls: 'badge-warn', text: `Unloading (${leg.destination_terminal}) · ${plan.plan_code}` };
+    }
+  }
+  return { badgeCls: 'badge-ok', text: `Completed · ${plan.plan_code}` };
+}
