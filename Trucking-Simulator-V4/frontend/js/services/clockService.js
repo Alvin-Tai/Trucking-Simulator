@@ -282,6 +282,14 @@ export function getLiveUnitActivity(unit, activeDispatches, simTimeMin) {
 
   if (unit.category === 'tractor') {
     const st = getTractorLiveState(plan, unit.id, simTimeMin);
+    if (st.phase === 'Loading' || st.phase === 'Unloading') {
+      const m = st.label.match(/\(([^)]+)\)/);
+      const term = m ? m[1] : st.route;
+      return {
+        badgeCls: 'badge-warn',
+        text: `Waiting${term ? ` (${term})` : ''} · ${plan.plan_code}`
+      };
+    }
     const pctTxt = st.phase === 'Driving' ? ` · ${st.pct}%` : '';
     return {
       badgeCls: st.badgeCls,

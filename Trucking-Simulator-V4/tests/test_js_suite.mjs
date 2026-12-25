@@ -1652,9 +1652,17 @@ function testV400SimClockAndActiveDispatches() {
   assert.throws(() => repo.addUnitToMaintenance(lockedTrk.id), /In Transit/);
   assert.throws(() => repo.addUnitToWash(lockedTrk.id, 'truck_wash', terminals), /In Transit/);
 
-  // Live activity badge derivation
+  // Live activity badge derivation: Trailer shows Loading/Unloading, Tractor shows Waiting
   const liveAtStart = getLiveUnitActivity(lockedTrk, repo.state.active_dispatches, 10);
   assert.ok(liveAtStart && liveAtStart.text.includes(active1.plan_code));
+  const loadingTrip = active1.trips.find((t) => (t.start_min ?? 0) > (t.load_start_min ?? t.start_min ?? 0));
+  if (loadingTrip) {
+    const midLoad = ((loadingTrip.load_start_min ?? 0) + (loadingTrip.start_min ?? 0)) / 2;
+    const trkDuringLoad = getLiveUnitActivity(lockedTrk, repo.state.active_dispatches, midLoad);
+    const trlDuringLoad = getLiveUnitActivity(lockedTrl, repo.state.active_dispatches, midLoad);
+    assert.ok(trkDuringLoad.text.startsWith('Waiting'), `Expected tractor Waiting during load, got ${trkDuringLoad.text}`);
+    assert.ok(trlDuringLoad.text.startsWith('Loading'), `Expected trailer Loading during load, got ${trlDuringLoad.text}`);
+  }
 
   // Concurrent dispatch #2 with idle tractor/trailer
   const ord2 = repo.addOrder({

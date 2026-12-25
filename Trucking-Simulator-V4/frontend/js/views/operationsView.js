@@ -878,13 +878,16 @@ function buildActiveDispatchesInnerHtml(ctx) {
     const bodyHtml = viewMode === 'order' && isFreight
       ? `<div class="table-wrap" style="margin-top:10px;">
           <table>
-            <thead><tr><th>Order</th><th>Route</th><th>Live Status</th><th>Progress</th><th>ETA vs Deadline</th></tr></thead>
+            <thead><tr><th>Order</th><th>Commodity</th><th>Route</th><th>Live Status</th><th>Progress</th><th>ETA vs Deadline</th></tr></thead>
             <tbody>
               ${(plan.order_schedules || []).map((os) => {
                 const st = getOrderLiveState(plan, os, simTime);
                 const isLate = os.deadline_min != null && st.eta_min > os.deadline_min + 1e-3;
+                const ordObj = (ctx.repo.state.freight_orders || []).find((o) => o.load_id === os.load_id || o.id === os.order_id);
+                const commodity = ordObj?.commodity || os.commodity || '—';
                 return `<tr>
                   <td><strong>${os.load_id}</strong></td>
+                  <td>${commodity}</td>
                   <td>${os.origin_terminal} → ${os.destination_terminal}</td>
                   <td><span class="badge ${st.badgeCls}">${st.label}</span></td>
                   <td>${st.pct}%</td>
@@ -896,13 +899,13 @@ function buildActiveDispatchesInnerHtml(ctx) {
         </div>`
       : `<div class="table-wrap" style="margin-top:10px;">
           <table>
-            <thead><tr><th>Tractor</th><th>Live Phase</th><th>Trailer</th><th>Orders</th><th>Progress</th><th>Next Milestone</th></tr></thead>
+            <thead><tr><th>Tractor</th><th>Live Phase</th><th>Trailer</th>${isFreight ? '<th>Orders</th>' : ''}<th>Progress</th><th>Next Milestone</th></tr></thead>
             <tbody>
               ${tractorRows.map(({ tNum, st }) => `<tr>
                 <td><strong>${tNum}</strong></td>
                 <td><span class="badge ${st.badgeCls}">${st.label}</span></td>
                 <td>${st.trailer || '<span class="muted">None</span>'}</td>
-                <td>${st.orders && st.orders.length > 0 ? st.orders.join(', ') : '<span class="muted">—</span>'}</td>
+                ${isFreight ? `<td>${st.orders && st.orders.length > 0 ? st.orders.join(', ') : '<span class="muted">—</span>'}</td>` : ''}
                 <td>${st.pct}%</td>
                 <td class="muted">${st.phase === 'Done' ? 'Completed' : formatDurationShort(st.remaining_min)}</td>
               </tr>`).join('')}

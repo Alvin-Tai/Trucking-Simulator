@@ -2,6 +2,13 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [4.2.1] - 2026-12-25
+### Changed
+- **Active Dispatches `By Order` Commodity Column (`operationsView.js`)**: Added a `Commodity` column exclusively in `By Order` mode on Freight cards.
+- **Active Dispatches Reposition Table Cleanup (`operationsView.js`)**: Removed the unused `Orders` column from `Reposition` cards.
+- **Fleet Live Status Clarity (`clockService.js`)**: During `Loading` / `Unloading`, only the assigned **Trailer** displays `Loading` / `Unloading`, while the paired **Tractor** displays **`Waiting (TERM)`**.
+- **Script Cache-Bust (`index.html`)**: Updated `js/app.js?v=4.2.1`.
+
 ## [4.2.0] - 2026-12-25
 ### Added
 - **Timed Food-Grade Tanker Washout (CIP / Interior) (`default_settings.json`, `storeRepo.js`, `washView.js`, `settingsView.js`, `clockService.js`, `app.js`)**:
