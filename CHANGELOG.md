@@ -2,6 +2,21 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [4.2.0] - 2026-12-25
+### Added
+- **Timed Food-Grade Tanker Washout (CIP / Interior) (`default_settings.json`, `storeRepo.js`, `washView.js`, `settingsView.js`, `clockService.js`, `app.js`)**:
+  - Defaults to **`120 min`** (`tank_washout_minutes`) and **`$250`** (`tank_washout_cost_usd`, US `$150–$400` food-grade CIP range, `Estimated`), editable under **Settings → Timing & Late Penalty**.
+  - Starting a Tank Washout locks the tanker in bay with live progress bar, percentage, remaining time, and ETA; `Next Event` now also jumps straight to wash completion.
+  - On completion, automatically marks the tanker `Clean`, writes an immutable record into `wash_records` with duration & cost, and **keeps `status: 'Washing'` (`Clean · Ready to Release`)** until manually removed/released in the `Wash` tab.
+  - Exterior `Truck Wash` and `Maintenance` remain instant.
+- **Fleet Live Wash Status (`fleetView.js`)**: Displays `Wash · XX%` while washing and `Wash Complete · Clean` once finished and awaiting manual release.
+- **Collapsible History Tables (`operationsView.js`, `fleetView.js`)**: Wrapped `Completed Dispatch History (N)` (all 3 Operations modes) and `Equipment Location History (N)` in native `<details>` collapsed by default.
+- **Schema `v15` Migration (`015_timed_tank_washout`)**.
+
+### Changed
+- **Compact Header Clock (`app.js`, `index.html`)**: Removed seconds from the top header clock readout (`Mon · HH:MM`), keeping the pulsing green/amber indicator and SVG Play/Pause icon.
+- **Script Cache-Bust (`index.html`)**: Updated `js/app.js?v=4.2.0`.
+
 ## [4.1.0] - 2026-12-25
 ### Added
 - **Pure Anchor-Based Simulation Clock (`clockService.js`, `storeRepo.js`, `app.js`)**:

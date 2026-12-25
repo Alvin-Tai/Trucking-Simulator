@@ -2,7 +2,7 @@ import { generateSimulatedVin } from '../services/vinService.js';
 import { anchorPlanToSimTime, findNextEventMin, computeAnchoredSimTime } from '../services/clockService.js';
 
 const STORAGE_KEY = 'trucking_simulator_v1_state';
-const CURRENT_SCHEMA_VERSION = 14;
+const CURRENT_SCHEMA_VERSION = 15;
 
 export class StoreRepository {
   constructor({ terminals, catalog, defaultSettings }) {
@@ -132,7 +132,8 @@ export class StoreRepository {
         { version: 11, name: '011_parts_inventory_and_side_skirts', applied_at: now },
         { version: 12, name: '012_reefer_trailers_and_tru_config', applied_at: now },
         { version: 13, name: '013_reefer_operations_and_temp_modes', applied_at: now },
-        { version: 14, name: '014_sim_clock_and_active_dispatches', applied_at: now }
+        { version: 14, name: '014_sim_clock_and_active_dispatches', applied_at: now },
+        { version: 15, name: '015_timed_tank_washout', applied_at: now }
       ],
       settings: structuredClone(this.defaultSettings),
       equipment_units: starterUnits,
@@ -257,6 +258,10 @@ export class StoreRepository {
       copy.migrations.push({ version: 14, name: '014_sim_clock_and_active_dispatches', applied_at: now });
       copy.schema_version = 14;
     }
+    if (copy.schema_version < 15) {
+      copy.migrations.push({ version: 15, name: '015_timed_tank_washout', applied_at: now });
+      copy.schema_version = 15;
+    }
     if (!Array.isArray(copy.maintenance_records)) copy.maintenance_records = [];
     // Non-destructive backfill of V2.x timing & Day Cab settings
     if (!copy.settings) copy.settings = structuredClone(this.defaultSettings);
@@ -268,6 +273,8 @@ export class StoreRepository {
     if (copy.settings.day_cab_short_recovery_rate_usd_per_mile == null) copy.settings.day_cab_short_recovery_rate_usd_per_mile = this.defaultSettings?.day_cab_short_recovery_rate_usd_per_mile ?? 2.0;
     if (copy.settings.day_cab_hotel_fee_usd == null) copy.settings.day_cab_hotel_fee_usd = this.defaultSettings?.day_cab_hotel_fee_usd ?? 150;
     if (!(copy.settings.liquid_pump_rate_gpm > 0)) copy.settings.liquid_pump_rate_gpm = this.defaultSettings?.liquid_pump_rate_gpm ?? 100;
+    if (!(copy.settings.tank_washout_minutes >= 0) || copy.settings.tank_washout_minutes == null) copy.settings.tank_washout_minutes = this.defaultSettings?.tank_washout_minutes ?? 120;
+    if (!(copy.settings.tank_washout_cost_usd >= 0) || copy.settings.tank_washout_cost_usd == null) copy.settings.tank_washout_cost_usd = this.defaultSettings?.tank_washout_cost_usd ?? 250;
     if (!(copy.settings.tanker_rate_per_lb_mile >= 0)) copy.settings.tanker_rate_per_lb_mile = this.defaultSettings?.tanker_rate_per_lb_mile ?? 0.00014;
     if (!(copy.settings.reefer_rate_per_lb_mile >= 0)) copy.settings.reefer_rate_per_lb_mile = this.defaultSettings?.reefer_rate_per_lb_mile ?? 0.00013;
     if (!(copy.settings.reefer_diesel_price_usd_per_gal >= 0)) copy.settings.reefer_diesel_price_usd_per_gal = this.defaultSettings?.reefer_diesel_price_usd_per_gal ?? 5.9;
@@ -725,6 +732,9 @@ export class StoreRepository {
     const unit = this.state.equipment_units.find((u) => u.id === Number(unitId));
     if (!unit) throw new Error('Equipment unit not found.');
     if (unit.status !== 'Washing') throw new Error(`Unit ${unit.unit_number} is not in Wash.`);
+    if (unit.active_wash) {
+      throw new Error(`Unit ${unit.unit_number} is currently washing. Wait for the CIP cycle to finish before releasing.`);
+    }
     unit.status = 'Available';
     delete unit.wash_mode;
     delete unit.wash_entered_at;
@@ -732,23 +742,74 @@ export class StoreRepository {
     return unit;
   }
 
-  runUnitWash(unitId, note = '') {
+  runUnitWash(unitId, note = '', nowTs = Date.now()) {
     const unit = this.state.equipment_units.find((u) => u.id === Number(unitId));
     if (!unit) throw new Error('Equipment unit not found.');
     if (unit.status !== 'Washing') {
       throw new Error(`Add ${unit.unit_number} to Wash before starting a wash.`);
     }
+    if (unit.active_wash) {
+      throw new Error(`Unit ${unit.unit_number} already has a CIP washout in progress.`);
+    }
     if (!Array.isArray(this.state.wash_records)) this.state.wash_records = [];
-    const now = new Date().toISOString();
     const isTankWashout = unit.wash_mode === 'tank_washout';
+
+    if (isTankWashout) {
+      const { sim_time_min } = this.syncClock(nowTs);
+      const durMin = Math.max(0, Number(this.state.settings?.tank_washout_minutes ?? 120));
+      const costUsd = Math.max(0, Number(this.state.settings?.tank_washout_cost_usd ?? 250));
+      if (durMin > 0) {
+        const activeWash = {
+          started_at_min: sim_time_min,
+          end_at_min: sim_time_min + durMin,
+          duration_min: durMin,
+          cost_usd: costUsd,
+          wash_type: 'Tank Washout (CIP / Interior)',
+          note: String(note || '').trim(),
+          status: 'In Progress'
+        };
+        unit.active_wash = activeWash;
+        this.save();
+        return {
+          ...activeWash,
+          unit_id: unit.id,
+          unit_number: unit.unit_number,
+          terminal: unit.current_terminal
+        };
+      }
+      // If user explicitly set duration = 0, complete immediately
+      const now = new Date(nowTs).toISOString();
+      const record = {
+        id: Date.now() + Math.floor(Math.random() * 1000),
+        unit_id: unit.id,
+        unit_number: unit.unit_number,
+        category: unit.category,
+        terminal: unit.current_terminal,
+        wash_type: 'Tank Washout (CIP / Interior)',
+        duration_min: 0,
+        cost_usd: costUsd,
+        status: 'Completed',
+        note: String(note || '').trim(),
+        completed_at: now,
+        completed_at_sim_min: sim_time_min
+      };
+      this.state.wash_records.unshift(record);
+      unit.tank_clean_status = 'Clean';
+      unit.last_washed_at = now;
+      unit.last_cargo_commodity = null;
+      this.save();
+      return record;
+    }
+
+    // Exterior Truck Wash stays instant
+    const now = new Date(nowTs).toISOString();
     const record = {
       id: Date.now() + Math.floor(Math.random() * 1000),
       unit_id: unit.id,
       unit_number: unit.unit_number,
       category: unit.category,
       terminal: unit.current_terminal,
-      wash_type: isTankWashout ? 'Tank Washout (CIP / Interior)' : 'Truck Wash (Exterior)',
-      // Reserved interface fields for future duration & cost simulation
+      wash_type: 'Truck Wash (Exterior)',
       duration_min: 0,
       cost_usd: 0,
       status: 'Completed',
@@ -756,15 +817,49 @@ export class StoreRepository {
       completed_at: now
     };
     this.state.wash_records.unshift(record);
-    if (isTankWashout) {
-      unit.tank_clean_status = 'Clean';
-      unit.last_washed_at = now;
-      unit.last_cargo_commodity = null;
-    } else {
-      unit.last_exterior_wash_at = now;
-    }
+    unit.last_exterior_wash_at = now;
     this.save();
     return record;
+  }
+
+  /**
+   * Idempotently settles any active timed Tank Washout whose end_at_min <= sim_time_min.
+   * Keeps unit.status === 'Washing' so dispatcher manually releases it from Wash tab.
+   */
+  settleCompletedWashes() {
+    const nowSim = Number(this.state.sim_clock?.sim_time_min || 0);
+    const settled = [];
+    const nowIso = new Date().toISOString();
+    if (!Array.isArray(this.state.wash_records)) this.state.wash_records = [];
+
+    for (const unit of this.state.equipment_units || []) {
+      const aw = unit.active_wash;
+      if (!aw) continue;
+      if (nowSim + 1e-6 < Number(aw.end_at_min ?? 0)) continue;
+
+      const record = {
+        id: Date.now() + Math.floor(Math.random() * 1000) + settled.length,
+        unit_id: unit.id,
+        unit_number: unit.unit_number,
+        category: unit.category,
+        terminal: unit.current_terminal,
+        wash_type: aw.wash_type || 'Tank Washout (CIP / Interior)',
+        duration_min: Number(aw.duration_min || 0),
+        cost_usd: Number(aw.cost_usd || 0),
+        status: 'Completed',
+        note: aw.note || '',
+        completed_at: nowIso,
+        completed_at_sim_min: Number(aw.end_at_min ?? nowSim)
+      };
+      this.state.wash_records.unshift(record);
+      unit.tank_clean_status = 'Clean';
+      unit.last_washed_at = nowIso;
+      unit.last_cargo_commodity = null;
+      delete unit.active_wash;
+      // Intentionally keep unit.status === 'Washing' for manual release
+      settled.push(record);
+    }
+    return settled;
   }
 
   buyPart(partModel, qty = 1) {
@@ -956,7 +1051,8 @@ export class StoreRepository {
     clk.sim_time_min = simNow;
     if (ts >= Number(clk.last_real_ts || 0)) clk.last_real_ts = ts;
     const settledPlans = this.settleCompletedDispatches();
-    return { settledPlans, sim_time_min: simNow };
+    const settledWashes = this.settleCompletedWashes();
+    return { settledPlans, settledWashes, sim_time_min: simNow };
   }
 
   _reanchorClock(newSimMin, nowTs = Date.now()) {
@@ -992,20 +1088,22 @@ export class StoreRepository {
     const d = Math.max(0, Number(deltaMinutes) || 0);
     this._reanchorClock(sim_time_min + d, nowTs);
     const settledPlans = this.settleCompletedDispatches();
+    const settledWashes = this.settleCompletedWashes();
     this.save();
-    return { settledPlans, sim_time_min: this.state.sim_clock.sim_time_min };
+    return { settledPlans, settledWashes, sim_time_min: this.state.sim_clock.sim_time_min };
   }
 
   advanceToNextEvent(nowTs = Date.now()) {
     const { sim_time_min } = this.syncClock(nowTs);
-    const next = findNextEventMin(this.state.active_dispatches, sim_time_min);
+    const next = findNextEventMin(this.state.active_dispatches, sim_time_min, this.state.equipment_units);
     if (next == null) {
-      return { advanced: false, settledPlans: [], sim_time_min };
+      return { advanced: false, settledPlans: [], settledWashes: [], sim_time_min };
     }
     this._reanchorClock(next, nowTs);
     const settledPlans = this.settleCompletedDispatches();
+    const settledWashes = this.settleCompletedWashes();
     this.save();
-    return { advanced: true, settledPlans, sim_time_min: this.state.sim_clock.sim_time_min };
+    return { advanced: true, settledPlans, settledWashes, sim_time_min: this.state.sim_clock.sim_time_min };
   }
 
   /**

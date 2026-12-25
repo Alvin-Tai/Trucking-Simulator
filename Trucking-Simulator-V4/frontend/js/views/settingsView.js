@@ -110,9 +110,17 @@ export function renderSettingsView(container, ctx) {
               <input name="minutes_per_pallet" type="number" step="1" min="0" value="${s.minutes_per_pallet ?? 2}" required />
               <span class="muted" style="font-size:11px;">Forklift load/unload time per pallet (0 to disable).</span>
             </label>
-            <label class="field" style="grid-column: 1 / -1;">Liquid Pump Rate (gal / min)
+            <label class="field">Liquid Pump Rate (gal / min)
               <input name="liquid_pump_rate_gpm" type="number" step="1" min="1" value="${s.liquid_pump_rate_gpm ?? 100}" required />
               <span class="muted" style="font-size:11px;">Food-grade tanker load/unload flow rate (100 GPM &approx; 60 min per 6,000 gal).</span>
+            </label>
+            <label class="field">Tank Washout Duration (min)
+              <input name="tank_washout_minutes" type="number" step="5" min="0" value="${s.tank_washout_minutes ?? 120}" required />
+              <span class="muted" style="font-size:11px;">Food-grade CIP interior wash turnaround (default 120 min / 2h, Estimated).</span>
+            </label>
+            <label class="field" style="grid-column: 1 / -1;">Tank Washout Cost ($)
+              <input name="tank_washout_cost_usd" type="number" step="1" min="0" value="${s.tank_washout_cost_usd ?? 250}" required />
+              <span class="muted" style="font-size:11px;">Recorded per completed food-grade tank washout ($150–$400 US range, Estimated).</span>
             </label>
           </div>
         </div>
@@ -151,6 +159,8 @@ export function renderSettingsView(container, ctx) {
       reefer_diesel_price_usd_per_gal: Math.max(0, Number(fd.get('reefer_diesel_price_usd_per_gal')) || 0),
       reefer_ambient_fuel_burn_gph: Math.max(0, Number(fd.get('reefer_ambient_fuel_burn_gph')) || 0),
       liquid_pump_rate_gpm: Math.max(1, Number(fd.get('liquid_pump_rate_gpm')) || 100),
+      tank_washout_minutes: Math.max(0, Number(fd.get('tank_washout_minutes')) || 0),
+      tank_washout_cost_usd: Math.max(0, Number(fd.get('tank_washout_cost_usd')) || 0),
       avg_speed_mph: avgSpeed,
       day_cab_hard_max_miles: Math.max(1, Number(fd.get('day_cab_hard_max_miles')) || 450),
       day_cab_return_home_threshold_miles: Math.max(0, Number(fd.get('day_cab_return_home_threshold_miles')) || 0),

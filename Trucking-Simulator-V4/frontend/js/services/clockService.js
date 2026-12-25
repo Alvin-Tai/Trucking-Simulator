@@ -96,7 +96,7 @@ export function anchorPlanToSimTime(plan, simTimeMin) {
 /**
  * Computes the next upcoming event timestamp (> simTimeMin) across all active dispatches.
  */
-export function findNextEventMin(activeDispatches, simTimeMin) {
+export function findNextEventMin(activeDispatches, simTimeMin, equipmentUnits = []) {
   let next = null;
   const eps = 1e-4;
   for (const plan of activeDispatches || []) {
@@ -106,6 +106,12 @@ export function findNextEventMin(activeDispatches, simTimeMin) {
           if (next == null || t < next) next = t;
         }
       }
+    }
+  }
+  for (const u of equipmentUnits || []) {
+    const t = u?.active_wash?.end_at_min;
+    if (typeof t === 'number' && t > simTimeMin + eps) {
+      if (next == null || t < next) next = t;
     }
   }
   return next;

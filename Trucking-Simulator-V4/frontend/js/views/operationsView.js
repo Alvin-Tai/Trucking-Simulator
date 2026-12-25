@@ -192,15 +192,15 @@ export function renderOperationsView(container, ctx) {
       <div id="planContainer">${planHtml}</div>
     </div>
 
-    <div class="card">
-      <h3>Completed Dispatch History (Immutable Cost Snapshots)</h3>
-      <div class="table-wrap">
+    <details class="card">
+      <summary style="cursor:pointer;font-weight:700;font-size:15px;user-select:none;">Completed Dispatch History (${ctx.repo.state.dispatch_history.length})</summary>
+      <div class="table-wrap" style="margin-top:12px;">
         <table>
           <thead><tr><th>Plan</th><th>Solver Status</th><th>Legs</th><th>Late Orders</th><th>Revenue</th><th>Driver Cost</th><th>Fuel Cost</th><th>Est. Profit</th></tr></thead>
           <tbody>${historyRows || '<tr><td colspan="8" class="muted">No completed dispatches yet.</td></tr>'}</tbody>
         </table>
       </div>
-    </div>
+    </details>
   `;
 
   initMap(container.querySelector('#opsMap'), ctx);
@@ -745,15 +745,15 @@ function renderRepositionMode(container, ctx, modeSwitcher, historyRows) {
       ${summaryHtml}
     </div>
 
-    <div class="card">
-      <h3>Recent Saved Dispatch History</h3>
-      <div class="table-wrap">
+    <details class="card">
+      <summary style="cursor:pointer;font-weight:700;font-size:15px;user-select:none;">Completed Dispatch History (${ctx.repo.state.dispatch_history.length})</summary>
+      <div class="table-wrap" style="margin-top:12px;">
         <table>
           <thead><tr><th>Plan</th><th>Status</th><th>Trips</th><th>Late</th><th>Revenue</th><th>Driver</th><th>Fuel</th><th>Profit</th></tr></thead>
           <tbody>${historyRows || '<tr><td colspan="8" class="muted">No saved dispatch snapshots yet.</td></tr>'}</tbody>
         </table>
       </div>
-    </div>
+    </details>
   `;
 
   initMap(container.querySelector('#opsMap'), ctx);
@@ -973,15 +973,15 @@ function renderActiveDispatchesMode(container, ctx, modeSwitcher, historyRows) {
       </div>
       <div id="activeDispatchesBox">${buildActiveDispatchesInnerHtml(ctx)}</div>
     </div>
-    <div class="card">
-      <h3>Recent Completed Dispatch History</h3>
-      <div class="table-wrap">
+    <details class="card">
+      <summary style="cursor:pointer;font-weight:700;font-size:15px;user-select:none;">Completed Dispatch History (${ctx.repo.state.dispatch_history.length})</summary>
+      <div class="table-wrap" style="margin-top:12px;">
         <table>
           <thead><tr><th>Plan</th><th>Status</th><th>Legs</th><th>Late Orders</th><th>Revenue</th><th>Driver Cost</th><th>Fuel Cost</th><th>Est. Profit</th></tr></thead>
           <tbody>${historyRows || '<tr><td colspan="8" class="muted">No completed dispatches yet.</td></tr>'}</tbody>
         </table>
       </div>
-    </div>
+    </details>
   `;
 
   initMap(container.querySelector('#opsMap'), ctx);

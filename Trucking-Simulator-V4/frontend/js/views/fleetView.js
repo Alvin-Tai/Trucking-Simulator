@@ -27,8 +27,20 @@ export function renderFleetView(container, ctx) {
               ? `${u.max_payload_lbs?.toLocaleString()} lbs${u.reefer_fuel_burn_gph != null ? ` · ${u.reefer_fuel_burn_gph} gal/hr` : ''}`
               : `${u.max_payload_lbs?.toLocaleString()} lbs · ${u.max_volume_cuft?.toLocaleString()} cu ft · ${u.max_pallets} plt`;
       const statusBadge = u.status === 'Available' ? 'badge-ok' : u.status === 'Archived' ? 'badge-err' : 'badge-warn';
-      const live = getLiveUnitActivity(u, ctx.repo.state.active_dispatches, ctx.repo.state.sim_clock?.sim_time_min || 0);
-      const liveHtml = live ? `<span class="badge ${live.badgeCls}">${live.text}</span>` : `<span class="badge ${statusBadge}">${u.status}</span>`;
+      const simNow = ctx.repo.state.sim_clock?.sim_time_min || 0;
+      const live = getLiveUnitActivity(u, ctx.repo.state.active_dispatches, simNow);
+      let liveHtml;
+      if (live) {
+        liveHtml = `<span class="badge ${live.badgeCls}">${live.text}</span>`;
+      } else if (u.status === 'Washing' && u.active_wash) {
+        const span = Math.max(1, Number(u.active_wash.end_at_min) - Number(u.active_wash.started_at_min));
+        const pct = Math.min(100, Math.max(0, Math.round(((simNow - Number(u.active_wash.started_at_min)) / span) * 100)));
+        liveHtml = `<span class="badge badge-info">Wash · ${pct}%</span>`;
+      } else if (u.status === 'Washing' && u.wash_mode === 'tank_washout' && u.tank_clean_status === 'Clean') {
+        liveHtml = `<span class="badge badge-ok">Wash Complete · Clean</span>`;
+      } else {
+        liveHtml = `<span class="badge ${statusBadge}">${u.status}</span>`;
+      }
       const tankBadge = u.trailer_type === 'Tanker' ? (u.tank_clean_status === 'Dirty' ? ' <span class="badge badge-err">Dirty</span>' : ' <span class="badge badge-ok">Clean</span>') : '';
       const truBadge = u.trailer_type === 'Reefer' && u.reefer_unit_label ? ` <span class="badge badge-info">${u.reefer_unit_label}</span>` : '';
       const skirtBadge = u.has_side_skirt ? ' <span class="badge badge-ok">Skirted</span>' : '';
@@ -135,15 +147,15 @@ export function renderFleetView(container, ctx) {
     </div>
 
     ${isVehicles ? `
-    <div class="card">
-      <h3>Equipment Location History</h3>
-      <div class="table-wrap">
+    <details class="card">
+      <summary style="cursor:pointer;font-weight:700;font-size:15px;user-select:none;">Equipment Location History (${history.length})</summary>
+      <div class="table-wrap" style="margin-top:12px;">
         <table>
           <thead><tr><th>Timestamp</th><th>Unit</th><th>Move</th><th>Reason</th><th>Notes</th></tr></thead>
           <tbody>${histRows || '<tr><td colspan="5" class="muted">No history entries yet.</td></tr>'}</tbody>
         </table>
       </div>
-    </div>` : ''}
+    </details>` : ''}
   `;
 
   container.querySelector('#fleetVehiclesBtn')?.addEventListener('click', () => {
@@ -197,6 +209,12 @@ export function updateFleetLiveCells(container, ctx) {
     const live = getLiveUnitActivity(u, activeDispatches, simTimeMin);
     if (live) {
       cell.innerHTML = `<span class="badge ${live.badgeCls}">${live.text}</span>`;
+    } else if (u.status === 'Washing' && u.active_wash) {
+      const span = Math.max(1, Number(u.active_wash.end_at_min) - Number(u.active_wash.started_at_min));
+      const pct = Math.min(100, Math.max(0, Math.round(((simTimeMin - Number(u.active_wash.started_at_min)) / span) * 100)));
+      cell.innerHTML = `<span class="badge badge-info">Wash · ${pct}%</span>`;
+    } else if (u.status === 'Washing' && u.wash_mode === 'tank_washout' && u.tank_clean_status === 'Clean') {
+      cell.innerHTML = `<span class="badge badge-ok">Wash Complete · Clean</span>`;
     } else {
       const cls = u.status === 'Available' ? 'badge-ok' : u.status === 'Archived' ? 'badge-err' : 'badge-warn';
       cell.innerHTML = `<span class="badge ${cls}">${u.status}</span>`;

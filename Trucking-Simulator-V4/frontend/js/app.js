@@ -7,7 +7,7 @@ import { renderFleetView, updateFleetLiveCells } from './views/fleetView.js';
 import { renderOperationsView, clearOpsPreviews, refreshActiveDispatchesPanel } from './views/operationsView.js';
 import { formatSimClock } from './services/clockService.js';
 import { renderMaintenanceView } from './views/maintenanceView.js';
-import { renderWashView } from './views/washView.js';
+import { renderWashView, refreshWashLivePanel } from './views/washView.js';
 
 async function fetchJson(url) {
   const res = await fetch(url, { cache: 'no-store' });
@@ -46,7 +46,7 @@ async function bootstrap() {
     const repo = new StoreRepository({ terminals, catalog, defaultSettings });
     repo.load();
     const initialSync = repo.syncClock(Date.now());
-    if (initialSync.settledPlans.length > 0) {
+    if (initialSync.settledPlans.length > 0 || (initialSync.settledWashes && initialSync.settledWashes.length > 0)) {
       repo.save();
     }
 
@@ -93,7 +93,7 @@ async function bootstrap() {
 
     const syncClockUi = () => {
       const clk = repo.ensureClockState();
-      if (readoutEl) readoutEl.textContent = formatSimClock(clk.sim_time_min, true);
+      if (readoutEl) readoutEl.textContent = formatSimClock(clk.sim_time_min, false);
       if (dotEl) {
         dotEl.classList.toggle('running', !clk.is_paused);
         dotEl.classList.toggle('paused', Boolean(clk.is_paused));
@@ -105,18 +105,25 @@ async function bootstrap() {
         toggleBtn.setAttribute('aria-label', lbl);
       }
       if (scaleSel) scaleSel.value = String(clk.time_scale || 1);
-      if (nextEventBtn) nextEventBtn.disabled = (repo.state.active_dispatches || []).length === 0;
+      const hasActiveWash = (repo.state.equipment_units || []).some((u) => Boolean(u.active_wash));
+      if (nextEventBtn) nextEventBtn.disabled = (repo.state.active_dispatches || []).length === 0 && !hasActiveWash;
     };
 
-    const handleSettled = (settledPlans) => {
-      if (!settledPlans || settledPlans.length === 0) return;
-      const codes = settledPlans.map((p) => p.plan_code).join(', ');
-      showBanner(`Completed & settled: ${codes}. Equipment released and locations updated.`, 'success');
+    const handleSettled = (settledPlans = [], settledWashes = []) => {
+      const parts = [];
+      if (settledPlans.length > 0) {
+        parts.push(`Dispatches completed: ${settledPlans.map((p) => p.plan_code).join(', ')} (units released)`);
+      }
+      if (settledWashes.length > 0) {
+        parts.push(`Tank washout finished: ${settledWashes.map((w) => w.unit_number).join(', ')} (Clean — ready to release in Wash tab)`);
+      }
+      if (parts.length === 0) return;
+      showBanner(parts.join(' · '), 'success');
       ctx.renderAll();
     };
 
-    if (initialSync.settledPlans.length > 0) {
-      handleSettled(initialSync.settledPlans);
+    if (initialSync.settledPlans.length > 0 || (initialSync.settledWashes && initialSync.settledWashes.length > 0)) {
+      handleSettled(initialSync.settledPlans, initialSync.settledWashes || []);
     }
     syncClockUi();
 
@@ -134,30 +141,33 @@ async function bootstrap() {
     plus1hBtn?.addEventListener('click', () => {
       const res = repo.advanceClock(60);
       syncClockUi();
-      if (res.settledPlans.length > 0) handleSettled(res.settledPlans);
+      if (res.settledPlans.length > 0 || (res.settledWashes || []).length > 0) handleSettled(res.settledPlans, res.settledWashes);
       else {
         refreshActiveDispatchesPanel(document.getElementById('tab-operations'), ctx);
         updateFleetLiveCells(document.getElementById('tab-fleet'), ctx);
+        refreshWashLivePanel(document.getElementById('tab-wash'), ctx);
       }
     });
 
     plus4hBtn?.addEventListener('click', () => {
       const res = repo.advanceClock(240);
       syncClockUi();
-      if (res.settledPlans.length > 0) handleSettled(res.settledPlans);
+      if (res.settledPlans.length > 0 || (res.settledWashes || []).length > 0) handleSettled(res.settledPlans, res.settledWashes);
       else {
         refreshActiveDispatchesPanel(document.getElementById('tab-operations'), ctx);
         updateFleetLiveCells(document.getElementById('tab-fleet'), ctx);
+        refreshWashLivePanel(document.getElementById('tab-wash'), ctx);
       }
     });
 
     nextEventBtn?.addEventListener('click', () => {
       const res = repo.advanceToNextEvent();
       syncClockUi();
-      if (res.settledPlans.length > 0) handleSettled(res.settledPlans);
+      if (res.settledPlans.length > 0 || (res.settledWashes || []).length > 0) handleSettled(res.settledPlans, res.settledWashes);
       else if (res.advanced) {
         refreshActiveDispatchesPanel(document.getElementById('tab-operations'), ctx);
         updateFleetLiveCells(document.getElementById('tab-fleet'), ctx);
+        refreshWashLivePanel(document.getElementById('tab-wash'), ctx);
       }
     });
 
@@ -173,14 +183,16 @@ async function bootstrap() {
       try {
         const res = repo.syncClock(Date.now());
         syncClockUi();
-        if (res.settledPlans.length > 0) {
+        if (res.settledPlans.length > 0 || (res.settledWashes || []).length > 0) {
           repo.save();
-          handleSettled(res.settledPlans);
+          handleSettled(res.settledPlans, res.settledWashes);
         } else {
           const opsPanel = document.getElementById('tab-operations');
           if (opsPanel?.classList.contains('active')) refreshActiveDispatchesPanel(opsPanel, ctx);
           const fleetPanel = document.getElementById('tab-fleet');
           if (fleetPanel?.classList.contains('active')) updateFleetLiveCells(fleetPanel, ctx);
+          const washPanel = document.getElementById('tab-wash');
+          if (washPanel?.classList.contains('active')) refreshWashLivePanel(washPanel, ctx);
         }
       } catch (err) {
         console.error('[clock tick error]', err);

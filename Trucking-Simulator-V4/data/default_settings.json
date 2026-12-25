@@ -27,5 +27,7 @@
   "tanker_rate_per_lb_mile": 0.00014,
   "reefer_rate_per_lb_mile": 0.00013,
   "reefer_diesel_price_usd_per_gal": 5.9,
-  "reefer_ambient_fuel_burn_gph": 0.2
+  "reefer_ambient_fuel_burn_gph": 0.2,
+  "tank_washout_minutes": 120,
+  "tank_washout_cost_usd": 250
 }
