@@ -1,16 +1,39 @@
 /**
- * Global Simulation Clock & Live Activity Derivation (V4.0.0)
- * Pure, deterministic helpers operating on absolute integer/float simulation minutes.
- * Day 1 starts at 00:00 (sim_time_min = 0).
+ * Global Simulation Clock & Live Activity Derivation (V4.1.0)
+ * Pure, deterministic helpers operating on absolute simulation minutes.
+ * Displays cycling weekdays (Mon–Sun) so long playthroughs never show awkward Day 999.
  */
 
-export function formatSimClock(simTimeMin) {
-  const total = Math.max(0, Math.floor(Number(simTimeMin) || 0));
-  const day = Math.floor(total / 1440) + 1;
-  const rem = total % 1440;
-  const hh = String(Math.floor(rem / 60)).padStart(2, '0');
-  const mm = String(rem % 60).padStart(2, '0');
-  return `Day ${day} · ${hh}:${mm}`;
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+export function computeAnchoredSimTime(clock, nowTs = Date.now()) {
+  if (!clock || typeof clock !== 'object') return 0;
+  const anchorSim = Math.max(0, Number(clock.anchor_sim_min ?? clock.sim_time_min ?? 0) || 0);
+  if (clock.is_paused) return anchorSim;
+  const anchorTs = Number(clock.anchor_real_ts ?? clock.last_real_ts ?? nowTs);
+  if (!Number.isFinite(anchorTs)) return anchorSim;
+  const elapsedMs = Math.max(0, Number(nowTs) - anchorTs);
+  const scale = Number(clock.time_scale) > 0 ? Number(clock.time_scale) : 1;
+  return anchorSim + (elapsedMs / 60000.0) * scale;
+}
+
+export function formatSimClock(simTimeMin, includeSeconds = false) {
+  const rawMin = Math.max(0, Number(simTimeMin) || 0);
+  if (!includeSeconds) {
+    const total = Math.floor(rawMin);
+    const weekday = WEEKDAYS[Math.floor(total / 1440) % 7];
+    const rem = total % 1440;
+    const hh = String(Math.floor(rem / 60)).padStart(2, '0');
+    const mm = String(rem % 60).padStart(2, '0');
+    return `${weekday} · ${hh}:${mm}`;
+  }
+  const totalSec = Math.floor(rawMin * 60 + 1e-9);
+  const weekday = WEEKDAYS[Math.floor(totalSec / 86400) % 7];
+  const remSec = totalSec % 86400;
+  const hh = String(Math.floor(remSec / 3600)).padStart(2, '0');
+  const mm = String(Math.floor((remSec % 3600) / 60)).padStart(2, '0');
+  const ss = String(remSec % 60).padStart(2, '0');
+  return `${weekday} · ${hh}:${mm}:${ss}`;
 }
 
 export function formatDurationShort(minutes) {

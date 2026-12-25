@@ -2,6 +2,25 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [4.1.0] - 2026-12-25
+### Added
+- **Pure Anchor-Based Simulation Clock (`clockService.js`, `storeRepo.js`, `app.js`)**:
+  - Replaced tick-by-tick `sim_time_min += deltaMin` accumulation with pure anchor derivation: `anchor_sim_min + ((Date.now() - anchor_real_ts) / 60000) * time_scale`.
+  - Re-anchors only on Pause/Play, speed change, `+1h / +4h`, and `Next Event`, eliminating cumulative drift and unnecessary 15s `localStorage` writes.
+  - Added defensive future-timestamp self-heal (`anchor_real_ts > now + 5m`) and `try/catch` error guard inside the self-rescheduling `setTimeout` tick loop.
+  - Automatically migrates existing V4.0.0/V4.0.1 saves seamlessly.
+- **Cycling Weekday Clock Display (`clockService.js`, `index.html`)**: Replaced `Day 1..Day 999` with looping **`Mon`–`Sun`** (`Mon · 00:00:00` in header, `Mon · HH:MM` in ETA tables).
+- **Universal Play / Pause SVG Icons & Status Dot (`index.html`, `styles.css`, `app.js`)**: Replaced text `Pause` / `Play` button with crisp inline SVG **two-bar Pause** and **triangle Play** icons, plus a pulsing green (running) / amber (paused) dot indicator.
+
+### Changed
+- **Script Cache-Bust (`index.html`)**: Updated `js/app.js?v=4.1.0`.
+
+## [4.0.1] - 2026-12-25
+### Fixed
+- **Header Clock Seconds Display (`clockService.js`, `app.js`, `index.html`)**: Added optional `includeSeconds` parameter to `formatSimClock()` and enabled live `Day N · HH:MM:SS` ticking in the top header readout so `1x` real-time progression is immediately visible every second.
+- **Clock Tick Precision (`storeRepo.js`)**: Changed `syncClock()` rounding from `1e3` to `1e6` so 60 × 1-second ticks at `1x` advance accurately to `1.000 min` instead of drifting `+2%` fast.
+- **Script Cache-Bust (`index.html`)**: Updated `js/app.js?v=4.0.1`.
+
 ## [4.0.0] - 2026-12-25
 ### Added
 - **Global Simulation Clock (`clockService.js`, `storeRepo.js`, `index.html`, `app.js`, `styles.css`)**:

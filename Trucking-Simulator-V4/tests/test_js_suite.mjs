@@ -1582,17 +1582,27 @@ function testV400SimClockAndActiveDispatches() {
   assert.equal(repo.state.schema_version, 14);
   assert.equal(repo.state.sim_clock.time_scale, 1);
   assert.equal(repo.state.sim_clock.is_paused, false);
-  assert.equal(formatSimClock(0), 'Day 1 · 00:00');
-  assert.equal(formatSimClock(1505), 'Day 2 · 01:05');
+  assert.equal(formatSimClock(0), 'Mon · 00:00');
+  assert.equal(formatSimClock(1505), 'Tue · 01:05');
+  assert.equal(formatSimClock(7 * 1440), 'Mon · 00:00'); // Cycles Mon-Sun cleanly
+  assert.equal(formatSimClock(6 * 1440 + 1439), 'Sun · 23:59');
+  assert.equal(formatSimClock(0, true), 'Mon · 00:00:00');
+  assert.equal(formatSimClock(1.5, true), 'Mon · 00:01:30');
 
-  // Offline catch-up & negative drift guard
+  // Pure anchor formula: offline catch-up & negative drift guard
   const t0 = 1_700_000_000_000;
-  repo.state.sim_clock.last_real_ts = t0;
-  repo.state.sim_clock.sim_time_min = 0;
-  repo.syncClock(t0 - 60000); // negative drift
+  repo._reanchorClock(0, t0);
+  repo.syncClock(t0 - 60000); // negative drift returns anchor_sim_min
   assert.equal(repo.state.sim_clock.sim_time_min, 0);
   repo.syncClock(t0 + 10 * 60000); // +10 real min at 1x
   assert.equal(repo.state.sim_clock.sim_time_min, 10);
+
+  // Self-heal corrupted future anchor timestamp (>5 min ahead)
+  repo.state.sim_clock.anchor_real_ts = t0 + 60 * 60000;
+  repo.syncClock(t0 + 10 * 60000);
+  assert.equal(repo.state.sim_clock.anchor_real_ts, t0 + 10 * 60000);
+  // Re-anchor to 10 min for subsequent order/dispatch assertions
+  repo._reanchorClock(10, t0 + 10 * 60000);
 
   // Order records created_at_sim_min & deadline_abs_min
   const ord1 = repo.addOrder({
@@ -1671,6 +1681,18 @@ function testV400SimClockAndActiveDispatches() {
   assert.equal(ord1.status, 'Completed');
   assert.equal(ord2.status, 'Completed');
   assert.equal(repo.settleCompletedDispatches().length, 0); // idempotent!
+
+  // Verify pure anchor derivation has zero drift after 60 x 1s ticks & speed changes
+  const driftRepo = new StoreRepository({ terminals, catalog, defaultSettings });
+  driftRepo.load();
+  const baseTs = 1_700_000_000_000;
+  driftRepo._reanchorClock(0, baseTs);
+  for (let i = 1; i <= 60; i++) driftRepo.syncClock(baseTs + i * 1000);
+  assert.equal(driftRepo.state.sim_clock.sim_time_min, 1.0);
+  driftRepo.setClockScale(10, baseTs + 60000);
+  assert.equal(driftRepo.syncClock(baseTs + 120000).sim_time_min, 11.0); // 1m + 1m*10x
+  driftRepo.setClockPaused(true, baseTs + 120000);
+  assert.equal(driftRepo.syncClock(baseTs + 600000).sim_time_min, 11.0); // frozen while paused
 
   console.log('[PASS] testV400SimClockAndActiveDispatches');
 }

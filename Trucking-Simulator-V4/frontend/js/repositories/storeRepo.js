@@ -1,5 +1,5 @@
 import { generateSimulatedVin } from '../services/vinService.js';
-import { anchorPlanToSimTime, findNextEventMin } from '../services/clockService.js';
+import { anchorPlanToSimTime, findNextEventMin, computeAnchoredSimTime } from '../services/clockService.js';
 
 const STORAGE_KEY = 'trucking_simulator_v1_state';
 const CURRENT_SCHEMA_VERSION = 14;
@@ -144,6 +144,8 @@ export class StoreRepository {
       wash_records: [],
       parts_inventory: [],
       sim_clock: {
+        anchor_sim_min: 0,
+        anchor_real_ts: Date.now(),
         sim_time_min: 0,
         last_real_ts: Date.now(),
         time_scale: 1,
@@ -235,7 +237,20 @@ export class StoreRepository {
       copy.schema_version = 13;
     }
     if (!copy.sim_clock || typeof copy.sim_clock !== 'object') {
-      copy.sim_clock = { sim_time_min: 0, last_real_ts: Date.now(), time_scale: 1, is_paused: false };
+      const nowTs = Date.now();
+      copy.sim_clock = { anchor_sim_min: 0, anchor_real_ts: nowTs, sim_time_min: 0, last_real_ts: nowTs, time_scale: 1, is_paused: false };
+    } else {
+      const nowTs = Date.now();
+      if (copy.sim_clock.anchor_sim_min == null) {
+        copy.sim_clock.anchor_sim_min = Math.max(0, Number(copy.sim_clock.sim_time_min || 0));
+      }
+      if (copy.sim_clock.anchor_real_ts == null) {
+        copy.sim_clock.anchor_real_ts = Number(copy.sim_clock.last_real_ts || nowTs);
+      }
+      // Self-heal corrupted future anchor timestamp (>5 min ahead of wall clock)
+      if (copy.sim_clock.anchor_real_ts > nowTs + 300000) {
+        copy.sim_clock.anchor_real_ts = nowTs;
+      }
     }
     if (!Array.isArray(copy.active_dispatches)) copy.active_dispatches = [];
     if (copy.schema_version < 14) {
@@ -900,69 +915,94 @@ export class StoreRepository {
   /* ==================== V4.0.0 Global Simulation Clock & Active Dispatches ==================== */
 
   ensureClockState() {
+    const nowTs = Date.now();
     if (!this.state.sim_clock || typeof this.state.sim_clock !== 'object') {
-      this.state.sim_clock = { sim_time_min: 0, last_real_ts: Date.now(), time_scale: 1, is_paused: false };
+      this.state.sim_clock = {
+        anchor_sim_min: 0,
+        anchor_real_ts: nowTs,
+        sim_time_min: 0,
+        last_real_ts: nowTs,
+        time_scale: 1,
+        is_paused: false
+      };
+    } else {
+      if (this.state.sim_clock.anchor_sim_min == null) {
+        this.state.sim_clock.anchor_sim_min = Math.max(0, Number(this.state.sim_clock.sim_time_min || 0));
+      }
+      if (this.state.sim_clock.anchor_real_ts == null) {
+        this.state.sim_clock.anchor_real_ts = Number(this.state.sim_clock.last_real_ts || nowTs);
+      }
+      if (!(Number(this.state.sim_clock.time_scale) > 0)) {
+        this.state.sim_clock.time_scale = 1;
+      }
     }
     if (!Array.isArray(this.state.active_dispatches)) this.state.active_dispatches = [];
     return this.state.sim_clock;
   }
 
   /**
-   * Synchronizes sim_clock against wall-clock Date.now() (handles background tabs & closed browser offline catch-up).
-   * Returns { settledPlans: [...], sim_time_min }.
+   * Pure anchor-based clock derivation (zero tick accumulation drift).
+   * Re-anchors ONLY on user controls (pause/play, speed change, +1h/+4h, Next Event) or future-timestamp self-heal.
    */
   syncClock(nowTs = Date.now()) {
     const clk = this.ensureClockState();
-    const prevTs = Number(clk.last_real_ts || nowTs);
-    if (Number(nowTs) < prevTs) {
-      return { settledPlans: this.settleCompletedDispatches(), sim_time_min: clk.sim_time_min };
+    const ts = Number(nowTs);
+    // Defensive self-heal if anchor_real_ts is unreasonably in the future (>5 min)
+    if (Number(clk.anchor_real_ts) > ts + 300000) {
+      clk.anchor_real_ts = ts;
+      clk.last_real_ts = ts;
     }
-    const elapsedMs = Number(nowTs) - prevTs;
-    clk.last_real_ts = Number(nowTs);
-    if (!clk.is_paused && elapsedMs > 0) {
-      const scale = Number(clk.time_scale) > 0 ? Number(clk.time_scale) : 1;
-      const deltaMin = (elapsedMs / 60000.0) * scale;
-      clk.sim_time_min = Math.round(((Number(clk.sim_time_min) || 0) + deltaMin) * 1000) / 1000;
-    }
+    const simNow = computeAnchoredSimTime(clk, ts);
+    clk.sim_time_min = simNow;
+    if (ts >= Number(clk.last_real_ts || 0)) clk.last_real_ts = ts;
     const settledPlans = this.settleCompletedDispatches();
-    return { settledPlans, sim_time_min: clk.sim_time_min };
+    return { settledPlans, sim_time_min: simNow };
+  }
+
+  _reanchorClock(newSimMin, nowTs = Date.now()) {
+    const clk = this.ensureClockState();
+    const ts = Number(nowTs);
+    const val = Math.max(0, Number(newSimMin) || 0);
+    clk.anchor_sim_min = val;
+    clk.anchor_real_ts = ts;
+    clk.sim_time_min = val;
+    clk.last_real_ts = ts;
+    return clk;
   }
 
   setClockPaused(paused, nowTs = Date.now()) {
-    this.syncClock(nowTs);
+    const { sim_time_min } = this.syncClock(nowTs);
+    this._reanchorClock(sim_time_min, nowTs);
     this.state.sim_clock.is_paused = Boolean(paused);
-    this.state.sim_clock.last_real_ts = Number(nowTs);
     this.save();
     return this.state.sim_clock;
   }
 
   setClockScale(scale, nowTs = Date.now()) {
-    this.syncClock(nowTs);
+    const { sim_time_min } = this.syncClock(nowTs);
+    this._reanchorClock(sim_time_min, nowTs);
     const s = Number(scale);
     this.state.sim_clock.time_scale = s > 0 ? s : 1;
-    this.state.sim_clock.last_real_ts = Number(nowTs);
     this.save();
     return this.state.sim_clock;
   }
 
   advanceClock(deltaMinutes, nowTs = Date.now()) {
-    this.syncClock(nowTs);
+    const { sim_time_min } = this.syncClock(nowTs);
     const d = Math.max(0, Number(deltaMinutes) || 0);
-    this.state.sim_clock.sim_time_min = Math.round((this.state.sim_clock.sim_time_min + d) * 1000) / 1000;
-    this.state.sim_clock.last_real_ts = Number(nowTs);
+    this._reanchorClock(sim_time_min + d, nowTs);
     const settledPlans = this.settleCompletedDispatches();
     this.save();
     return { settledPlans, sim_time_min: this.state.sim_clock.sim_time_min };
   }
 
   advanceToNextEvent(nowTs = Date.now()) {
-    this.syncClock(nowTs);
-    const next = findNextEventMin(this.state.active_dispatches, this.state.sim_clock.sim_time_min);
+    const { sim_time_min } = this.syncClock(nowTs);
+    const next = findNextEventMin(this.state.active_dispatches, sim_time_min);
     if (next == null) {
-      return { advanced: false, settledPlans: [], sim_time_min: this.state.sim_clock.sim_time_min };
+      return { advanced: false, settledPlans: [], sim_time_min };
     }
-    this.state.sim_clock.sim_time_min = next;
-    this.state.sim_clock.last_real_ts = Number(nowTs);
+    this._reanchorClock(next, nowTs);
     const settledPlans = this.settleCompletedDispatches();
     this.save();
     return { advanced: true, settledPlans, sim_time_min: this.state.sim_clock.sim_time_min };

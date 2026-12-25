@@ -81,16 +81,29 @@ async function bootstrap() {
 
     // V4.0.0: Global Simulation Clock controls & lightweight 1s partial updater
     const readoutEl = document.getElementById('simClockReadout');
+    const dotEl = document.getElementById('simClockDot');
     const toggleBtn = document.getElementById('clockToggleBtn');
     const scaleSel = document.getElementById('clockScaleSel');
     const plus1hBtn = document.getElementById('clockPlus1hBtn');
     const plus4hBtn = document.getElementById('clockPlus4hBtn');
     const nextEventBtn = document.getElementById('clockNextEventBtn');
 
+    const ICON_PAUSE_SVG = '<svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="0.8"/><rect x="7" y="1.5" width="3" height="9" rx="0.8"/></svg>';
+    const ICON_PLAY_SVG = '<svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M2.5 1.5L10.2 6L2.5 10.5V1.5Z"/></svg>';
+
     const syncClockUi = () => {
       const clk = repo.ensureClockState();
-      if (readoutEl) readoutEl.textContent = formatSimClock(clk.sim_time_min);
-      if (toggleBtn) toggleBtn.textContent = clk.is_paused ? 'Play' : 'Pause';
+      if (readoutEl) readoutEl.textContent = formatSimClock(clk.sim_time_min, true);
+      if (dotEl) {
+        dotEl.classList.toggle('running', !clk.is_paused);
+        dotEl.classList.toggle('paused', Boolean(clk.is_paused));
+      }
+      if (toggleBtn) {
+        toggleBtn.innerHTML = clk.is_paused ? ICON_PLAY_SVG : ICON_PAUSE_SVG;
+        const lbl = clk.is_paused ? 'Resume simulation clock' : 'Pause simulation clock';
+        toggleBtn.title = lbl;
+        toggleBtn.setAttribute('aria-label', lbl);
+      }
       if (scaleSel) scaleSel.value = String(clk.time_scale || 1);
       if (nextEventBtn) nextEventBtn.disabled = (repo.state.active_dispatches || []).length === 0;
     };
@@ -148,24 +161,32 @@ async function bootstrap() {
       }
     });
 
-    let lastSaveTs = Date.now();
+    let clockTimerId = null;
+    const scheduleNextTick = () => {
+      if (clockTimerId != null) clearTimeout(clockTimerId);
+      const now = Date.now();
+      const delay = Math.max(120, 1000 - (now % 1000));
+      clockTimerId = setTimeout(tickClock, delay);
+    };
+
     const tickClock = () => {
-      const res = repo.syncClock(Date.now());
-      syncClockUi();
-      if (res.settledPlans.length > 0) {
-        repo.save();
-        handleSettled(res.settledPlans);
-        return;
+      try {
+        const res = repo.syncClock(Date.now());
+        syncClockUi();
+        if (res.settledPlans.length > 0) {
+          repo.save();
+          handleSettled(res.settledPlans);
+        } else {
+          const opsPanel = document.getElementById('tab-operations');
+          if (opsPanel?.classList.contains('active')) refreshActiveDispatchesPanel(opsPanel, ctx);
+          const fleetPanel = document.getElementById('tab-fleet');
+          if (fleetPanel?.classList.contains('active')) updateFleetLiveCells(fleetPanel, ctx);
+        }
+      } catch (err) {
+        console.error('[clock tick error]', err);
+      } finally {
+        scheduleNextTick();
       }
-      // Persist clock anchor every 15s for closed-browser offline catch-up without thrashing localStorage
-      if (Date.now() - lastSaveTs >= 15000) {
-        repo.save();
-        lastSaveTs = Date.now();
-      }
-      const opsPanel = document.getElementById('tab-operations');
-      if (opsPanel?.classList.contains('active')) refreshActiveDispatchesPanel(opsPanel, ctx);
-      const fleetPanel = document.getElementById('tab-fleet');
-      if (fleetPanel?.classList.contains('active')) updateFleetLiveCells(fleetPanel, ctx);
     };
 
     document.addEventListener('visibilitychange', () => {
@@ -173,7 +194,7 @@ async function bootstrap() {
       else repo.save();
     });
     window.addEventListener('beforeunload', () => repo.save());
-    setInterval(tickClock, 1000);
+    scheduleNextTick();
 
     // Tab switching
     document.querySelectorAll('.tab-btn').forEach((btn) => {
