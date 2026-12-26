@@ -1934,6 +1934,10 @@ export function annotatePlanWithTiming(plan, orders, tractorsInput = [], setting
       trailer_wait_min: trailerWaitMin,
       drop_hook_min: dropHookUsed,
       preloaded,
+      pickup_wait_min: pickupWaitMin,
+      pre_trip_start_min: preTripStartMin,
+      pre_trip_end_min: preTripEndMin,
+      load_start_min: loadStartMin,
       origin_wait_min: originWaitMin,
       dest_wait_min: destWaitMin,
       service_min: serviceMin,
@@ -2055,6 +2059,8 @@ export function buildTractorTerminalStops(tractorSchedule) {
   const pushLoadParts = (leg, parts, skipCheckIn = false, omitWait = false) => {
     const waitTrl = omitWait ? 0 : Math.max(0, Number(leg.trailer_wait_min) || 0);
     if (leg.preloaded) {
+      const waitPickupPre = omitWait ? 0 : Math.max(0, Number(leg.pickup_wait_min) || 0);
+      if (waitPickupPre > 0) parts.push(`Wait for Pickup ${formatMinutes(waitPickupPre)}`);
       if ((leg.drop_hook_min || 0) > 0) {
         parts.push(`Drop & Hook ${leg.drop_hook_min}m`);
       } else if ((leg.origin_wait_min || 0) > 0) {
@@ -2066,13 +2072,19 @@ export function buildTractorTerminalStops(tractorSchedule) {
     }
     const loadTotal = Math.max(0, Number(leg.load_min) || 0);
     if (loadTotal <= 0) {
-      if (waitTrl > 0) parts.push(`Wait ${formatMinutes(waitTrl)}`);
+      const waitPickup = omitWait ? 0 : Math.max(0, Number(leg.pickup_wait_min) || 0);
+    if (waitPickup > 0) parts.push(`Wait for Pickup ${formatMinutes(waitPickup)}`);
+    const remWaitTrl = Math.max(0, waitTrl - waitPickup);
+    if (remWaitTrl > 0) parts.push(`Wait ${formatMinutes(remWaitTrl)}`);
       if ((leg.drop_hook_min || 0) > 0) parts.push(`Drop & Hook ${leg.drop_hook_min}m`);
       return;
     }
     const base = leg.load_dock_base_min != null ? Math.max(0, Number(leg.load_dock_base_min) || 0) : 0;
     const pal = leg.load_pallet_min != null ? Math.max(0, Number(leg.load_pallet_min) || 0) : (loadTotal - base);
-    if (waitTrl > 0) parts.push(`Wait ${formatMinutes(waitTrl)}`);
+    const waitPickup = omitWait ? 0 : Math.max(0, Number(leg.pickup_wait_min) || 0);
+    if (waitPickup > 0) parts.push(`Wait for Pickup ${formatMinutes(waitPickup)}`);
+    const remWaitTrl = Math.max(0, waitTrl - waitPickup);
+    if (remWaitTrl > 0) parts.push(`Wait ${formatMinutes(remWaitTrl)}`);
     if (!skipCheckIn && base > 0) parts.push(`Check-in/BOL ${base}m`);
     if (pal > 0) parts.push(`Load ${pal}m`);
     else if (base === 0 && loadTotal > 0) parts.push(`Load ${loadTotal}m`);
@@ -2092,6 +2104,18 @@ export function buildTractorTerminalStops(tractorSchedule) {
 
   // Origin stop (before Leg 0)
   const first = legs[0];
+  if (typeof first.pre_trip_start_min === 'number' && typeof first.pre_trip_end_min === 'number' && first.pre_trip_end_min > first.pre_trip_start_min) {
+    const ptDur = Math.max(0, first.pre_trip_end_min - first.pre_trip_start_min);
+    stops.push({
+      tractor_unit_number: tractorSchedule.tractor_unit_number,
+      terminal: first.origin_terminal,
+      role: 'Pre-Trip',
+      start_min: first.pre_trip_start_min,
+      end_min: first.pre_trip_end_min,
+      wait_min: ptDur,
+      breakdown: 'FMCSA Pre-Trip Inspection'
+    });
+  }
   const originWait = Math.max(0, Number(first.origin_wait_min) || 0);
   const originParts = [];
   pushLoadParts(first, originParts, false, false);

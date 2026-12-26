@@ -577,6 +577,16 @@ function renderPlanPanel(plan, options = [], activeIdx = 0) {
   const lateCount = plan.late_order_count || 0;
   const orderSchedules = plan.order_schedules || [];
   const tractorSchedules = plan.tractor_schedules || [];
+  const baseMin = plan.planned_at_min != null && Number.isFinite(Number(plan.planned_at_min))
+    ? Number(plan.planned_at_min)
+    : null;
+  const fmtPlanTime = (relMin) => {
+    if (relMin == null || !Number.isFinite(Number(relMin))) return '—';
+    return baseMin != null ? formatSimClock(baseMin + Number(relMin)) : formatMinutes(relMin);
+  };
+  const plannedAtBadge = baseMin != null
+    ? `<span class="badge badge-info" style="margin-left:6px;">Planned at ${formatSimClock(baseMin)}</span>`
+    : '';
 
   // Table 1: Order-Centric Schedule
   const orderScheduleRows = orderSchedules
@@ -590,7 +600,7 @@ function renderPlanPanel(plan, options = [], activeIdx = 0) {
           : '<span class="badge badge-warn">Unassigned</span>';
       const slackStyle = isLate ? 'color:var(--danger);font-weight:700;' : 'color:var(--success);';
       const slackLabel = os.slack_min != null ? formatMinutes(os.slack_min) : '—';
-      const deadlineLabel = `${os.due_in_hours}h (${formatMinutes(os.deadline_min)})`;
+      const deadlineLabel = fmtPlanTime(os.deadline_min);
 
       if (!os.legs || os.legs.length === 0) {
         return `
@@ -614,7 +624,7 @@ function renderPlanPanel(plan, options = [], activeIdx = 0) {
             <td>${leg.origin_terminal} → ${leg.destination_terminal} <span class="muted">(${leg.distance_mi} mi)</span></td>
             <td>${leg.tractor_unit_number}</td>
             <td>${leg.trailer_unit_number || '—'}</td>
-            <td>${formatMinutes(isFirst && leg.load_start_min != null ? leg.load_start_min : leg.start_min)} → ${formatMinutes(leg.end_min)}</td>
+            <td>${fmtPlanTime(isFirst && leg.load_start_min != null ? leg.load_start_min : leg.start_min)} → ${fmtPlanTime(leg.end_min)}</td>
             <td>${isLast ? deadlineLabel : '<span class="muted">In transit</span>'}</td>
             <td style="${isLast ? slackStyle : ''}">${isLast ? slackLabel : '—'}</td>
             <td>${isLast ? statusBadge : '<span class="muted">Transit</span>'}</td>
@@ -649,7 +659,7 @@ function renderPlanPanel(plan, options = [], activeIdx = 0) {
             <td>${orderLabel}</td>
             <td>${leg.distance_mi} mi</td>
             <td>${formatMinutes(leg.drive_min)}</td>
-            <td>${formatMinutes(leg.start_min)} → ${formatMinutes(leg.arrive_min != null ? leg.arrive_min : leg.end_min)}</td>
+            <td>${fmtPlanTime(leg.start_min)} → ${fmtPlanTime(leg.arrive_min != null ? leg.arrive_min : leg.end_min)}</td>
             <td style="${profitColor}"><strong>${formatUsd(profitVal)}</strong></td>
           </tr>`;
         })
@@ -671,7 +681,7 @@ function renderPlanPanel(plan, options = [], activeIdx = 0) {
         <strong>Recommended to Reject (Physically Infeasible — ${rejects.length}):</strong>
         <span class="muted">These orders cannot meet their deadline even with a tractor and trailer already at origin (Load + Direct Drive + Unload &gt; Deadline).</span>
         <ul style="margin:6px 0 0 18px;padding:0;">
-          ${rejects.map((r) => `<li><strong>${r.load_id}</strong> (${r.origin_terminal} → ${r.destination_terminal}, ${r.distance_mi} mi): Physical min <strong>${formatMinutes(r.min_physical_min)}</strong> (${r.load_min}m load + ${formatMinutes(r.drive_min)} drive + ${r.unload_min}m unload) vs deadline ${formatMinutes(r.deadline_min)} — short by <strong>${formatMinutes(r.shortfall_min)}</strong></li>`).join('')}
+          ${rejects.map((r) => `<li><strong>${r.load_id}</strong> (${r.origin_terminal} → ${r.destination_terminal}, ${r.distance_mi} mi): Physical min <strong>${formatMinutes(r.min_physical_min)}</strong> (${r.load_min}m load + ${formatMinutes(r.drive_min)} drive + ${r.unload_min}m unload) vs deadline ${fmtPlanTime(r.deadline_min)} — short by <strong>${formatMinutes(r.shortfall_min)}</strong></li>`).join('')}
         </ul>
       </div>`
     : '';
@@ -711,11 +721,11 @@ function renderPlanPanel(plan, options = [], activeIdx = 0) {
     </div>
     ${lateBanner}
     ${rejectSection}
-    <p class="muted">Algorithm: ${plan.algorithm_name} · Iterations: ${plan.iterations || 1}${plan.elapsed_ms != null ? ` (${plan.elapsed_ms} ms)` : ''} · Revenue: ${formatUsd(plan.total_revenue_usd)} · Driver: ${formatUsd(plan.total_driver_cost_usd)} · Fuel: ${formatUsd(plan.total_fuel_cost_usd)}${penaltyText} · Clock starts at t = 0h 00m (Dock: ${plan.base_dock_minutes_used ?? 15}m + ${plan.minutes_per_pallet_used ?? 2}m/plt, Drop &amp; Hook: ${plan.drop_hook_minutes_used ?? 15}m, Liquid Pump: ${plan.liquid_pump_rate_gpm_used ?? 100} GPM).${plan.stopped_by_user ? ' · Stopped by user (best found retained)' : ''}</p>
+    <p class="muted">${plannedAtBadge ? `${plannedAtBadge} · ` : ''}Algorithm: ${plan.algorithm_name} · Iterations: ${plan.iterations || 1}${plan.elapsed_ms != null ? ` (${plan.elapsed_ms} ms)` : ''} · Revenue: ${formatUsd(plan.total_revenue_usd)} · Driver: ${formatUsd(plan.total_driver_cost_usd)} · Fuel: ${formatUsd(plan.total_fuel_cost_usd)}${penaltyText}${baseMin != null ? ` · Plan base: ${formatSimClock(baseMin)}` : ' · Clock starts at t = 0h 00m'} (Dock: ${plan.base_dock_minutes_used ?? 15}m + ${plan.minutes_per_pallet_used ?? 2}m/plt, Drop &amp; Hook: ${plan.drop_hook_minutes_used ?? 15}m, Liquid Pump: ${plan.liquid_pump_rate_gpm_used ?? 100} GPM).${plan.stopped_by_user ? ' · Stopped by user (best found retained)' : ''}</p>
     <h4>Order Dispatch Schedule (Order-Centric)</h4>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Order</th><th>Leg Route</th><th>Tractor</th><th>Trailer</th><th>Depart → Arrive</th><th>Deadline</th><th>Slack</th><th>Status</th></tr></thead>
+        <thead><tr><th>Order</th><th>Leg Route</th><th>Tractor</th><th>Trailer</th><th>Load → Delivered</th><th>Deadline</th><th>Slack</th><th>Status</th></tr></thead>
         <tbody>${orderScheduleRows}</tbody>
       </table>
     </div>
@@ -730,7 +740,7 @@ function renderPlanPanel(plan, options = [], activeIdx = 0) {
     <div class="table-wrap">
       <table>
         <thead><tr><th>Tractor</th><th>Terminal</th><th>Stop Type</th><th>Arrive → Depart / Done</th><th>Total Wait</th><th>Breakdown</th></tr></thead>
-        <tbody>${buildStopScheduleRows(tractorSchedules)}</tbody>
+        <tbody>${buildStopScheduleRows(tractorSchedules, baseMin)}</tbody>
       </table>
     </div>
   `;
@@ -792,23 +802,26 @@ function initMap(mapEl, ctx) {
   mapEl.innerHTML = `<svg viewBox="0 0 600 320" width="100%" height="100%">${paths}${dots}<text x="12" y="305" fill="#94a3b8" font-size="11">Offline Lower 48 GeoJSON Map (Leaflet tiles load automatically when online)</text></svg>`;
 }
 
-function buildStopScheduleRows(tractorSchedules) {
+function buildStopScheduleRows(tractorSchedules, baseMin = null) {
+  const fmtTime = (relMin) => baseMin != null ? formatSimClock(baseMin + Number(relMin)) : formatMinutes(relMin);
   const rows = [];
   for (const ts of tractorSchedules || []) {
     const stops = buildTractorTerminalStops(ts);
     stops.forEach((st, idx) => {
       const isFirst = idx === 0;
-      const roleBadge = st.role === 'Origin'
-        ? '<span class="badge badge-info">Origin</span>'
-        : st.role === 'Intermediate'
-          ? '<span class="badge badge-warn">Stop</span>'
-          : '<span class="badge badge-ok">Destination</span>';
+      const roleBadge = st.role === 'Pre-Trip'
+        ? '<span class="badge badge-warn">Pre-Trip</span>'
+        : st.role === 'Origin'
+          ? '<span class="badge badge-info">Origin</span>'
+          : st.role === 'Intermediate'
+            ? '<span class="badge badge-warn">Stop</span>'
+            : '<span class="badge badge-ok">Destination</span>';
       rows.push(`
         <tr>
           <td>${isFirst ? `<strong>${st.tractor_unit_number}</strong>` : '<span class="muted">↳</span>'}</td>
           <td><strong>${st.terminal}</strong></td>
           <td>${roleBadge}</td>
-          <td>${formatMinutes(st.start_min)} → ${formatMinutes(st.end_min)}</td>
+          <td>${fmtTime(st.start_min)} → ${fmtTime(st.end_min)}</td>
           <td>${formatMinutes(st.wait_min)}</td>
           <td class="muted">${st.breakdown}</td>
         </tr>`);

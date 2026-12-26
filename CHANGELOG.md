@@ -2,6 +2,18 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [4.4.1] - 2026-12-26
+### Fixed
+- **Absolute Clock Times in Dispatch Plan Preview (`operationsView.js`)**:
+  - Displayed **`Mon–Sun · HH:MM`** timestamps across **Order Dispatch Schedule**, **Tractor Movement Schedule**, **Tractor Terminal Stop & Wait Schedule**, and **Recommended to Reject** notices instead of relative `0h 15m` offsets.
+  - Eliminated raw floating-point `Deadline` leaks (e.g. `13.306903333333336h`) by displaying the formatted absolute deadline (`Wed · 08:00`).
+  - Added the missing **`Planned at Mon · HH:MM`** badge in the plan preview summary line.
+  - Renamed Order Dispatch Schedule header from `Depart → Arrive` to **`Load → Delivered`** to distinguish it from driving-only departures.
+- **Stop & Wait Breakdown Alignment (`engineService.js`)**:
+  - Forwarded `pickup_wait_min`, `pre_trip_start_min`, `pre_trip_end_min`, and `load_start_min` onto `tractor_schedules` legs.
+  - Added the **`Pre-Trip`** row (`FMCSA Pre-Trip Inspection`) and **`Wait for Pickup`** breakdown line in `buildTractorTerminalStops()` so `Total Wait` matches the sum of its breakdown items.
+- **Script Cache-Bust (`index.html`)**: Updated `js/app.js?v=4.4.1`.
+
 ## [4.4.0] - 2026-12-26
 ### Added
 - **Order Time Windows (`clockService.js`, `engineService.js`, `operationsView.js`, `storeRepo.js`)**:

@@ -1842,6 +1842,22 @@ function testV440TimeWindowsPreTripAndCancel() {
   const loadedTrip = active2.trips.find((t) => t.leg_type === 'Loaded' || !t.is_empty_reposition);
   assert.equal(canCancelActiveDispatch(active2, loadedTrip.start_min + 1), false);
 
+  const tsStops = buildTractorTerminalStops(plan.tractor_schedules[0]);
+  assert.ok(tsStops.some((s) => s.role === 'Pre-Trip' && s.wait_min === 15), 'Expected Pre-Trip stop row');
+  const waitCheckStops = buildTractorTerminalStops({
+    tractor_unit_number: 'T01',
+    legs: [{
+      origin_terminal: 'LA', destination_terminal: 'SD',
+      pre_trip_start_min: 0, pre_trip_end_min: 15,
+      origin_wait_min: 132, pickup_wait_min: 105,
+      load_min: 27, load_dock_base_min: 15, load_pallet_min: 12,
+      unload_min: 27, unload_dock_base_min: 15, unload_pallet_min: 12,
+      start_min: 147, arrive_min: 308, end_min: 335
+    }]
+  });
+  const originWaitStop = waitCheckStops.find((s) => s.role === 'Origin');
+  assert.ok(originWaitStop && originWaitStop.breakdown.includes('Wait for Pickup 1h 45m'), `Expected Wait for Pickup 1h 45m, got ${originWaitStop?.breakdown}`);
+
   console.log('[PASS] testV440TimeWindowsPreTripAndCancel');
 }
 
