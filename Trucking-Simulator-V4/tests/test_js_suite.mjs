@@ -444,7 +444,7 @@ function testV2TimingAndDualSchedules() {
     equipment_units: [{ id: 1, category: 'tractor', model_code: 'FC-2018-DC', status: 'Available' }],
     freight_orders: [{ id: 1, load_id: 'LD-OLD', origin_terminal: 'LA', destination_terminal: 'SD', weight_lbs: 10000, status: 'Open' }]
   });
-  assert.equal(migrated.schema_version, 15);
+  assert.equal(migrated.schema_version, 16);
   assert.equal(migrated.settings.avg_speed_mph, 45);
   assert.equal(migrated.settings.diesel_price_usd_per_gal, 4.1);
   assert.equal(migrated.freight_orders[0].due_in_hours, 24);
@@ -550,7 +550,7 @@ function testV220DockPreloadPenaltyAndRejects() {
     equipment_units: [{ id: 1, category: 'tractor', model_code: 'TRAC-FL-CAS-2018-DC', mpg: 5.9, status: 'Available' }],
     freight_orders: []
   });
-  assert.equal(mig.schema_version, 15);
+  assert.equal(mig.schema_version, 16);
   assert.equal(mig.equipment_units[0].mpg, 6.8);
   assert.equal(mig.settings.late_penalty_usd_per_order, 300);
   assert.equal(mig.settings.base_dock_minutes, 15);
@@ -785,7 +785,7 @@ function testV250ReturnHomeBobtailAndLateCountPriority() {
 
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 15);
+  assert.equal(repo.state.schema_version, 16);
   assert.equal(repo.state.settings.day_cab_hard_max_miles, 450);
   assert.equal(repo.state.settings.day_cab_return_home_threshold_miles, 150);
 
@@ -882,7 +882,7 @@ function testV260ManualRecoveryCapNo300AndLoadStart() {
 
   const migrated7 = new StoreRepository({ terminals, catalog, defaultSettings });
   migrated7.load();
-  assert.equal(migrated7.state.schema_version, 15);
+  assert.equal(migrated7.state.schema_version, 16);
   assert.equal(migrated7.state.settings.day_cab_max_miles, undefined);
   assert.equal(migrated7.state.settings.day_cab_short_recovery_miles, 100);
   assert.equal(migrated7.state.settings.day_cab_short_recovery_rate_usd_per_mile, 2);
@@ -983,7 +983,7 @@ function testV270BreakdownOrderAndMaintenanceModule() {
 
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 15);
+  assert.equal(repo.state.schema_version, 16);
   assert.ok(Array.isArray(repo.state.maintenance_records));
 
   const unit = repo.state.equipment_units[0];
@@ -1042,7 +1042,7 @@ function testV280WabashBrennerTankerRules() {
 
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 15);
+  assert.equal(repo.state.schema_version, 16);
   assert.equal(repo.state.settings.liquid_pump_rate_gpm, 100);
   assert.equal(repo.state.settings.tanker_rate_per_lb_mile, 0.00014);
 
@@ -1397,7 +1397,7 @@ function testV330PartsInventoryAndSideSkirts() {
   globalThis.localStorage._map.clear();
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 15);
+  assert.equal(repo.state.schema_version, 16);
 
   // Buy 1x Wabash AeroSkirt CX
   const row = repo.buyPart(cx, 1);
@@ -1471,7 +1471,7 @@ function testV340ReeferTrailersAndTruConfig() {
   globalThis.localStorage._map.clear();
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 15);
+  assert.equal(repo.state.schema_version, 16);
 
   const u1 = repo.acquireEquipment(utilReefer, 'RF-001', { reeferUnit: tkS600 });
   assert.equal(u1.trailer_type, 'Reefer');
@@ -1515,7 +1515,7 @@ function testV350ReeferOperationsAndTempModes() {
   globalThis.localStorage._map.clear();
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 15);
+  assert.equal(repo.state.schema_version, 16);
 
   const utilReefer = catalog.find((m) => m.model_code === 'TRL-UTIL-3000R-2022-53-RF');
   const rfUnit = repo.acquireEquipment(utilReefer, 'RF-101', { reeferUnit: tkS600 });
@@ -1585,7 +1585,7 @@ function testV400SimClockAndActiveDispatches() {
   globalThis.localStorage._map.clear();
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 15);
+  assert.equal(repo.state.schema_version, 16);
   assert.equal(repo.state.sim_clock.time_scale, 1);
   assert.equal(repo.state.sim_clock.is_paused, false);
   assert.equal(formatSimClock(0), 'Mon · 00:00');
@@ -1713,4 +1713,71 @@ function testV400SimClockAndActiveDispatches() {
 
 testV400SimClockAndActiveDispatches();
 
+function testV430TimedExteriorTruckWash() {
+  const repo = new StoreRepository({ terminals, catalog, defaultSettings });
+  repo.load();
+  const baseTs = 1_700_000_000_000;
+  repo._reanchorClock(0, baseTs);
+  assert.equal(repo.state.schema_version, 16);
+  assert.equal(repo.state.settings.tractor_wash_minutes, 30);
+  assert.equal(repo.state.settings.tractor_wash_cost_usd, 52);
+  assert.equal(repo.state.settings.trailer_wash_minutes, 25);
+  assert.equal(repo.state.settings.trailer_wash_cost_usd, 35);
+
+  const tractor = repo.state.equipment_units.find((u) => u.category === 'tractor' && u.status === 'Available');
+  const tankerModel = catalog.find((c) => c.model_code === 'TRL-WAB-BRN-2022-6500-FG');
+  const tanker = repo.acquireEquipment(tankerModel, 'TK-TEST-01');
+  assert.ok(tractor && tanker, 'Expected available tractor and tanker');
+
+  // Tractor exterior wash: 30 min / $52
+  repo.addUnitToWash(tractor.id, 'truck_wash');
+  assert.equal(tractor.status, 'Washing');
+  const trkWash = repo.runUnitWash(tractor.id, 'Muddy cab', baseTs);
+  assert.equal(trkWash.duration_min, 30);
+  assert.equal(trkWash.cost_usd, 52);
+  assert.equal(trkWash.wash_mode, 'truck_wash');
+  assert.ok(tractor.active_wash);
+  assert.throws(() => repo.removeUnitFromWash(tractor.id), /wash cycle/i);
+
+  // Advance 20 min: still washing
+  let res = repo.advanceClock(20, baseTs);
+  assert.equal(res.settledWashes.length, 0);
+  assert.ok(tractor.active_wash);
+
+  // Advance 15 min (total 35 min): completes, stays locked awaiting manual release
+  res = repo.advanceClock(15, baseTs);
+  assert.equal(res.settledWashes.length, 1);
+  assert.equal(res.settledWashes[0].wash_mode, 'truck_wash');
+  assert.equal(res.settledWashes[0].cost_usd, 52);
+  assert.equal(res.settledWashes[0].duration_min, 30);
+  assert.equal(tractor.active_wash, undefined);
+  assert.equal(tractor.status, 'Washing');
+  assert.equal(tractor.exterior_wash_completed, true);
+
+  // Manual release clears flag and unlocks unit
+  repo.removeUnitFromWash(tractor.id);
+  assert.equal(tractor.status, 'Available');
+  assert.equal(tractor.exterior_wash_completed, undefined);
+
+  // Dirty Tanker in exterior Truck Wash: 25 min / $35, must NOT clean interior tank
+  tanker.tank_clean_status = 'Dirty';
+  repo.addUnitToWash(tanker.id, 'truck_wash');
+  const trlWash = repo.runUnitWash(tanker.id, 'Exterior rinse only', baseTs);
+  assert.equal(trlWash.duration_min, 25);
+  assert.equal(trlWash.cost_usd, 35);
+  res = repo.advanceClock(30, baseTs);
+  assert.equal(res.settledWashes.length, 1);
+  assert.equal(tanker.status, 'Washing');
+  assert.equal(tanker.exterior_wash_completed, true);
+  assert.equal(tanker.tank_clean_status, 'Dirty'); // exterior wash never cleans tank interior!
+  repo.removeUnitFromWash(tanker.id);
+  assert.equal(tanker.status, 'Available');
+  assert.equal(tanker.tank_clean_status, 'Dirty');
+
+  console.log('[PASS] testV430TimedExteriorTruckWash');
+}
+
+testV430TimedExteriorTruckWash();
+
 console.log('All JS integration tests passed.');
+

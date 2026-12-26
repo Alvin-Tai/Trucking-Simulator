@@ -2,7 +2,7 @@ import { generateSimulatedVin } from '../services/vinService.js';
 import { anchorPlanToSimTime, findNextEventMin, computeAnchoredSimTime } from '../services/clockService.js';
 
 const STORAGE_KEY = 'trucking_simulator_v1_state';
-const CURRENT_SCHEMA_VERSION = 15;
+const CURRENT_SCHEMA_VERSION = 16;
 
 export class StoreRepository {
   constructor({ terminals, catalog, defaultSettings }) {
@@ -133,7 +133,8 @@ export class StoreRepository {
         { version: 12, name: '012_reefer_trailers_and_tru_config', applied_at: now },
         { version: 13, name: '013_reefer_operations_and_temp_modes', applied_at: now },
         { version: 14, name: '014_sim_clock_and_active_dispatches', applied_at: now },
-        { version: 15, name: '015_timed_tank_washout', applied_at: now }
+        { version: 15, name: '015_timed_tank_washout', applied_at: now },
+        { version: 16, name: '016_timed_exterior_wash', applied_at: now }
       ],
       settings: structuredClone(this.defaultSettings),
       equipment_units: starterUnits,
@@ -262,6 +263,10 @@ export class StoreRepository {
       copy.migrations.push({ version: 15, name: '015_timed_tank_washout', applied_at: now });
       copy.schema_version = 15;
     }
+    if (copy.schema_version < 16) {
+      copy.migrations.push({ version: 16, name: '016_timed_exterior_wash', applied_at: now });
+      copy.schema_version = 16;
+    }
     if (!Array.isArray(copy.maintenance_records)) copy.maintenance_records = [];
     // Non-destructive backfill of V2.x timing & Day Cab settings
     if (!copy.settings) copy.settings = structuredClone(this.defaultSettings);
@@ -275,6 +280,10 @@ export class StoreRepository {
     if (!(copy.settings.liquid_pump_rate_gpm > 0)) copy.settings.liquid_pump_rate_gpm = this.defaultSettings?.liquid_pump_rate_gpm ?? 100;
     if (!(copy.settings.tank_washout_minutes >= 0) || copy.settings.tank_washout_minutes == null) copy.settings.tank_washout_minutes = this.defaultSettings?.tank_washout_minutes ?? 120;
     if (!(copy.settings.tank_washout_cost_usd >= 0) || copy.settings.tank_washout_cost_usd == null) copy.settings.tank_washout_cost_usd = this.defaultSettings?.tank_washout_cost_usd ?? 250;
+    if (!(copy.settings.tractor_wash_minutes >= 0) || copy.settings.tractor_wash_minutes == null) copy.settings.tractor_wash_minutes = this.defaultSettings?.tractor_wash_minutes ?? 30;
+    if (!(copy.settings.tractor_wash_cost_usd >= 0) || copy.settings.tractor_wash_cost_usd == null) copy.settings.tractor_wash_cost_usd = this.defaultSettings?.tractor_wash_cost_usd ?? 52;
+    if (!(copy.settings.trailer_wash_minutes >= 0) || copy.settings.trailer_wash_minutes == null) copy.settings.trailer_wash_minutes = this.defaultSettings?.trailer_wash_minutes ?? 25;
+    if (!(copy.settings.trailer_wash_cost_usd >= 0) || copy.settings.trailer_wash_cost_usd == null) copy.settings.trailer_wash_cost_usd = this.defaultSettings?.trailer_wash_cost_usd ?? 35;
     if (!(copy.settings.tanker_rate_per_lb_mile >= 0)) copy.settings.tanker_rate_per_lb_mile = this.defaultSettings?.tanker_rate_per_lb_mile ?? 0.00014;
     if (!(copy.settings.reefer_rate_per_lb_mile >= 0)) copy.settings.reefer_rate_per_lb_mile = this.defaultSettings?.reefer_rate_per_lb_mile ?? 0.00013;
     if (!(copy.settings.reefer_diesel_price_usd_per_gal >= 0)) copy.settings.reefer_diesel_price_usd_per_gal = this.defaultSettings?.reefer_diesel_price_usd_per_gal ?? 5.9;
@@ -733,11 +742,13 @@ export class StoreRepository {
     if (!unit) throw new Error('Equipment unit not found.');
     if (unit.status !== 'Washing') throw new Error(`Unit ${unit.unit_number} is not in Wash.`);
     if (unit.active_wash) {
-      throw new Error(`Unit ${unit.unit_number} is currently washing. Wait for the CIP cycle to finish before releasing.`);
+      const cycleLabel = unit.wash_mode === 'tank_washout' ? 'CIP cycle' : 'wash cycle';
+      throw new Error(`Unit ${unit.unit_number} is currently washing. Wait for the ${cycleLabel} to finish before releasing.`);
     }
     unit.status = 'Available';
     delete unit.wash_mode;
     delete unit.wash_entered_at;
+    delete unit.exterior_wash_completed;
     this.save();
     return unit;
   }
@@ -749,59 +760,47 @@ export class StoreRepository {
       throw new Error(`Add ${unit.unit_number} to Wash before starting a wash.`);
     }
     if (unit.active_wash) {
-      throw new Error(`Unit ${unit.unit_number} already has a CIP washout in progress.`);
+      throw new Error(`Unit ${unit.unit_number} already has a wash in progress.`);
     }
     if (!Array.isArray(this.state.wash_records)) this.state.wash_records = [];
     const isTankWashout = unit.wash_mode === 'tank_washout';
+    const isTractor = unit.category === 'tractor';
+    const { sim_time_min } = this.syncClock(nowTs);
+    const durMin = isTankWashout
+      ? Math.max(0, Number(this.state.settings?.tank_washout_minutes ?? 120))
+      : isTractor
+        ? Math.max(0, Number(this.state.settings?.tractor_wash_minutes ?? 30))
+        : Math.max(0, Number(this.state.settings?.trailer_wash_minutes ?? 25));
+    const costUsd = isTankWashout
+      ? Math.max(0, Number(this.state.settings?.tank_washout_cost_usd ?? 250))
+      : isTractor
+        ? Math.max(0, Number(this.state.settings?.tractor_wash_cost_usd ?? 52))
+        : Math.max(0, Number(this.state.settings?.trailer_wash_cost_usd ?? 35));
+    const washType = isTankWashout ? 'Tank Washout (CIP / Interior)' : 'Truck Wash (Exterior)';
 
-    if (isTankWashout) {
-      const { sim_time_min } = this.syncClock(nowTs);
-      const durMin = Math.max(0, Number(this.state.settings?.tank_washout_minutes ?? 120));
-      const costUsd = Math.max(0, Number(this.state.settings?.tank_washout_cost_usd ?? 250));
-      if (durMin > 0) {
-        const activeWash = {
-          started_at_min: sim_time_min,
-          end_at_min: sim_time_min + durMin,
-          duration_min: durMin,
-          cost_usd: costUsd,
-          wash_type: 'Tank Washout (CIP / Interior)',
-          note: String(note || '').trim(),
-          status: 'In Progress'
-        };
-        unit.active_wash = activeWash;
-        this.save();
-        return {
-          ...activeWash,
-          unit_id: unit.id,
-          unit_number: unit.unit_number,
-          terminal: unit.current_terminal
-        };
-      }
-      // If user explicitly set duration = 0, complete immediately
-      const now = new Date(nowTs).toISOString();
-      const record = {
-        id: Date.now() + Math.floor(Math.random() * 1000),
+    if (durMin > 0) {
+      delete unit.exterior_wash_completed;
+      const activeWash = {
+        started_at_min: sim_time_min,
+        end_at_min: sim_time_min + durMin,
+        duration_min: durMin,
+        cost_usd: costUsd,
+        wash_mode: isTankWashout ? 'tank_washout' : 'truck_wash',
+        wash_type: washType,
+        note: String(note || '').trim(),
+        status: 'In Progress'
+      };
+      unit.active_wash = activeWash;
+      this.save();
+      return {
+        ...activeWash,
         unit_id: unit.id,
         unit_number: unit.unit_number,
-        category: unit.category,
-        terminal: unit.current_terminal,
-        wash_type: 'Tank Washout (CIP / Interior)',
-        duration_min: 0,
-        cost_usd: costUsd,
-        status: 'Completed',
-        note: String(note || '').trim(),
-        completed_at: now,
-        completed_at_sim_min: sim_time_min
+        terminal: unit.current_terminal
       };
-      this.state.wash_records.unshift(record);
-      unit.tank_clean_status = 'Clean';
-      unit.last_washed_at = now;
-      unit.last_cargo_commodity = null;
-      this.save();
-      return record;
     }
 
-    // Exterior Truck Wash stays instant
+    // Duration = 0 completes immediately
     const now = new Date(nowTs).toISOString();
     const record = {
       id: Date.now() + Math.floor(Math.random() * 1000),
@@ -809,15 +808,24 @@ export class StoreRepository {
       unit_number: unit.unit_number,
       category: unit.category,
       terminal: unit.current_terminal,
-      wash_type: 'Truck Wash (Exterior)',
+      wash_mode: isTankWashout ? 'tank_washout' : 'truck_wash',
+      wash_type: washType,
       duration_min: 0,
-      cost_usd: 0,
+      cost_usd: costUsd,
       status: 'Completed',
       note: String(note || '').trim(),
-      completed_at: now
+      completed_at: now,
+      completed_at_sim_min: sim_time_min
     };
     this.state.wash_records.unshift(record);
-    unit.last_exterior_wash_at = now;
+    if (isTankWashout) {
+      unit.tank_clean_status = 'Clean';
+      unit.last_washed_at = now;
+      unit.last_cargo_commodity = null;
+    } else {
+      unit.last_exterior_wash_at = now;
+      unit.exterior_wash_completed = true;
+    }
     this.save();
     return record;
   }
@@ -837,13 +845,15 @@ export class StoreRepository {
       if (!aw) continue;
       if (nowSim + 1e-6 < Number(aw.end_at_min ?? 0)) continue;
 
+      const isTankWashout = (aw.wash_mode || unit.wash_mode) === 'tank_washout';
       const record = {
         id: Date.now() + Math.floor(Math.random() * 1000) + settled.length,
         unit_id: unit.id,
         unit_number: unit.unit_number,
         category: unit.category,
         terminal: unit.current_terminal,
-        wash_type: aw.wash_type || 'Tank Washout (CIP / Interior)',
+        wash_mode: isTankWashout ? 'tank_washout' : 'truck_wash',
+        wash_type: aw.wash_type || (isTankWashout ? 'Tank Washout (CIP / Interior)' : 'Truck Wash (Exterior)'),
         duration_min: Number(aw.duration_min || 0),
         cost_usd: Number(aw.cost_usd || 0),
         status: 'Completed',
@@ -852,9 +862,14 @@ export class StoreRepository {
         completed_at_sim_min: Number(aw.end_at_min ?? nowSim)
       };
       this.state.wash_records.unshift(record);
-      unit.tank_clean_status = 'Clean';
-      unit.last_washed_at = nowIso;
-      unit.last_cargo_commodity = null;
+      if (isTankWashout) {
+        unit.tank_clean_status = 'Clean';
+        unit.last_washed_at = nowIso;
+        unit.last_cargo_commodity = null;
+      } else {
+        unit.last_exterior_wash_at = nowIso;
+        unit.exterior_wash_completed = true;
+      }
       delete unit.active_wash;
       // Intentionally keep unit.status === 'Washing' for manual release
       settled.push(record);

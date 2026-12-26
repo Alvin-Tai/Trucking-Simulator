@@ -118,9 +118,25 @@ export function renderSettingsView(container, ctx) {
               <input name="tank_washout_minutes" type="number" step="5" min="0" value="${s.tank_washout_minutes ?? 120}" required />
               <span class="muted" style="font-size:11px;">Food-grade CIP interior wash turnaround (default 120 min / 2h, Estimated).</span>
             </label>
-            <label class="field" style="grid-column: 1 / -1;">Tank Washout Cost ($)
+            <label class="field">Tank Washout Cost ($)
               <input name="tank_washout_cost_usd" type="number" step="1" min="0" value="${s.tank_washout_cost_usd ?? 250}" required />
               <span class="muted" style="font-size:11px;">Recorded per completed food-grade tank washout ($150–$400 US range, Estimated).</span>
+            </label>
+            <label class="field">Tractor Wash Duration (min)
+              <input name="tractor_wash_minutes" type="number" step="5" min="0" value="${s.tractor_wash_minutes ?? 30}" required />
+              <span class="muted" style="font-size:11px;">Exterior tractor wash turnaround (default 30 min, Estimated).</span>
+            </label>
+            <label class="field">Tractor Wash Cost ($)
+              <input name="tractor_wash_cost_usd" type="number" step="1" min="0" value="${s.tractor_wash_cost_usd ?? 52}" required />
+              <span class="muted" style="font-size:11px;">Exterior tractor wash fee (Blue Beacon ref. $52.50, Estimated).</span>
+            </label>
+            <label class="field">Trailer Wash Duration (min)
+              <input name="trailer_wash_minutes" type="number" step="5" min="0" value="${s.trailer_wash_minutes ?? 25}" required />
+              <span class="muted" style="font-size:11px;">Exterior trailer wash turnaround (default 25 min, Estimated).</span>
+            </label>
+            <label class="field">Trailer Wash Cost ($)
+              <input name="trailer_wash_cost_usd" type="number" step="1" min="0" value="${s.trailer_wash_cost_usd ?? 35}" required />
+              <span class="muted" style="font-size:11px;">Exterior trailer wash fee ($33–$55 US range, Estimated).</span>
             </label>
           </div>
         </div>
@@ -161,6 +177,10 @@ export function renderSettingsView(container, ctx) {
       liquid_pump_rate_gpm: Math.max(1, Number(fd.get('liquid_pump_rate_gpm')) || 100),
       tank_washout_minutes: Math.max(0, Number(fd.get('tank_washout_minutes')) || 0),
       tank_washout_cost_usd: Math.max(0, Number(fd.get('tank_washout_cost_usd')) || 0),
+      tractor_wash_minutes: Math.max(0, Number(fd.get('tractor_wash_minutes')) || 0),
+      tractor_wash_cost_usd: Math.max(0, Number(fd.get('tractor_wash_cost_usd')) || 0),
+      trailer_wash_minutes: Math.max(0, Number(fd.get('trailer_wash_minutes')) || 0),
+      trailer_wash_cost_usd: Math.max(0, Number(fd.get('trailer_wash_cost_usd')) || 0),
       avg_speed_mph: avgSpeed,
       day_cab_hard_max_miles: Math.max(1, Number(fd.get('day_cab_hard_max_miles')) || 450),
       day_cab_return_home_threshold_miles: Math.max(0, Number(fd.get('day_cab_return_home_threshold_miles')) || 0),

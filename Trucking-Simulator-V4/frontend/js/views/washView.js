@@ -18,7 +18,7 @@ function formatCleanBadge(u) {
 }
 
 function buildWashBayStatusHtml(u, isTankMode, simNow) {
-  if (isTankMode && u.active_wash) {
+  if (u.active_wash) {
     const start = Number(u.active_wash.started_at_min || 0);
     const end = Number(u.active_wash.end_at_min || start);
     const span = Math.max(1, end - start);
@@ -37,7 +37,10 @@ function buildWashBayStatusHtml(u, isTankMode, simNow) {
   if (isTankMode && u.tank_clean_status === 'Clean') {
     return '<span class="badge badge-ok">Clean · Ready to Release</span>';
   }
-  return `<span class="badge badge-warn">Idle in Bay</span>`;
+  if (!isTankMode && u.exterior_wash_completed) {
+    return '<span class="badge badge-ok">Wash Complete · Ready to Release</span>';
+  }
+  return `<span class="badge badge-warn">Waiting to Wash</span>`;
 }
 
 export function refreshWashLivePanel(container, ctx) {
@@ -83,6 +86,13 @@ export function renderWashView(container, ctx) {
       const lastWash = isTankMode ? u.last_washed_at : u.last_exterior_wash_at;
       const lastLabel = lastWash ? new Date(lastWash).toLocaleString() : 'Never';
       const isBusy = Boolean(u.active_wash);
+      const isDone = isTankMode ? (u.tank_clean_status === 'Clean') : Boolean(u.exterior_wash_completed);
+      const unitDurMin = isTankMode
+        ? washDurMin
+        : (u.category === 'tractor' ? Number(s.tractor_wash_minutes ?? 30) : Number(s.trailer_wash_minutes ?? 25));
+      const unitCostUsd = isTankMode
+        ? washCostUsd
+        : (u.category === 'tractor' ? Number(s.tractor_wash_cost_usd ?? 52) : Number(s.trailer_wash_cost_usd ?? 35));
       return `
       <tr>
         <td><strong>${u.unit_number}</strong>${formatCleanBadge(u)}</td>
@@ -91,9 +101,9 @@ export function renderWashView(container, ctx) {
         <td data-wash-live="${u.id}">${buildWashBayStatusHtml(u, isTankMode, simNow)}</td>
         <td class="muted">${lastLabel}</td>
         <td>
-          ${(isTankMode && (isBusy || u.tank_clean_status === 'Clean'))
+          ${(isBusy || isDone)
             ? ''
-            : `<button class="btn btn-primary btn-sm run-wash-btn" data-id="${u.id}">${isTankMode ? `Run CIP Washout (${washDurMin}m · $${washCostUsd})` : 'Run Exterior Wash'}</button>`}
+            : `<button class="btn btn-primary btn-sm run-wash-btn" data-id="${u.id}">${isTankMode ? `Run CIP Washout (${unitDurMin}m · $${unitCostUsd})` : `Run Exterior Wash (${unitDurMin}m · $${unitCostUsd})`}</button>`}
           <button class="btn btn-secondary btn-sm remove-wash-btn" data-id="${u.id}" ${isBusy ? 'disabled title="Wait for wash to complete"' : ''}>Remove</button>
         </td>
       </tr>`;
@@ -140,7 +150,7 @@ export function renderWashView(container, ctx) {
       <p class="muted" style="margin:8px 0 10px;">
         ${isTankMode
           ? `Certified Food-Grade Interior Tank Washout terminals: <strong>${certCodes.join(', ')}</strong>. CIP washout takes <strong>${washDurMin} min</strong> and costs <strong>$${washCostUsd}</strong> (editable in Settings). After completion, manually click <strong>Remove</strong> to release the tanker back to Available.`
-          : `Exterior Truck Wash available at all <strong>${terminals.length}</strong> terminals for Tractors &amp; Trailers (instant).`}
+          : `Exterior Truck Wash available at all <strong>${terminals.length}</strong> terminals (Tractor: <strong>${Number(s.tractor_wash_minutes ?? 30)} min · $${Number(s.tractor_wash_cost_usd ?? 52)}</strong>, Trailer: <strong>${Number(s.trailer_wash_minutes ?? 25)} min · $${Number(s.trailer_wash_cost_usd ?? 35)}</strong>, editable in Settings). After completion, manually click <strong>Remove</strong> to release back to Available.`}
         ${otherWashingCount > 0 ? ` · <strong>${otherWashingCount}</strong> unit(s) in the other bay.` : ''}
       </p>
 

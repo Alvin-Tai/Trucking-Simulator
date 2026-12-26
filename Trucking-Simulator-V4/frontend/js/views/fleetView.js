@@ -38,7 +38,9 @@ export function renderFleetView(container, ctx) {
         liveHtml = `<span class="badge badge-info">Washing · ${pct}%</span>`;
       } else if (u.status === 'Washing' && u.wash_mode === 'tank_washout' && u.tank_clean_status === 'Clean') {
         liveHtml = `<span class="badge badge-ok">Wash Complete · Clean</span>`;
-      } else if (u.status === 'Washing' && u.wash_mode === 'tank_washout') {
+      } else if (u.status === 'Washing' && u.wash_mode === 'truck_wash' && u.exterior_wash_completed) {
+        liveHtml = `<span class="badge badge-ok">Wash Complete</span>`;
+      } else if (u.status === 'Washing') {
         liveHtml = `<span class="badge badge-warn">Waiting to Wash</span>`;
       } else {
         liveHtml = `<span class="badge ${statusBadge}">${u.status}</span>`;
@@ -217,7 +219,9 @@ export function updateFleetLiveCells(container, ctx) {
       cell.innerHTML = `<span class="badge badge-info">Washing · ${pct}%</span>`;
     } else if (u.status === 'Washing' && u.wash_mode === 'tank_washout' && u.tank_clean_status === 'Clean') {
       cell.innerHTML = `<span class="badge badge-ok">Wash Complete · Clean</span>`;
-    } else if (u.status === 'Washing' && u.wash_mode === 'tank_washout') {
+    } else if (u.status === 'Washing' && u.wash_mode === 'truck_wash' && u.exterior_wash_completed) {
+      cell.innerHTML = `<span class="badge badge-ok">Wash Complete</span>`;
+    } else if (u.status === 'Washing') {
       cell.innerHTML = `<span class="badge badge-warn">Waiting to Wash</span>`;
     } else {
       const cls = u.status === 'Available' ? 'badge-ok' : u.status === 'Archived' ? 'badge-err' : 'badge-warn';

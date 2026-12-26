@@ -115,7 +115,10 @@ async function bootstrap() {
         parts.push(`Dispatches completed: ${settledPlans.map((p) => p.plan_code).join(', ')} (units released)`);
       }
       if (settledWashes.length > 0) {
-        parts.push(`Tank washout finished: ${settledWashes.map((w) => w.unit_number).join(', ')} (Clean — ready to release in Wash tab)`);
+        const tankDone = settledWashes.filter((w) => w.wash_mode === 'tank_washout').map((w) => w.unit_number);
+        const extDone = settledWashes.filter((w) => w.wash_mode !== 'tank_washout').map((w) => w.unit_number);
+        if (tankDone.length > 0) parts.push(`Tank washout finished: ${tankDone.join(', ')} (Clean — ready to release in Wash tab)`);
+        if (extDone.length > 0) parts.push(`Exterior wash finished: ${extDone.join(', ')} (ready to release in Wash tab)`);
       }
       if (parts.length === 0) return;
       showBanner(parts.join(' · '), 'success');

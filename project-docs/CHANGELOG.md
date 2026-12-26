@@ -1,0 +1,448 @@
+# Changelog
+
+All notable changes to **Trucking Simulator** are documented here.
+
+## [4.3.0] - 2026-12-26
+### Added
+- **Timed Exterior Truck Wash (`default_settings.json`, `storeRepo.js`, `washView.js`, `fleetView.js`, `settingsView.js`, `app.js`)**:
+  - Unified exterior **Truck Wash** with the **Food-Grade Tank Washout (CIP)** workflow and Global Simulation Clock: `Waiting to Wash` → `Washing · XX%` (live progress bar, ETA, start button hidden, `Remove` disabled) → `Wash Complete · Ready to Release` (stays locked in `Washing` until manual `Remove`).
+  - Defaults (`Estimated`, editable under **Settings → Timing & Late Penalty**): Tractor **`30 min` / `$52`** (`tractor_wash_minutes`, `tractor_wash_cost_usd`), Trailer **`25 min` / `$35`** (`trailer_wash_minutes`, `trailer_wash_cost_usd`).
+  - Exterior Truck Wash **never** clears `tank_clean_status` on Tankers (`Dirty` remains `Dirty` until interior CIP washout completes).
+  - Completion notification banner distinguishes `Tank washout finished` vs. `Exterior wash finished`.
+- **Schema `v16` Migration (`016_timed_exterior_wash`)**: Backfills the 4 exterior wash settings on existing saves.
+- **Tests**: Added `testV430TimedExteriorTruckWash` and updated schema assertions to `16`.
+
+### Changed
+- **Fleet Wash Status (`fleetView.js`)**: Displays `Waiting to Wash` / `Washing · XX%` / `Wash Complete` for exterior washes (`Wash Complete · Clean` for Tanker CIP).
+- **Script Cache-Bust (`index.html`)**: Updated `js/app.js?v=4.3.0`.
+
+## [4.2.3] - 2026-12-25
+### Changed
+- **Active Dispatches `By Order` Header (`operationsView.js`)**: Renamed `Cargo` column header to **`Detail`**.
+- **Wash Bay Action Visibility (`washView.js`)**: Hidden `Run CIP Washout` button while a Tank Washout is actively running or already `Clean` waiting for manual release (prevents accidental clicks).
+- **Fleet Tank Washout Status Progression (`fleetView.js`)**: Shows **`Waiting to Wash`** after adding a Tanker to the bay, **`Washing · XX%`** once CIP starts, and **`Wash Complete · Clean`** when finished awaiting manual release.
+- **Script Cache-Bust (`index.html`)**: Updated `js/app.js?v=4.2.3`.
+
+## [4.2.2] - 2026-12-25
+### Added
+- **Active Dispatches `By Order` Cargo Column (`operationsView.js`)**: Added a type-aware `Cargo` column right next to `Commodity` in `By Order` mode (mirrors `Open Freight Orders`: Tanker shows `lbs · gal (subtype)` without pallets/cu ft; Dry Van shows `lbs · cu ft · plt`; Reefer adds `temp_mode` badge; `Dedicated` badge when applicable).
+
+### Changed
+- **Script Cache-Bust (`index.html`)**: Updated `js/app.js?v=4.2.2`.
+
+## [4.2.1] - 2026-12-25
+### Changed
+- **Active Dispatches `By Order` Commodity Column (`operationsView.js`)**: Added a `Commodity` column exclusively in `By Order` mode on Freight cards.
+- **Active Dispatches Reposition Table Cleanup (`operationsView.js`)**: Removed the unused `Orders` column from `Reposition` cards.
+- **Fleet Live Status Clarity (`clockService.js`)**: During `Loading` / `Unloading`, only the assigned **Trailer** displays `Loading` / `Unloading`, while the paired **Tractor** displays **`Waiting (TERM)`**.
+- **Script Cache-Bust (`index.html`)**: Updated `js/app.js?v=4.2.1`.
+
+## [4.2.0] - 2026-12-25
+### Added
+- **Timed Food-Grade Tanker Washout (CIP / Interior) (`default_settings.json`, `storeRepo.js`, `washView.js`, `settingsView.js`, `clockService.js`, `app.js`)**:
+  - Defaults to **`120 min`** (`tank_washout_minutes`) and **`$250`** (`tank_washout_cost_usd`, US `$150–$400` food-grade CIP range, `Estimated`), editable under **Settings → Timing & Late Penalty**.
+  - Starting a Tank Washout locks the tanker in bay with live progress bar, percentage, remaining time, and ETA; `Next Event` now also jumps straight to wash completion.
+  - On completion, automatically marks the tanker `Clean`, writes an immutable record into `wash_records` with duration & cost, and **keeps `status: 'Washing'` (`Clean · Ready to Release`)** until manually removed/released in the `Wash` tab.
+  - Exterior `Truck Wash` and `Maintenance` remain instant.
+- **Fleet Live Wash Status (`fleetView.js`)**: Displays `Wash · XX%` while washing and `Wash Complete · Clean` once finished and awaiting manual release.
+- **Collapsible History Tables (`operationsView.js`, `fleetView.js`)**: Wrapped `Completed Dispatch History (N)` (all 3 Operations modes) and `Equipment Location History (N)` in native `<details>` collapsed by default.
+- **Schema `v15` Migration (`015_timed_tank_washout`)**.
+
+### Changed
+- **Compact Header Clock (`app.js`, `index.html`)**: Removed seconds from the top header clock readout (`Mon · HH:MM`), keeping the pulsing green/amber indicator and SVG Play/Pause icon.
+- **Script Cache-Bust (`index.html`)**: Updated `js/app.js?v=4.2.0`.
+
+## [4.1.0] - 2026-12-25
+### Added
+- **Pure Anchor-Based Simulation Clock (`clockService.js`, `storeRepo.js`, `app.js`)**:
+  - Replaced tick-by-tick `sim_time_min += deltaMin` accumulation with pure anchor derivation: `anchor_sim_min + ((Date.now() - anchor_real_ts) / 60000) * time_scale`.
+  - Re-anchors only on Pause/Play, speed change, `+1h / +4h`, and `Next Event`, eliminating cumulative drift and unnecessary 15s `localStorage` writes.
+  - Added defensive future-timestamp self-heal (`anchor_real_ts > now + 5m`) and `try/catch` error guard inside the self-rescheduling `setTimeout` tick loop.
+  - Automatically migrates existing V4.0.0/V4.0.1 saves seamlessly.
+- **Cycling Weekday Clock Display (`clockService.js`, `index.html`)**: Replaced `Day 1..Day 999` with looping **`Mon`–`Sun`** (`Mon · 00:00:00` in header, `Mon · HH:MM` in ETA tables).
+- **Universal Play / Pause SVG Icons & Status Dot (`index.html`, `styles.css`, `app.js`)**: Replaced text `Pause` / `Play` button with crisp inline SVG **two-bar Pause** and **triangle Play** icons, plus a pulsing green (running) / amber (paused) dot indicator.
+
+### Changed
+- **Script Cache-Bust (`index.html`)**: Updated `js/app.js?v=4.1.0`.
+
+## [4.0.1] - 2026-12-25
+### Fixed
+- **Header Clock Seconds Display (`clockService.js`, `app.js`, `index.html`)**: Added optional `includeSeconds` parameter to `formatSimClock()` and enabled live `Day N · HH:MM:SS` ticking in the top header readout so `1x` real-time progression is immediately visible every second.
+- **Clock Tick Precision (`storeRepo.js`)**: Changed `syncClock()` rounding from `1e3` to `1e6` so 60 × 1-second ticks at `1x` advance accurately to `1.000 min` instead of drifting `+2%` fast.
+- **Script Cache-Bust (`index.html`)**: Updated `js/app.js?v=4.0.1`.
+
+## [4.0.0] - 2026-12-25
+### Added
+- **Global Simulation Clock (`clockService.js`, `storeRepo.js`, `index.html`, `app.js`, `styles.css`)**:
+  - Unified clock controls placed in the **top header right side** (visible across all 6 tabs): live `Day N · HH:MM` readout, **`Pause / Play`**, speed selector (**`1x / 10x / 60x`**), **`+1h`**, **`+4h`**, and **`Next Event`**.
+  - Default **`1x` real-time running** (`is_paused: false`), timestamp-anchored against wall-clock `Date.now()` with negative-drift guard for background tabs and closed-browser offline catch-up.
+- **Active Dispatches & Concurrent Execution (`operationsView.js`, `storeRepo.js`)**:
+  - Added **3rd pinned Operations sub-tab: `Active Dispatches (N)`** alongside `Freight Dispatch` and `Equipment Repositioning`.
+  - Starting a Freight or Reposition plan re-anchors relative timestamps to current `sim_time_min` (never starts in the past) and locks **only** assigned tractors, trailers, and orders (`status: 'In Transit'` / `'In Progress'`, `active_plan_code`), allowing idle equipment and open orders to run **concurrent dispatches**.
+  - `Freight` cards include a pinned **`By Tractor | By Order`** toggle (default `By Tractor`); `Reposition` cards show `By Tractor` directly.
+  - Idempotent automatic settlement moves units to final terminals, marks Tankers `Dirty` after Loaded trips, releases locks, and moves plans into `dispatch_history`.
+- **Fleet Real-Time Activity Status (`fleetView.js`)**:
+  - Derives live status badges (`Reserved`, `Waiting`, `Loading`, `Drop & Hook`, `Driving (LA → SD) · 42%`, `Unloading`) via pure `getLiveUnitActivity()` without mutating `localStorage` every second.
+  - Keeps existing Tanker **`Clean` / `Dirty`** badges and keeps `Wash` / `Maintenance` instant.
+- **Partial 1s UI Refresh (`app.js`)**: Updates only header clock text, `Active Dispatches` container (when active), and `Fleet` status cells (when active) without re-rendering forms or Leaflet map.
+- **Schema `v14` Migration (`014_sim_clock_and_active_dispatches`)**.
+- **Tests**: Added `testV400SimClockAndActiveDispatches`. JS **`36/36 PASS`**, C11 **`15/15 PASS`**.
+
+### Fixed
+- **`operationsView.js`**: Removed stale `(V2)` suffix from `Dispatch Plan & Time Schedule` heading.
+- **`engineService.js`**: Explicitly propagated `trailer.reefer_fuel_burn_gph` onto `Loaded` trip objects.
+- **`storeRepo.js`**: Guarded `syncClock()` against negative wall-clock drift so backward clock jumps never double-count elapsed time.
+
+### Changed
+- **UI Major Version Badge (`index.html`, `app.js`)**: Updated **`V3` → `V4`**.
+- **Dispatch Worker Cache-Bust (`operationsView.js`)**: Bumped to `dispatch-worker.js?v=4.0.0`.
+
+## [3.5.0] - 2026-12-25
+### Added
+- **Reefer Operations & 3 Temperature Modes (`engineService.js`, `operationsView.js`, `storeRepo.js`)**:
+  - Added **`Reefer`** option to **Operations → Add Freight Order** with **`Temperature Mode`** selector: **`Chilled (36°F)`**, **`Frozen (0°F)`**, **`Ambient (55–65°F)`**.
+  - **Strict Isolation**: `Reefer` trailers cannot haul `Dry Van` orders (and vice versa).
+  - **Single-Temp Consolidation (LTL / Multi-Stop)**: Follows **`Allow Consolidation (LTL / Multi-Stop)`** (default checked) while enforcing exact `temp_mode` matching on `canLoadOrder`, batching, and PDP en-route pickups (never mixes e.g. `Chilled` with `Frozen`).
+  - **Independent Reefer Fuel Burn (Dyed Diesel)**: On `Loaded` Reefer legs, charges `drive_hours × burn_gph × reefer_diesel_price_usd_per_gal` (`0.8 gal/hr` for `Chilled`/`Frozen`, `0.2 gal/hr` for `Ambient`; default `$5.90/gal` tax-exempt dyed diesel), idempotently deducted from `total_estimated_profit_usd` and shown as a KPI card when > 0.
+- **Reefer Capacity Specs (`utility_3000r_2022_53_rf.json`, `wabash_arcticlite_2022_53_rf.json`)**: Added `volume_cuft: 3720` and `max_pallets_48x40: 26` (`Estimated`) with automatic backfill on existing owned Reefers.
+- **Settings (`data/default_settings.json`, `settingsView.js`)**: Added `reefer_rate_per_lb_mile: 0.00013`, `reefer_diesel_price_usd_per_gal: 5.90`, `reefer_ambient_fuel_burn_gph: 0.2`.
+- **Schema `v13` Migration (`013_reefer_operations_and_temp_modes`)**.
+- **Tests**: Added `testV350ReeferOperationsAndTempModes`. JS **`35/35 PASS`**, C11 **`15/15 PASS`**.
+
+### Changed
+- **Dispatch Worker Cache-Bust (`operationsView.js`)**: Bumped to `dispatch-worker.js?v=3.5.0`.
+
+## [3.4.1] - 2026-12-25
+### Changed
+- **Dealer Reefer Spec Panels (`frontend/js/views/dealerView.js`)**: Collapsed Reefer Unit (TRU) specifications by default and placed **`View Reefer Unit Specifications`** side-by-side next to **`View Body Specifications`** in a clean flex row.
+- **C11 Core Sync (`core/include/trucking_core.h`, `core/src/cost.c`, `core/src/allocation.c`, `core/src/dispatch.c`, `core/tests/test_core.c`)**:
+  - Added `TS_TRAILER_REEFER`, `TS_TRAILER_TANKER`, `ts_trailer_subtype_t`, `ts_tank_clean_status_t`, and `TS_EQUIP_WASHING`.
+  - Synced Side Skirt payload deduction (`-skirt_weight_lbs`) & `Empty`/`Loaded` MPG bonus (`effective_mpg = tractor_mpg * (1 + trailer_fuel_bonus_pct)`).
+  - Synced Tanker subtype matching, `Dirty` washout rejection, gallon capacity, and `dedicated_only` non-consolidation rules.
+  - Updated `ts_compare_plans` to **V3.0.0 economic-first ranking (Plan A)** (`total_profit` DESC → `late_order_count` ASC → `total_late_min` ASC → `day_cab_return_bobtail_miles` ASC).
+  - Updated Day Cab default constants to **`450 mi` hard max / `150 mi` return threshold / `100 mi` short recovery (`$2/mi`, capped at `$150`)**, and added `ts_calc_liquid_pump_minutes`, `ts_calc_manual_reposition_recovery_cost_usd`, and `ts_is_dedicated_order`.
+  - Verified with `gcc -std=c11 -O2 -Wall -Wextra -Werror`: **C11 `15/15 PASS`**, **JS `34/34 PASS`**.
+  - *Note*: The multi-ordering DFS, Simulated Annealing local search, and 3-option plan selector remain in the JS mirror (`engineService.js`); C11 now matches the full data model, physics, constraints, comparator, and helper formulas.
+
+## [3.4.0] - 2026-12-25
+### Added
+- **2022 Reefer Trailers (`data/vehicles/trailers/`, `data/vehicles/index.json` v1.5.0)**:
+  - `2022 Utility 3000R (53 ft Reefer)` (`TRL-UTIL-3000R-2022-53-RF`): Bare box `13,700 lbs`, `65,000 lbs` GVWR, `4" / 2" / 3" / 3"` insulation, `$58,000` Base MSRP (`Est`).
+  - `2022 Wabash ArcticLite (53 ft Reefer)` (`TRL-WAB-ARCTIC-2022-53-RF`): Bare box `14,000 lbs`, `68,000 lbs` GVWR, `4" / 2" / 3.5" / 3"` insulation, `$60,000` Base MSRP (`Est`).
+- **Configurable Refrigeration Units / TRUs (`data/reefer_units/`)**:
+  - `Thermo King Precedent S-600` (`TRU-TK-S600`): `1,872 lbs` + `76 lbs` 50 gal tank (`+1,948 lbs`), `60,000 / 32,000 / 20,000 BTU/hr`, `0.8 gal/hr` (`Est`), `$25,000` (`Est`).
+  - `Carrier Transicold X4 7500` (`TRU-CAR-X4-7500`): `1,690 lbs` + `50 lbs` battery + `65 lbs` 50 gal tank (`+1,805 lbs`), `68,000 / 37,000 / 25,000 BTU/hr`, `0.8 gal/hr` (`Est`), `$25,000` (`Est`).
+- **Dealer Reefer Unit Configurator (`dealerView.js`, `storeRepo.js`, `app.js`)**:
+  - Factory-order style selector when acquiring a Reefer trailer (freely pick **Thermo King** or **Carrier** before delivery).
+  - Compact dynamic summary shows only the selected TRU's specs and combined `Total Weight`, `Max Payload (GVWR)`, `Reefer Fuel Burn`, and `Total MSRP` (no CARB/compliance column).
+- **Fleet Reefer TRU Badge & Metadata (`fleetView.js`)**: Shows compact **`TK S-600`** / **`Carrier X4 7500`** tag, fuel burn (`gal/hr`), and reserved `reefer_engine_hours: 0`.
+- **Schema `v12` Migration (`012_reefer_trailers_and_tru_config`)**.
+- **Tests**: Added `testV340ReeferTrailersAndTruConfig`. JS **`34/34 PASS`**.
+
+### Changed
+- **Top Navigation Order (`frontend/index.html`)**: Moved **`Dealer`** tab between **`Wash`** and **`Settings`** (`Operations | Fleet | Maintenance | Wash | Dealer | Settings`).
+- **Startup Error Label (`app.js`)**: Updated fallback message from `V2` to `V3`.
+
+## [3.3.1] - 2026-12-25
+### Fixed
+- **Stable Sub-Tab Toggle Alignment (`dealerView.js`, `fleetView.js`, `washView.js`)**: Separated the header title + toggle buttons into a fixed top flex row (`flex-shrink: 0; white-space: nowrap`) with the variable-length description placed underneath, eliminating button jumping/shifting when switching modes.
+- **Maintenance Action Button Order (`maintenanceView.js`)**: Stacked action controls vertically in logical order — **`Inspect / Service`** → **`Install Skirt` / `Remove Skirt`** → **`Remove`** at the bottom — reducing accidental exits while servicing or retrofitting.
+
+## [3.3.0] - 2026-12-25
+### Added
+- **Verified Side Skirt Parts Catalog (`data/parts/`)**:
+  - `Wabash DuraPlate AeroSkirt (53 ft)` (`PRT-WAB-DPA-53`): `250 lbs`, `273" × 32.5"`, `5.6%` fuel savings (`SAE J1321 / SmartWay`), `$1,200` MSRP (`Est`).
+  - `Wabash AeroSkirt CX (53 ft)` (`PRT-WAB-CX-53`): `180 lbs`, `273" × 32"`, `5.6%` (up to `6%` `SAE J1321 / SmartWay`), `$1,400` MSRP (`Est`).
+  - `Transtex EDGE Skirt (18 ft / 48–53 ft)` (`PRT-TTX-EDGE-53`): `121 lbs`, `216" × 30"`, `5.0%` (`SmartWay`; `5.22%` MVT 48 ft test), `$750` (`MVT ref`).
+- **Dealer `Vehicles` | `Parts & Accessories` Split (`dealerView.js`)**: Expandable specification dropdowns with primary sources and provenance badges, stock count pill, and **`Buy (+1 to Inventory)`**.
+- **Fleet `Vehicles` | `Parts Inventory` Split & Green `Skirted` Badge (`fleetView.js`)**: Global company parts inventory view; installed trailers show a clean green **`Skirted`** badge (uninstalled trailers show no badge).
+- **Maintenance Retrofit Controls (`maintenanceView.js`, `storeRepo.js`)**: Install/remove Side Skirts on eligible **`Dry Van / Reefer`** trailers inside Maintenance (blocks `Tanker`/`Tractor` and double-installs; removing returns the part to inventory; reserves `duration_min: 0` & `cost_usd: 0`).
+- **Physics & Fuel Economy (`engineService.js`)**:
+  - `effectiveMaxPayloadLbs` deducts `skirt_weight_lbs` against federal **`80,000 lbs` GCWR**.
+  - `calculateTripCost` applies `effectiveMpg = tractor_mpg * (1 + trailer_fuel_bonus_pct)` on **`Empty` and `Loaded`** legs only (`Bobtail` unaffected).
+- **Schema `v11` Migration (`011_parts_inventory_and_side_skirts`)**: Non-destructively initializes `parts_inventory: []`.
+- **Tests**: Added `testV330PartsInventoryAndSideSkirts`. JS **`33/33 PASS`**.
+
+### Changed
+- **Dispatch Worker Cache-Bust (`operationsView.js`)**: Bumped to `dispatch-worker.js?v=3.3.0`.
+- **App Bootstrap (`app.js`)**: Loads `data/parts/index.json` into `ctx.partsCatalog`.
+
+## [3.2.0] - 2026-12-24
+### Added
+- **Unified `Wash` Tab (`frontend/js/views/washView.js`, `index.html`, `app.js`, `storeRepo.js`)**:
+  - Single main tab with 2 sub-modes: **`Tank Washout (Interior)`** (Tanker-only) and **`Truck Wash (Exterior)`** (all Tractors & Trailers).
+  - Reserves future simulation fields (`duration_min: 0`, `cost_usd: 0`, `status: 'Completed'`, `completed_at`, `wash_type`, `note`) in `wash_records`.
+  - Mutual-exclusion lock with `Maintenance` (`status: 'Washing'` blocks archiving, Maintenance entry, and all dispatches; clears stale Operations previews).
+- **Real California Washout Facility Geography (`data/terminals_ca.json`)**:
+  - Added `has_truck_wash: true` to all 7 terminals.
+  - Added `has_tank_washout: true` + `tank_washout_types: ['Food Grade']` on certified terminals **`LA`, `LB`, `FRS`, `OAK`** (`false` on **`SD`, `SF`, `SAC`**).
+  - Tankers outside certified terminals are blocked from entering Tank Washout with a clear banner directing players to **Operations → Equipment Repositioning**.
+- **Tanker `Clean` / `Dirty` Status & Single-Use-Per-Dispatch (`storeRepo.js`, `engineService.js`, `fleetView.js`)**:
+  - New and migrated Tankers default to **`Clean`** (compact green `Clean` / red `Dirty` badge in Fleet and Wash; hidden on Dry Vans/Tractors).
+  - Completing a `Loaded` Freight Dispatch marks the Tanker **`Dirty`** and stores `last_cargo_commodity`.
+  - Freight Dispatch excludes `Dirty` Tankers and enforces **at most 1 Loaded leg per Tanker per dispatch run** (no auto-wash in Operations yet). `Dirty` Tankers remain movable via **Equipment Repositioning**.
+- **Bundled from V3.1.2**: Includes the Dry Van **`Allow Consolidation (LTL / Multi-Stop)`** toggle (default checked; hidden for Tanker; writes `dedicated_only: true` and shows `Dedicated` badge).
+- **Schema `v10` Migration (`010_wash_module_and_tank_clean_status`)**: Non-destructively backfills `wash_records: []` and `tank_clean_status: 'Clean'` on existing Tankers.
+- **Tests**: Added `testV320WashModuleAndTankerOncePerDispatch` and updated synthetic V3.0/V3.1 Tanker fixture counts for the single-use rule. JS **`32/32 PASS`**.
+
+### Changed
+- **Dispatch Worker Cache-Bust (`operationsView.js`)**: Bumped to `dispatch-worker.js?v=3.2.0`.
+
+## [3.1.2] - 2026-12-24
+### Added
+- **Dry Van Allow Consolidation Toggle (`operationsView.js`, `storeRepo.js`)**: Added an `Allow Consolidation (LTL / Multi-Stop)` checkbox (default **checked**) when creating Dry Van orders; hidden automatically when `Tanker` is selected. Unchecking persists `dedicated_only: true` and shows a `Dedicated` badge in the Open Orders table, reusing the existing `isDedicatedOrder` isolation across Multi-Stop, PDP, and joint search.
+- **Tests**: Added `testV312DryVanDedicatedToggle` verifying a `dedicated_only: true` Dry Van order never consolidates with an LTL order on the same terminal. JS **`31/31 PASS`**.
+
+### Changed
+- **Dispatch Worker Cache-Bust (`operationsView.js`)**: Bumped to `dispatch-worker.js?v=3.1.2`.
+
+## [3.1.1] - 2026-12-24
+### Added
+- **Multi-Option Plan Selector (`engineService.js`, `operationsView.js`)**:
+  - `evaluateDispatchSequence` now tracks and returns up to **3 genuinely distinct deduplicated plan options** in `alternative_plans`: **`Max Profit`**, **`Min Lateness`**, and **`Min Deadhead`** (shortest empty/bobtail miles).
+  - Operations dispatch panel renders clickable **Option Cards** above the KPI row showing Profit, Late count/time, Empty miles, and Hotel fee; clicking any card switches both schedule tables immediately, and **Commit & Save Plan** saves the selected option.
+- **Tests**: Added `testV311MultiOptionPlans` verifying distinct `Max Profit` (`-$990.32`, `901m` late, `462.4 mi` empty) vs `Min Lateness` (`-$1,774.19`, `788m` late, `916.8 mi` empty). JS **`30/30 PASS`**.
+
+### Changed
+- **Dispatch Worker Cache-Bust (`operationsView.js`)**: Bumped to `dispatch-worker.js?v=3.1.1`.
+
+## [3.1.0] - 2026-12-24
+### Added
+- **Large-Order Local Search Engine (`frontend/js/services/engineService.js`)**:
+  - Upgraded the `> 4` batches branch inside `evaluateDispatchSequence` to a **time-budgeted Simulated Annealing (SA) Local Search** (`timeBudgetMs`, default `1500 ms`, hard cap `600` SA steps) with deterministic Mulberry32 PRNG and **Top-K (`K = 6`) nearest compatible `(tractor, trailer)` pair pruning**.
+  - Neighborhood moves: **Swap** (`35%`), **Relocate** (`30%`), **Top-K Reassign** (`27%`), and **Mode Toggle (`preferTime`)** (`8%`).
+  - Strictly preserves the `<= 4` batch exact DFS path, Day Cab `450 mi / 150 mi Bobtail / $150 hotel` rules, Tanker isolation, and V3.0.0 economic-first `compareDispatchPlans` ranking.
+  - Reports `search_mode` (`exact-dfs` / `local-search-sa`), real `iterations`, `elapsed_ms`, and `stopped_by_user`.
+- **Tests**: Added `testV310LargeOrderLocalSearch` (12-order mixed Dry Van + Food-Grade Tanker fleet): jumped profit from baseline **`-$886.58`** (`20` iter) to **`-$68.62`** (**`+$817.96`**, `620` iter) in **`230 ms`** with zero Tanker consolidation violations. Verified 20-order mixed fleet benchmark: **`$1,954.65` → `$2,269.22`** (**`+$314.57`**, `583` iter) in **`1,502 ms`**. JS **`29/29 PASS`**.
+
+### Changed
+- **Dispatch Worker (`frontend/js/workers/dispatch-worker.js`)**: Removed the redundant outer 80× pairwise swap loop that previously overwrote `best.iterations`; now calls `evaluateDispatchSequence` once with `timeBudgetMs: 1500`, `onProgress`, and `shouldStop`.
+- **Operations View (`frontend/js/views/operationsView.js`)**: Bumped Worker URL to `dispatch-worker.js?v=3.1.0` and displays `elapsed_ms` next to `Iterations` in the schedule summary line.
+- **PDP Dedicated-Order Guard (`engineService.js`)**: `buildPdpCandidate` now checks `isDedicatedOrder(order)` and `required_trailer_subtype` so dedicated/Tanker orders are never inserted into active shared routes.
+
+## [3.0.0] - 2026-12-24
+### Added
+- **Joint Multi-Ordering Search Engine (`frontend/js/services/engineService.js`)**:
+  - Upgraded `evaluateDispatchSequence` on top of the existing architecture while keeping **100%** of the Day Cab `450 mi / 150 mi Bobtail / $150 hotel` rules and baseline candidates intact as a strict floor.
+  - Added multi-ordering batch generation: Original, **EDF** (Earliest Deadline First), **Longest-Route-First**, and **Dedicated-First**.
+  - For small batch counts (`<= 4`), runs **bounded exact DFS** over `(batch order × tractor × trailer)` with Day Cab hard-max pruning (cap `400` joint candidates); for larger counts (`> 4`), evaluates all alternate orderings across cost/time modes.
+  - Reports real evaluated candidate count in `best.iterations` (e.g., `97` vs old `4`).
+- **Extensible Dedicated Trailer Registry (`DEDICATED_TRAILER_TYPES`, `isDedicatedOrder`)**: Clean hook for future trailer types (opt in via registry or `order.dedicated_only = true`); subtype and `volume_gal` checks added to `canTrailerFitBatch` and dedicated isolation enforced inside `buildBatches`.
+- **Tests**: Added `testV300JointSearchAvoids505miRescue` verifying `97` joint candidates evaluated, zero `505 mi` rescue Bobtail (`maxBobtail = 22 mi`), and net profit **`-$990.32`** (up from legacy `-$1,794.02`, saving **`$803.70`**). Updated `testV2TimingAndDualSchedules`, `testV201ParallelTimeAwareUsesIdleTractor` (`late_penalty_usd_per_order: 1000`), and `testV250ReturnHomeBobtailAndLateCountPriority` for economic-first ranking. JS **`28/28 PASS`**.
+
+### Changed
+- **Economic-First Plan Ranking (`engineService.js`, `operationsView.js`)**: Reordered `compareDispatchPlans` to prioritize net profit after fixed late penalties instead of forcing expensive empty rescues: `total_estimated_profit_usd` DESC → `late_order_count` ASC → `total_late_min` ASC → `day_cab_return_bobtail_miles` ASC. Updated Deadline Alert banner wording accordingly.
+- **UI Major Version Badge (`frontend/index.html`)**: Updated `<span class="version-pill">V2</span>` → **`V3`** and page title to `Trucking Simulator V3`.
+- **Dispatch Worker Cache-Bust (`operationsView.js`)**: Bumped to `dispatch-worker.js?v=3.0.0`.
+
+## [2.8.1] - 2026-12-24
+### Fixed
+- **Tanker Order `load_start_min` After Check-in/BOL (`engineService.js`)**: For **Tanker legs only** (since tankers cannot pre-load), `load_start_min` now starts *after* `Check-in/BOL` finishes (`readyMin + base_dock_minutes`), e.g. `LD-0069` shows `5h 09m` instead of `4h 54m`. Dry Van logic remains completely unchanged.
+- **Bobtail → Empty Trailer `Drop & Hook` Time (`engineService.js`)**: When a tractor arrives `Bobtail` and couples onto an `Empty` trailer mid-plan (e.g., `T03` picking up `TK01FG` at `SAC`), `drop_hook_minutes` (`15m`) is now applied and displayed as `Drop & Hook 15m` instead of `Turnaround (0m)`.
+- **Dispatch Summary Text (`operationsView.js`)**: Added `Liquid Pump: X GPM` to the schedule summary header.
+- **Dispatch Worker Cache-Bust (`operationsView.js`)**: Bumped to `dispatch-worker.js?v=2.8.1`.
+- **Tests**: Added `testV281TankerLoadStartAfterBolAndEmptyDropHook` (JS **`27/27 PASS`**).
+
+## [2.8.0] - 2026-12-24
+### Added
+- **2022 Wabash Brenner 6500 gal Food-Grade Tanker (`data/vehicles/trailers/wabash_brenner_2022_6500_fg_tanker.json`, `index.json`)**:
+  - `manufacturer`: `Wabash` (reflecting July 2022 One Wabash brand unification), `model_name`: `Brenner 6500 gal (3A Sanitary)`, `year`: `2022`.
+  - 3-level badge: **`TRAILER · Tanker · Food Grade`** (`trailer_subtype: 'Food Grade'`).
+  - Specs: `6,500 gal` single-compartment insulated stainless steel, `14,700 lbs` empty (`Est`), `65,000 lbs` GVWR, `50,300 lbs` max structural payload, `~43 ft`, `$90,000` MSRP (`Est`, TruckPaper 2027 Wabash 6,500 gal sanitary reference `$89,352`). Pallet row intentionally omitted.
+- **Liquid Bulk Settings (`default_settings.json`, `settingsView.js`, `storeRepo.js`)**:
+  - `liquid_pump_rate_gpm`: default **`100 GPM`** (e.g. `6,000 gal` = `60m` pump + `15m Check-in/BOL`).
+  - `tanker_rate_per_lb_mile`: default **`$0.00014 / lb / mi`** (~40% above Dry Van, aligned with DAT 2026 Tanker benchmark).
+- **Order Form Tanker Mode (`operationsView.js`)**: Selecting `Tanker` shows `Tanker Subtype` (`Food Grade`) and `Volume (US gal)`, hides `Volume (cu ft)` and `Pallet Count`, and switches the rate label to `tanker_rate_per_lb_mile`.
+- **Dedicated Tanker Dispatch Rules (`engineService.js`)**:
+  - Strict `trailer_type` + `trailer_subtype` isolation and `max_volume_gal` + federal `80,000 lbs` GCWR enforcement.
+  - **No consolidation / Multi-Stop / PDP** (single-order dedicated legs only).
+  - **No Pre-load** (always Live Load / Live Unload timed via `liquid_pump_rate_gpm` + `Check-in/BOL`).
+- **Schema `v9` Migration (`storeRepo.js`)**: Adds `009_tanker_and_liquid_settings` and preserves `trailer_subtype` / `max_volume_gal` on acquisition.
+- **Tests**: Added `testV280WabashBrennerTankerRules` (JS **`26/26 PASS`**).
+
+### Changed
+- **3-Level Trailer Badges (`dealerView.js`, `fleetView.js`, `maintenanceView.js`)**: Displays `TRAILER · Tanker · Food Grade` and omits pallet counts for Tankers.
+- **Dispatch Worker Cache-Bust (`operationsView.js`)**: Bumped to `dispatch-worker.js?v=2.8.0`.
+
+## [2.7.0] - 2026-12-24
+### Added
+- **5th Main Tab — Maintenance (`frontend/js/views/maintenanceView.js`, `index.html`, `app.js`, `storeRepo.js`)**:
+  - Supports adding/removing **both Tractors and Trailers** at **any terminal** directly inside the Maintenance tab.
+  - Units in Maintenance switch to **`Maintenance`** status in Fleet (amber badge), cannot be archived while in Maintenance, and are **excluded from all dispatches** (Freight Dispatch and Equipment Repositioning).
+  - Adding a unit to Maintenance automatically clears any stale unsaved dispatch/reposition preview.
+  - Clicking **Inspect / Service** completes instantaneously and writes a record to `maintenance_records` with reserved future interface fields (`duration_min: 0`, `cost_usd: 0`, `status: 'Completed'`, `completed_at`, `note`) and updates `last_service_at`. Removing restores `Available`.
+- **Schema `v8` Migration (`storeRepo.js`)**: Adds `008_maintenance_module` (`maintenance_records: []`).
+- **Tests**: Added `testV270BreakdownOrderAndMaintenanceModule` (JS **`25/25 PASS`**).
+
+### Changed
+- **Chronological `Check-in/BOL` Stop Breakdown (`engineService.js`)**:
+  - Split `base_dock_minutes` (`Check-in/BOL`) from pallet load/unload time and trailer-wait time.
+  - Lists phases strictly in chronological order with **`Check-in/BOL` first** (after any trailer `Wait`), e.g. `Wait 0h 30m + Check-in/BOL 15m + Load 20m`.
+  - Deduplicates `Check-in/BOL` at intermediate stops when continuing straight from unload to load at the same terminal (`Check-in/BOL 15m + Unload 20m + Load 20m`).
+- **Fleet Action Lock (`fleetView.js`, `storeRepo.js`)**: Disables archiving a unit while it is in `Maintenance`.
+- **Dispatch Worker Cache-Bust (`operationsView.js`)**: Bumped to `dispatch-worker.js?v=2.7.0`.
+
+## [2.6.0] - 2026-12-24
+### Removed
+- **Legacy `300 mi` Day Cab Limit (`day_cab_max_miles`)**: Removed from `default_settings.json`, `settingsView.js`, `storeRepo.js` (Schema `v7` deletes legacy field), and the internal single-batch matcher in `engineService.js` (now uses `day_cab_hard_max_miles = 450`).
+
+### Added
+- **Manual Repositioning Day Cab Driver Recovery (`engineService.js`, `operationsView.js`, `default_settings.json`, `settingsView.js`)**:
+  - New editable settings: `day_cab_short_recovery_miles` (default **`100 mi`**) and `day_cab_short_recovery_rate_usd_per_mile` (default **`$2.00/mi`**).
+  - Charged once per Day Cab ending away from its starting terminal: `<= 100 mi` charges `min(miles × rate, hotel_fee)` (capped at **`$150`**, avoiding price inversion on routes like `OAK ↔ SAC` `81.1 mi`); `> 100 mi` charges flat **`$150`** overnight hotel fee. Sleeper and closed loops remain **`$0`**.
+  - Preview KPI summary now shows `Recovery` and `Hotel` separately when applicable.
+- **Order-Centric Loading Start Timestamp (`engineService.js`, `operationsView.js`)**: Added `load_start_min` (begins at trailer availability when pre-loaded) and displayed it as the start time on the order's first leg while keeping all column headers unchanged.
+- **Schema `v7` Migration (`storeRepo.js`)**: Adds `007_drop_300mi_and_short_recovery`.
+- **Tests**: Added `testV260ManualRecoveryCapNo300AndLoadStart` (JS **`24/24 PASS`**).
+
+### Changed
+- **Aligned Settings Layout (`settingsView.js`, `styles.css`)**: Organized all settings into 4 clean 2-column groups (`Company & HQ`, `Fuel, Rates & Speed`, `Day Cab Policy`, `Timing & Late Penalty`).
+- **Operations Top Layout (`operationsView.js`, `styles.css`)**: Placed the shared map on the **left** and Operations Mode toggle buttons on the **right**, with the active workspace rendered below (both modes share `#opsMap`).
+- **Dispatch Worker Cache-Bust (`operationsView.js`)**: Bumped to `dispatch-worker.js?v=2.6.0`.
+
+## [2.5.0] - 2026-12-24
+### Changed
+- **Day Cab Hard Max Range (`data/default_settings.json`, `storeRepo.js`, `settingsView.js`, `engineService.js`, `operationsView.js`)**: Raised default `day_cab_hard_max_miles` from **`420`** to **`450 mi`** (Schema `v6` non-destructively migrates legacy `420` → `450`).
+- **4-Tier Dispatch Ranking Priority (`engineService.js`, `core/src/dispatch.c`)**: Reordered plan comparison to prioritize **`late_order_count` ASC** first (since late chargebacks are billed per late order), followed by `total_late_min` ASC → `total_estimated_profit_usd` DESC → `day_cab_return_bobtail_miles` ASC (JS tie-breaker).
+- **Dispatch Worker Cache-Bust (`operationsView.js`)**: Bumped to `dispatch-worker.js?v=2.5.0`.
+
+### Added
+- **Non-HOS Day Cab Return-Home Policy (`default_settings.json`, `settingsView.js`, `engineService.js`, `operationsView.js`)**:
+  - Added editable setting **`day_cab_return_home_threshold_miles`** (default **`150 mi`**).
+  - Closed loop (`end === home`): `$0` hotel fee (within `450 mi`).
+  - Away from home with return distance `<= 150 mi` (and total `<= 450 mi`): auto-appends a **paid `Bobtail` return-home leg** (`driver_cpm + fuel`), `$0` hotel.
+  - Away from home with return distance `> 150 mi` (within `450 mi`): compares overnight `$150` hotel vs paid `Bobtail` return-home leg and selects the cheaper option.
+  - Sleeper tractors remain unaffected (`$0` hotel, no return-home Bobtail).
+- **UI Summary (`operationsView.js`)**: Displays `Return Bobtail: X mi` when a Day Cab return-home leg is appended.
+- **Schema `v6` Migration (`storeRepo.js`)**: Adds `006_day_cab_return_home` migration.
+- **Tests**: Added `testV250ReturnHomeBobtailAndLateCountPriority` (JS **`23/23 PASS`**) and `test_v250_compare_late_count_first` (C11 **`14/14 PASS`**, 0 warnings under `-Werror`).
+
+## [2.4.0] - 2026-12-24
+### Added
+- **Two New California Port Terminals (`data/terminals_ca.json`, `data/mileage_ca_matrix.json`)**: Added **`Long Beach (LB)`** and **`Oakland (OAK)`**, expanding the verified bidirectional highway matrix from 5 terminals / 10 routes to **7 terminals / 21 routes** (zero Haversine fallback).
+- **Two New 2017 Kenworth T680 Tractors (`data/vehicles/tractors/kenworth_t680_2017_dc.json`, `kenworth_t680_2017_sl.json`, `index.json`)**:
+  - `2017 Kenworth T680 (Day Cab)` (`PACCAR MX-13` 455 HP / 1,650 lb-ft, Eaton Fuller Advantage 10-Speed AMT, `160 gal`, `6.9 MPG`, `17,100 lbs`, `$142,000` MSRP `Est`).
+  - `2017 Kenworth T680 (76" Sleeper)` (`PACCAR MX-13` 455 HP / 1,650 lb-ft, Eaton Fuller Advantage 10-Speed AMT, `200 gal`, `6.4 MPG`, `19,800 lbs`, `$155,000` MSRP `Est`).
+- **Two-Tier Day Cab Range & Overnight Hotel Fee (`default_settings.json`, `storeRepo.js`, `settingsView.js`, `engineService.js`, `operationsView.js`, `core/`)**:
+  - `<= 300 mi` (`day_cab_max_miles`): normal Day Cab run, no hotel fee.
+  - `300 < miles <= 420 mi` (`day_cab_hard_max_miles`): allowed with fixed overnight hotel fee **`$150`** (`day_cab_hotel_fee_usd`, cost-only / Option A, deducted from net profit and shown separately as `Hotel: -$150`).
+  - `> 420 mi`: strictly blocked for Day Cab (Sleeper required).
+  - Applies uniformly to both **Freight Dispatch** and **Equipment Repositioning**.
+- **Schema `v5` Migration (`storeRepo.js`)**: Non-destructively backfills `day_cab_hard_max_miles` (`420`) and `day_cab_hotel_fee_usd` (`150`).
+- **Tests**: Added `testV240TerminalsKenworthAndHotelTier` (JS **`22/22 PASS`**) and `test_v240_day_cab_two_tier_hotel_fee` (C11 **`13/13 PASS`**, 0 warnings under `-Werror`).
+
+### Changed
+- **Dispatch Worker Cache-Bust (`operationsView.js`)**: Bumped to `dispatch-worker.js?v=2.4.0`.
+
+## [2.3.1] - 2026-12-24
+### Changed
+- **Equipment Repositioning Map & Co-Located Trailer Filter (`frontend/js/views/operationsView.js`)**: Added the California 5-terminal map (`initMap`) to Repositioning mode, filtered each leg's Trailer dropdown to trailers at the selected tractor's projected terminal (tracking sequential legs), and unified the delete button label to **`Delete`**.
+- **Fleet Table Cleanup (`frontend/js/views/fleetView.js`)**: Removed redundant `Move via Operations` and `SIMULATED VIN` sub-labels from table cells.
+- **README (`README.md`)**: Updated version to `V2.3.1` and removed the parenthetical UI badge note under the title.
+- **Dispatch Worker Cache-Bust (`operationsView.js`)**: Bumped to `dispatch-worker.js?v=2.3.1`.
+
+## [2.3.0] - 2026-12-24
+### Added
+- **Tractor Terminal Stop & Wait Schedule (`engineService.js`, `operationsView.js`)**: Added `buildTractorTerminalStops()` and a dedicated sub-table under `Tractor Movement Schedule` showing every terminal stop (Origin, Intermediate, Destination) with `Arrive -> Depart / Done`, `Total Wait`, and reason breakdown (`Load`, `Pre-load · Drop & Hook`, `Wait`, `Unload`).
+- **Equipment Repositioning Mode (`operationsView.js`, `engineService.js`)**: Added a mode switcher in Operations (`Freight Dispatch` | `Equipment Repositioning`) allowing manual planning of one or more `Bobtail` / `Empty` legs with chained location validation, trailer-requires-tractor enforcement, Day Cab `300 mi` limit, per-leg **`Est. Cost`** preview (`Calculate Cost & Preview`), and save via `Complete & Save Dispatch`.
+- **Tests**: Added `testV230StopLogAndManualReposition` (JS **`21/21 PASS`**).
+
+### Changed
+- **Tractor Movement Schedule Clarity (`operationsView.js`)**: Removed `Dest Wait / Dock` column from the main driving table so `Depart -> Arrive` displays actual departure (`start_min`) to gate arrival (`arrive_min`, before unloading/waiting) and `Duration` shows pure `Drive Time` (`drive_min`).
+- **Locked Fleet Locations (`fleetView.js`)**: Removed free manual terminal relocation controls in Fleet; locations are now strictly updated via Freight Dispatch or Equipment Repositioning.
+- **Dispatch Worker Cache-Bust (`operationsView.js`)**: Bumped to `dispatch-worker.js?v=2.3.0`.
+
+## [2.2.0] - 2026-12-23
+### Added
+- **Fixed Late-Order Penalty (`data/default_settings.json`, `settingsView.js`, `engineService.js`, `operationsView.js`, `core/`)**: Added configurable `late_penalty_usd_per_order` (default **`$300 / order`**). Deducted from `Estimated Profit` and displayed separately as `Late Penalty: -$XXX`. Ranking preserves `total_late_min` -> `late_order_count` -> `-net_profit`.
+- **Pallet-Based Dock Service & Pre-Loading (`engineService.js`, `settingsView.js`, `core/`)**: Added configurable `base_dock_minutes` (default **`15`**), `minutes_per_pallet` (default **`2`**), and activated `drop_hook_minutes` (default **`15`**).
+  - Formula: `stop_dock_min = base_dock_minutes + pallets * minutes_per_pallet` (charged once per stop; `Empty` / `Bobtail` = `0m`).
+  - **Pre-load / Drop & Hook**: When a trailer is ready at origin before the tractor arrives (`t = 0` or earlier) with no cargo onboard, loading starts immediately; if finished before the tractor arrives, the tractor pays only `drop_hook_minutes`.
+  - **Order Completion**: Orders are now marked complete (and checked against deadlines) **after unloading finishes** (`end_min = arrive_min + unload_min`).
+- **Recommended to Reject Panel (`engineService.js`, `operationsView.js`, `core/`)**: Flags orders whose deadline is shorter than the pure physical lower bound (`load_min + direct_drive_min + unload_min`) in a warning banner without auto-deleting them.
+- **Tractor-Centric Table Column (`operationsView.js`)**: Added **`Dest Wait / Dock`** column showing arrival unloading/dock duration (and a `Pre-load` badge when pre-loaded). The Order-Centric table columns remain unchanged.
+- **Schema `v4` Migration (`storeRepo.js`)**: Non-destructively backfills new settings defaults and syncs existing saved Day Cab tractors to `6.8 MPG`.
+- **Tests**: Added `testV220DockPreloadPenaltyAndRejects` (JS `20/20 PASS`) and `test_v220_dock_preload_penalty_and_rejects` (C11 `12/12 PASS`, 0 warnings under `-Werror`).
+
+### Changed
+- **Day Cab Fuel Economy (`data/vehicles/tractors/freightliner_cascadia_2018_dc.json`)**: Updated `2018 Freightliner Cascadia (Day Cab)` MPG from `5.9` to **`6.8 MPG`** (`Estimated`) to reflect physical regional Day Cab efficiency relative to the 72" Sleeper (`6.3 MPG`).
+- **Dispatch Worker Cache-Bust (`operationsView.js`)**: Bumped to `dispatch-worker.js?v=2.2.0`.
+
+## [2.1.1] - 2026-12-23
+### Fixed
+- **Day Cab Max Range Input Validation (`frontend/js/views/settingsView.js`)**: Changed `day_cab_max_miles` input step from `step="10"` to `step="1"` so `300` (and any integer value) passes HTML5 validation when paired with `min="1"`.
+- **Dispatch Web Worker Cache-Busting (`frontend/js/views/operationsView.js`)**: Appended `?v=2.1.1` to `js/workers/dispatch-worker.js` so browsers do not reuse stale cached engine modules after upgrades.
+
+### Changed
+- **Fleet Category Badge Consistency (`frontend/js/views/fleetView.js`)**: Uppercased category tags (`TRACTOR` / `TRAILER`) to match the Dealer view.
+- **Day Cab Model Name Formatting (`data/vehicles/tractors/freightliner_cascadia_2018_dc.json`, `README.md`)**: Renamed `Cascadia Day Cab` to `Cascadia (Day Cab)` to match the parenthesized style of the other catalog models.
+
+## [2.1.0] - 2026-12-23
+### Added
+- **2016 Freightliner Cascadia Evolution (72" Sleeper)** (`data/vehicles/tractors/freightliner_cascadia_2016_sl.json`, registered in `data/vehicles/index.json`): `cab_type: "Sleeper"`, DD15 455 HP / 1,550 lb-ft, DT12, 6x4, dual 100 gal (`200 gal`), `6.3 MPG` (`Est`, Fuelly 36 vehicles / 3.16M mi), `19,500 lbs` curb (`Est`), `80,000 lbs` GCWR, `$145,000` new MSRP (`Est`).
+- **Day Cab 300-Mile Schedule Limit (`engineService.js`, `core/src/dispatch.c`)**: Schedules exceeding `day_cab_max_miles` (default `300 mi`, editable in Settings) are restricted to `Sleeper` tractors. Automatically selects a `Sleeper` when available and blocks `Day Cab`-only over-range dispatches cleanly (JS throws descriptive error; C11 returns `-30`).
+- **Tests**: Added `testV210SleeperCatalogAndDayCabRangeLimit` (JS `19/19 PASS`) and `test_v210_day_cab_300mi_limit_requires_sleeper` (C11 `11/11 PASS`, 0 warnings under `-Werror`).
+
+### Changed
+- **Default California Diesel Price**: Updated `data/default_settings.json` `diesel_price_usd_per_gal` from `$3.80` to **`$6.50 / gal`** (reflects Dec 2026 CA retail diesel: EIA `$6.522/gal`, AAA `$6.80/gal`). Existing user saves are preserved non-destructively.
+- **UI Version Labels**: Standardized frontend labels (`index.html`, `app.js`, `fleetView.js`, `operationsView.js`, `routingService.js`) to display major version only (**`V2`**).
+
+## [2.0.1] - 2026-12-23
+### Fixed
+- **Parallel Time-Aware Tractor/Trailer Selection (`engineService.js`, `core/src/dispatch.c`)**: Added live `(tractor_time, trailer_time)` tracking inside `simulateBatchSequence` / `simulate_batch_sequence` and evaluated both distance-greedy and earliest-arrival-greedy candidates (`[Parallel Time-Aware]`). Idle tractors/trailers are now dispatched in parallel when reusing an already-busy vehicle would cause avoidable deadline misses (e.g., `LD-0049`/`LD-0047`/`LD-0048` scenario drops from 2 late orders / `6h 59m` to 1 unavoidable late order / `3h 12m`).
+- **Regression Tests**: Added `testV201ParallelTimeAwareUsesIdleTractor` (JS `18/18 PASS`) and `test_v201_parallel_time_aware_uses_idle_tractor` (C11 `10/10 PASS`, 0 warnings under `-Werror`).
+
+## [2.0.0] - 2026-12-23
+### Added
+- **Time-Aware Scheduling (Phase 2, Iteration 1)** across both the JS engine (`engineService.js`, `dispatch-worker.js`) and C11 core (`trucking_core.h`, `dispatch.c`).
+- **Default Effective Speed (`45 mph`)**: Editable `avg_speed_mph` in Settings (`data/default_settings.json`, `settingsView.js`), set conservatively for California-only routes (statutory truck max `55 mph` under CVC 22406, adjusted for grades, ramps, traffic, and stops).
+- **Required Order Deadlines (`due_in_hours`)**: Default `24` hours; internal math uses integer minutes (`deadline_min`, `drive_min`, `start_min`, `end_min`) with all Open orders starting simultaneously at `t = 0`.
+- **Deadline-First Ranking & Soft Infeasibility Fallback**: Candidates are ranked by `(total_late_min, late_order_count, -total_profit)`. When no plan meets every deadline, the solver returns `Best Found (With Late Orders)` (`TS_SOLVER_BEST_FOUND_LATE` in C11) with red late-order highlighting instead of dropping orders.
+- **Dual Dispatch Tables**: Replaced the single trip table in `operationsView.js` with **Order Dispatch Schedule (Order-Centric)** (with `Depart -> Arrive`, `Deadline`, `Slack`, `Status`) and **Tractor Movement Schedule (Tractor-Centric)** (chronological `Bobtail`/`Empty`/`Loaded` legs, trailer, orders, duration, profit).
+- **Reserved Phase 2+ Fields** (default `0` / `null` / `false`, schema bumped to `v3` with non-destructive backfill): `default_service_minutes`, `drop_hook_minutes`, `enable_hos`, `earliest_pickup_min`, `service_minutes`, `available_at_min`, `hos_drive_used_min`, `rest_until_min`.
+- **Tests**: Added `testV2TimingAndDualSchedules` (JS 17/17 PASS) and `test_v2_timing_45mph_and_late_fallback` (C11 9/9 PASS, 0 warnings under `-Werror`).
+
+## [1.3.0] - 2026-12-23
+### Added & Improved
+- **Modular Vehicle Data Folder (`data/vehicles/`)**: Split catalog into `data/vehicles/index.json`, `tractors/*.json`, and `trailers/*.json` (one file per model). Updated `frontend/js/app.js` and `tests/test_js_suite.mjs` to load via `index.json`.
+- **Tractor `cab_type` Sub-Tag**: Added `cab_type` (`Day Cab` / `Sleeper`) to tractor models, `storeRepo.js` (with non-destructive backfill for existing units), Dealer, and Fleet views while keeping all badge colors unchanged.
+- **Unified New-Vehicle MSRP Rule**: Updated **2018 Wabash DuraPlate (53 ft Dry Van)** `msrp_usd` to `$41,000` (new-vehicle estimate, `Estimated`) to match Utility 4000D-X's new-MSRP basis.
+- **Fleet Grouping (`frontend/js/views/fleetView.js`)**: Groups `tractor` units together and `trailer` units together (natural numeric sort by `Unit #`, non-mutating copy).
+- **Tests**: Expanded JS suite to **16 / 16** (`testVehicleFolderStructureAndCabType`).
+
+## [1.2.0] - 2026-12-23
+### Added & Synced
+- **Federal 80,000 lbs GCWR Limit (`engineService.js`, `storeRepo.js`, `core/`)**: Enforces `tractor.curb_weight_lbs + trailer.empty_weight_lbs + cargo_lbs <= min(80,000, tractor.gcwr_lbs)` on every load check, batch allocation, and PDP leg. With a 16,800 lb Cascadia, Utility 4000D-X (12,380 lb empty) legally carries up to **50,820 lbs** while Wabash DuraPlate (13,600 lb empty) legally carries up to **49,600 lbs**. `storeRepo.js` non-destructively backfills weight fields for existing saved units from `purchase_snapshot` / catalog.
+- **Full C11 Core Parity (`core/include/trucking_core.h`, `core/src/allocation.c`, `core/src/dispatch.c`)**: Synced all dispatch features to C11 so C and JS match identically: explicit `Bobtail` / `Empty` / `Loaded` legs with `pickup_order_ids` & `drop_order_ids`, Multi-Stop LTL consolidation, Trailer Reuse (`reserved_after_order_id`), Empty Repositioning, Mid-Route PDP, Joint `(tractor, trailer)` selection, and 80,000 lbs GCWR enforcement.
+- **Tests**: JS suite expanded to **15 / 15** (`testFederalGcwr80000Limit`); C11 suite expanded to **8 / 8** (compiled cleanly with `gcc -std=c11 -Wall -Wextra -Werror -O2`).
+
+## [1.1.2] - 2026-12-23
+### Added & Improved
+- **Dealer Catalog (`data/dealer_catalog.json`)**: Added **2018 Wabash DuraPlate (53 ft Dry Van)** (`TRL-WAB-DURA-2018-53-DV`) with specs schema aligned 1-to-1 with Utility 4000D-X (`Verified / Estimated` provenance, collected `2026-12-23`). Removed `model_note` from the Utility 4000D-X card.
+- **Dealer UI (`frontend/js/views/dealerView.js`)**: Wrapped model specifications and provenance links inside a native collapsible `<details>` dropdown (`View Specifications`, collapsed by default). Keeps vehicle name, category/confidence badges, and `Acquire to HQ` button visible; expanded view keeps the existing table format.
+- **Tests**: Added `testDealerCatalogWabashEntry` in `tests/test_js_suite.mjs` (14 / 14 passing).
+
+## [1.1.1] - 2026-12-22
+### Improved
+- **Joint Tractor + Trailer Selection (`engineService.js`)**: `buildPdpCandidate` now evaluates combined `(Bobtail: tractor → trailer) + (Empty: trailer → origin) + (Loaded: origin → destination)` distance across feasible `(tractor, trailer)` pairs when opening a new route, instead of picking a trailer by trailer-to-origin distance alone. Prefers idle tractors before reusing already-assigned ones.
+- **Tests**: Added `testJointTractorTrailerSelection` in `tests/test_js_suite.mjs` (13 / 13 passing).
+
+## [1.1.0] - 2026-12-22
+### Added & Improved
+- **Multi-Stop LTL Consolidation (`engineService.js`)**: Same-origin, different-destination orders can now be consolidated onto a single compatible trailer (comparing split runs vs. optimal drop-off sequences).
+- **Mid-Route Pickup & Delivery — PDP (`engineService.js`)**: Supports en-route pickups while partially loaded (`LA → FRS (Pickup) → SF`) and unload-then-load at the same terminal to free capacity (`LA → FRS (Drop A, Pickup B) → SF`), enforcing real-time weight, volume, and pallet limits on every leg.
+- **Trailer Reuse (`Reserved`) & Empty Repositioning (`Empty`)**: Evaluates both reserving an inbound trailer from a preceding planned delivery and pulling an empty compatible trailer from another terminal, picking the highest-profit feasible plan.
+- **Explicit Per-Move Trip Rows & UI Labels (`operationsView.js`)**: Displays `Bobtail`, `Empty`, `Pick:`, `Drop:`, `Multi-Stop`, `PDP`, and `Reserved` tags; removed the `(Every X → Y Move = 1 Leg)` suffix from the **Dispatched Trips** heading.
+- **Tests**: Added `testMultiStopConsolidationBeatsSplit`, `testEmptyTrailerRepositioningTwoLegs`, `testInboundTrailerReservationReuse`, `testPdpEnRoutePickupWhilePartiallyLoaded`, and `testPdpDropThenPickupFreesSpace` in `tests/test_js_suite.mjs` (12 / 12 passing).
+
+## [1.0.2] - 2026-12-22
+### Fixed & Improved
+- Split tractor Bobtail deadhead into explicit standalone rows and fixed negative currency formatting (`-$491.75`).
+
+## [1.0.1] - 2026-12-21
+### Fixed & Improved
+- Added **Delete** button for Open freight orders; moved editable **Unit #** (`Save #`) to Fleet and removed it from Dealer.
+
+## [1.0.0] - 2026-12-21
+### Added
+- Independent standalone `Trucking-Simulator-V1.0` project structure with Settings, Dealer, Fleet, Operations, pure C11 core, SQLite migrations, verified California 5-terminal highway matrix, offline Lower 48 GeoJSON map, and backup/restore.
