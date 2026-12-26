@@ -45,6 +45,53 @@ export function formatDurationShort(minutes) {
 }
 
 /**
+ * Returns day options starting at the current simulation day (Today .. +7d)
+ * so weekday + whole-hour selects have zero ambiguity with Mon-Sun wraparound.
+ */
+export function buildSimDayOptions(simTimeMin, count = 8) {
+  const baseDayIdx = Math.floor(Math.max(0, Number(simTimeMin) || 0) / 1440);
+  const opts = [];
+  for (let offset = 0; offset < count; offset++) {
+    const absDay = baseDayIdx + offset;
+    const weekday = WEEKDAYS[absDay % 7];
+    const tag = offset === 0 ? ' (Today)' : ` (+${offset}d)`;
+    opts.push({ absDay, offset, weekday, label: `${weekday}${tag}` });
+  }
+  return opts;
+}
+
+export function simAbsMinFromDayHour(absDay, hour) {
+  const d = Math.max(0, Math.floor(Number(absDay) || 0));
+  const h = Math.min(23, Math.max(0, Math.floor(Number(hour) || 0)));
+  return d * 1440 + h * 60;
+}
+
+export function dayHourFromSimMin(simTimeMin) {
+  const total = Math.max(0, Math.floor(Number(simTimeMin) || 0));
+  return {
+    absDay: Math.floor(total / 1440),
+    hour: Math.floor((total % 1440) / 60)
+  };
+}
+
+/**
+ * A dispatch plan can only be cancelled cleanly before any tractor begins
+ * driving or any trailer begins loading (strictly Pre-Trip Check / Waiting).
+ */
+export function canCancelActiveDispatch(plan, simTimeMin) {
+  if (!plan || plan.status !== 'In Progress') return false;
+  const trips = plan.trips || [];
+  if (trips.length === 0) return false;
+  const eps = 1e-6;
+  for (const trip of trips) {
+    const isLoaded = (trip.leg_type === 'Loaded') || !trip.is_empty_reposition;
+    if (typeof trip.start_min === 'number' && simTimeMin >= trip.start_min - eps) return false;
+    if (isLoaded && typeof trip.load_start_min === 'number' && simTimeMin >= trip.load_start_min - eps) return false;
+  }
+  return true;
+}
+
+/**
  * Re-anchors a previewed dispatch/reposition plan's relative timestamps
  * to the current absolute simTimeMin so no leg ever starts in the past.
  */
@@ -56,6 +103,8 @@ export function anchorPlanToSimTime(plan, simTimeMin) {
   const shiftVal = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round((v + startAt) * 100) / 100 : v);
 
   for (const trip of anchored.trips || []) {
+    if (trip.pre_trip_start_min != null) trip.pre_trip_start_min = shiftVal(trip.pre_trip_start_min);
+    if (trip.pre_trip_end_min != null) trip.pre_trip_end_min = shiftVal(trip.pre_trip_end_min);
     const tLoadStart = trip.load_start_min != null ? trip.load_start_min : (trip.start_min || 0);
     trip.load_start_min = shiftVal(tLoadStart);
     trip.start_min = shiftVal(trip.start_min || 0);
@@ -67,6 +116,8 @@ export function anchorPlanToSimTime(plan, simTimeMin) {
   for (const ts of anchored.tractor_schedules || []) {
     ts.end_min = shiftVal(ts.end_min || 0);
     for (const leg of ts.legs || []) {
+      if (leg.pre_trip_start_min != null) leg.pre_trip_start_min = shiftVal(leg.pre_trip_start_min);
+      if (leg.pre_trip_end_min != null) leg.pre_trip_end_min = shiftVal(leg.pre_trip_end_min);
       const lStart = leg.load_start_min != null ? leg.load_start_min : (leg.start_min || 0);
       leg.load_start_min = shiftVal(lStart);
       leg.start_min = shiftVal(leg.start_min || 0);
@@ -101,7 +152,7 @@ export function findNextEventMin(activeDispatches, simTimeMin, equipmentUnits = 
   const eps = 1e-4;
   for (const plan of activeDispatches || []) {
     for (const trip of plan.trips || []) {
-      for (const t of [trip.load_start_min, trip.start_min, trip.arrive_min, trip.end_min]) {
+      for (const t of [trip.pre_trip_start_min, trip.pre_trip_end_min, trip.load_start_min, trip.start_min, trip.arrive_min, trip.end_min]) {
         if (typeof t === 'number' && t > simTimeMin + eps) {
           if (next == null || t < next) next = t;
         }
@@ -130,7 +181,14 @@ export function getTractorLiveState(plan, tractorId, simTimeMin) {
 
   const first = legs[0];
   const last = legs[legs.length - 1];
-  const firstStart = Math.min(first.load_start_min ?? first.start_min ?? 0, first.start_min ?? 0);
+  const ptStart = first.pre_trip_start_min;
+  const ptEnd = first.pre_trip_end_min;
+  const hasPreTrip = typeof ptStart === 'number' && typeof ptEnd === 'number' && ptEnd > ptStart;
+  const firstStart = Math.min(
+    hasPreTrip ? ptStart : Infinity,
+    first.load_start_min ?? first.start_min ?? 0,
+    first.start_min ?? 0
+  );
 
   if (simTimeMin >= (last.end_min ?? 0)) {
     return {
@@ -142,6 +200,21 @@ export function getTractorLiveState(plan, tractorId, simTimeMin) {
       route: last.destination_terminal,
       trailer: last.trailer_unit_number || null,
       orders: []
+    };
+  }
+
+  if (hasPreTrip && simTimeMin >= ptStart && simTimeMin < ptEnd) {
+    const span = Math.max(1, ptEnd - ptStart);
+    const pct = Math.min(100, Math.max(0, Math.round(((simTimeMin - ptStart) / span) * 100)));
+    return {
+      phase: 'Pre-Trip Check',
+      badgeCls: 'badge-warn',
+      label: `Pre-Trip Check (${first.origin_terminal})`,
+      pct,
+      remaining_min: ptEnd - simTimeMin,
+      route: first.origin_terminal,
+      trailer: first.trailer_unit_number || null,
+      orders: first.carried_order_ids || first.order_ids || []
     };
   }
 
@@ -290,7 +363,7 @@ export function getLiveUnitActivity(unit, activeDispatches, simTimeMin) {
         text: `Waiting${term ? ` (${term})` : ''} · ${plan.plan_code}`
       };
     }
-    const pctTxt = st.phase === 'Driving' ? ` · ${st.pct}%` : '';
+    const pctTxt = (st.phase === 'Driving' || st.phase === 'Pre-Trip Check') ? ` · ${st.pct}%` : '';
     return {
       badgeCls: st.badgeCls,
       text: `${st.label}${pctTxt} · ${plan.plan_code}`

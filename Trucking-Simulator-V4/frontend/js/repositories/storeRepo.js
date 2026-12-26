@@ -1,8 +1,8 @@
 import { generateSimulatedVin } from '../services/vinService.js';
-import { anchorPlanToSimTime, findNextEventMin, computeAnchoredSimTime } from '../services/clockService.js';
+import { anchorPlanToSimTime, findNextEventMin, computeAnchoredSimTime, canCancelActiveDispatch } from '../services/clockService.js';
 
 const STORAGE_KEY = 'trucking_simulator_v1_state';
-const CURRENT_SCHEMA_VERSION = 16;
+const CURRENT_SCHEMA_VERSION = 17;
 
 export class StoreRepository {
   constructor({ terminals, catalog, defaultSettings }) {
@@ -134,7 +134,8 @@ export class StoreRepository {
         { version: 13, name: '013_reefer_operations_and_temp_modes', applied_at: now },
         { version: 14, name: '014_sim_clock_and_active_dispatches', applied_at: now },
         { version: 15, name: '015_timed_tank_washout', applied_at: now },
-        { version: 16, name: '016_timed_exterior_wash', applied_at: now }
+        { version: 16, name: '016_timed_exterior_wash', applied_at: now },
+        { version: 17, name: '017_time_windows_and_pre_trip', applied_at: now }
       ],
       settings: structuredClone(this.defaultSettings),
       equipment_units: starterUnits,
@@ -267,6 +268,10 @@ export class StoreRepository {
       copy.migrations.push({ version: 16, name: '016_timed_exterior_wash', applied_at: now });
       copy.schema_version = 16;
     }
+    if (copy.schema_version < 17) {
+      copy.migrations.push({ version: 17, name: '017_time_windows_and_pre_trip', applied_at: now });
+      copy.schema_version = 17;
+    }
     if (!Array.isArray(copy.maintenance_records)) copy.maintenance_records = [];
     // Non-destructive backfill of V2.x timing & Day Cab settings
     if (!copy.settings) copy.settings = structuredClone(this.defaultSettings);
@@ -284,6 +289,7 @@ export class StoreRepository {
     if (!(copy.settings.tractor_wash_cost_usd >= 0) || copy.settings.tractor_wash_cost_usd == null) copy.settings.tractor_wash_cost_usd = this.defaultSettings?.tractor_wash_cost_usd ?? 52;
     if (!(copy.settings.trailer_wash_minutes >= 0) || copy.settings.trailer_wash_minutes == null) copy.settings.trailer_wash_minutes = this.defaultSettings?.trailer_wash_minutes ?? 25;
     if (!(copy.settings.trailer_wash_cost_usd >= 0) || copy.settings.trailer_wash_cost_usd == null) copy.settings.trailer_wash_cost_usd = this.defaultSettings?.trailer_wash_cost_usd ?? 35;
+    if (!(copy.settings.pre_trip_minutes >= 0) || copy.settings.pre_trip_minutes == null) copy.settings.pre_trip_minutes = this.defaultSettings?.pre_trip_minutes ?? 15;
     if (!(copy.settings.tanker_rate_per_lb_mile >= 0)) copy.settings.tanker_rate_per_lb_mile = this.defaultSettings?.tanker_rate_per_lb_mile ?? 0.00014;
     if (!(copy.settings.reefer_rate_per_lb_mile >= 0)) copy.settings.reefer_rate_per_lb_mile = this.defaultSettings?.reefer_rate_per_lb_mile ?? 0.00013;
     if (!(copy.settings.reefer_diesel_price_usd_per_gal >= 0)) copy.settings.reefer_diesel_price_usd_per_gal = this.defaultSettings?.reefer_diesel_price_usd_per_gal ?? 5.9;
@@ -568,8 +574,10 @@ export class StoreRepository {
       rate_per_lb_mile: Number(orderInput.rate_per_lb_mile),
       revenue_usd: Number(orderInput.revenue_usd),
       due_in_hours: dueInHours,
+      pickup_at_min: orderInput.pickup_at_min != null ? Number(orderInput.pickup_at_min) : null,
+      delivery_due_min: orderInput.delivery_due_min != null ? Number(orderInput.delivery_due_min) : null,
       created_at_sim_min: Number(this.state.sim_clock?.sim_time_min || 0),
-      deadline_abs_min: Number(this.state.sim_clock?.sim_time_min || 0) + dueInHours * 60,
+      deadline_abs_min: orderInput.delivery_due_min != null ? Number(orderInput.delivery_due_min) : Number(this.state.sim_clock?.sim_time_min || 0) + dueInHours * 60,
       // Reserved time-window fields (Phase 2+)
       earliest_pickup_min: orderInput.earliest_pickup_min ?? null,
       service_minutes: Number(orderInput.service_minutes || 0),
@@ -1170,6 +1178,7 @@ export class StoreRepository {
     const activeRecord = {
       id: planId,
       plan_code: planCode,
+      planned_at_min: planResult?.planned_at_min ?? clk.sim_time_min,
       plan_kind: anchored.is_manual_reposition ? 'Reposition' : 'Freight',
       status: 'In Progress',
       created_at: new Date(nowTs).toISOString(),
@@ -1207,6 +1216,38 @@ export class StoreRepository {
   /**
    * Idempotently settles any active dispatch whose final leg end_min <= sim_time_min.
    */
+
+  cancelActiveDispatch(planCode, nowTs = Date.now()) {
+    this.syncClock(nowTs);
+    const clk = this.ensureClockState();
+    const list = this.state.active_dispatches || [];
+    const idx = list.findIndex((p) => p.plan_code === planCode);
+    if (idx === -1) throw new Error(`Active dispatch ${planCode} not found.`);
+    const plan = list[idx];
+    if (!canCancelActiveDispatch(plan, clk.sim_time_min)) {
+      throw new Error(`Cannot cancel ${planCode}: equipment has already started loading or driving.`);
+    }
+    for (const u of this.state.equipment_units) {
+      if (u.active_plan_code === planCode) {
+        u.status = 'Available';
+        delete u.active_plan_code;
+      }
+    }
+    const orderLoadIds = new Set();
+    for (const trip of plan.trips || []) {
+      for (const oid of trip.order_ids || []) orderLoadIds.add(oid);
+      for (const pid of trip.pickup_ids || []) orderLoadIds.add(pid);
+    }
+    for (const o of this.state.freight_orders) {
+      if (orderLoadIds.has(o.load_id) && o.status === 'In Progress') {
+        o.status = 'Open';
+      }
+    }
+    list.splice(idx, 1);
+    this.save();
+    return plan;
+  }
+
   settleCompletedDispatches() {
     if (!Array.isArray(this.state.active_dispatches) || this.state.active_dispatches.length === 0) return [];
     const nowSim = Number(this.state.sim_clock?.sim_time_min || 0);

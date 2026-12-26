@@ -1697,6 +1697,7 @@ export function annotatePlanWithTiming(plan, orders, tractorsInput = [], setting
   const dropHookMin = readNonNegativeSetting(settings, 'drop_hook_minutes', DEFAULT_DROP_HOOK_MINUTES);
   const liquidPumpRateGpm = Number(settings?.liquid_pump_rate_gpm) > 0 ? Number(settings.liquid_pump_rate_gpm) : DEFAULT_LIQUID_PUMP_RATE_GPM;
   const latePenaltyPerOrder = readNonNegativeSetting(settings, 'late_penalty_usd_per_order', DEFAULT_LATE_PENALTY_USD);
+  const preTripMin = Math.round(readNonNegativeSetting(settings, 'pre_trip_minutes', 0));
 
   const orderByLoadId = new Map((orders || []).map((o) => [o.load_id, o]));
   const tractorTimeMin = new Map();
@@ -1706,6 +1707,7 @@ export function annotatePlanWithTiming(plan, orders, tractorsInput = [], setting
   const trailerTimeMin = new Map();
   const onboardByTrailer = new Map();
   const lastTrailerByTractor = new Map();
+  const preTripDoneByTractor = new Set();
   const orderLegsMap = new Map((orders || []).map((o) => [o.load_id, []]));
   const tractorMap = new Map();
 
@@ -1718,7 +1720,18 @@ export function annotatePlanWithTiming(plan, orders, tractorsInput = [], setting
     const legMiles = (Number(trip.empty_miles) || 0) + (Number(trip.loaded_miles) || 0);
     const driveMin = Math.round((legMiles / avgSpeedMph) * 60);
 
-    const startTrk = tractorTimeMin.get(trkId) || 0;
+    const rawStartTrk = tractorTimeMin.get(trkId) || 0;
+    let preTripStartMin = null;
+    let preTripEndMin = null;
+    let startTrk = rawStartTrk;
+    if (!preTripDoneByTractor.has(trkId)) {
+      preTripDoneByTractor.add(trkId);
+      if (preTripMin > 0) {
+        preTripStartMin = rawStartTrk;
+        preTripEndMin = rawStartTrk + preTripMin;
+        startTrk = preTripEndMin;
+      }
+    }
     const startTrl = trlId != null ? (trailerTimeMin.get(trlId) || 0) : 0;
 
     if (trlId != null && !onboardByTrailer.has(trlId)) {
@@ -1753,14 +1766,23 @@ export function annotatePlanWithTiming(plan, orders, tractorsInput = [], setting
 
     // Pre-load logic: if trailer is already at origin before tractor arrives and cargo is empty,
     // loading begins at startTrl (earliest t = 0). If finished before tractor arrives, tractor only pays drop_hook_minutes.
+    const pickupGateMin = isLoadedLeg
+      ? pickupIds.reduce((mx, oid) => {
+          const ep = Number(orderByLoadId.get(oid)?.earliest_pickup_min);
+          return (Number.isFinite(ep) && ep > 0) ? Math.max(mx, Math.round(ep)) : mx;
+        }, 0)
+      : 0;
+    const trlReadyAtOrigin = Math.max(startTrl, pickupGateMin);
+    const pickupWaitMin = isLoadedLeg ? Math.max(0, pickupGateMin - Math.max(startTrk, startTrl)) : 0;
+
     let preloaded = false;
     let departMin = 0;
     let dropHookUsed = 0;
-    let loadStartMin = Math.max(startTrk, startTrl);
-    if (isLoadedLeg && !isTankerLeg && trlId != null && !hadOnboard && loadMin > 0 && startTrl < startTrk) {
+    let loadStartMin = Math.max(startTrk, trlReadyAtOrigin);
+    if (isLoadedLeg && !isTankerLeg && trlId != null && !hadOnboard && loadMin > 0 && trlReadyAtOrigin < startTrk) {
       preloaded = true;
-      loadStartMin = startTrl;
-      const loadDoneMin = startTrl + loadMin;
+      loadStartMin = trlReadyAtOrigin;
+      const loadDoneMin = trlReadyAtOrigin + loadMin;
       if (startTrk >= loadDoneMin) {
         dropHookUsed = Math.round(dropHookMin);
         departMin = startTrk + dropHookUsed;
@@ -1768,7 +1790,7 @@ export function annotatePlanWithTiming(plan, orders, tractorsInput = [], setting
         departMin = loadDoneMin;
       }
     } else {
-      const readyMin = Math.max(startTrk, startTrl);
+      const readyMin = Math.max(startTrk, trlReadyAtOrigin);
       const prevTrlId = lastTrailerByTractor.has(trkId) ? lastTrailerByTractor.get(trkId) : undefined;
       if (!isLoadedLeg && legType === 'Empty' && trlId != null && prevTrlId === null) {
         // Tractor arrived Bobtail and hooks onto an empty trailer (e.g. T03 picking up TK01FG at SAC)
@@ -1816,9 +1838,13 @@ export function annotatePlanWithTiming(plan, orders, tractorsInput = [], setting
     trip.trailer_wait_min = trailerWaitMin;
     trip.drop_hook_min = dropHookUsed;
     trip.preloaded = preloaded;
+    trip.pickup_wait_min = pickupWaitMin;
+    trip.pre_trip_start_min = preTripStartMin;
+    trip.pre_trip_end_min = preTripEndMin;
     trip.origin_wait_min = originWaitMin;
     trip.dest_wait_min = destWaitMin;
     trip.service_min = serviceMin;
+    trip.load_start_min = loadStartMin;
     trip.start_min = departMin;
     trip.arrive_min = arriveMin;
     trip.end_min = endMin;
@@ -2155,8 +2181,10 @@ export function evaluateManualRepositionPlan({ legs, tractorsInput, trailersInpu
   const trailerById = new Map((trailersInput || []).map((t) => [t.id, t]));
   const trkLoc = new Map((tractorsInput || []).map((t) => [t.id, t.current_terminal]));
   const trlLoc = new Map((trailersInput || []).map((t) => [t.id, t.current_terminal]));
+  const repoPreTripMin = Math.round(readNonNegativeSetting(settings, 'pre_trip_minutes', 0));
   const trkTime = new Map((tractorsInput || []).map((t) => [t.id, Math.max(0, Math.round(Number(t.available_at_min) || 0))]));
   const trlTime = new Map((trailersInput || []).map((t) => [t.id, 0]));
+  const trkPreTripDone = new Set();
   const trkMiles = new Map();
 
   const trips = [];
@@ -2208,10 +2236,22 @@ export function evaluateManualRepositionPlan({ legs, tractorsInput, trailersInpu
       revenue_override_usd: 0
     });
     const driveMin = Math.round((miles / avgSpeedMph) * 60);
-    const readyTrk = trkTime.get(trkId) || 0;
+    const rawReadyTrk = trkTime.get(trkId) || 0;
+    let preTripStartMin = null;
+    let preTripEndMin = null;
+    let readyTrk = rawReadyTrk;
+    if (!trkPreTripDone.has(trkId)) {
+      trkPreTripDone.add(trkId);
+      if (repoPreTripMin > 0) {
+        preTripStartMin = rawReadyTrk;
+        preTripEndMin = rawReadyTrk + repoPreTripMin;
+        readyTrk = preTripEndMin;
+      }
+    }
     const readyTrl = trl ? (trlTime.get(trlId) || 0) : 0;
     const hookMin = trl ? Math.round(dropHookMin) : 0;
-    const startMin = Math.max(readyTrk, readyTrl) + hookMin;
+    const loadStartMin = Math.max(readyTrk, readyTrl);
+    const startMin = loadStartMin + hookMin;
     const arriveMin = startMin + driveMin;
 
     trkLoc.set(trkId, dest);
@@ -2253,6 +2293,9 @@ export function evaluateManualRepositionPlan({ legs, tractorsInput, trailersInpu
       origin_wait_min: Math.max(0, startMin - readyTrk),
       dest_wait_min: 0,
       service_min: hookMin,
+      pre_trip_start_min: preTripStartMin,
+      pre_trip_end_min: preTripEndMin,
+      load_start_min: loadStartMin,
       start_min: startMin,
       arrive_min: arriveMin,
       end_min: arriveMin,

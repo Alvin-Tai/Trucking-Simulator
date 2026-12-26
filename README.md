@@ -1,6 +1,6 @@
 # Trucking Simulator
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V4.3.0**（界面徽章显示大版本 **`V4`**）。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V4.4.0**（界面徽章显示大版本 **`V4`**）。
 
 ## 1. 项目介绍
 
@@ -32,15 +32,15 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
   * 大规模订单启发式搜索（DFS / 模拟退火 SA / 多方案候选生成）、Reefer 染色柴油独立扣费与全局时钟在 JS 层运行
 
-* **多线程调度**：`frontend/js/workers/dispatch-worker.js`（防缓存 `?v=4.0.0`，支持实时进度上报与随时 **Stop Optimization** 保留最佳方案）
+* **多线程调度**：`frontend/js/workers/dispatch-worker.js`（防缓存 `?v=4.4.0`，支持实时进度上报与随时 **Stop Optimization** 保留最佳方案）
 
-* **时钟与实时状态**：`frontend/js/services/clockService.js` 提供纯锚点时间推导、周一至周日循环格式化、车头/挂车/订单实时阶段推导；主页面采用轻量级 1 秒局部刷新（`js/app.js?v=4.3.0`），不打断表单输入或地图交互
+* **时钟与实时状态**：`frontend/js/services/clockService.js` 提供纯锚点时间推导、周一至周日循环格式化、车头/挂车/订单实时阶段推导；主页面采用轻量级 1 秒局部刷新（`js/app.js?v=4.4.0`），不打断表单输入或地图交互
 
 * **数据与持久化**：
 
   * `database/migrations/` 提供 SQLite 版本化 Schema 与 Migration（`001` / `002`，已通过 Python `sqlite3` 验证）
 
-  * 浏览器开箱使用 `localStorage`（**Schema `v16`**，支持从旧存档无损迁移），并提供一键 JSON 导入/导出备份
+  * 浏览器开箱使用 `localStorage`（**Schema `v17`**，支持从旧存档无损迁移），并提供一键 JSON 导入/导出备份
 
   * 所有车辆、配件、TRU 与参数按类别独立存放于 `data/vehicles/`、`data/parts/`、`data/reefer_units/`
 
@@ -118,7 +118,9 @@ npm start
 
   * **Tank Washout Duration**：默认 **`120 min`**（食品级 CIP 洗罐耗时，含进出场周转，`Estimated`）
 
-  * **Tank Washout Cost**：默认 **`$250`**（食品级 CIP 洗罐费用，参考美区 `$150–$400` 区间，`Estimated`）
+  * **Pre-Trip Check**：默认 **`15 min`**（FMCSA 出车前安全检查，每次派单出发前执行一次，`0` 可关闭）
+
+* **Tank Washout Cost**：默认 **`$250`**（食品级 CIP 洗罐费用，参考美区 `$150–$400` 区间，`Estimated`）
 
 * **Tractor Exterior Wash**：默认 **`30 min` / `$52`**（参考 Blue Beacon 2026 公开价目表及全美排队耗时，`Estimated`）
 
@@ -258,7 +260,7 @@ npm start
 
 ```
 npm run test:c    # 编译并运行纯 C11 核心单元测试（当前 15/15 通过，gcc -std=c11 -O2 -Wall -Wextra -Werror 0 警告）
-npm test          # 运行 JS 集成测试套件（当前 37/37 通过，覆盖 V1–V4.3 全部核心流程与时钟/洗罐/外观洗车逻辑）
+npm test          # 运行 JS 集成测试套件（当前 38/38 通过，覆盖 V1–V4.4 全部核心流程、时间窗、Pre-Trip Check 与取消派单逻辑）
 npm run test:db   # 运行 SQLite Migration 001/002 UP/DOWN 与约束测试
 
 ```

@@ -7,7 +7,11 @@ import {
   formatSimClock,
   formatDurationShort,
   getTractorLiveState,
-  getOrderLiveState
+  getOrderLiveState,
+  buildSimDayOptions,
+  simAbsMinFromDayHour,
+  dayHourFromSimMin,
+  canCancelActiveDispatch
 } from '../services/clockService.js';
 
 let leafletMap = null;
@@ -26,6 +30,38 @@ function formatUsd(val) {
   return num < 0 ? `-$${Math.abs(num).toFixed(2)}` : `$${num.toFixed(2)}`;
 }
 
+function formatOrderWindowLabel(o) {
+  if (o.pickup_at_min != null && o.delivery_due_min != null) {
+    return `${formatSimClock(o.pickup_at_min)} → ${formatSimClock(o.delivery_due_min)}`;
+  }
+  if (o.delivery_due_min != null) {
+    return `Now → ${formatSimClock(o.delivery_due_min)}`;
+  }
+  return `${Number(o.due_in_hours || 24)}h`;
+}
+
+function buildHourOptions(selectedHour) {
+  let html = '';
+  for (let h = 0; h < 24; h++) {
+    const lbl = `${String(h).padStart(2, '0')}:00`;
+    html += `<option value="${h}" ${h === selectedHour ? 'selected' : ''}>${lbl}</option>`;
+  }
+  return html;
+}
+
+function prepareRelativeOrdersForPlanner(openOrders, nowMin) {
+  return (openOrders || []).map((o) => {
+    const copy = { ...o };
+    if (o.pickup_at_min != null && Number.isFinite(Number(o.pickup_at_min))) {
+      copy.earliest_pickup_min = Math.max(0, Math.round(Number(o.pickup_at_min) - nowMin));
+    }
+    if (o.delivery_due_min != null && Number.isFinite(Number(o.delivery_due_min))) {
+      copy.due_in_hours = Math.max(0.01, (Number(o.delivery_due_min) - nowMin) / 60);
+    }
+    return copy;
+  });
+}
+
 export function clearOpsPreviews() {
   currentPlan = null;
   planOptions = [];
@@ -37,6 +73,15 @@ export function renderOperationsView(container, ctx) {
   const s = ctx.repo.state.settings;
   const openOrders = ctx.repo.state.freight_orders.filter((o) => o.status === 'Open');
   const termOpts = ctx.terminals.map((t) => `<option value="${t.code}">${t.code} — ${t.name}</option>`).join('');
+  const nowSimMin = ctx.repo.state.sim_clock?.sim_time_min || 0;
+  const baseCeilHourMin = Math.ceil(nowSimMin / 60) * 60;
+  const defaultPickupMin = baseCeilHourMin + 60;
+  const defaultDueMin = baseCeilHourMin + 24 * 60;
+  const dayOptions = buildSimDayOptions(nowSimMin, 8);
+  const pickupDH = dayHourFromSimMin(defaultPickupMin);
+  const dueDH = dayHourFromSimMin(defaultDueMin);
+  const pickupDayOptsHtml = dayOptions.map((d) => `<option value="${d.absDay}" ${d.absDay === pickupDH.absDay ? 'selected' : ''}>${d.label}</option>`).join('');
+  const dueDayOptsHtml = dayOptions.map((d) => `<option value="${d.absDay}" ${d.absDay === dueDH.absDay ? 'selected' : ''}>${d.label}</option>`).join('');
 
   const orderRows = openOrders
     .map(
@@ -46,7 +91,7 @@ export function renderOperationsView(container, ctx) {
         <td>${o.commodity}</td>
         <td>${o.origin_terminal} → ${o.destination_terminal} (${o.road_distance_miles} mi)</td>
         <td>${o.required_trailer_type === 'Tanker' ? `${o.weight_lbs.toLocaleString()} lbs · ${(o.volume_gal || 0).toLocaleString()} gal (${o.required_trailer_subtype || 'Food Grade'})` : `${o.weight_lbs.toLocaleString()} lbs · ${o.volume_cuft.toLocaleString()} cu ft · ${o.pallet_count} plt${o.required_trailer_type === 'Reefer' ? ` · <span class="badge badge-info" style="font-size:0.7rem;">${o.temp_mode || 'Chilled'}</span>` : ''}${o.dedicated_only ? ' · <span class="badge warn" style="font-size:0.7rem;">Dedicated</span>' : ''}`}</td>
-        <td>${Number(o.due_in_hours || 24)}h</td>
+        <td>${formatOrderWindowLabel(o)}</td>
         <td>${formatUsd(o.revenue_usd)}</td>
         <td><button class="btn btn-danger btn-sm delete-order-btn" data-id="${o.id}">Delete</button></td>
       </tr>`
@@ -150,9 +195,26 @@ export function renderOperationsView(container, ctx) {
               <option value="Ambient">Ambient (55–65°F · light burn)</option>
             </select>
           </label>
-          <label class="field">Delivery Deadline (hours)
-            <input name="due_in_hours" type="number" min="0.5" step="0.5" value="24" required />
-          </label>
+          <div class="field" style="grid-column: span 2;">
+            <span>Earliest Pickup</span>
+            <div style="display:flex;gap:6px;">
+              <select name="pickup_day" id="pickupDaySel" style="flex:1.2;">${pickupDayOptsHtml}</select>
+              <select name="pickup_hour" id="pickupHourSel" style="flex:0.8;">${buildHourOptions(pickupDH.hour)}</select>
+            </div>
+          </div>
+          <div class="field" style="grid-column: span 2;">
+            <span>Delivery Due <span class="muted" style="font-weight:400;font-size:11px;">(Quick:
+              <button type="button" class="btn btn-secondary btn-sm due-quick-btn" data-add-hours="4" style="padding:1px 6px;font-size:11px;">+4h</button>
+              <button type="button" class="btn btn-secondary btn-sm due-quick-btn" data-add-hours="12" style="padding:1px 6px;font-size:11px;">+12h</button>
+              <button type="button" class="btn btn-secondary btn-sm due-quick-btn" data-add-hours="24" style="padding:1px 6px;font-size:11px;">+24h</button>
+              <button type="button" class="btn btn-secondary btn-sm due-quick-btn" data-add-hours="48" style="padding:1px 6px;font-size:11px;">+48h</button>)
+            </span></span>
+            <div style="display:flex;gap:6px;">
+              <select name="due_day" id="dueDaySel" style="flex:1.2;">${dueDayOptsHtml}</select>
+              <select name="due_hour" id="dueHourSel" style="flex:0.8;">${buildHourOptions(dueDH.hour)}</select>
+            </div>
+            <div id="orderWindowHint" style="font-size:11px;margin-top:4px;min-height:14px;"></div>
+          </div>
           <label class="field">Trailer Type
             <select name="required_trailer_type" id="orderTrailerType">
               <option value="Dry Van">Dry Van</option>
@@ -181,7 +243,7 @@ export function renderOperationsView(container, ctx) {
       </div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Load ID</th><th>Commodity</th><th>Route (Road Miles)</th><th>Cargo</th><th>Deadline</th><th>Est. Revenue</th><th>Action</th></tr></thead>
+          <thead><tr><th>Load ID</th><th>Commodity</th><th>Route (Road Miles)</th><th>Cargo</th><th>Time Window</th><th>Est. Revenue</th><th>Action</th></tr></thead>
           <tbody>${orderRows || '<tr><td colspan="7" class="muted">No open orders yet.</td></tr>'}</tbody>
         </table>
       </div>
@@ -235,13 +297,76 @@ export function renderOperationsView(container, ctx) {
   trailerTypeSel?.addEventListener('change', syncOrderTypeFields);
   syncOrderTypeFields();
 
+  const updateWindowHint = () => {
+    const hintEl = container.querySelector('#orderWindowHint');
+    if (!hintEl) return;
+    const form = container.querySelector('#orderForm');
+    if (!form) return;
+    const oCode = form.origin_terminal?.value;
+    const dCode = form.destination_terminal?.value;
+    const pkMin = simAbsMinFromDayHour(form.pickup_day?.value, form.pickup_hour?.value);
+    const duMin = simAbsMinFromDayHour(form.due_day?.value, form.due_hour?.value);
+    if (duMin <= pkMin) {
+      hintEl.innerHTML = '<span style="color:var(--danger);">Delivery Due must be later than Earliest Pickup.</span>';
+      return;
+    }
+    const curMin = ctx.repo.state.sim_clock?.sim_time_min || 0;
+    const parts = [];
+    if (pkMin - curMin > 360) {
+      parts.push(`<span style="color:#f59e0b;">Pickup is ${formatDurationShort(pkMin - curMin)} away (will lock equipment early if dispatched now).</span>`);
+    }
+    if (oCode && dCode && oCode !== dCode) {
+      try {
+        const distInfo = ctx.routing.getDistance(oCode, dCode);
+        const speed = Number(ctx.repo.state.settings.avg_speed_mph) || 45;
+        const baseDock = Number(ctx.repo.state.settings.base_dock_minutes ?? 15);
+        const preTrip = Number(ctx.repo.state.settings.pre_trip_minutes ?? 15);
+        const estMin = Math.round((distInfo.distance_miles / speed) * 60) + baseDock * 2 + preTrip;
+        if (pkMin + estMin > duMin) {
+          parts.push(`<span style="color:#f59e0b;">Est. min transit ${formatDurationShort(estMin)} exceeds window — likely late.</span>`);
+        }
+      } catch {
+        // ignore missing pair while selecting
+      }
+    }
+    hintEl.innerHTML = parts.join(' ');
+  };
+  ['#pickupDaySel', '#pickupHourSel', '#dueDaySel', '#dueHourSel'].forEach((sel) => {
+    container.querySelector(sel)?.addEventListener('change', updateWindowHint);
+  });
+  container.querySelector('#orderForm select[name="origin_terminal"]')?.addEventListener('change', updateWindowHint);
+  container.querySelector('#orderForm select[name="destination_terminal"]')?.addEventListener('change', updateWindowHint);
+  container.querySelectorAll('.due-quick-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const addH = Number(btn.dataset.addHours) || 24;
+      const pkMin = simAbsMinFromDayHour(container.querySelector('#pickupDaySel')?.value, container.querySelector('#pickupHourSel')?.value);
+      const targetMin = pkMin + addH * 60;
+      const dh = dayHourFromSimMin(targetMin);
+      const dueDayEl = container.querySelector('#dueDaySel');
+      const dueHourEl = container.querySelector('#dueHourSel');
+      if (dueDayEl && [...dueDayEl.options].some((opt) => Number(opt.value) === dh.absDay)) {
+        dueDayEl.value = String(dh.absDay);
+      }
+      if (dueHourEl) dueHourEl.value = String(dh.hour);
+      updateWindowHint();
+    });
+  });
+  updateWindowHint();
+
   container.querySelector('#orderForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
     const origin = String(fd.get('origin_terminal'));
     const dest = String(fd.get('destination_terminal'));
     const weight = Number(fd.get('weight_lbs'));
-    const dueInHours = Number(fd.get('due_in_hours'));
+    const pickupAtMin = simAbsMinFromDayHour(fd.get('pickup_day'), fd.get('pickup_hour'));
+    const deliveryDueMin = simAbsMinFromDayHour(fd.get('due_day'), fd.get('due_hour'));
+    if (deliveryDueMin <= pickupAtMin) {
+      ctx.showBanner('Delivery Due must be later than Earliest Pickup.', 'error');
+      return;
+    }
+    const curNowMin = ctx.repo.state.sim_clock?.sim_time_min || 0;
+    const dueInHours = Math.max(0.5, Math.round(((deliveryDueMin - curNowMin) / 60) * 100) / 100);
     const reqType = String(fd.get('required_trailer_type'));
     const isTanker = reqType === 'Tanker';
     const isReefer = reqType === 'Reefer';
@@ -263,6 +388,8 @@ export function renderOperationsView(container, ctx) {
         volume_gal: isTanker ? Number(fd.get('volume_gal')) : null,
         pallet_count: isTanker ? 0 : Number(fd.get('pallet_count')),
         due_in_hours: dueInHours,
+        pickup_at_min: pickupAtMin,
+        delivery_due_min: deliveryDueMin,
         required_trailer_type: reqType,
         required_trailer_subtype: isTanker ? String(fd.get('required_trailer_subtype') || 'Food Grade') : null,
         temp_mode: isReefer ? String(fd.get('temp_mode') || 'Chilled') : null,
@@ -271,7 +398,7 @@ export function renderOperationsView(container, ctx) {
         rate_per_lb_mile: rate,
         revenue_usd: revenue
       });
-      ctx.showBanner(`Added ${ord.load_id}: ${origin} → ${dest} (${distInfo.distance_miles} mi, due in ${dueInHours}h, ${formatUsd(revenue)}).`, 'success');
+      ctx.showBanner(`Added ${ord.load_id}: ${origin} → ${dest} (${distInfo.distance_miles} mi, ${formatSimClock(pickupAtMin)} → ${formatSimClock(deliveryDueMin)}, ${formatUsd(revenue)}).`, 'success');
       ctx.renderAll();
     } catch (err) {
       ctx.showBanner(err.message, 'error');
@@ -321,9 +448,11 @@ export function renderOperationsView(container, ctx) {
     const tractors = ctx.repo.state.equipment_units.filter((u) => u.category === 'tractor' && u.status === 'Available');
     const trailers = ctx.repo.state.equipment_units.filter((u) => u.category === 'trailer' && u.status === 'Available');
     const routeMap = Object.fromEntries(ctx.routing.map.entries());
+    const plannedAtMin = ctx.repo.state.sim_clock?.sim_time_min || 0;
+    const relOrders = prepareRelativeOrdersForPlanner(openOrders, plannedAtMin);
 
     if (dispatchWorker) dispatchWorker.terminate();
-    dispatchWorker = new Worker('js/workers/dispatch-worker.js?v=4.0.0', { type: 'module' });
+    dispatchWorker = new Worker('js/workers/dispatch-worker.js?v=4.4.0', { type: 'module' });
     const jobId = ++activeJobId;
     stopBtn.disabled = false;
 
@@ -331,9 +460,9 @@ export function renderOperationsView(container, ctx) {
       const msg = ev.data;
       if (msg.jobId !== jobId) return;
       if (msg.type === 'PROGRESS' || msg.type === 'DONE') {
-        planOptions = Array.isArray(msg.result?.alternative_plans) && msg.result.alternative_plans.length > 0
+        planOptions = (Array.isArray(msg.result?.alternative_plans) && msg.result.alternative_plans.length > 0
           ? msg.result.alternative_plans
-          : [msg.result];
+          : [msg.result]).map((opt) => ({ ...opt, planned_at_min: plannedAtMin }));
         selectedOptionIdx = 0;
         currentPlan = planOptions[0];
         const planBox = container.querySelector('#planContainer');
@@ -359,7 +488,7 @@ export function renderOperationsView(container, ctx) {
     dispatchWorker.postMessage({
       type: 'START',
       jobId,
-      orders: openOrders,
+      orders: relOrders,
       tractors,
       trailers,
       routeMap,
@@ -392,6 +521,44 @@ export function renderOperationsView(container, ctx) {
 
   commitBtn?.addEventListener('click', () => {
     if (!currentPlan) return;
+    const nowMin = ctx.repo.syncClock().sim_time_min;
+    const planLoadIds = new Set();
+    for (const tr of currentPlan.trips || []) {
+      for (const lid of tr.order_ids || []) planLoadIds.add(lid);
+      for (const pid of tr.pickup_ids || []) planLoadIds.add(pid);
+    }
+    const planOrders = ctx.repo.state.freight_orders.filter((o) => planLoadIds.has(o.load_id));
+    const overdueOrders = planOrders.filter((o) => o.delivery_due_min != null && nowMin > o.delivery_due_min);
+    const farOrders = planOrders.filter((o) => o.pickup_at_min != null && (o.pickup_at_min - nowMin) > 360);
+    const driftMin = currentPlan.planned_at_min != null ? Math.max(0, nowMin - currentPlan.planned_at_min) : 0;
+
+    if (overdueOrders.length > 0) {
+      const ok = window.confirm(
+        `Warning: ${overdueOrders.map((o) => o.load_id).join(', ')} is already past Delivery Due at ${formatSimClock(nowMin)}.\nDispatch anyway?`
+      );
+      if (!ok) return;
+    } else if (driftMin >= 15) {
+      const wouldBeLate = (currentPlan.order_schedules || []).some((os) => {
+        const origOrd = planOrders.find((o) => o.load_id === os.load_id);
+        if (!origOrd || origOrd.delivery_due_min == null || os.delivery_min == null) return false;
+        const origLate = os.on_time === false;
+        const newEta = nowMin + os.delivery_min;
+        return !origLate && newEta > origOrd.delivery_due_min;
+      });
+      if (wouldBeLate) {
+        const ok = window.confirm(
+          `${formatDurationShort(driftMin)} has passed since this plan was generated (${formatSimClock(currentPlan.planned_at_min)} → ${formatSimClock(nowMin)}). Dispatching now may cause late deliveries.\nClick OK to dispatch anyway, or Cancel to re-optimize.`
+        );
+        if (!ok) return;
+      }
+    }
+    if (farOrders.length > 0) {
+      const maxWait = Math.max(...farOrders.map((o) => o.pickup_at_min - nowMin));
+      const ok = window.confirm(
+        `Earliest pickup for ${farOrders.map((o) => o.load_id).join(', ')} is in ${formatDurationShort(maxWait)}.\nStarting dispatch now will lock the assigned tractor(s) and trailer(s) early. Continue?`
+      );
+      if (!ok) return;
+    }
     try {
       const started = ctx.repo.startDispatch(currentPlan);
       currentPlan = null;
@@ -919,6 +1086,10 @@ function buildActiveDispatchesInnerHtml(ctx) {
           </table>
         </div>`;
 
+    const cancellable = canCancelActiveDispatch(plan, simTime);
+    const cancelBtnHtml = cancellable
+      ? `<button type="button" class="btn btn-danger btn-sm active-cancel-btn" data-plan="${plan.plan_code}">Cancel Dispatch</button>`
+      : '';
     const toggleHtml = isFreight
       ? `<div style="display:flex;gap:6px;flex-shrink:0;">
           <button type="button" class="btn btn-sm ${viewMode === 'tractor' ? 'btn-primary' : 'btn-secondary'} active-view-toggle" data-plan="${plan.plan_code}" data-view="tractor">By Tractor</button>
@@ -936,6 +1107,7 @@ function buildActiveDispatchesInnerHtml(ctx) {
           </div>
           <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
             <span class="muted" style="font-size:12px;">ETA: <strong>${formatSimClock(endAt)}</strong> (${formatDurationShort(remainingMin)} left) · <strong>${overallPct}%</strong></span>
+            ${cancelBtnHtml}
             ${toggleHtml}
           </div>
         </div>
@@ -956,6 +1128,19 @@ function bindActiveToggles(container, ctx) {
       if (code && (mode === 'tractor' || mode === 'order')) {
         activeCardViewMode[code] = mode;
         refreshActiveDispatchesPanel(container, ctx);
+      }
+    });
+  });
+  container.querySelectorAll('.active-cancel-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const code = btn.dataset.plan;
+      if (!code) return;
+      try {
+        ctx.repo.cancelActiveDispatch(code);
+        ctx.showBanner(`Cancelled ${code}. Equipment released and orders returned to Open.`, 'success');
+        ctx.renderAll();
+      } catch (err) {
+        ctx.showBanner(err.message, 'error');
       }
     });
   });

@@ -2,6 +2,39 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [4.4.0] - 2026-12-26
+### Added
+- **Order Time Windows (`clockService.js`, `engineService.js`, `operationsView.js`, `storeRepo.js`)**:
+  - Replaced `Delivery Deadline (hours)` with dynamic weekday (`Today` ~ `+7d`) + whole-hour (`00:00`–`23:00`) selects for **`Earliest Pickup`** (default ceil hour + `1h`) and **`Delivery Due`** (default ceil hour + `24h`), with quick buttons (`+4h`, `+12h`, `+24h`, `+48h`).
+  - Engine converts absolute timestamps to relative minutes for optimization, enforces `pickup_wait_min` (never loads before `Earliest Pickup`), and warns gently on far-future pickups (`> 6h`) and infeasible transit windows.
+  - Full backward compatibility for legacy orders using `due_in_hours`.
+- **Pre-Trip Check (`default_settings.json`, `settingsView.js`, `engineService.js`, `clockService.js`)**:
+  - Added `pre_trip_minutes` (default **`15 min`**, `0` to disable), applied once per tractor before the first leg of every Freight or Reposition dispatch so planned ETA and live execution stay aligned.
+  - Displayed live in `Active Dispatches` and `Fleet` (`Pre-Trip Check · XX%`).
+- **Pre-Departure `Cancel Dispatch` (`storeRepo.js`, `clockService.js`, `operationsView.js`)**:
+  - Added whole-plan **`Cancel Dispatch`** button on `Active Dispatches` cards while strictly in `Pre-Trip Check` or `Waiting for Pickup` (releases locked tractors/trailers and restores orders to `Open`).
+- **Live Clock Re-Validation on `Start Dispatch` (`operationsView.js`)**:
+  - Stamps `planned_at_min` on optimized plans and checks for drift-induced late orders, overdue deadlines, and `> 6h` early equipment locks before committing.
+- **Schema `v17` Migration (`017_time_windows_and_pre_trip`)**: Backfills `pre_trip_minutes: 15` on existing saves.
+- **Tests**: Added `testV440TimeWindowsPreTripAndCancel` and updated schema assertions to `17`.
+
+### Changed
+- **Script & Worker Cache-Bust (`index.html`, `operationsView.js`)**: Updated to `js/app.js?v=4.4.0` and `dispatch-worker.js?v=4.4.0`.
+
+## [4.3.0] - 2026-12-26
+### Added
+- **Timed Exterior Truck Wash (`default_settings.json`, `storeRepo.js`, `washView.js`, `fleetView.js`, `settingsView.js`, `app.js`)**:
+  - Unified exterior **Truck Wash** with the **Food-Grade Tank Washout (CIP)** workflow and Global Simulation Clock: `Waiting to Wash` → `Washing · XX%` (live progress bar, ETA, start button hidden, `Remove` disabled) → `Wash Complete · Ready to Release` (stays locked in `Washing` until manual `Remove`).
+  - Defaults (`Estimated`, editable under **Settings → Timing & Late Penalty**): Tractor **`30 min` / `$52`** (`tractor_wash_minutes`, `tractor_wash_cost_usd`), Trailer **`25 min` / `$35`** (`trailer_wash_minutes`, `trailer_wash_cost_usd`).
+  - Exterior Truck Wash **never** clears `tank_clean_status` on Tankers (`Dirty` remains `Dirty` until interior CIP washout completes).
+  - Completion notification banner distinguishes `Tank washout finished` vs. `Exterior wash finished`.
+- **Schema `v16` Migration (`016_timed_exterior_wash`)**: Backfills the 4 exterior wash settings on existing saves.
+- **Tests**: Added `testV430TimedExteriorTruckWash` and updated schema assertions to `16`.
+
+### Changed
+- **Fleet Wash Status (`fleetView.js`)**: Displays `Waiting to Wash` / `Washing · XX%` / `Wash Complete` for exterior washes (`Wash Complete · Clean` for Tanker CIP).
+- **Script Cache-Bust (`index.html`)**: Updated `js/app.js?v=4.3.0`.
+
 ## [4.2.3] - 2026-12-25
 ### Changed
 - **Active Dispatches `By Order` Header (`operationsView.js`)**: Renamed `Cargo` column header to **`Detail`**.
