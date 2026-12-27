@@ -102,6 +102,10 @@ export function renderSettingsView(container, ctx) {
               <input name="pre_trip_minutes" type="number" step="1" min="0" value="${s.pre_trip_minutes ?? 15}" required />
               <span class="muted" style="font-size:11px;">FMCSA pre-trip inspection before every tractor dispatch (0 to disable).</span>
             </label>
+            <label class="field">Post-Trip Check (min)
+              <input name="post_trip_minutes" type="number" step="1" min="0" value="${s.post_trip_minutes ?? 15}" required />
+              <span class="muted" style="font-size:11px;">FMCSA DVIR post-trip inspection after final leg (does not affect order late status, 0 to disable).</span>
+            </label>
             <label class="field">Drop &amp; Hook Time (min)
               <input name="drop_hook_minutes" type="number" step="1" min="0" value="${s.drop_hook_minutes ?? 15}" required />
               <span class="muted" style="font-size:11px;">Gate &amp; couple time when picking up a pre-loaded trailer.</span>
@@ -195,6 +199,7 @@ export function renderSettingsView(container, ctx) {
       base_dock_minutes: Math.max(0, Number(fd.get('base_dock_minutes')) || 0),
       minutes_per_pallet: Math.max(0, Number(fd.get('minutes_per_pallet')) || 0),
       pre_trip_minutes: Math.max(0, Number(fd.get('pre_trip_minutes')) || 0),
+      post_trip_minutes: Math.max(0, Number(fd.get('post_trip_minutes')) || 0),
       drop_hook_minutes: Math.max(0, Number(fd.get('drop_hook_minutes')) || 0)
     });
     ctx.showBanner('Settings saved. Historical dispatch snapshots remain unchanged.', 'success');

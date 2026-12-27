@@ -444,7 +444,7 @@ function testV2TimingAndDualSchedules() {
     equipment_units: [{ id: 1, category: 'tractor', model_code: 'FC-2018-DC', status: 'Available' }],
     freight_orders: [{ id: 1, load_id: 'LD-OLD', origin_terminal: 'LA', destination_terminal: 'SD', weight_lbs: 10000, status: 'Open' }]
   });
-  assert.equal(migrated.schema_version, 17);
+  assert.equal(migrated.schema_version, 18);
   assert.equal(migrated.settings.avg_speed_mph, 45);
   assert.equal(migrated.settings.diesel_price_usd_per_gal, 4.1);
   assert.equal(migrated.freight_orders[0].due_in_hours, 24);
@@ -550,7 +550,7 @@ function testV220DockPreloadPenaltyAndRejects() {
     equipment_units: [{ id: 1, category: 'tractor', model_code: 'TRAC-FL-CAS-2018-DC', mpg: 5.9, status: 'Available' }],
     freight_orders: []
   });
-  assert.equal(mig.schema_version, 17);
+  assert.equal(mig.schema_version, 18);
   assert.equal(mig.equipment_units[0].mpg, 6.8);
   assert.equal(mig.settings.late_penalty_usd_per_order, 300);
   assert.equal(mig.settings.base_dock_minutes, 15);
@@ -785,7 +785,7 @@ function testV250ReturnHomeBobtailAndLateCountPriority() {
 
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 17);
+  assert.equal(repo.state.schema_version, 18);
   assert.equal(repo.state.settings.day_cab_hard_max_miles, 450);
   assert.equal(repo.state.settings.day_cab_return_home_threshold_miles, 150);
 
@@ -882,7 +882,7 @@ function testV260ManualRecoveryCapNo300AndLoadStart() {
 
   const migrated7 = new StoreRepository({ terminals, catalog, defaultSettings });
   migrated7.load();
-  assert.equal(migrated7.state.schema_version, 17);
+  assert.equal(migrated7.state.schema_version, 18);
   assert.equal(migrated7.state.settings.day_cab_max_miles, undefined);
   assert.equal(migrated7.state.settings.day_cab_short_recovery_miles, 100);
   assert.equal(migrated7.state.settings.day_cab_short_recovery_rate_usd_per_mile, 2);
@@ -983,7 +983,7 @@ function testV270BreakdownOrderAndMaintenanceModule() {
 
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 17);
+  assert.equal(repo.state.schema_version, 18);
   assert.ok(Array.isArray(repo.state.maintenance_records));
 
   const unit = repo.state.equipment_units[0];
@@ -1042,7 +1042,7 @@ function testV280WabashBrennerTankerRules() {
 
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 17);
+  assert.equal(repo.state.schema_version, 18);
   assert.equal(repo.state.settings.liquid_pump_rate_gpm, 100);
   assert.equal(repo.state.settings.tanker_rate_per_lb_mile, 0.00014);
 
@@ -1397,7 +1397,7 @@ function testV330PartsInventoryAndSideSkirts() {
   globalThis.localStorage._map.clear();
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 17);
+  assert.equal(repo.state.schema_version, 18);
 
   // Buy 1x Wabash AeroSkirt CX
   const row = repo.buyPart(cx, 1);
@@ -1471,7 +1471,7 @@ function testV340ReeferTrailersAndTruConfig() {
   globalThis.localStorage._map.clear();
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 17);
+  assert.equal(repo.state.schema_version, 18);
 
   const u1 = repo.acquireEquipment(utilReefer, 'RF-001', { reeferUnit: tkS600 });
   assert.equal(u1.trailer_type, 'Reefer');
@@ -1515,7 +1515,7 @@ function testV350ReeferOperationsAndTempModes() {
   globalThis.localStorage._map.clear();
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 17);
+  assert.equal(repo.state.schema_version, 18);
 
   const utilReefer = catalog.find((m) => m.model_code === 'TRL-UTIL-3000R-2022-53-RF');
   const rfUnit = repo.acquireEquipment(utilReefer, 'RF-101', { reeferUnit: tkS600 });
@@ -1585,7 +1585,7 @@ function testV400SimClockAndActiveDispatches() {
   globalThis.localStorage._map.clear();
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 17);
+  assert.equal(repo.state.schema_version, 18);
   assert.equal(repo.state.sim_clock.time_scale, 1);
   assert.equal(repo.state.sim_clock.is_paused, false);
   assert.equal(formatSimClock(0), 'Mon · 00:00');
@@ -1718,7 +1718,7 @@ function testV430TimedExteriorTruckWash() {
   repo.load();
   const baseTs = 1_700_000_000_000;
   repo._reanchorClock(0, baseTs);
-  assert.equal(repo.state.schema_version, 17);
+  assert.equal(repo.state.schema_version, 18);
   assert.equal(repo.state.settings.tractor_wash_minutes, 30);
   assert.equal(repo.state.settings.tractor_wash_cost_usd, 52);
   assert.equal(repo.state.settings.trailer_wash_minutes, 25);
@@ -1784,7 +1784,7 @@ function testV440TimeWindowsPreTripAndCancel() {
   repo.load();
   const baseTs = 1_700_000_000_000;
   repo._reanchorClock(0, baseTs); // Mon · 00:00
-  assert.equal(repo.state.schema_version, 17);
+  assert.equal(repo.state.schema_version, 18);
   assert.equal(repo.state.settings.pre_trip_minutes, 15);
 
   const dayOpts = buildSimDayOptions(0, 8);
@@ -1863,6 +1863,61 @@ function testV440TimeWindowsPreTripAndCancel() {
 
 testV440TimeWindowsPreTripAndCancel();
 
+function testV450PostTripInspection() {
+  const repo = new StoreRepository({ terminals, catalog, defaultSettings });
+  repo.load();
+  const baseTs = 1_700_000_000_000;
+  repo._reanchorClock(0, baseTs);
+  assert.equal(repo.state.schema_version, 18);
+  assert.equal(repo.state.settings.post_trip_minutes, 15);
+
+  const routing = new RoutingService(matrix);
+  const dist = (a, b) => routing.getDistance(a, b);
+  const tractors = repo.state.equipment_units.filter((u) => u.category === 'tractor' && u.status === 'Available');
+  const trailers = repo.state.equipment_units.filter((u) => u.category === 'trailer' && u.status === 'Available');
+  const ord = repo.addOrder({
+    load_id: 'LD-PT-1', commodity: 'Post-Trip Test',
+    origin_terminal: 'LA', destination_terminal: 'SD',
+    weight_lbs: 12000, volume_cuft: 900, pallet_count: 6,
+    due_in_hours: 12, required_trailer_type: 'Dry Van',
+    road_distance_miles: 120, rate_per_lb_mile: 0.0001, revenue_usd: 144
+  });
+
+  // Run without and with post_trip_minutes=15; order delivery_min & on_time MUST stay identical!
+  const planNoPost = evaluateDispatchSequence({
+    orders: [ord], tractorsInput: [tractors[0]], trailersInput: [trailers[0]],
+    distanceLookup: dist, settings: { ...defaultSettings, post_trip_minutes: 0 }
+  });
+  const planWithPost = evaluateDispatchSequence({
+    orders: [ord], tractorsInput: [tractors[0]], trailersInput: [trailers[0]],
+    distanceLookup: dist, settings: { ...defaultSettings, post_trip_minutes: 15 }
+  });
+
+  assert.equal(planWithPost.order_schedules[0].delivery_min, planNoPost.order_schedules[0].delivery_min);
+  assert.equal(planWithPost.order_schedules[0].late_min, planNoPost.order_schedules[0].late_min);
+  assert.equal(planWithPost.order_schedules[0].on_time, planNoPost.order_schedules[0].on_time);
+
+  const lastTrip = planWithPost.trips[planWithPost.trips.length - 1];
+  assert.equal(lastTrip.post_trip_start_min, lastTrip.end_min);
+  assert.equal(lastTrip.post_trip_end_min, lastTrip.end_min + 15);
+  assert.ok(planWithPost.makespan_min >= lastTrip.post_trip_end_min);
+
+  const tsStops = buildTractorTerminalStops(planWithPost.tractor_schedules[0]);
+  const ptStop = tsStops.find((s) => s.role === 'Post-Trip');
+  assert.ok(ptStop && ptStop.wait_min === 15, 'Expected Post-Trip stop row with 15 min');
+
+  const active = repo.startDispatch(planWithPost, baseTs);
+  const midPost = lastTrip.post_trip_start_min + 7.5;
+  const liveBadge = getLiveUnitActivity(tractors[0], repo.state.active_dispatches, midPost);
+  assert.ok(liveBadge && liveBadge.text.startsWith('Post-Trip Check'), `Expected Post-Trip Check badge, got ${liveBadge?.text}`);
+  assert.equal(canCancelActiveDispatch(active, midPost), false);
+
+  console.log('[PASS] testV450PostTripInspection');
+}
+
+testV450PostTripInspection();
+
 console.log('All JS integration tests passed.');
+
 
 

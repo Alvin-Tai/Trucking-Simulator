@@ -1698,6 +1698,7 @@ export function annotatePlanWithTiming(plan, orders, tractorsInput = [], setting
   const liquidPumpRateGpm = Number(settings?.liquid_pump_rate_gpm) > 0 ? Number(settings.liquid_pump_rate_gpm) : DEFAULT_LIQUID_PUMP_RATE_GPM;
   const latePenaltyPerOrder = readNonNegativeSetting(settings, 'late_penalty_usd_per_order', DEFAULT_LATE_PENALTY_USD);
   const preTripMin = Math.round(readNonNegativeSetting(settings, 'pre_trip_minutes', 0));
+  const postTripMin = Math.round(readNonNegativeSetting(settings, 'post_trip_minutes', 0));
 
   const orderByLoadId = new Map((orders || []).map((o) => [o.load_id, o]));
   const tractorTimeMin = new Map();
@@ -2033,6 +2034,27 @@ export function annotatePlanWithTiming(plan, orders, tractorsInput = [], setting
   plan.minutes_per_pallet_used = minPerPallet;
   plan.drop_hook_minutes_used = dropHookMin;
   plan.liquid_pump_rate_gpm_used = liquidPumpRateGpm;
+  if (postTripMin > 0) {
+    for (const [trkId, ts] of tractorMap.entries()) {
+      const tLegs = ts.legs || [];
+      if (tLegs.length === 0) continue;
+      const lastLegSummary = tLegs[tLegs.length - 1];
+      const ptStart = lastLegSummary.end_min;
+      const ptEnd = ptStart + postTripMin;
+      lastLegSummary.post_trip_start_min = ptStart;
+      lastLegSummary.post_trip_end_min = ptEnd;
+      for (let k = plan.trips.length - 1; k >= 0; k--) {
+        if (plan.trips[k].tractor_unit_id === trkId) {
+          plan.trips[k].post_trip_start_min = ptStart;
+          plan.trips[k].post_trip_end_min = ptEnd;
+          break;
+        }
+      }
+      ts.end_min = ptEnd;
+      if (ptEnd > makespanMin) makespanMin = ptEnd;
+    }
+  }
+  plan.post_trip_minutes_used = postTripMin;
   plan.makespan_min = makespanMin;
   plan.late_order_count = lateOrderCount;
   plan.total_late_min = totalLateMin;
@@ -2180,6 +2202,19 @@ export function buildTractorTerminalStops(tractorSchedule) {
     }
   }
 
+  // Post-Trip Inspection (once per tractor after final leg)
+  const lastLeg = legs[legs.length - 1];
+  if (typeof lastLeg.post_trip_start_min === 'number' && typeof lastLeg.post_trip_end_min === 'number' && lastLeg.post_trip_end_min > lastLeg.post_trip_start_min) {
+    stops.push({
+      tractor_unit_number: tractorSchedule.tractor_unit_number,
+      terminal: lastLeg.destination_terminal,
+      role: 'Post-Trip',
+      start_min: lastLeg.post_trip_start_min,
+      end_min: lastLeg.post_trip_end_min,
+      wait_min: lastLeg.post_trip_end_min - lastLeg.post_trip_start_min,
+      breakdown: 'FMCSA Post-Trip Inspection (DVIR)'
+    });
+  }
   return stops;
 }
 
@@ -2206,6 +2241,7 @@ export function evaluateManualRepositionPlan({ legs, tractorsInput, trailersInpu
   const trkLoc = new Map((tractorsInput || []).map((t) => [t.id, t.current_terminal]));
   const trlLoc = new Map((trailersInput || []).map((t) => [t.id, t.current_terminal]));
   const repoPreTripMin = Math.round(readNonNegativeSetting(settings, 'pre_trip_minutes', 0));
+  const repoPostTripMin = Math.round(readNonNegativeSetting(settings, 'post_trip_minutes', 0));
   const trkTime = new Map((tractorsInput || []).map((t) => [t.id, Math.max(0, Math.round(Number(t.available_at_min) || 0))]));
   const trlTime = new Map((trailersInput || []).map((t) => [t.id, 0]));
   const trkPreTripDone = new Set();
@@ -2355,6 +2391,19 @@ export function evaluateManualRepositionPlan({ legs, tractorsInput, trailersInpu
     }
   }
 
+  if (repoPostTripMin > 0) {
+    const seenTrk = new Set();
+    for (let k = trips.length - 1; k >= 0; k--) {
+      const tid = trips[k].tractor_unit_id;
+      if (seenTrk.has(tid)) continue;
+      seenTrk.add(tid);
+      const ptStart = trips[k].end_min;
+      const ptEnd = ptStart + repoPostTripMin;
+      trips[k].post_trip_start_min = ptStart;
+      trips[k].post_trip_end_min = ptEnd;
+      if (ptEnd > makespan) makespan = ptEnd;
+    }
+  }
   const totalCost = round2(totalDriver + totalFuel + totalHotel + totalRecovery);
   return {
     solver_status: 'Manual Reposition',

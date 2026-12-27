@@ -2,7 +2,7 @@ import { generateSimulatedVin } from '../services/vinService.js';
 import { anchorPlanToSimTime, findNextEventMin, computeAnchoredSimTime, canCancelActiveDispatch } from '../services/clockService.js';
 
 const STORAGE_KEY = 'trucking_simulator_v1_state';
-const CURRENT_SCHEMA_VERSION = 17;
+const CURRENT_SCHEMA_VERSION = 18;
 
 export class StoreRepository {
   constructor({ terminals, catalog, defaultSettings }) {
@@ -135,7 +135,8 @@ export class StoreRepository {
         { version: 14, name: '014_sim_clock_and_active_dispatches', applied_at: now },
         { version: 15, name: '015_timed_tank_washout', applied_at: now },
         { version: 16, name: '016_timed_exterior_wash', applied_at: now },
-        { version: 17, name: '017_time_windows_and_pre_trip', applied_at: now }
+        { version: 17, name: '017_time_windows_and_pre_trip', applied_at: now },
+        { version: 18, name: '018_post_trip_inspection', applied_at: now }
       ],
       settings: structuredClone(this.defaultSettings),
       equipment_units: starterUnits,
@@ -272,6 +273,10 @@ export class StoreRepository {
       copy.migrations.push({ version: 17, name: '017_time_windows_and_pre_trip', applied_at: now });
       copy.schema_version = 17;
     }
+    if (copy.schema_version < 18) {
+      copy.migrations.push({ version: 18, name: '018_post_trip_inspection', applied_at: now });
+      copy.schema_version = 18;
+    }
     if (!Array.isArray(copy.maintenance_records)) copy.maintenance_records = [];
     // Non-destructive backfill of V2.x timing & Day Cab settings
     if (!copy.settings) copy.settings = structuredClone(this.defaultSettings);
@@ -290,6 +295,7 @@ export class StoreRepository {
     if (!(copy.settings.trailer_wash_minutes >= 0) || copy.settings.trailer_wash_minutes == null) copy.settings.trailer_wash_minutes = this.defaultSettings?.trailer_wash_minutes ?? 25;
     if (!(copy.settings.trailer_wash_cost_usd >= 0) || copy.settings.trailer_wash_cost_usd == null) copy.settings.trailer_wash_cost_usd = this.defaultSettings?.trailer_wash_cost_usd ?? 35;
     if (!(copy.settings.pre_trip_minutes >= 0) || copy.settings.pre_trip_minutes == null) copy.settings.pre_trip_minutes = this.defaultSettings?.pre_trip_minutes ?? 15;
+    if (!(copy.settings.post_trip_minutes >= 0) || copy.settings.post_trip_minutes == null) copy.settings.post_trip_minutes = this.defaultSettings?.post_trip_minutes ?? 15;
     if (!(copy.settings.tanker_rate_per_lb_mile >= 0)) copy.settings.tanker_rate_per_lb_mile = this.defaultSettings?.tanker_rate_per_lb_mile ?? 0.00014;
     if (!(copy.settings.reefer_rate_per_lb_mile >= 0)) copy.settings.reefer_rate_per_lb_mile = this.defaultSettings?.reefer_rate_per_lb_mile ?? 0.00013;
     if (!(copy.settings.reefer_diesel_price_usd_per_gal >= 0)) copy.settings.reefer_diesel_price_usd_per_gal = this.defaultSettings?.reefer_diesel_price_usd_per_gal ?? 5.9;

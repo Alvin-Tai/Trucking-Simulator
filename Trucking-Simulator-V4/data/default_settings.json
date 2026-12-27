@@ -34,5 +34,6 @@
   "tractor_wash_cost_usd": 52,
   "trailer_wash_minutes": 25,
   "trailer_wash_cost_usd": 35,
-  "pre_trip_minutes": 15
+  "pre_trip_minutes": 15,
+  "post_trip_minutes": 15
 }

@@ -2,6 +2,25 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [4.5.0] - 2026-12-27
+### Added
+- **Real TMS 4-Group Freight Order Form (`operationsView.js`)**:
+  - Reorganized `Create Freight Order` into 4 structured sections reusing `.settings-group` / `.settings-grid`:
+    1. **Load & Equipment** (`Trailer Type` first, `Tanker Subtype` alongside it when `Tanker` is selected, `Commodity`, `Load ID`)
+    2. **Route** (`Origin`, `Destination`, live highway mileage hint)
+    3. **Cargo & Requirements** (`Weight`, type-specific volume/pallets/gallons, `Temperature Mode`, `Allow Consolidation`)
+    4. **Schedule / Time Window** (`Earliest Pickup`, `Delivery Due`, quick `+4h / +12h / +24h / +48h` buttons, live feasibility & `> 6h` lock notice)
+- **FMCSA Post-Trip Inspection (`default_settings.json`, `engineService.js`, `clockService.js`, `settingsView.js`, `storeRepo.js`)**:
+  - Added `post_trip_minutes` (default **`15 min`**, `0` to disable), editable under **Settings → Timing & Late Penalty**.
+  - Applied **once per tractor** after its final leg in both `Freight Dispatch` and `Equipment Repositioning`; **never** affects order `delivery_min`, `slack_min`, or `Late` status.
+  - Added **`Post-Trip`** row (`FMCSA Post-Trip Inspection (DVIR)`) in `Tractor Terminal Stop & Wait Schedule` and live **`Post-Trip Check · XX%`** status in `Active Dispatches` and `Fleet`.
+- **Schema `v18` Migration (`018_post_trip_inspection`)**: Backfills `post_trip_minutes: 15` on existing saves.
+- **Tests**: Added `testV450PostTripInspection` and updated schema assertions to `18`.
+
+### Changed
+- **Documentation (`README.md`)**: Rewritten cleanly for `V4.5.0` covering all current features and removing outdated notes.
+- **Script Cache-Bust (`index.html`)**: Updated `js/app.js?v=4.5.0`.
+
 ## [4.4.1] - 2026-12-26
 ### Fixed
 - **Absolute Clock Times in Dispatch Plan Preview (`operationsView.js`)**:

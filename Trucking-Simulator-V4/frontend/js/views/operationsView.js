@@ -158,75 +158,99 @@ export function renderOperationsView(container, ctx) {
     ${modeSwitcher}
     <div class="card">
         <h2>Create Freight Order</h2>
-        <form id="orderForm" class="form-grid">
-          <label class="field">Load ID (optional)
-            <input name="load_id" placeholder="Auto LD-XXXX" />
-          </label>
-          <label class="field">Commodity
-            <input name="commodity" value="General Dry Freight" required />
-          </label>
-          <label class="field">Origin Terminal
-            <select name="origin_terminal">${termOpts}</select>
-          </label>
-          <label class="field">Destination Terminal
-            <select name="destination_terminal">
-              ${ctx.terminals.map((t, i) => `<option value="${t.code}" ${i === 1 ? 'selected' : ''}>${t.code} — ${t.name}</option>`).join('')}
-            </select>
-          </label>
-          <label class="field">Weight (lbs)
-            <input name="weight_lbs" type="number" min="1" value="20000" required />
-          </label>
-          <label class="field" id="dryVanVolField">Volume (cu ft)
-            <input name="volume_cuft" type="number" min="1" value="1500" />
-          </label>
-          <label class="field" id="dryVanPalletField">Pallet Count (48x40)
-            <input name="pallet_count" type="number" min="0" value="10" />
-          </label>
-          <label class="field" id="tankerVolField" style="display:none;">Volume (US gal)
-            <input name="volume_gal" type="number" min="1" value="5000" />
-          </label>
-          <label class="field" id="tankerSubtypeField" style="display:none;">Tanker Subtype
-            <select name="required_trailer_subtype"><option value="Food Grade">Food Grade</option></select>
-          </label>
-          <label class="field" id="reeferTempField" style="display:none;">Temperature Mode
-            <select name="temp_mode">
-              <option value="Chilled">Chilled (36°F · full burn)</option>
-              <option value="Frozen">Frozen (0°F · full burn)</option>
-              <option value="Ambient">Ambient (55–65°F · light burn)</option>
-            </select>
-          </label>
-          <div class="field" style="grid-column: span 2;">
-            <span>Earliest Pickup</span>
-            <div style="display:flex;gap:6px;">
-              <select name="pickup_day" id="pickupDaySel" style="flex:1.2;">${pickupDayOptsHtml}</select>
-              <select name="pickup_hour" id="pickupHourSel" style="flex:0.8;">${buildHourOptions(pickupDH.hour)}</select>
+        <form id="orderForm">
+          <div class="settings-group">
+            <h3>1. Load &amp; Equipment</h3>
+            <div class="settings-grid">
+              <label class="field">Trailer Type
+                <select name="required_trailer_type" id="orderTrailerType">
+                  <option value="Dry Van">Dry Van</option>
+                  <option value="Reefer">Reefer</option>
+                  <option value="Tanker">Tanker</option>
+                </select>
+              </label>
+              <label class="field" id="tankerSubtypeField" style="display:none;">Tanker Subtype
+                <select name="required_trailer_subtype"><option value="Food Grade">Food Grade</option></select>
+              </label>
+              <label class="field">Commodity
+                <input name="commodity" value="General Dry Freight" required />
+              </label>
+              <label class="field">Load ID (optional)
+                <input name="load_id" placeholder="Auto LD-XXXX" />
+              </label>
             </div>
           </div>
-          <div class="field" style="grid-column: span 2;">
-            <span>Delivery Due <span class="muted" style="font-weight:400;font-size:11px;">(Quick:
-              <button type="button" class="btn btn-secondary btn-sm due-quick-btn" data-add-hours="4" style="padding:1px 6px;font-size:11px;">+4h</button>
-              <button type="button" class="btn btn-secondary btn-sm due-quick-btn" data-add-hours="12" style="padding:1px 6px;font-size:11px;">+12h</button>
-              <button type="button" class="btn btn-secondary btn-sm due-quick-btn" data-add-hours="24" style="padding:1px 6px;font-size:11px;">+24h</button>
-              <button type="button" class="btn btn-secondary btn-sm due-quick-btn" data-add-hours="48" style="padding:1px 6px;font-size:11px;">+48h</button>)
-            </span></span>
-            <div style="display:flex;gap:6px;">
-              <select name="due_day" id="dueDaySel" style="flex:1.2;">${dueDayOptsHtml}</select>
-              <select name="due_hour" id="dueHourSel" style="flex:0.8;">${buildHourOptions(dueDH.hour)}</select>
+
+          <div class="settings-group">
+            <h3>2. Route <span id="orderRouteMilesHint" class="muted" style="font-weight:400;font-size:12px;margin-left:6px;"></span></h3>
+            <div class="settings-grid">
+              <label class="field">Origin Terminal
+                <select name="origin_terminal">${termOpts}</select>
+              </label>
+              <label class="field">Destination Terminal
+                <select name="destination_terminal">
+                  ${ctx.terminals.map((t, idx) => `<option value="${t.code}" ${idx === 1 ? 'selected' : ''}>${t.code} — ${t.name}</option>`).join('')}
+                </select>
+              </label>
             </div>
-            <div id="orderWindowHint" style="font-size:11px;margin-top:4px;min-height:14px;"></div>
           </div>
-          <label class="field">Trailer Type
-            <select name="required_trailer_type" id="orderTrailerType">
-              <option value="Dry Van">Dry Van</option>
-              <option value="Reefer">Reefer</option>
-              <option value="Tanker">Tanker</option>
-            </select>
-          </label>
-          <label class="field" id="dryVanConsolidationField" style="display:flex;align-items:center;gap:8px;padding-top:20px;cursor:pointer;">
-            <input name="allow_consolidation" type="checkbox" checked style="width:auto;" />
-            <span>Allow Consolidation (LTL / Multi-Stop)</span>
-          </label>
-          <div style="grid-column: 1 / -1; margin-top: 6px;">
+
+          <div class="settings-group">
+            <h3>3. Cargo &amp; Requirements</h3>
+            <div class="settings-grid">
+              <label class="field">Weight (lbs)
+                <input name="weight_lbs" type="number" min="1" value="20000" required />
+              </label>
+              <label class="field" id="dryVanVolField">Volume (cu ft)
+                <input name="volume_cuft" type="number" min="1" value="1500" />
+              </label>
+              <label class="field" id="dryVanPalletField">Pallet Count (48x40)
+                <input name="pallet_count" type="number" min="0" value="10" />
+              </label>
+              <label class="field" id="tankerVolField" style="display:none;">Volume (US gal)
+                <input name="volume_gal" type="number" min="1" value="5000" />
+              </label>
+              <label class="field" id="reeferTempField" style="display:none;">Temperature Mode
+                <select name="temp_mode">
+                  <option value="Chilled">Chilled (36°F · full burn)</option>
+                  <option value="Frozen">Frozen (0°F · full burn)</option>
+                  <option value="Ambient">Ambient (55–65°F · light burn)</option>
+                </select>
+              </label>
+              <label class="field" id="dryVanConsolidationField" style="display:flex;align-items:center;gap:8px;padding-top:20px;cursor:pointer;">
+                <input name="allow_consolidation" type="checkbox" checked style="width:auto;" />
+                <span>Allow Consolidation (LTL / Multi-Stop)</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="settings-group">
+            <h3>4. Schedule / Time Window</h3>
+            <div class="settings-grid">
+              <div class="field">
+                <span>Earliest Pickup</span>
+                <div style="display:flex;gap:6px;">
+                  <select name="pickup_day" id="pickupDaySel" style="flex:1.2;">${pickupDayOptsHtml}</select>
+                  <select name="pickup_hour" id="pickupHourSel" style="flex:0.8;">${buildHourOptions(pickupDH.hour)}</select>
+                </div>
+              </div>
+              <div class="field">
+                <span>Delivery Due <span class="muted" style="font-weight:400;font-size:11px;">(Quick:
+                  <button type="button" class="btn btn-secondary btn-sm due-quick-btn" data-add-hours="4" style="padding:1px 6px;font-size:11px;">+4h</button>
+                  <button type="button" class="btn btn-secondary btn-sm due-quick-btn" data-add-hours="12" style="padding:1px 6px;font-size:11px;">+12h</button>
+                  <button type="button" class="btn btn-secondary btn-sm due-quick-btn" data-add-hours="24" style="padding:1px 6px;font-size:11px;">+24h</button>
+                  <button type="button" class="btn btn-secondary btn-sm due-quick-btn" data-add-hours="48" style="padding:1px 6px;font-size:11px;">+48h</button>)
+                </span></span>
+                <div style="display:flex;gap:6px;">
+                  <select name="due_day" id="dueDaySel" style="flex:1.2;">${dueDayOptsHtml}</select>
+                  <select name="due_hour" id="dueHourSel" style="flex:0.8;">${buildHourOptions(dueDH.hour)}</select>
+                </div>
+              </div>
+              <div id="orderWindowHint" style="grid-column: 1 / -1; font-size:11px; min-height:14px;"></div>
+            </div>
+          </div>
+
+          <div style="margin-top: 8px;">
             <button type="submit" id="addOrderSubmitBtn" class="btn btn-primary">Add Order (Rate $${s.default_rate_per_lb_mile}/lb/mi)</button>
           </div>
         </form>
@@ -318,6 +342,8 @@ export function renderOperationsView(container, ctx) {
     if (oCode && dCode && oCode !== dCode) {
       try {
         const distInfo = ctx.routing.getDistance(oCode, dCode);
+        const milesEl = container.querySelector('#orderRouteMilesHint');
+        if (milesEl) milesEl.textContent = `· ${distInfo.distance_miles} mi highway`;
         const speed = Number(ctx.repo.state.settings.avg_speed_mph) || 45;
         const baseDock = Number(ctx.repo.state.settings.base_dock_minutes ?? 15);
         const preTrip = Number(ctx.repo.state.settings.pre_trip_minutes ?? 15);
@@ -811,6 +837,8 @@ function buildStopScheduleRows(tractorSchedules, baseMin = null) {
       const isFirst = idx === 0;
       const roleBadge = st.role === 'Pre-Trip'
         ? '<span class="badge badge-warn">Pre-Trip</span>'
+        : st.role === 'Post-Trip'
+          ? '<span class="badge badge-warn">Post-Trip</span>'
         : st.role === 'Origin'
           ? '<span class="badge badge-info">Origin</span>'
           : st.role === 'Intermediate'

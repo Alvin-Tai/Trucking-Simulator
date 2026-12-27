@@ -105,6 +105,9 @@ export function anchorPlanToSimTime(plan, simTimeMin) {
   for (const trip of anchored.trips || []) {
     if (trip.pre_trip_start_min != null) trip.pre_trip_start_min = shiftVal(trip.pre_trip_start_min);
     if (trip.pre_trip_end_min != null) trip.pre_trip_end_min = shiftVal(trip.pre_trip_end_min);
+    if (trip.post_trip_start_min != null) trip.post_trip_start_min = shiftVal(trip.post_trip_start_min);
+    if (trip.post_trip_end_min != null) trip.post_trip_end_min = shiftVal(trip.post_trip_end_min);
+    if (trip.post_trip_end_min != null && trip.post_trip_end_min > maxEnd) maxEnd = trip.post_trip_end_min;
     const tLoadStart = trip.load_start_min != null ? trip.load_start_min : (trip.start_min || 0);
     trip.load_start_min = shiftVal(tLoadStart);
     trip.start_min = shiftVal(trip.start_min || 0);
@@ -118,6 +121,8 @@ export function anchorPlanToSimTime(plan, simTimeMin) {
     for (const leg of ts.legs || []) {
       if (leg.pre_trip_start_min != null) leg.pre_trip_start_min = shiftVal(leg.pre_trip_start_min);
       if (leg.pre_trip_end_min != null) leg.pre_trip_end_min = shiftVal(leg.pre_trip_end_min);
+      if (leg.post_trip_start_min != null) leg.post_trip_start_min = shiftVal(leg.post_trip_start_min);
+      if (leg.post_trip_end_min != null) leg.post_trip_end_min = shiftVal(leg.post_trip_end_min);
       const lStart = leg.load_start_min != null ? leg.load_start_min : (leg.start_min || 0);
       leg.load_start_min = shiftVal(lStart);
       leg.start_min = shiftVal(leg.start_min || 0);
@@ -152,7 +157,7 @@ export function findNextEventMin(activeDispatches, simTimeMin, equipmentUnits = 
   const eps = 1e-4;
   for (const plan of activeDispatches || []) {
     for (const trip of plan.trips || []) {
-      for (const t of [trip.pre_trip_start_min, trip.pre_trip_end_min, trip.load_start_min, trip.start_min, trip.arrive_min, trip.end_min]) {
+      for (const t of [trip.pre_trip_start_min, trip.pre_trip_end_min, trip.load_start_min, trip.start_min, trip.arrive_min, trip.end_min, trip.post_trip_start_min, trip.post_trip_end_min]) {
         if (typeof t === 'number' && t > simTimeMin + eps) {
           if (next == null || t < next) next = t;
         }
@@ -190,7 +195,25 @@ export function getTractorLiveState(plan, tractorId, simTimeMin) {
     first.start_min ?? 0
   );
 
-  if (simTimeMin >= (last.end_min ?? 0)) {
+  const postStart = last.post_trip_start_min;
+  const postEnd = last.post_trip_end_min;
+  const hasPostTrip = typeof postStart === 'number' && typeof postEnd === 'number' && postEnd > postStart;
+  if (hasPostTrip && simTimeMin >= postStart && simTimeMin < postEnd) {
+    const span = Math.max(1, postEnd - postStart);
+    const pct = Math.min(100, Math.max(0, Math.round(((simTimeMin - postStart) / span) * 100)));
+    return {
+      phase: 'Post-Trip Check',
+      badgeCls: 'badge-warn',
+      label: `Post-Trip Check (${last.destination_terminal})`,
+      pct,
+      remaining_min: postEnd - simTimeMin,
+      route: last.destination_terminal,
+      trailer: last.trailer_unit_number || null,
+      orders: []
+    };
+  }
+  const trkFinalEnd = hasPostTrip ? postEnd : (last.end_min ?? 0);
+  if (simTimeMin >= trkFinalEnd) {
     return {
       phase: 'Done',
       badgeCls: 'badge-ok',
@@ -363,7 +386,7 @@ export function getLiveUnitActivity(unit, activeDispatches, simTimeMin) {
         text: `Waiting${term ? ` (${term})` : ''} · ${plan.plan_code}`
       };
     }
-    const pctTxt = (st.phase === 'Driving' || st.phase === 'Pre-Trip Check') ? ` · ${st.pct}%` : '';
+    const pctTxt = (st.phase === 'Driving' || st.phase === 'Pre-Trip Check' || st.phase === 'Post-Trip Check') ? ` · ${st.pct}%` : '';
     return {
       badgeCls: st.badgeCls,
       text: `${st.label}${pctTxt} · ${plan.plan_code}`
