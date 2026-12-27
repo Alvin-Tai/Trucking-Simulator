@@ -2,6 +2,16 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [4.5.1] - 2026-12-27
+### Fixed
+- **General Batch Ordering Optimization (`engineService.js`)**:
+  - Added **nearest-compatible-origin-first** ordering, reverse ordering, and **exact permutations for `<= 4` batches** (`N! <= 24`) inside `dedupeBatchOrderings()`.
+  - Applies uniformly to **Dry Van, Reefer, and Tanker** — eliminates EDF-only blind spots that previously sent equipment hundreds of empty miles past a load already sitting at its current terminal.
+- **Single Check-in/BOL per Terminal Stop (`engineService.js`)**:
+  - When the same tractor continues straight from unloading to loading at the same terminal, `annotatePlanWithTiming()` now skips the duplicate `loadDockBaseMin` (`base_dock_minutes`), matching `buildTractorTerminalStops()` and eliminating the phantom `Wait 0h 15m` line.
+- **Tests**: Added `testV451GeneralBatchPermutationAndSingleBol` covering both **Reefer** and **Dry Van** plus single-BOL stop breakdown verification.
+- **Script Cache-Bust (`index.html`)**: Updated `js/app.js?v=4.5.1`.
+
 ## [4.5.0] - 2026-12-27
 ### Added
 - **Real TMS 4-Group Freight Order Form (`operationsView.js`)**:

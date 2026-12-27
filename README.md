@@ -1,6 +1,6 @@
 # Trucking Simulator
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V4.5.0**（界面徽章显示大版本 **`V4`**）。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V4.5.1**（界面徽章显示大版本 **`V4`**）。
 
 ## 1. 项目介绍
 
@@ -10,7 +10,7 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 * **三大挂车类型严格隔离运营**：**Dry Van（干厢）**、**Reefer（冷链，3 档温控独立计费）**、**Food-Grade Tanker（食品级罐车，强制 CIP 洗罐闭环）**
 
-* **真实 TMS 4 分组运单与时间窗**：建单页按 **`1. Load & Equipment → 2. Route → 3. Cargo & Requirements → 4. Schedule / Time Window`** 分组，使用动态星期（`Today` ~ `+7d`）+ 整点（`00:00`–`23:00`）填报 **`Earliest Pickup`** 与 **`Delivery Due`**，支持快捷按钮、必迟到提示、远期锁车提醒（`> 6h`）与实时公路里程提示
+* **真实 TMS 4 分组运单与时间窗**：建单页按 **`1. Load & Equipment → 2. Route → 3. Cargo & Requirements → 4. Schedule / Time Window`** 分组，使用动态星期（`Today` \~ `+7d`）+ 整点（`00:00`–`23:00`）填报 **`Earliest Pickup`** 与 **`Delivery Due`**，支持快捷按钮、必迟到提示、远期锁车提醒（`> 6h`）与实时公路里程提示
 
 * **FMCSA 出车 / 收车双检闭环**：每次 `Freight` / `Reposition` 派单出发前执行 **`Pre-Trip Check`（默认 `15 min`）**、收车后执行 **`Post-Trip Check / DVIR`（默认 `15 min`，不计入订单迟到）**；发车前（`Pre-Trip` 或 `Waiting for Pickup` 阶段）支持整单 **`Cancel Dispatch`** 安全回滚
 
@@ -36,7 +36,7 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 * **多线程调度**：`frontend/js/workers/dispatch-worker.js`（防缓存 `?v=4.4.0`，支持实时进度上报与随时 **Stop Optimization** 保留最佳方案）
 
-* **时钟与实时状态**：`frontend/js/services/clockService.js` 提供纯锚点时间推导、周一至周日循环格式化、车头/挂车/订单实时阶段推导与发车前取消判定；主页面采用轻量级 1 秒局部刷新（`js/app.js?v=4.5.0`），不打断表单输入或地图交互
+* **时钟与实时状态**：`frontend/js/services/clockService.js` 提供纯锚点时间推导、周一至周日循环格式化、车头/挂车/订单实时阶段推导与发车前取消判定；主页面采用轻量级 1 秒局部刷新（`js/app.js?v=4.5.1`），不打断表单输入或地图交互
 
 * **数据与持久化**：
 
@@ -52,16 +52,20 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 ### macOS 终端启动
 
-```bash
+```
 bash start.command
+
+
 ```
 
 *若希望双击启动且被 Gatekeeper 拦截，运行一次 `xattr -d com.apple.quarantine start.command && chmod +x start.command` 即可。*
 
 ### Node.js 启动
 
-```bash
+```
 npm start
+
+
 ```
 
 启动后访问 `http://127.0.0.1:8000/frontend/`（每次更新后建议按 **`Cmd + Shift + R`** 强制刷新）。
@@ -171,10 +175,14 @@ npm start
 #### 模式一：Freight Dispatch（货运优化调度）
 
 * **真实 TMS 4 分组创建订单**：
+
   1. **`1. Load & Equipment`**：先选 **`Trailer Type`**（`Tanker` 时同栏显示 **`Tanker Subtype`**）、`Commodity`、`Load ID`；
+
   2. **`2. Route`**：起止站点并实时显示公路里程（如 `120.8 mi highway`）；
+
   3. **`3. Cargo & Requirements`**：按车型动态切换重量、体积/托盘或加仑数、冷链温控（`Chilled` / `Frozen` / `Ambient`）、`Allow Consolidation` 拼箱开关；
-  4. **`4. Schedule / Time Window`**：动态星期（`Today` ~ `+7d`）+ 整点（`00:00`–`23:00`）填写 **`Earliest Pickup`** 与 **`Delivery Due`**（含 `+4h / +12h / +24h / +48h` 快捷按钮），实时提示预计迟到与 **`> 6h`** 远期锁车。
+
+  4. **`4. Schedule / Time Window`**：动态星期（`Today` \~ `+7d`）+ 整点（`00:00`–`23:00`）填写 **`Earliest Pickup`** 与 **`Delivery Due`**（含 `+4h / +12h / +24h / +48h` 快捷按钮），实时提示预计迟到与 **`> 6h`** 远期锁车。
 
 * **物理与法规约束**：校验容积、托盘、结构载重、联邦 `80,000 lbs` GCWR、`Day Cab 450 mi` 硬上限与返程/酒店规则；自动标记物理不可行订单（**`Recommended to Reject`**）。
 
@@ -202,10 +210,12 @@ npm start
 
 ## 5. 测试命令
 
-```bash
+```
 npm run test:c    # 编译并运行纯 C11 核心单元测试（当前 15/15 通过，gcc -std=c11 -O2 -Wall -Wextra -Werror 0 警告）
-npm test          # 运行 JS 集成测试套件（当前 39/39 通过，覆盖 V1–V4.5 全部核心流程、时间窗、双检与洗车/洗罐）
+npm test          # 运行 JS 集成测试套件（当前 40/40 通过，覆盖 V1–V4.5 全部核心流程、时间窗、双检与洗车/洗罐）
 npm run test:db   # 运行 SQLite Migration 001/002 UP/DOWN 与约束测试
+
+
 ```
 
 ## 6. 已知限制

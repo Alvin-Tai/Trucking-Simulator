@@ -1917,7 +1917,69 @@ function testV450PostTripInspection() {
 
 testV450PostTripInspection();
 
+function testV451GeneralBatchPermutationAndSingleBol() {
+  const routing = new RoutingService(matrix);
+  const dist = (a, b) => routing.getDistance(a, b);
+
+  // Case 1: Reefer — T04 + R001 at LB; LD-0084 (SAC->LB, earlier due) & LD-0085 (LB->SF, at current terminal)
+  // Optimizer MUST evaluate [LD-0085, LD-0084] (LB->SF->SAC->LB, ~90 mi empty) instead of EDF [LD-0084, LD-0085] (408 mi empty)
+  const reeferTractors = [
+    { id: 4, unit_number: 'T04', category: 'tractor', cab_type: 'Sleeper', status: 'Available', current_terminal: 'LB', mpg: 6.4, curb_weight_lbs: 19800, gcwr_lbs: 80000 }
+  ];
+  const reeferTrailers = [
+    { id: 14, unit_number: 'R001', category: 'trailer', trailer_type: 'Reefer', status: 'Available', current_terminal: 'LB', empty_weight_lbs: 15648, max_payload_lbs: 49352, max_volume_cuft: 3720, max_pallets: 26, reefer_fuel_burn_gph: 0.8 }
+  ];
+  const reeferOrders = [
+    { id: 84, load_id: 'LD-0084', commodity: 'cream', origin_terminal: 'SAC', destination_terminal: 'LB', weight_lbs: 31000, volume_cuft: 2300, pallet_count: 17, required_trailer_type: 'Reefer', temp_mode: 'Frozen', due_in_hours: 17.8, earliest_pickup_min: 49, revenue_usd: 1644.24 },
+    { id: 85, load_id: 'LD-0085', commodity: 'fish', origin_terminal: 'LB', destination_terminal: 'SF', weight_lbs: 20000, volume_cuft: 1500, pallet_count: 10, required_trailer_type: 'Reefer', temp_mode: 'Frozen', due_in_hours: 24.8, earliest_pickup_min: 109, revenue_usd: 1053.26 }
+  ];
+  const bestReefer = evaluateDispatchSequence({
+    orders: reeferOrders,
+    tractorsInput: reeferTractors,
+    trailersInput: reeferTrailers,
+    distanceLookup: dist,
+    settings: defaultSettings
+  });
+  const loadedSeq = bestReefer.trips.filter((t) => t.leg_type === 'Loaded').map((t) => (t.order_ids || [])[0]);
+  assert.deepEqual(loadedSeq, ['LD-0085', 'LD-0084'], `Expected [LD-0085, LD-0084] (nearest-origin first), got ${JSON.stringify(loadedSeq)}`);
+  const reeferEmptyMi = bestReefer.trips.reduce((s, t) => s + (Number(t.empty_miles) || 0), 0);
+  assert.ok(reeferEmptyMi < 150, `Expected <150 empty mi (SF->SAC), got ${reeferEmptyMi}`);
+  assert.equal(bestReefer.late_order_count, 1, `Expected only 1 late order instead of 2, got ${bestReefer.late_order_count}`);
+
+  // Verify single Check-in/BOL per terminal stop (no phantom Wait 0h 15m)
+  const stops = buildTractorTerminalStops(bestReefer.tractor_schedules[0]);
+  const sfStop = stops.find((s) => s.role === 'Intermediate' && s.terminal === 'SF');
+  assert.ok(sfStop, 'Expected SF intermediate stop');
+  assert.ok(!sfStop.breakdown.includes('Wait 0h 15m'), `Unexpected phantom Wait 0h 15m in SF stop breakdown: ${sfStop.breakdown}`);
+
+  // Case 2: Same general rule works identically for Dry Van!
+  const dvTractors = [
+    { id: 1, unit_number: 'T01', category: 'tractor', cab_type: 'Sleeper', status: 'Available', current_terminal: 'LB', mpg: 6.4, curb_weight_lbs: 19800, gcwr_lbs: 80000 }
+  ];
+  const dvTrailers = [
+    { id: 11, unit_number: 'D001', category: 'trailer', trailer_type: 'Dry Van', status: 'Available', current_terminal: 'LB', empty_weight_lbs: 12380, max_payload_lbs: 52620, max_volume_cuft: 4066, max_pallets: 26 }
+  ];
+  const dvOrders = [
+    { id: 101, load_id: 'LD-DV-1', commodity: 'boxes', origin_terminal: 'SAC', destination_terminal: 'LB', weight_lbs: 30000, volume_cuft: 2200, pallet_count: 16, required_trailer_type: 'Dry Van', dedicated_only: true, due_in_hours: 18, revenue_usd: 1500 },
+    { id: 102, load_id: 'LD-DV-2', commodity: 'paper', origin_terminal: 'LB', destination_terminal: 'SF', weight_lbs: 20000, volume_cuft: 1400, pallet_count: 10, required_trailer_type: 'Dry Van', dedicated_only: true, due_in_hours: 25, revenue_usd: 1000 }
+  ];
+  const bestDv = evaluateDispatchSequence({
+    orders: dvOrders,
+    tractorsInput: dvTractors,
+    trailersInput: dvTrailers,
+    distanceLookup: dist,
+    settings: defaultSettings
+  });
+  const dvSeq = bestDv.trips.filter((t) => t.leg_type === 'Loaded').map((t) => (t.order_ids || [])[0]);
+  assert.deepEqual(dvSeq, ['LD-DV-2', 'LD-DV-1'], `Expected Dry Van [LD-DV-2, LD-DV-1], got ${JSON.stringify(dvSeq)}`);
+
+  console.log(`[PASS] testV451GeneralBatchPermutationAndSingleBol (empty=${reeferEmptyMi}mi, profit=$${bestReefer.total_estimated_profit_usd})`);
+}
+
+testV451GeneralBatchPermutationAndSingleBol();
+
 console.log('All JS integration tests passed.');
+
 
 
 

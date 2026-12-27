@@ -1090,6 +1090,20 @@ export function evaluateDispatchSequence({
     for (const st of stops) { m += distanceLookup(cur, st).distance_miles; cur = st; }
     return m;
   };
+  const batchNearestDist = (b) => {
+    const reqType = b.required_trailer_type || 'Dry Van';
+    const matchingTrls = availTrailers.filter((trl) => (trl.trailer_type || 'Dry Van') === reqType);
+    const pool = matchingTrls.length > 0 ? matchingTrls : availTractors;
+    if (pool.length === 0) return 0;
+    let best = Infinity;
+    for (const u of pool) {
+      if (u.current_terminal === b.origin_terminal) return 0;
+      const d = distanceLookup(u.current_terminal, b.origin_terminal);
+      const mi = Number(typeof d === 'object' && d !== null ? d.distance_miles : d);
+      if (Number.isFinite(mi) && mi < best) best = mi;
+    }
+    return best === Infinity ? 0 : best;
+  };
   const dedupeBatchOrderings = (baseBatches) => {
     const sigs = new Set();
     const out = [];
@@ -1097,10 +1111,23 @@ export function evaluateDispatchSequence({
       const sig = arr.map((b) => b.orders.map((o) => o.load_id).sort().join('+')).join('|');
       if (!sigs.has(sig)) { sigs.add(sig); out.push(arr); }
     };
-    add(baseBatches);
+    // High-value deterministic heuristics first so they always run before any candidate cap
+    add(baseBatches.slice().sort((a, b) => batchNearestDist(a) - batchNearestDist(b) || batchDueHours(a) - batchDueHours(b)));
     add(baseBatches.slice().sort((a, b) => batchDueHours(a) - batchDueHours(b)));
     add(baseBatches.slice().sort((a, b) => batchEstMiles(b) - batchEstMiles(a)));
     add(baseBatches.slice().sort((a, b) => (b.dedicated_only ? 1 : 0) - (a.dedicated_only ? 1 : 0) || batchDueHours(a) - batchDueHours(b)));
+    add(baseBatches.slice().reverse());
+    add(baseBatches);
+    // Exact permutations for small batch sets (<= 4 batches -> at most 24 orderings)
+    if (baseBatches.length >= 2 && baseBatches.length <= 4) {
+      const genPerms = (arr, prefix = []) => {
+        if (arr.length === 0) { add(prefix); return; }
+        for (let i = 0; i < arr.length; i++) {
+          genPerms(arr.slice(0, i).concat(arr.slice(i + 1)), prefix.concat([arr[i]]));
+        }
+      };
+      genPerms(baseBatches);
+    }
     return out;
   };
 
@@ -1708,6 +1735,7 @@ export function annotatePlanWithTiming(plan, orders, tractorsInput = [], setting
   const trailerTimeMin = new Map();
   const onboardByTrailer = new Map();
   const lastTrailerByTractor = new Map();
+  const lastStopByTractor = new Map();
   const preTripDoneByTractor = new Set();
   const orderLegsMap = new Map((orders || []).map((o) => [o.load_id, []]));
   const tractorMap = new Map();
@@ -1759,7 +1787,15 @@ export function annotatePlanWithTiming(plan, orders, tractorsInput = [], setting
     const loadGal = isTankerLeg
       ? pickupIds.reduce((sum, oid) => sum + Math.max(0, Number(orderByLoadId.get(oid)?.volume_gal) || 0), 0)
       : 0;
-    const loadDockBaseMin = isLoadedLeg && (loadPallets > 0 || loadGal > 0 || pickupIds.length > 0) ? Math.round(baseDockMin) : 0;
+    const prevStop = lastStopByTractor.get(trkId);
+    const sameTerminalAfterUnload = Boolean(
+      prevStop &&
+      prevStop.terminal === trip.origin_terminal &&
+      prevStop.had_unload_check_in
+    );
+    const loadDockBaseMin = isLoadedLeg && !sameTerminalAfterUnload && (loadPallets > 0 || loadGal > 0 || pickupIds.length > 0)
+      ? Math.round(baseDockMin)
+      : 0;
     const loadPalletMin = isLoadedLeg
       ? (isTankerLeg ? Math.ceil(loadGal / liquidPumpRateGpm) : Math.round(loadPallets * minPerPallet))
       : 0;
@@ -1852,6 +1888,7 @@ export function annotatePlanWithTiming(plan, orders, tractorsInput = [], setting
 
     tractorTimeMin.set(trkId, endMin);
     lastTrailerByTractor.set(trkId, trlId != null ? trlId : null);
+    lastStopByTractor.set(trkId, { terminal: trip.destination_terminal, had_unload_check_in: unloadDockBaseMin > 0 });
     if (trlId != null) trailerTimeMin.set(trlId, endMin);
     if (endMin > makespanMin) makespanMin = endMin;
 
