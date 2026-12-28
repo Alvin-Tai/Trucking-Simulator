@@ -2,6 +2,13 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [4.8.1] - 2026-12-28
+### Changed
+- **Fixed-Height Scrollable Load Board (`operationsView.js`)**: Wrapped the Load Board table in a `max-height: 380px` scrollable container (`#loadBoardScrollWrap`) with sticky `<thead>` headers (`var(--surface)`) so filters stay visible and live updates preserve `scrollTop`.
+- **`Pickup In` Column & Hidden Competitor Claims (`operationsView.js`, `loadBoardService.js`)**: Replaced visible `Expires` countdown with **`Pickup In`** (time remaining until `earliest_pickup_min`, sorting by `Soonest Pickup`), while keeping `expires_at_min` strictly hidden in the background so loads disappear unpredictably as competitors claim them (and also clear automatically if past `earliest_pickup_min`).
+- **Strict Sim-Time Sync Guard (`loadBoardService.js`)**: Added `last_synced_sim_min` so reloading the page while paused (or before `sim_time_min` advances) never reshuffles, removes, or refills loads.
+- **Documentation & Tests (`README.md`, `tests/test_js_suite.mjs`)**: Bumped to `V4.8.1` (`js/app.js?v=4.8.1`) and added paused-reload immutability checks (`43/43 PASS`).
+
 ## [4.8.0] - 2026-12-28
 ### Added
 - **Standalone California Commodities Catalog (`data/commodities.json`)**:

@@ -1,6 +1,6 @@
 # Trucking Simulator
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V4.8.0**（界面徽章显示大版本 **`V4`**）。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V4.8.1**（界面徽章显示大版本 **`V4`**）。
 
 ## 1. 项目介绍
 
@@ -38,7 +38,7 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 * **多线程调度**：`frontend/js/workers/dispatch-worker.js`（防缓存 `?v=4.4.0`，支持实时进度上报与随时 **Stop Optimization** 保留最佳方案）
 
-* **时钟与实时状态**：`frontend/js/services/clockService.js` 提供纯锚点时间推导、周一至周日循环格式化、车头/挂车/订单实时阶段推导与发车前取消判定；主页面采用轻量级 1 秒局部刷新（`js/app.js?v=4.8.0`），不打断表单输入或地图交互
+* **时钟与实时状态**：`frontend/js/services/clockService.js` 提供纯锚点时间推导、周一至周日循环格式化、车头/挂车/订单实时阶段推导与发车前取消判定；主页面采用轻量级 1 秒局部刷新（`js/app.js?v=4.8.1`），不打断表单输入或地图交互
 
 * **数据与持久化**：
 
@@ -180,7 +180,7 @@ npm start
 
 #### 模式一：Freight Dispatch（订单池与货运优化调度）
 
-* **动态 Load Board（实时订单池）**：位于手动建单上方，依托 **`data/commodities.json`**（23 种加州真实货物：干厢 12、冷链 8、食品级罐车 3）按站点产业特色动态生成 **`12–18` 单**货源；每 **`15 min`** 补充、**`20–90 min`** 随机失效（剩 `< 10 min` 显示 **`Expiring · Xm`** 警告）；`Earliest Pickup` 落在未来 **`3h`** 内、`Delivery Due` 至少比物理极限多 **`+1h`**；支持按 `Origin` / `Destination` / `Trailer Type` / `Temp Mode` / `Sort` 筛选，点击 **`Accept Load`** 二次校验后转入 `Open Freight Orders` 并自动分配 `LD-xxxx`。
+* **动态 Load Board（实时订单池）**：位于手动建单上方，依托 **`data/commodities.json`**（23 种加州真实货物：干厢 12、冷链 8、食品级罐车 3）按站点产业特色动态生成 **`12–18` 单**货源；每 **`15 min`** 补充、**`20–90 min`** 随机失效（固定 `380px` 吸顶滚动窗口查看，前台仅显示距装货时间 **`Pickup In`**，隐藏真实失效时间模拟同行随时抢单，且暂停刷新页面不洗牌）；`Earliest Pickup` 落在未来 **`3h`** 内、`Delivery Due` 至少比物理极限多 **`+1h`**；支持按 `Origin` / `Destination` / `Trailer Type` / `Temp Mode` / `Sort` 筛选，点击 **`Accept Load`** 二次校验后转入 `Open Freight Orders` 并自动分配 `LD-xxxx`。
 
 * **真实 TMS 4 分组手动建单（默认折叠）**：
 

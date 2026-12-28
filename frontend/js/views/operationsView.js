@@ -26,7 +26,7 @@ let lbFilterOrigin = '';
 let lbFilterDest = '';
 let lbFilterType = '';
 let lbFilterTemp = '';
-let lbSortBy = 'expires'; // 'expires' | 'revenue' | 'distance'
+let lbSortBy = 'pickup'; // 'pickup' | 'revenue' | 'distance'
 
 function getFilteredLoadBoardLoads(ctx) {
   const raw = ctx.repo.state.load_board?.loads || [];
@@ -40,7 +40,7 @@ function getFilteredLoadBoardLoads(ctx) {
   filtered.sort((a, b) => {
     if (lbSortBy === 'revenue') return Number(b.revenue_usd || 0) - Number(a.revenue_usd || 0);
     if (lbSortBy === 'distance') return Number(a.road_distance_miles || 0) - Number(b.road_distance_miles || 0);
-    return Number(a.expires_at_min || 0) - Number(b.expires_at_min || 0);
+    return Number(a.earliest_pickup_min || 0) - Number(b.earliest_pickup_min || 0);
   });
   return filtered;
 }
@@ -65,10 +65,13 @@ function buildLoadBoardRowsHtml(ctx) {
     const cargoTxt = isTanker
       ? `${Number(l.weight_lbs).toLocaleString()} lbs · ${Number(l.volume_gal || 0).toLocaleString()} gal`
       : `${Number(l.weight_lbs).toLocaleString()} lbs · ${Number(l.volume_cuft || 0).toLocaleString()} cu ft · ${l.pallet_count} plt`;
-    const remMin = Math.max(0, Math.round(Number(l.expires_at_min || 0) - nowSim));
-    const expBadge = remMin < 10
-      ? `<span class="badge badge-err" style="font-size:11px;">Expiring · ${remMin}m</span>`
-      : `<span class="muted" style="font-size:11px;">${remMin}m left</span>`;
+    const pickupInMin = Math.max(0, Math.round(Number(l.earliest_pickup_min || 0) - nowSim));
+    const pickupTxt = pickupInMin <= 0
+      ? 'Ready Now'
+      : (pickupInMin >= 60 ? `${Math.floor(pickupInMin / 60)}h ${pickupInMin % 60}m` : `${pickupInMin}m`);
+    const expBadge = pickupInMin <= 30
+      ? `<span class="badge badge-warn" style="font-size:11px;">${pickupTxt}</span>`
+      : `<span class="muted" style="font-size:11px;">${pickupTxt}</span>`;
     const rpm = l.road_distance_miles > 0 ? (Number(l.revenue_usd || 0) / Number(l.road_distance_miles)).toFixed(2) : '0.00';
     return `
       <tr>
@@ -97,9 +100,16 @@ export function refreshLoadBoardPanel(container, ctx, forceRerender = false) {
   const nowSim = Number(ctx.repo.state.sim_clock?.sim_time_min || 0);
   const nextRefill = Number(ctx.repo.state.load_board?.next_refill_min || nowSim);
   if (nextRefillEl) nextRefillEl.textContent = `${Math.max(0, Math.round(nextRefill - nowSim))}m`;
-  if (forceRerender || tbody.dataset.lastCount !== String(totalCount)) {
+  const nowMinInt = String(Math.floor(nowSim));
+  const idsSig = (ctx.repo.state.load_board?.loads || []).map((l) => l.board_id).join(',');
+  if (forceRerender || tbody.dataset.lastIds !== idsSig || tbody.dataset.lastMin !== nowMinInt) {
+    const scrollWrap = container.querySelector('#loadBoardScrollWrap');
+    const prevScroll = scrollWrap ? scrollWrap.scrollTop : 0;
     tbody.innerHTML = buildLoadBoardRowsHtml(ctx);
     tbody.dataset.lastCount = String(totalCount);
+    tbody.dataset.lastIds = idsSig;
+    tbody.dataset.lastMin = nowMinInt;
+    if (scrollWrap) scrollWrap.scrollTop = prevScroll;
   }
 }
 
@@ -116,7 +126,7 @@ function buildLoadBoardCardHtml(ctx) {
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
         <div>
           <h2 style="margin:0;">Load Board (<span id="loadBoardCount">${total}</span>)</h2>
-          <span class="muted" style="font-size:12px;">Live California freight pool · Next refill in <strong id="loadBoardNextRefill">${refillIn}m</strong> · Expired loads simulate competitors booking them.</span>
+          <span class="muted" style="font-size:12px;">Live California freight pool · Next refill in <strong id="loadBoardNextRefill">${refillIn}m</strong> · Unclaimed loads may disappear at any time as competitors book them.</span>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
           <select id="lbFilterOrigin" style="padding:4px 8px;font-size:12px;">${origOpts}</select>
@@ -134,16 +144,24 @@ function buildLoadBoardCardHtml(ctx) {
             <option value="Frozen" ${lbFilterTemp === 'Frozen' ? 'selected' : ''}>Frozen</option>
           </select>
           <select id="lbSortBy" style="padding:4px 8px;font-size:12px;">
-            <option value="expires" ${lbSortBy === 'expires' ? 'selected' : ''}>Sort: Expiring Soon</option>
+            <option value="pickup" ${lbSortBy === 'pickup' ? 'selected' : ''}>Sort: Soonest Pickup</option>
             <option value="revenue" ${lbSortBy === 'revenue' ? 'selected' : ''}>Sort: Revenue</option>
             <option value="distance" ${lbSortBy === 'distance' ? 'selected' : ''}>Sort: Shortest</option>
           </select>
         </div>
       </div>
-      <div class="table-wrap">
+      <div class="table-wrap" id="loadBoardScrollWrap" style="max-height:380px;overflow-y:auto;">
         <table>
-          <thead><tr><th>Commodity &amp; Class</th><th>Route</th><th>Cargo &amp; Value</th><th>Pickup / Due</th><th>Est. Pay</th><th>Expires</th><th>Action</th></tr></thead>
-          <tbody id="loadBoardTbody" data-last-count="${total}">${buildLoadBoardRowsHtml(ctx)}</tbody>
+          <thead><tr>
+            <th style="position:sticky;top:0;z-index:2;background:var(--surface);">Commodity &amp; Class</th>
+            <th style="position:sticky;top:0;z-index:2;background:var(--surface);">Route</th>
+            <th style="position:sticky;top:0;z-index:2;background:var(--surface);">Cargo &amp; Value</th>
+            <th style="position:sticky;top:0;z-index:2;background:var(--surface);">Pickup / Due</th>
+            <th style="position:sticky;top:0;z-index:2;background:var(--surface);">Est. Pay</th>
+            <th style="position:sticky;top:0;z-index:2;background:var(--surface);">Pickup In</th>
+            <th style="position:sticky;top:0;z-index:2;background:var(--surface);">Action</th>
+          </tr></thead>
+          <tbody id="loadBoardTbody" data-last-count="${total}" data-last-ids="${(ctx.repo.state.load_board?.loads || []).map((l) => l.board_id).join(',')}" data-last-min="${Math.floor(nowSim)}">${buildLoadBoardRowsHtml(ctx)}</tbody>
         </table>
       </div>
     </div>

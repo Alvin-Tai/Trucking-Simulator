@@ -2265,6 +2265,15 @@ async function testV480LoadBoardAndCommodities() {
   assert.equal(accepted.status, 'Open');
   assert.equal(repo.state.load_board.loads.length, beforeCount - 1, 'Accepted load must leave the Load Board');
 
+
+  // V4.8.1: Same sim_time_min (paused reload) must NEVER reshuffle or refill even after accepting a load
+  const countAfterAccept = repo.state.load_board.loads.length;
+  const idsAfterAccept = repo.state.load_board.loads.map((l) => l.board_id).join(',');
+  const noopRes = repo.syncLoadBoardNow({ commodities, routing, terminals, rng });
+  assert.equal(noopRes.changed, false, 'Paused reload at same sim_time_min must not change Load Board');
+  assert.equal(repo.state.load_board.loads.length, countAfterAccept, 'Paused reload must not refill accepted slots');
+  assert.equal(repo.state.load_board.loads.map((l) => l.board_id).join(','), idsAfterAccept, 'Load IDs must stay identical when paused');
+
   console.log('[PASS] testV480LoadBoardAndCommodities');
 }
 

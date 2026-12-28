@@ -158,7 +158,7 @@ export function generateLoadOffer(id, { commodities, routing, terminals, setting
 export function syncLoadBoardState(boardState, { commodities, routing, terminals, settings, simTimeMin, rng = Math.random }) {
   const board = boardState && typeof boardState === 'object'
     ? boardState
-    : { loads: [], next_refill_min: 0, target_size: 15, next_id: 1 };
+    : { loads: [], next_refill_min: 0, target_size: 15, next_id: 1, last_synced_sim_min: null };
   if (!Array.isArray(board.loads)) board.loads = [];
   if (!Number.isFinite(Number(board.next_id)) || board.next_id < 1) board.next_id = 1;
   if (!Number.isFinite(Number(board.target_size))) {
@@ -166,16 +166,29 @@ export function syncLoadBoardState(boardState, { commodities, routing, terminals
   }
   if (!Number.isFinite(Number(board.next_refill_min))) board.next_refill_min = 0;
 
+  const hasBeenSynced = board.last_synced_sim_min !== null
+    && board.last_synced_sim_min !== undefined
+    && Number.isFinite(Number(board.last_synced_sim_min));
+
+  // Never reshuffle, expire, or refill when simulation time has not advanced (e.g. paused page reload).
+  if (hasBeenSynced && simTimeMin <= Number(board.last_synced_sim_min) + 1e-6) {
+    return { board, changed: false, expiredCount: 0, addedCount: 0 };
+  }
+
   const beforeLen = board.loads.length;
-  board.loads = board.loads.filter((l) => Number(l.expires_at_min ?? 0) > simTimeMin + 1e-6);
+  board.loads = board.loads.filter((l) => {
+    const claimAt = Number(l.expires_at_min ?? 0);
+    const pickupAt = Number(l.earliest_pickup_min ?? Infinity);
+    return claimAt > simTimeMin + 1e-6 && pickupAt >= simTimeMin - 1e-6;
+  });
   const expiredCount = beforeLen - board.loads.length;
   let addedCount = 0;
 
-  const needsInitialFill = board.loads.length < LOAD_BOARD_MIN_SIZE;
+  const needsInitialFill = !hasBeenSynced && board.loads.length < LOAD_BOARD_MIN_SIZE;
   const dueForRefill = simTimeMin + 1e-6 >= Number(board.next_refill_min);
 
   if (needsInitialFill || dueForRefill) {
-    if (dueForRefill) {
+    if (dueForRefill || !hasBeenSynced) {
       board.target_size = randInt(LOAD_BOARD_MIN_SIZE, LOAD_BOARD_MAX_SIZE, rng);
       board.next_refill_min = simTimeMin + LOAD_BOARD_REFILL_INTERVAL_MIN;
     }
@@ -190,6 +203,8 @@ export function syncLoadBoardState(boardState, { commodities, routing, terminals
       }
     }
   }
+
+  board.last_synced_sim_min = simTimeMin;
 
   return {
     board,
