@@ -50,6 +50,10 @@ export function renderSettingsView(container, ctx) {
               <input name="reefer_rate_per_lb_mile" type="number" step="0.00001" min="0" value="${s.reefer_rate_per_lb_mile ?? 0.00013}" required />
               <span class="muted" style="font-size:11px;">~30% higher than Dry Van (cold-chain benchmark).</span>
             </label>
+            <label class="field">Grain Hopper Rate ($ / lb / mi)
+              <input name="grain_rate_per_lb_mile" type="number" step="0.00001" min="0" value="${s.grain_rate_per_lb_mile ?? 0.00011}" required />
+              <span class="muted" style="font-size:11px;">~10% higher than Dry Van (ag hopper benchmark: 0–15% premium).</span>
+            </label>
             <label class="field">Reefer Fuel Price ($ / US gal dyed diesel)
               <input name="reefer_diesel_price_usd_per_gal" type="number" step="0.01" min="0" value="${s.reefer_diesel_price_usd_per_gal ?? 5.9}" required />
               <span class="muted" style="font-size:11px;">Off-highway tax-exempt dyed diesel for TRU unit.</span>
@@ -228,6 +232,7 @@ export function renderSettingsView(container, ctx) {
       default_rate_per_lb_mile: Number(fd.get('default_rate_per_lb_mile')),
       tanker_rate_per_lb_mile: Math.max(0, Number(fd.get('tanker_rate_per_lb_mile')) || 0),
       reefer_rate_per_lb_mile: Math.max(0, Number(fd.get('reefer_rate_per_lb_mile')) || 0),
+      grain_rate_per_lb_mile: Math.max(0, Number(fd.get('grain_rate_per_lb_mile')) || 0),
       reefer_diesel_price_usd_per_gal: Math.max(0, Number(fd.get('reefer_diesel_price_usd_per_gal')) || 0),
       reefer_ambient_fuel_burn_gph: Math.max(0, Number(fd.get('reefer_ambient_fuel_burn_gph')) || 0),
       liquid_pump_rate_gpm: Math.max(1, Number(fd.get('liquid_pump_rate_gpm')) || 100),

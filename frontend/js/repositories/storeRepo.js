@@ -336,6 +336,7 @@ export class StoreRepository {
     if (!(copy.settings.tru_pm_cost_usd >= 0) || copy.settings.tru_pm_cost_usd == null) copy.settings.tru_pm_cost_usd = this.defaultSettings?.tru_pm_cost_usd ?? 350;
     if (!(copy.settings.tanker_rate_per_lb_mile >= 0)) copy.settings.tanker_rate_per_lb_mile = this.defaultSettings?.tanker_rate_per_lb_mile ?? 0.00014;
     if (!(copy.settings.reefer_rate_per_lb_mile >= 0)) copy.settings.reefer_rate_per_lb_mile = this.defaultSettings?.reefer_rate_per_lb_mile ?? 0.00013;
+    if (!(copy.settings.grain_rate_per_lb_mile >= 0)) copy.settings.grain_rate_per_lb_mile = this.defaultSettings?.grain_rate_per_lb_mile ?? 0.00011;
     if (!(copy.settings.reefer_diesel_price_usd_per_gal >= 0)) copy.settings.reefer_diesel_price_usd_per_gal = this.defaultSettings?.reefer_diesel_price_usd_per_gal ?? 5.9;
     if (!(copy.settings.reefer_ambient_fuel_burn_gph >= 0)) copy.settings.reefer_ambient_fuel_burn_gph = this.defaultSettings?.reefer_ambient_fuel_burn_gph ?? 0.2;
     if (copy.settings.default_service_minutes == null) copy.settings.default_service_minutes = 0;

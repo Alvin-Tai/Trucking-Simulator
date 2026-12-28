@@ -22,7 +22,7 @@
   "day_cab_hotel_fee_usd": 150,
   "day_cab_return_home_threshold_miles": 150,
   "day_cab_short_recovery_miles": 100,
-  "day_cab_short_recovery_rate_usd_per_mile": 2.0,
+  "day_cab_short_recovery_rate_usd_per_mile": 2,
   "liquid_pump_rate_gpm": 100,
   "tanker_rate_per_lb_mile": 0.00014,
   "reefer_rate_per_lb_mile": 0.00013,
@@ -47,5 +47,6 @@
   "tru_pm_warn_hours": 1000,
   "tru_pm_overdue_hours": 1250,
   "tru_pm_minutes": 120,
-  "tru_pm_cost_usd": 350
+  "tru_pm_cost_usd": 350,
+  "grain_rate_per_lb_mile": 0.00011
 }

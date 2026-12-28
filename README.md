@@ -1,6 +1,6 @@
 # Trucking Simulator
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V4.9.2**（界面徽章显示大版本 **`V4`**）。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V4.10.0**（界面徽章显示大版本 **`V4`**）。
 
 ## 1. 项目介绍
 
@@ -8,9 +8,9 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 * **全局仿真时钟（纯锚点公式）**：默认 **`1x` 实时运行**，固定 365 天无年份日历（`Mon, Jan 1 · HH:MM`，2 月固定 28 天），支持切后台与关闭浏览器后的离线追赶、**Play / Pause**（通用 SVG 图标 + 呼吸指示灯）、倍速切换（`1x / 10x / 60x`），以及统一 **`Skip ▾`** 菜单（`+1h / +4h / +1d / +1w / +1mo / Next Event`，`+1mo` 按下个月同日月末截断）
 
-* **三大挂车类型严格隔离运营**：**Dry Van（干厢）**、**Reefer（冷链，3 档温控独立计费）**、**Food-Grade Tanker（食品级罐车，强制 CIP 洗罐闭环）**
+* **四大挂车类型严格隔离运营**：**Dry Van（干厢）**、**Reefer（冷链，3 档温控独立计费）**、**Food-Grade Tanker（食品级罐车，强制 CIP 洗罐闭环）**、**Grain Hopper（散粮斗车，强制 `Dedicated` 专车运输、无托盘散装 `cu ft` 计量）**
 
-* **真实动态订单池（Load Board）与折叠手动建单**：内置独立货物库 **`data/commodities.json`**（93 种加州真实产业货物），`Operations → Freight Dispatch` 顶部动态维护 **`17–21` 单**实时货源（每 **`15 min`** 保留存活旧单并增量补充（未满上限至少补 `1` 单）、`20–90 min` 随机失效模拟同行抢单，支持多维筛选、`LTL` / `Dedicated` 徽章与一键 **`Accept Load`** 接单并自动生成 `LD-xxxx`；未派单前点 **`Return`** 可退回订单池重新挂牌并随机被抢走，手动建单点 **`Delete`** 则彻底删除）；手动 **`Create Freight Order`** 默认折叠收在订单池下方
+* **真实动态订单池（Load Board）与折叠手动建单**：内置独立货物库 **`data/commodities.json`**（109 种加州真实产业货物），`Operations → Freight Dispatch` 顶部动态维护 **`17–21` 单**实时货源（每 **`15 min`** 保留存活旧单并增量补充（未满上限至少补 `1` 单）、`20–90 min` 随机失效模拟同行抢单，支持多维筛选、`LTL` / `Dedicated` 徽章与一键 **`Accept Load`** 接单并自动生成 `LD-xxxx`；未派单前点 **`Return`** 可退回订单池重新挂牌并随机被抢走，手动建单点 **`Delete`** 则彻底删除）；手动 **`Create Freight Order`** 默认折叠收在订单池下方
 
 * **真实 TMS 4 分组运单与时间窗**：展开手动建单后按 **`1. Load & Equipment → 2. Route → 3. Cargo & Requirements → 4. Schedule / Time Window`** 分组（含默认 **`$1,000`** 的 **`Cargo Value ($)`** 货物价值字段；`Load ID` 改为在 **`Open Freight Orders`** 中行内编辑保存），使用动态星期（`Today` \~ `+7d`）+ 整点（`00:00`–`23:00`）填报 **`Earliest Pickup`** 与 **`Delivery Due`**，支持快捷按钮、必迟到提示、远期锁车提醒（`> 6h`）与实时公路里程提示
 

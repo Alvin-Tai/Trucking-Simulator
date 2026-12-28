@@ -53,7 +53,7 @@ export const FEDERAL_MAX_GCWR_LBS = 80000;
 
 // Extensible registry of trailer types that cannot consolidate/multi-stop/PDP.
 // Future trailer types can also opt in per order via order.dedicated_only = true.
-export const DEDICATED_TRAILER_TYPES = new Set(['Tanker']);
+export const DEDICATED_TRAILER_TYPES = new Set(['Tanker', 'Grain']);
 
 export function isDedicatedOrder(order) {
   return Boolean(order && (order.dedicated_only === true || DEDICATED_TRAILER_TYPES.has(order.required_trailer_type)));

@@ -3449,6 +3449,497 @@
         "LB"
       ],
       "spawn_weight": 1
+    },
+    {
+      "id": "bulk_yellow_dent_corn_gr",
+      "name": "Bulk Yellow Dent Corn (No. 2)",
+      "category": "Bulk Grain",
+      "trailer_type": "Grain",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "FTL",
+      "dedicated_only": true,
+      "cuft_range": [
+        900,
+        1020
+      ],
+      "bulk_density_lb_per_cuft": 45,
+      "declared_value_range_usd": [
+        3800,
+        5600
+      ],
+      "origin_terminals": [
+        "STK",
+        "SAC",
+        "FRS"
+      ],
+      "dest_terminals": [
+        "FRS",
+        "STK",
+        "LA",
+        "OAK",
+        "LB"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "bulk_hrw_wheat_gr",
+      "name": "Bulk Hard Red Winter Wheat",
+      "category": "Bulk Grain",
+      "trailer_type": "Grain",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "FTL",
+      "dedicated_only": true,
+      "cuft_range": [
+        850,
+        960
+      ],
+      "bulk_density_lb_per_cuft": 48,
+      "declared_value_range_usd": [
+        4600,
+        6800
+      ],
+      "origin_terminals": [
+        "SAC",
+        "STK",
+        "FRS"
+      ],
+      "dest_terminals": [
+        "OAK",
+        "STK",
+        "LA",
+        "LB",
+        "SF"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "bulk_feed_barley_gr",
+      "name": "Bulk Feed Barley",
+      "category": "Bulk Grain",
+      "trailer_type": "Grain",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "FTL",
+      "dedicated_only": true,
+      "cuft_range": [
+        950,
+        1180
+      ],
+      "bulk_density_lb_per_cuft": 38,
+      "declared_value_range_usd": [
+        3600,
+        5400
+      ],
+      "origin_terminals": [
+        "SAC",
+        "STK",
+        "FRS"
+      ],
+      "dest_terminals": [
+        "FRS",
+        "STK",
+        "LA",
+        "SD"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "bulk_paddy_rice_gr",
+      "name": "Bulk Rough Paddy Rice (Medium Grain)",
+      "category": "Bulk Grain",
+      "trailer_type": "Grain",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "FTL",
+      "dedicated_only": true,
+      "cuft_range": [
+        1100,
+        1280
+      ],
+      "bulk_density_lb_per_cuft": 36,
+      "declared_value_range_usd": [
+        9500,
+        15500
+      ],
+      "origin_terminals": [
+        "SAC",
+        "STK"
+      ],
+      "dest_terminals": [
+        "OAK",
+        "STK",
+        "SF",
+        "LB"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "bulk_soybean_meal_gr",
+      "name": "Bulk Soybean Meal (48% Protein)",
+      "category": "Feed Ingredients",
+      "trailer_type": "Grain",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "FTL",
+      "dedicated_only": true,
+      "cuft_range": [
+        950,
+        1150
+      ],
+      "bulk_density_lb_per_cuft": 40,
+      "declared_value_range_usd": [
+        7200,
+        10800
+      ],
+      "origin_terminals": [
+        "STK",
+        "OAK",
+        "LB"
+      ],
+      "dest_terminals": [
+        "FRS",
+        "SAC",
+        "STK",
+        "LA"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "bulk_ddgs_gr",
+      "name": "Bulk Distillers Dried Grains (DDG's)",
+      "category": "Feed Ingredients",
+      "trailer_type": "Grain",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "FTL",
+      "dedicated_only": true,
+      "cuft_range": [
+        1050,
+        1300
+      ],
+      "bulk_density_lb_per_cuft": 32,
+      "declared_value_range_usd": [
+        4200,
+        6800
+      ],
+      "origin_terminals": [
+        "STK",
+        "FRS",
+        "SAC"
+      ],
+      "dest_terminals": [
+        "FRS",
+        "STK",
+        "LA",
+        "SD"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "bulk_almond_hulls_gr",
+      "name": "Bulk California Almond Hulls (Dairy Feed)",
+      "category": "Ag Byproducts",
+      "trailer_type": "Grain",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "FTL",
+      "dedicated_only": true,
+      "cuft_range": [
+        1200,
+        1440
+      ],
+      "bulk_density_lb_per_cuft": 22,
+      "declared_value_range_usd": [
+        2400,
+        3900
+      ],
+      "origin_terminals": [
+        "FRS",
+        "STK",
+        "SAC"
+      ],
+      "dest_terminals": [
+        "FRS",
+        "STK",
+        "LA",
+        "SD"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "bulk_almond_shells_gr",
+      "name": "Bulk Crushed Almond Shells",
+      "category": "Ag Byproducts",
+      "trailer_type": "Grain",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "FTL",
+      "dedicated_only": true,
+      "cuft_range": [
+        1200,
+        1440
+      ],
+      "bulk_density_lb_per_cuft": 18,
+      "declared_value_range_usd": [
+        1600,
+        2800
+      ],
+      "origin_terminals": [
+        "FRS",
+        "STK"
+      ],
+      "dest_terminals": [
+        "SAC",
+        "STK",
+        "OAK",
+        "LA"
+      ],
+      "spawn_weight": 1
+    },
+    {
+      "id": "bulk_pistachio_hulls_gr",
+      "name": "Bulk Dried Pistachio Hulls",
+      "category": "Ag Byproducts",
+      "trailer_type": "Grain",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "FTL",
+      "dedicated_only": true,
+      "cuft_range": [
+        1150,
+        1420
+      ],
+      "bulk_density_lb_per_cuft": 24,
+      "declared_value_range_usd": [
+        2200,
+        3600
+      ],
+      "origin_terminals": [
+        "FRS"
+      ],
+      "dest_terminals": [
+        "STK",
+        "SAC",
+        "LA",
+        "SD"
+      ],
+      "spawn_weight": 1
+    },
+    {
+      "id": "bulk_cottonseed_gr",
+      "name": "Bulk Whole Fuzzy Cottonseed",
+      "category": "Feed Ingredients",
+      "trailer_type": "Grain",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "FTL",
+      "dedicated_only": true,
+      "cuft_range": [
+        1150,
+        1420
+      ],
+      "bulk_density_lb_per_cuft": 25,
+      "declared_value_range_usd": [
+        5200,
+        7800
+      ],
+      "origin_terminals": [
+        "FRS"
+      ],
+      "dest_terminals": [
+        "STK",
+        "SAC",
+        "LA",
+        "SD"
+      ],
+      "spawn_weight": 1
+    },
+    {
+      "id": "bulk_alfalfa_pellets_gr",
+      "name": "Bulk Alfalfa Hay Pellets",
+      "category": "Feed Ingredients",
+      "trailer_type": "Grain",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "FTL",
+      "dedicated_only": true,
+      "cuft_range": [
+        950,
+        1150
+      ],
+      "bulk_density_lb_per_cuft": 39,
+      "declared_value_range_usd": [
+        5800,
+        8600
+      ],
+      "origin_terminals": [
+        "SAC",
+        "FRS",
+        "STK"
+      ],
+      "dest_terminals": [
+        "OAK",
+        "LB",
+        "LA",
+        "SD"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "bulk_rolled_oats_gr",
+      "name": "Bulk Feed-Grade Rolled Oats",
+      "category": "Bulk Grain",
+      "trailer_type": "Grain",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "FTL",
+      "dedicated_only": true,
+      "cuft_range": [
+        1150,
+        1420
+      ],
+      "bulk_density_lb_per_cuft": 26,
+      "declared_value_range_usd": [
+        4800,
+        7200
+      ],
+      "origin_terminals": [
+        "SAC",
+        "STK"
+      ],
+      "dest_terminals": [
+        "FRS",
+        "LA",
+        "OAK",
+        "SD"
+      ],
+      "spawn_weight": 1
+    },
+    {
+      "id": "bulk_milo_sorghum_gr",
+      "name": "Bulk Milo (Grain Sorghum)",
+      "category": "Bulk Grain",
+      "trailer_type": "Grain",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "FTL",
+      "dedicated_only": true,
+      "cuft_range": [
+        880,
+        1020
+      ],
+      "bulk_density_lb_per_cuft": 45,
+      "declared_value_range_usd": [
+        4000,
+        6100
+      ],
+      "origin_terminals": [
+        "FRS",
+        "STK",
+        "SAC"
+      ],
+      "dest_terminals": [
+        "FRS",
+        "LA",
+        "LB",
+        "OAK"
+      ],
+      "spawn_weight": 1
+    },
+    {
+      "id": "bulk_wheat_middlings_gr",
+      "name": "Bulk Wheat Middlings (Millfeed)",
+      "category": "Feed Ingredients",
+      "trailer_type": "Grain",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "FTL",
+      "dedicated_only": true,
+      "cuft_range": [
+        1150,
+        1420
+      ],
+      "bulk_density_lb_per_cuft": 25,
+      "declared_value_range_usd": [
+        3400,
+        5200
+      ],
+      "origin_terminals": [
+        "STK",
+        "OAK",
+        "LA",
+        "SAC"
+      ],
+      "dest_terminals": [
+        "FRS",
+        "STK",
+        "SAC",
+        "SD"
+      ],
+      "spawn_weight": 1
+    },
+    {
+      "id": "bulk_dried_beet_pulp_gr",
+      "name": "Bulk Dried Beet Pulp Pellets",
+      "category": "Feed Ingredients",
+      "trailer_type": "Grain",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "FTL",
+      "dedicated_only": true,
+      "cuft_range": [
+        1000,
+        1220
+      ],
+      "bulk_density_lb_per_cuft": 36,
+      "declared_value_range_usd": [
+        4400,
+        6900
+      ],
+      "origin_terminals": [
+        "FRS",
+        "STK"
+      ],
+      "dest_terminals": [
+        "SAC",
+        "LA",
+        "SD",
+        "OAK"
+      ],
+      "spawn_weight": 1
+    },
+    {
+      "id": "bulk_canola_meal_gr",
+      "name": "Bulk Canola Meal (High-Protein Feed)",
+      "category": "Feed Ingredients",
+      "trailer_type": "Grain",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "FTL",
+      "dedicated_only": true,
+      "cuft_range": [
+        980,
+        1180
+      ],
+      "bulk_density_lb_per_cuft": 38,
+      "declared_value_range_usd": [
+        6400,
+        9600
+      ],
+      "origin_terminals": [
+        "OAK",
+        "STK",
+        "LB"
+      ],
+      "dest_terminals": [
+        "FRS",
+        "SAC",
+        "STK",
+        "LA"
+      ],
+      "spawn_weight": 1
     }
   ]
 }

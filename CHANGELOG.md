@@ -2,6 +2,26 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [4.10.0] - 2026-12-28
+### Added
+- **New Trailer Type — `Grain` (Grain Hopper, strictly `Dedicated`)**:
+  - Added `'Grain'` to `DEDICATED_TRAILER_TYPES` in `engineService.js` (no LTL consolidation, multi-stop, or PDP; no TRU fuel burn; no food-grade tank washout).
+  - Non-palletized bulk cargo measured in `weight_lbs` + `volume_cuft` (`pallet_count: 0`).
+- **Two Real-World 2017 Wilson Pacesetter Grain Hopper Models** (`data/vehicles/trailers/`, `data/vehicles/index.json`):
+  - **`2017 Wilson Pacesetter 41 ft (Grain Hopper)`** (`TRL-WIL-PS-2017-41-GR`): `8,960 lbs` empty (`Verified`), `65,000 lbs` GVWR (`Verified`), `1,457 cu ft` water-level / `1,617 cu ft` heaped (`Verified`), `$55,000` MSRP (`Estimated`).
+  - **`2017 Wilson Pacesetter 50 ft DWH-600 (Grain Hopper)`** (`TRL-WIL-PS-2017-50-SP-GR`): `11,500 lbs` empty (`Estimated`), `68,000 lbs` GVWR (`Estimated`), `1,780 cu ft` water-level / `1,970 cu ft` heaped (`Estimated`), `$64,000` MSRP (`Estimated`).
+- **Real-World Grain Hopper Rate (`grain_rate_per_lb_mile`)**:
+  - Added `grain_rate_per_lb_mile: 0.00011` (`+10%` over Dry Van `$0.00010`, aligned with FF Dispatch 0–15% ag hopper premium benchmark) in `default_settings.json`, `storeRepo.js`, `settingsView.js`, `loadBoardService.js`, and `operationsView.js`.
+- **16 Real California Bulk Grain & Ag Hopper Commodities (`data/commodities.json`)**:
+  - Expanded total catalog from `93` → **`109`** (`Dry Van`: 50, `Reefer`: 31, `Tanker`: 12, `Grain`: 16), including Yellow Dent Corn, Hard Red Winter Wheat, Feed Barley, Rough Paddy Rice, Soybean Meal, DDG's, Almond Hulls, Almond Shells, Pistachio Hulls, Whole Fuzzy Cottonseed, Alfalfa Pellets, Rolled Oats, Milo/Sorghum, Wheat Middlings, Dried Beet Pulp, and Canola Meal.
+  - Modeled bulk density (`bulk_density_lb_per_cuft`) + `cuft_range` capped at `46,000 lbs` GCWR-safe payload and `<= 1,457 cu ft` so every load fits both 41' and 50' trailers.
+- **No 3rd Axle Subtype Badge**: Omitted `trailer_subtype` on both Wilson Pacesetter models so they render as equal-status `TRAILER · Grain` trailers (optimizer selects by profit and only restricts to 50' when cargo exceeds 41' water-level capacity of `1,457 cu ft`). Axle details remain in `specs.suspension`.
+- **Commodities Documentation (`project-docs/COMMODITIES_CATALOG.md`)**: Added categorized Markdown inventory tables covering all **109** commodities (`Dry Van`: 50, `Reefer`: 31, `Tanker`: 12, `Grain`: 16).
+- **UI & Tests**:
+  - Wired `Grain` across Load Board filters/cards, Open Freight Orders, Live Dispatch, manual Create Order form (auto-hides pallets & consolidation), Fleet capacity display, and Settings.
+  - Added `testV4100GrainTrailerAndCommodities` in `tests/test_js_suite.mjs` (**`45/45 PASS`**).
+  - Bumped `frontend/index.html` cache buster to `js/app.js?v=4.10.0` and updated `README.md` to **`V4.10.0`**.
+
 ## [4.9.2] - 2026-12-28
 ### Fixed
 - **PDP Empty-Reposition Crash (`engineService.js`)**: Fixed a typo on line 923 where `bestTrl` (undefined) was referenced instead of `trl` when computing `trailer_fuel_bonus_pct` for PDP `Empty` reposition legs. Previously, any PDP candidate requiring an empty trailer move before the first pickup silently threw `ReferenceError` and fell back to `Point-to-Point` (e.g., failing to chain `LB → LA → FRS → SAC` for compatible `Chilled` Reefer orders).

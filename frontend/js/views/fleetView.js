@@ -24,9 +24,11 @@ export function renderFleetView(container, ctx) {
           ? `${u.mpg} MPG`
           : u.trailer_type === 'Tanker'
             ? `${u.max_payload_lbs?.toLocaleString()} lbs · ${(u.max_volume_gal || 0).toLocaleString()} gal`
-            : u.trailer_type === 'Reefer'
-              ? `${u.max_payload_lbs?.toLocaleString()} lbs${u.reefer_fuel_burn_gph != null ? ` · ${u.reefer_fuel_burn_gph} gal/hr` : ''}`
-              : `${u.max_payload_lbs?.toLocaleString()} lbs · ${u.max_volume_cuft?.toLocaleString()} cu ft · ${u.max_pallets} plt`;
+            : u.trailer_type === 'Grain'
+              ? `${u.max_payload_lbs?.toLocaleString()} lbs · ${(u.max_volume_cuft || 0).toLocaleString()} cu ft`
+              : u.trailer_type === 'Reefer'
+                ? `${u.max_payload_lbs?.toLocaleString()} lbs${u.reefer_fuel_burn_gph != null ? ` · ${u.reefer_fuel_burn_gph} gal/hr` : ''}`
+                : `${u.max_payload_lbs?.toLocaleString()} lbs · ${u.max_volume_cuft?.toLocaleString()} cu ft · ${u.max_pallets} plt`;
       const statusBadge = u.status === 'Available' ? 'badge-ok' : u.status === 'Archived' ? 'badge-err' : 'badge-warn';
       const simNow = ctx.repo.state.sim_clock?.sim_time_min || 0;
       const live = getLiveUnitActivity(u, ctx.repo.state.active_dispatches, simNow);

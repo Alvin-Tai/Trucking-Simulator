@@ -32,6 +32,7 @@ function pickWeightedCommodity(commodities, rng = Math.random) {
 export function getRateForTrailerType(trailerType, settings = {}) {
   if (trailerType === 'Tanker') return Number(settings.tanker_rate_per_lb_mile ?? 0.00014);
   if (trailerType === 'Reefer') return Number(settings.reefer_rate_per_lb_mile ?? 0.00013);
+  if (trailerType === 'Grain') return Number(settings.grain_rate_per_lb_mile ?? 0.00011);
   return Number(settings.default_rate_per_lb_mile ?? 0.0001);
 }
 
@@ -76,6 +77,7 @@ export function generateLoadOffer(id, { commodities, routing, terminals, setting
   if (!(miles > 0)) return null;
 
   const isTanker = comm.trailer_type === 'Tanker';
+  const isGrain = comm.trailer_type === 'Grain';
   let weightLbs = 0;
   let volumeCuft = 0;
   let palletCount = 0;
@@ -89,6 +91,14 @@ export function generateLoadOffer(id, { commodities, routing, terminals, setting
     volumeGal = roundTo(randInt(lo, Math.max(lo, hi), rng), 100);
     weightLbs = Math.min(MAX_GCWR_SAFE_PAYLOAD_LBS, Math.round(volumeGal * density));
     volumeCuft = 0;
+    palletCount = 0;
+  } else if (isGrain) {
+    const density = Math.max(1, Number(comm.bulk_density_lb_per_cuft || 38));
+    const maxSafeCuft = Math.floor(MAX_GCWR_SAFE_PAYLOAD_LBS / density);
+    const lo = Math.min(maxSafeCuft, Number(comm.cuft_range?.[0] ?? 900));
+    const hi = Math.min(maxSafeCuft, Number(comm.cuft_range?.[1] ?? 1350));
+    volumeCuft = roundTo(randInt(lo, Math.max(lo, hi), rng), 10);
+    weightLbs = Math.min(MAX_GCWR_SAFE_PAYLOAD_LBS, roundTo(volumeCuft * density, 100));
     palletCount = 0;
   } else {
     palletCount = randInt(comm.pallet_range?.[0] ?? 4, comm.pallet_range?.[1] ?? 12, rng);
@@ -134,7 +144,7 @@ export function generateLoadOffer(id, { commodities, routing, terminals, setting
     required_trailer_subtype: comm.trailer_subtype || null,
     temp_mode: comm.trailer_type === 'Reefer' ? (comm.temp_mode || 'Chilled') : null,
     load_class: comm.load_class || (comm.dedicated_only ? 'FTL' : 'LTL'),
-    dedicated_only: Boolean(comm.dedicated_only || comm.trailer_type === 'Tanker'),
+    dedicated_only: Boolean(comm.dedicated_only || comm.trailer_type === 'Tanker' || comm.trailer_type === 'Grain'),
     weight_lbs: weightLbs,
     volume_cuft: volumeCuft,
     pallet_count: palletCount,

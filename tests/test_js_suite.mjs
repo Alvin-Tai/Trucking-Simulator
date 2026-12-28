@@ -10,6 +10,8 @@ import { calculateTripCost,
   evaluateDispatchSequence, formatMinutes, compareDispatchPlans, calcDockMinutes, findPhysicallyInfeasibleOrders, annotatePlanWithTiming, buildTractorTerminalStops, evaluateManualRepositionPlan, calcDayCabHotelFee, calcManualRepositionRecoveryCost } from '../frontend/js/services/engineService.js';
 import { StoreRepository } from '../frontend/js/repositories/storeRepo.js';
 import { formatSimClock, getLiveUnitActivity, findNextEventMin, canCancelActiveDispatch, buildSimDayOptions, simAbsMinFromDayHour } from '../frontend/js/services/clockService.js';
+import { DEDICATED_TRAILER_TYPES, isDedicatedOrder } from '../frontend/js/services/engineService.js';
+import { getRateForTrailerType, generateLoadOffer } from '../frontend/js/services/loadBoardService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -2198,7 +2200,7 @@ async function testV480LoadBoardAndCommodities() {
     computeLoadMinPhysicalMin
   } = await import('../frontend/js/services/loadBoardService.js');
 
-  assert.equal(commodities.length, 93, 'Expected 93 California commodities in data/commodities.json');
+  assert.equal(commodities.length, 109, 'Expected 109 California commodities in data/commodities.json');
   assert.equal(commodities.filter((c) => c.trailer_type === 'Dry Van').length, 50);
   assert.equal(commodities.filter((c) => c.trailer_type === 'Reefer').length, 31);
   assert.equal(commodities.filter((c) => c.trailer_type === 'Tanker').length, 12);
@@ -2361,3 +2363,53 @@ function testV492PdpEmptyRepositionFix() {
 }
 
 testV492PdpEmptyRepositionFix();
+
+function testV4100GrainTrailerAndCommodities() {
+  assert.ok(DEDICATED_TRAILER_TYPES.has('Grain'), 'Grain must be strictly Dedicated');
+  assert.equal(isDedicatedOrder({ required_trailer_type: 'Grain', dedicated_only: false }), true, 'isDedicatedOrder must return true for Grain even if dedicated_only is false');
+
+  const grain41 = catalog.find((m) => m.model_code === 'TRL-WIL-PS-2017-41-GR');
+  const grain50 = catalog.find((m) => m.model_code === 'TRL-WIL-PS-2017-50-SP-GR');
+  assert.ok(grain41 && grain41.trailer_type === 'Grain' && grain41.specs.max_pallets_48x40 === 0, '2017 Wilson Pacesetter 41 ft must exist as Grain trailer with 0 pallets');
+  assert.equal(grain41.specs.empty_weight_lbs, 8960);
+  assert.equal(grain41.specs.volume_cuft, 1457);
+  assert.equal(grain41.trailer_subtype ?? null, null, '41 ft Pacesetter must not have a 3rd axle subtype badge');
+  assert.ok(grain50 && grain50.trailer_type === 'Grain' && (grain50.trailer_subtype ?? null) === null && grain50.specs.max_pallets_48x40 === 0, '2017 Wilson Pacesetter 50 ft DWH-600 must exist with no 3rd axle subtype badge');
+  // Verify 41' and 50' are interchangeable except when volume exceeds 41' water-level capacity (1,457 cu ft)
+  const trl41 = { id: 101, unit_number: 'G41', category: 'trailer', trailer_type: 'Grain', status: 'Available', current_terminal: 'STK', empty_weight_lbs: 8960, gvwr_lbs: 65000, max_payload_lbs: 56040, max_volume_cuft: 1457, max_pallets: 0 };
+  const trl50 = { id: 102, unit_number: 'G50', category: 'trailer', trailer_type: 'Grain', status: 'Available', current_terminal: 'STK', empty_weight_lbs: 11500, gvwr_lbs: 68000, max_payload_lbs: 56500, max_volume_cuft: 1780, max_pallets: 0 };
+  const bigGrainOrd = { required_trailer_type: 'Grain', dedicated_only: true, origin_terminal: 'STK', weight_lbs: 36000, volume_cuft: 1600, pallet_count: 0 };
+  assert.equal(canLoadOrder(trl41, bigGrainOrd).ok, false, '41 ft hopper must reject 1,600 cu ft Grain order');
+  assert.equal(canLoadOrder(trl50, bigGrainOrd).ok, true, '50 ft hopper must accept 1,600 cu ft Grain order');
+  assert.equal(grain50.specs.volume_cuft, 1780);
+
+  assert.equal(getRateForTrailerType('Grain', defaultSettings), 0.00011, 'Default Grain rate must be 0.00011 $/lb/mi');
+  const commRaw = loadJson('data/commodities.json');
+  const grainComms = commRaw.commodities.filter((c) => c.trailer_type === 'Grain');
+  assert.ok(grainComms.length >= 16, `Expected >= 16 Grain commodities, got ${grainComms.length}`);
+  for (const c of grainComms) {
+    assert.equal(c.dedicated_only, true, `${c.id} must be dedicated_only`);
+    assert.equal(c.load_class, 'FTL', `${c.id} must be FTL`);
+  }
+
+  const routing = new RoutingService(matrix);
+  const offer = generateLoadOffer(999, {
+    commodities: grainComms,
+    routing,
+    terminals,
+    settings: defaultSettings,
+    simTimeMin: 0,
+    rng: () => 0.5
+  });
+  assert.ok(offer, 'generateLoadOffer must produce a Grain load');
+  assert.equal(offer.required_trailer_type, 'Grain');
+  assert.equal(offer.pallet_count, 0, 'Grain offer must have 0 pallets');
+  assert.equal(offer.dedicated_only, true, 'Grain offer must be dedicated_only');
+  assert.ok(offer.weight_lbs > 0 && offer.weight_lbs <= 46000, `Grain weight out of safe range: ${offer.weight_lbs}`);
+  assert.ok(offer.volume_cuft > 0 && offer.volume_cuft <= 1457, `Grain cuft must fit 41' Pacesetter: ${offer.volume_cuft}`);
+  assert.ok(offer.revenue_usd > 0, 'Grain offer revenue must be positive');
+
+  console.log('[PASS] testV4100GrainTrailerAndCommodities');
+}
+
+testV4100GrainTrailerAndCommodities();

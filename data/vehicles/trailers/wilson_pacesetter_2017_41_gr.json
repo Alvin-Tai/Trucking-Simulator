@@ -1,0 +1,51 @@
+{
+  "model_code": "TRL-WIL-PS-2017-41-GR",
+  "category": "trailer",
+  "manufacturer": "Wilson Trailer",
+  "model_name": "Pacesetter 41 ft (Grain Hopper)",
+  "year": 2017,
+  "trailer_type": "Grain",
+  "specs": {
+    "trailer_type": "Grain",
+    "empty_weight_lbs": 8960,
+    "gvwr_lbs": 65000,
+    "max_payload_lbs": 56040,
+    "federal_bridge_note": "Actual tractor+trailer+cargo GCWR capped at 80,000 lbs on US Interstates.",
+    "overall_length_ft": 41,
+    "overall_width_in": 96,
+    "side_wall_height_in": 66,
+    "volume_cuft": 1457,
+    "heaped_volume_cuft": 1617,
+    "water_level_bushels": 1170,
+    "hoppers": 2,
+    "trap_size_in": "27 x 31 (Ag Hopper)",
+    "max_pallets_48x40": 0,
+    "body_material": "Aluminum",
+    "suspension": "Air Ride (Tandem Axle)",
+    "msrp_usd": 55000
+  },
+  "field_confidence": {
+    "empty_weight_lbs": "Verified (2017 Wilson Pacesetter 41' TruckPaper / TractorHouse spec)",
+    "gvwr_lbs": "Verified (2017 Wilson DWH-650 AuctionTime listing)",
+    "max_payload_lbs": "Estimated (calculated as GVWR 65,000 - empty_weight 8,960)",
+    "overall_length_ft": "Verified",
+    "overall_width_in": "Verified",
+    "side_wall_height_in": "Verified",
+    "volume_cuft": "Verified (Wilson official spec sheet water-level capacity)",
+    "heaped_volume_cuft": "Verified (Wilson official spec sheet heaped capacity)",
+    "water_level_bushels": "Estimated (calculated from 1,457 cu ft / 1.2445 cu ft/bu)",
+    "hoppers": "Verified",
+    "trap_size_in": "Verified (Wilson Ag Hopper standard trap)",
+    "max_pallets_48x40": "Verified (bulk hopper trailer; non-palletized)",
+    "body_material": "Verified",
+    "suspension": "Verified",
+    "msrp_usd": "Estimated (based on 2025-2027 Wilson 41' listings at $54,800-$59,500)"
+  },
+  "source_url": "https://cdn.thomasnet.com/ccp/00015783/146662.pdf",
+  "secondary_sources": [
+    "https://www.auctiontime.com/listings/auction-results/wilson/dwh-650/trailers/28"
+  ],
+  "unit_system": "US Customary (lbs, ft, in, cu ft, bu, USD)",
+  "collected_at": "2026-12-28",
+  "confidence": "Verified / Estimated"
+}

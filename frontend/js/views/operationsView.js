@@ -54,17 +54,22 @@ function buildLoadBoardRowsHtml(ctx) {
   return loads.map((l) => {
     const isTanker = l.required_trailer_type === 'Tanker';
     const isReefer = l.required_trailer_type === 'Reefer';
+    const isGrain = l.required_trailer_type === 'Grain';
     const typeBadge = isTanker
       ? `<span class="badge badge-info" style="font-size:11px;">Tanker · ${l.required_trailer_subtype || 'Food Grade'}</span>`
       : isReefer
         ? `<span class="badge badge-info" style="font-size:11px;">Reefer · ${l.temp_mode || 'Chilled'}</span>`
-        : `<span class="badge badge-info" style="font-size:11px;">Dry Van</span>`;
+        : isGrain
+          ? `<span class="badge badge-info" style="font-size:11px;">Grain Hopper</span>`
+          : `<span class="badge badge-info" style="font-size:11px;">Dry Van</span>`;
     const classBadge = l.dedicated_only
       ? '<span class="badge badge-warn" style="font-size:11px;">Dedicated</span>'
       : '<span class="badge badge-ok" style="font-size:11px;">LTL</span>';
     const cargoTxt = isTanker
       ? `${Number(l.weight_lbs).toLocaleString()} lbs · ${Number(l.volume_gal || 0).toLocaleString()} gal`
-      : `${Number(l.weight_lbs).toLocaleString()} lbs · ${Number(l.volume_cuft || 0).toLocaleString()} cu ft · ${l.pallet_count} plt`;
+      : isGrain
+        ? `${Number(l.weight_lbs).toLocaleString()} lbs · ${Number(l.volume_cuft || 0).toLocaleString()} cu ft`
+        : `${Number(l.weight_lbs).toLocaleString()} lbs · ${Number(l.volume_cuft || 0).toLocaleString()} cu ft · ${l.pallet_count} plt`;
     const pickupInMin = Math.max(0, Math.round(Number(l.earliest_pickup_min || 0) - nowSim));
     const pickupTxt = pickupInMin <= 0
       ? 'Ready Now'
@@ -136,6 +141,7 @@ function buildLoadBoardCardHtml(ctx) {
             <option value="Dry Van" ${lbFilterType === 'Dry Van' ? 'selected' : ''}>Dry Van</option>
             <option value="Reefer" ${lbFilterType === 'Reefer' ? 'selected' : ''}>Reefer</option>
             <option value="Tanker" ${lbFilterType === 'Tanker' ? 'selected' : ''}>Tanker</option>
+            <option value="Grain" ${lbFilterType === 'Grain' ? 'selected' : ''}>Grain</option>
           </select>
           <select id="lbFilterTemp" style="padding:4px 8px;font-size:12px;">
             <option value="" ${lbFilterTemp === '' ? 'selected' : ''}>All Temps</option>
@@ -242,7 +248,7 @@ export function renderOperationsView(container, ctx) {
         </td>
         <td>${o.commodity}</td>
         <td>${o.origin_terminal} → ${o.destination_terminal} (${o.road_distance_miles} mi)</td>
-        <td>${o.required_trailer_type === 'Tanker' ? `${o.weight_lbs.toLocaleString()} lbs · ${(o.volume_gal || 0).toLocaleString()} gal (${o.required_trailer_subtype || 'Food Grade'})` : `${o.weight_lbs.toLocaleString()} lbs · ${o.volume_cuft.toLocaleString()} cu ft · ${o.pallet_count} plt${o.required_trailer_type === 'Reefer' ? ` · <span class="badge badge-info" style="font-size:0.7rem;">${o.temp_mode || 'Chilled'}</span>` : ''}${o.dedicated_only ? ' · <span class="badge warn" style="font-size:0.7rem;">Dedicated</span>' : ''}`}<div class="muted" style="font-size:11px;">Value: $${Number(o.declared_value_usd ?? 1000).toLocaleString()}</div></td>
+        <td>${o.required_trailer_type === 'Tanker' ? `${o.weight_lbs.toLocaleString()} lbs · ${(o.volume_gal || 0).toLocaleString()} gal (${o.required_trailer_subtype || 'Food Grade'})` : o.required_trailer_type === 'Grain' ? `${o.weight_lbs.toLocaleString()} lbs · ${o.volume_cuft.toLocaleString()} cu ft · <span class="badge warn" style="font-size:0.7rem;">Dedicated</span>` : `${o.weight_lbs.toLocaleString()} lbs · ${o.volume_cuft.toLocaleString()} cu ft · ${o.pallet_count} plt${o.required_trailer_type === 'Reefer' ? ` · <span class="badge badge-info" style="font-size:0.7rem;">${o.temp_mode || 'Chilled'}</span>` : ''}${o.dedicated_only ? ' · <span class="badge warn" style="font-size:0.7rem;">Dedicated</span>' : ''}`}<div class="muted" style="font-size:11px;">Value: ${Number(o.declared_value_usd ?? 1000).toLocaleString()}</div></td>
         <td>${formatOrderWindowLabel(o)}</td>
         <td>${formatUsd(o.revenue_usd)}</td>
         <td><button class="btn ${o.source === 'load_board' ? 'btn-secondary' : 'btn-danger'} btn-sm delete-order-btn" data-id="${o.id}">${o.source === 'load_board' ? 'Return' : 'Delete'}</button></td>
@@ -321,6 +327,7 @@ export function renderOperationsView(container, ctx) {
                   <option value="Dry Van">Dry Van</option>
                   <option value="Reefer">Reefer</option>
                   <option value="Tanker">Tanker</option>
+                  <option value="Grain">Grain (Hopper)</option>
                 </select>
               </label>
               <label class="field" id="tankerSubtypeField" style="display:none;">Tanker Subtype
@@ -452,6 +459,7 @@ export function renderOperationsView(container, ctx) {
     const val = trailerTypeSel?.value;
     const isTanker = val === 'Tanker';
     const isReefer = val === 'Reefer';
+    const isGrain = val === 'Grain';
     const dvVol = container.querySelector('#dryVanVolField');
     const dvPlt = container.querySelector('#dryVanPalletField');
     const tkVol = container.querySelector('#tankerVolField');
@@ -460,8 +468,8 @@ export function renderOperationsView(container, ctx) {
     const dvCons = container.querySelector('#dryVanConsolidationField');
     const submitBtn = container.querySelector('#addOrderSubmitBtn');
     if (dvVol) dvVol.style.display = isTanker ? 'none' : '';
-    if (dvPlt) dvPlt.style.display = isTanker ? 'none' : '';
-    if (dvCons) dvCons.style.display = isTanker ? 'none' : 'flex';
+    if (dvPlt) dvPlt.style.display = (isTanker || isGrain) ? 'none' : '';
+    if (dvCons) dvCons.style.display = (isTanker || isGrain) ? 'none' : 'flex';
     if (tkVol) tkVol.style.display = isTanker ? '' : 'none';
     if (tkSub) tkSub.style.display = isTanker ? '' : 'none';
     if (rfTemp) rfTemp.style.display = isReefer ? '' : 'none';
@@ -470,8 +478,10 @@ export function renderOperationsView(container, ctx) {
         ? (ctx.repo.state.settings.tanker_rate_per_lb_mile ?? 0.00014)
         : isReefer
           ? (ctx.repo.state.settings.reefer_rate_per_lb_mile ?? 0.00013)
-          : ctx.repo.state.settings.default_rate_per_lb_mile;
-      submitBtn.textContent = `Add Order (Rate $${r}/lb/mi)`;
+          : isGrain
+            ? (ctx.repo.state.settings.grain_rate_per_lb_mile ?? 0.00011)
+            : ctx.repo.state.settings.default_rate_per_lb_mile;
+      submitBtn.textContent = `Add Order (Rate ${r}/lb/mi)`;
     }
   };
   trailerTypeSel?.addEventListener('change', syncOrderTypeFields);
@@ -552,13 +562,16 @@ export function renderOperationsView(container, ctx) {
     const reqType = String(fd.get('required_trailer_type'));
     const isTanker = reqType === 'Tanker';
     const isReefer = reqType === 'Reefer';
+    const isGrain = reqType === 'Grain';
     try {
       const distInfo = ctx.routing.getDistance(origin, dest);
       const rate = isTanker
         ? (ctx.repo.state.settings.tanker_rate_per_lb_mile ?? 0.00014)
         : isReefer
           ? (ctx.repo.state.settings.reefer_rate_per_lb_mile ?? 0.00013)
-          : ctx.repo.state.settings.default_rate_per_lb_mile;
+          : isGrain
+            ? (ctx.repo.state.settings.grain_rate_per_lb_mile ?? 0.00011)
+            : ctx.repo.state.settings.default_rate_per_lb_mile;
       const revenue = Math.round((weight * distInfo.distance_miles * rate + Number.EPSILON) * 100) / 100;
       const rawDeclared = Number(fd.get('declared_value_usd'));
       const ord = ctx.repo.addOrder({
@@ -570,14 +583,14 @@ export function renderOperationsView(container, ctx) {
         weight_lbs: weight,
         volume_cuft: isTanker ? 0 : Number(fd.get('volume_cuft')),
         volume_gal: isTanker ? Number(fd.get('volume_gal')) : null,
-        pallet_count: isTanker ? 0 : Number(fd.get('pallet_count')),
+        pallet_count: (isTanker || isGrain) ? 0 : Number(fd.get('pallet_count')),
         due_in_hours: dueInHours,
         pickup_at_min: pickupAtMin,
         delivery_due_min: deliveryDueMin,
         required_trailer_type: reqType,
         required_trailer_subtype: isTanker ? String(fd.get('required_trailer_subtype') || 'Food Grade') : null,
         temp_mode: isReefer ? String(fd.get('temp_mode') || 'Chilled') : null,
-        dedicated_only: isTanker ? true : !fd.get('allow_consolidation'),
+        dedicated_only: (isTanker || isGrain) ? true : !fd.get('allow_consolidation'),
         road_distance_miles: distInfo.distance_miles,
         rate_per_lb_mile: rate,
         revenue_usd: revenue
@@ -1306,7 +1319,9 @@ function buildActiveDispatchesInnerHtml(ctx) {
                   ? (os.weight_lbs != null ? `${Number(os.weight_lbs).toLocaleString()} lbs` : '—')
                   : ordObj.required_trailer_type === 'Tanker'
                     ? `${Number(ordObj.weight_lbs || 0).toLocaleString()} lbs · ${Number(ordObj.volume_gal || 0).toLocaleString()} gal (${ordObj.required_trailer_subtype || 'Food Grade'})`
-                    : `${Number(ordObj.weight_lbs || 0).toLocaleString()} lbs · ${Number(ordObj.volume_cuft || 0).toLocaleString()} cu ft · ${Number(ordObj.pallet_count || 0)} plt${ordObj.required_trailer_type === 'Reefer' ? ` · <span class="badge badge-info" style="font-size:0.7rem;">${ordObj.temp_mode || 'Chilled'}</span>` : ''}${ordObj.dedicated_only ? ' · <span class="badge badge-warn" style="font-size:0.7rem;">Dedicated</span>' : ''}`;
+                    : ordObj.required_trailer_type === 'Grain'
+                      ? `${Number(ordObj.weight_lbs || 0).toLocaleString()} lbs · ${Number(ordObj.volume_cuft || 0).toLocaleString()} cu ft · <span class="badge badge-warn" style="font-size:0.7rem;">Dedicated</span>`
+                      : `${Number(ordObj.weight_lbs || 0).toLocaleString()} lbs · ${Number(ordObj.volume_cuft || 0).toLocaleString()} cu ft · ${Number(ordObj.pallet_count || 0)} plt${ordObj.required_trailer_type === 'Reefer' ? ` · <span class="badge badge-info" style="font-size:0.7rem;">${ordObj.temp_mode || 'Chilled'}</span>` : ''}${ordObj.dedicated_only ? ' · <span class="badge badge-warn" style="font-size:0.7rem;">Dedicated</span>' : ''}`;
                 return `<tr>
                   <td><strong>${os.load_id}</strong></td>
                   <td>${commodity}</td>
