@@ -2,6 +2,16 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [4.8.2] - 2026-12-28
+### Added
+- **Return Accepted Load Board Orders to Pool (`storeRepo.js`, `operationsView.js`)**:
+  - Orders accepted from the `Load Board` are tagged `source: 'load_board'` with `origin_board_id` and `commodity_id`.
+  - **`Open Freight Orders`** displays **`Return`** for Load Board orders (vs. **`Delete`** for manually created orders). Returning a still-valid Load Board order re-lists it on the board with a fresh hidden competitor claim window (`15–60 sim min`); expired or infeasible returns are cleanly dropped without creating zombie loads. Manually created orders remain permanently deleted.
+
+### Changed
+- **Incremental Refill Floor (`loadBoardService.js`)**: On scheduled `15 min` refills, surviving unexpired loads are preserved and at least `+1` new load is added whenever the pool is below `18` loads.
+- **Documentation & Tests (`README.md`, `tests/test_js_suite.mjs`)**: Bumped to `V4.8.2` (`js/app.js?v=4.8.2`) and added return-to-pool, manual-delete isolation, and expired-return tests (`43/43 PASS`).
+
 ## [4.8.1] - 2026-12-28
 ### Changed
 - **Fixed-Height Scrollable Load Board (`operationsView.js`)**: Wrapped the Load Board table in a `max-height: 380px` scrollable container (`#loadBoardScrollWrap`) with sticky `<thead>` headers (`var(--surface)`) so filters stay visible and live updates preserve `scrollTop`.

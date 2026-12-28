@@ -2274,6 +2274,45 @@ async function testV480LoadBoardAndCommodities() {
   assert.equal(repo.state.load_board.loads.length, countAfterAccept, 'Paused reload must not refill accepted slots');
   assert.equal(repo.state.load_board.loads.map((l) => l.board_id).join(','), idsAfterAccept, 'Load IDs must stay identical when paused');
 
+
+  // V4.8.2: Returning an accepted Load Board order puts it back on the board with a fresh hidden claim TTL
+  assert.equal(accepted.source, 'load_board', 'Accepted offer must be tagged source=load_board');
+  const lbLenBeforeReturn = repo.state.load_board.loads.length;
+  const returned = repo.deleteOrder(accepted.id, Date.now(), rng);
+  assert.equal(returned.returned_to_board, true, 'Valid load_board order must return to pool');
+  assert.equal(repo.state.load_board.loads.length, lbLenBeforeReturn + 1, 'Returned load must reappear on Load Board');
+  const reListed = repo.state.load_board.loads.find((l) => l.board_id === returned.returned_board_id);
+  assert.ok(reListed && reListed.expires_at_min > repo.state.sim_clock.sim_time_min, 'Returned load must have a fresh future hidden claim time');
+
+  // V4.8.2: Deleting a manual order removes it permanently without polluting Load Board
+  const manualOrd = repo.addOrder({
+    commodity: 'Office Supplies',
+    origin_terminal: 'LA',
+    destination_terminal: 'SD',
+    required_trailer_type: 'Dry Van',
+    weight_lbs: 10000,
+    volume_cuft: 800,
+    pallet_count: 8,
+    road_distance_miles: 120.8,
+    rate_per_lb_mile: 0.0001,
+    revenue_usd: 120.8
+  });
+  const lbLenBeforeManualDel = repo.state.load_board.loads.length;
+  const manualRemoved = repo.deleteOrder(manualOrd.id);
+  assert.equal(manualRemoved.returned_to_board, false, 'Manual order must NOT return to Load Board');
+  assert.equal(repo.state.load_board.loads.length, lbLenBeforeManualDel, 'Load Board count unchanged after deleting manual order');
+
+  // V4.8.2: Returning an expired Load Board order drops it without creating a zombie load
+  const pick2 = repo.state.load_board.loads[0];
+  const accepted2 = repo.acceptLoadBoardOffer(pick2.board_id);
+  repo._reanchorClock(Number(accepted2.earliest_pickup_min) + 10, Date.now());
+  repo.save();
+  const lbLenBeforeExpReturn = repo.state.load_board.loads.length;
+  const expRemoved = repo.deleteOrder(accepted2.id);
+  assert.equal(expRemoved.returned_to_board, false, 'Expired load_board order must not be re-listed');
+  assert.equal(expRemoved.return_reason, 'expired', 'Should report expired return reason');
+  assert.equal(repo.state.load_board.loads.length, lbLenBeforeExpReturn, 'No zombie load added to Load Board');
+
   console.log('[PASS] testV480LoadBoardAndCommodities');
 }
 

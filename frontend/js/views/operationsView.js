@@ -245,7 +245,7 @@ export function renderOperationsView(container, ctx) {
         <td>${o.required_trailer_type === 'Tanker' ? `${o.weight_lbs.toLocaleString()} lbs · ${(o.volume_gal || 0).toLocaleString()} gal (${o.required_trailer_subtype || 'Food Grade'})` : `${o.weight_lbs.toLocaleString()} lbs · ${o.volume_cuft.toLocaleString()} cu ft · ${o.pallet_count} plt${o.required_trailer_type === 'Reefer' ? ` · <span class="badge badge-info" style="font-size:0.7rem;">${o.temp_mode || 'Chilled'}</span>` : ''}${o.dedicated_only ? ' · <span class="badge warn" style="font-size:0.7rem;">Dedicated</span>' : ''}`}<div class="muted" style="font-size:11px;">Value: $${Number(o.declared_value_usd ?? 1000).toLocaleString()}</div></td>
         <td>${formatOrderWindowLabel(o)}</td>
         <td>${formatUsd(o.revenue_usd)}</td>
-        <td><button class="btn btn-danger btn-sm delete-order-btn" data-id="${o.id}">Delete</button></td>
+        <td><button class="btn ${o.source === 'load_board' ? 'btn-secondary' : 'btn-danger'} btn-sm delete-order-btn" data-id="${o.id}">${o.source === 'load_board' ? 'Return' : 'Delete'}</button></td>
       </tr>`
     )
     .join('');
@@ -643,7 +643,13 @@ export function renderOperationsView(container, ctx) {
           const referencesOrder = currentPlan.allocations?.some((a) => a.load_id === removed.load_id);
           if (referencesOrder) currentPlan = null;
         }
-        ctx.showBanner(`Deleted open order ${removed.load_id}.`, 'success');
+        if (removed.returned_to_board) {
+          ctx.showBanner(`Returned ${removed.load_id} (${removed.commodity}) to the Load Board.`, 'info');
+        } else if (removed.return_reason === 'expired') {
+          ctx.showBanner(`Removed ${removed.load_id} — pickup or delivery window already expired, so it was not re-listed.`, 'warning');
+        } else {
+          ctx.showBanner(`Deleted open order ${removed.load_id}.`, 'success');
+        }
         ctx.renderAll();
       } catch (err) {
         ctx.showBanner(err.message, 'error');

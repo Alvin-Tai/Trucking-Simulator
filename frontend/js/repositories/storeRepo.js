@@ -629,6 +629,9 @@ export class StoreRepository {
       delivery_due_min: orderInput.delivery_due_min != null ? Number(orderInput.delivery_due_min) : null,
       created_at_sim_min: Number(this.state.sim_clock?.sim_time_min || 0),
       deadline_abs_min: orderInput.delivery_due_min != null ? Number(orderInput.delivery_due_min) : Number(this.state.sim_clock?.sim_time_min || 0) + dueInHours * 60,
+      source: orderInput.source || 'manual',
+      origin_board_id: orderInput.origin_board_id || null,
+      commodity_id: orderInput.commodity_id || null,
       // Reserved time-window fields (Phase 2+)
       earliest_pickup_min: orderInput.earliest_pickup_min ?? null,
       service_minutes: Number(orderInput.service_minutes || 0),
@@ -661,7 +664,7 @@ export class StoreRepository {
     return order;
   }
 
-  deleteOrder(orderId) {
+  deleteOrder(orderId, nowTs = Date.now(), rng = Math.random) {
     const idx = this.state.freight_orders.findIndex((o) => o.id === orderId);
     if (idx === -1) throw new Error('Order not found.');
     const order = this.state.freight_orders[idx];
@@ -669,8 +672,65 @@ export class StoreRepository {
       throw new Error(`Cannot delete order ${order.load_id} with status "${order.status}". Only Open orders can be removed.`);
     }
     this.state.freight_orders.splice(idx, 1);
+
+    let returnedToBoard = false;
+    let returnReason = null;
+    let returnedBoardId = null;
+
+    if (order.source === 'load_board') {
+      const { sim_time_min } = this.syncClock(nowTs);
+      const earliestPickup = Number(order.earliest_pickup_min ?? order.pickup_at_min ?? sim_time_min);
+      const deliveryDue = Number(order.delivery_due_min ?? 0);
+      const minPhys = computeLoadMinPhysicalMin(order, this.state.settings || {});
+      const stillPickupable = earliestPickup >= sim_time_min - 1e-6;
+      const stillFeasible = Math.max(sim_time_min, earliestPickup) + minPhys <= deliveryDue + 1e-6;
+
+      if (stillPickupable && stillFeasible) {
+        if (!this.state.load_board || typeof this.state.load_board !== 'object') {
+          this.state.load_board = { loads: [], next_refill_min: sim_time_min + 15, target_size: 15, next_id: 1, last_synced_sim_min: sim_time_min };
+        }
+        if (!Array.isArray(this.state.load_board.loads)) this.state.load_board.loads = [];
+        const existingIds = new Set(this.state.load_board.loads.map((l) => l.board_id));
+        const boardId = (order.origin_board_id && !existingIds.has(order.origin_board_id))
+          ? order.origin_board_id
+          : `LB-${String(this.state.load_board.next_id++).padStart(4, '0')}`;
+        // Fresh hidden competitor claim window (15–60 sim min) so it can be claimed again.
+        const claimTtlMin = 15 + Math.floor(rng() * 46);
+        this.state.load_board.loads.push({
+          board_id: boardId,
+          commodity_id: order.commodity_id || null,
+          commodity: order.commodity,
+          required_trailer_type: order.required_trailer_type,
+          required_trailer_subtype: order.required_trailer_subtype || null,
+          temp_mode: order.temp_mode || null,
+          dedicated_only: Boolean(order.dedicated_only),
+          weight_lbs: order.weight_lbs,
+          volume_cuft: order.volume_cuft,
+          pallet_count: order.pallet_count,
+          volume_gal: order.volume_gal ?? null,
+          declared_value_usd: order.declared_value_usd ?? 1000,
+          origin_terminal: order.origin_terminal,
+          destination_terminal: order.destination_terminal,
+          road_distance_miles: order.road_distance_miles,
+          rate_per_lb_mile: order.rate_per_lb_mile,
+          rate_multiplier: 1.0,
+          revenue_usd: order.revenue_usd,
+          pickup_at_min: earliestPickup,
+          earliest_pickup_min: earliestPickup,
+          delivery_due_min: deliveryDue,
+          due_in_hours: Math.max(1, Math.round(((deliveryDue - sim_time_min) / 60) * 100) / 100),
+          posted_at_min: sim_time_min,
+          expires_at_min: sim_time_min + claimTtlMin
+        });
+        returnedToBoard = true;
+        returnedBoardId = boardId;
+      } else {
+        returnReason = 'expired';
+      }
+    }
+
     this.save();
-    return order;
+    return { ...order, returned_to_board: returnedToBoard, return_reason: returnReason, returned_board_id: returnedBoardId };
   }
 
   syncLoadBoardNow({ commodities, routing, terminals, rng } = {}) {
@@ -712,6 +772,9 @@ export class StoreRepository {
     }
     const order = this.addOrder({
       load_id: '',
+      source: 'load_board',
+      origin_board_id: offer.board_id,
+      commodity_id: offer.commodity_id || null,
       commodity: offer.commodity,
       required_trailer_type: offer.required_trailer_type,
       required_trailer_subtype: offer.required_trailer_subtype,

@@ -1,6 +1,6 @@
 # Trucking Simulator
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V4.8.1**（界面徽章显示大版本 **`V4`**）。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V4.8.2**（界面徽章显示大版本 **`V4`**）。
 
 ## 1. 项目介绍
 
@@ -10,7 +10,7 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 * **三大挂车类型严格隔离运营**：**Dry Van（干厢）**、**Reefer（冷链，3 档温控独立计费）**、**Food-Grade Tanker（食品级罐车，强制 CIP 洗罐闭环）**
 
-* **真实动态订单池（Load Board）与折叠手动建单**：内置独立货物库 **`data/commodities.json`**（23 种加州真实产业货物），`Operations → Freight Dispatch` 顶部动态维护 **`12–18` 单**实时货源（每 **`15 min`** 补充、`20–90 min` 随机失效模拟同行抢单，支持多维筛选、`LTL` / `Dedicated` 徽章与一键 **`Accept Load`** 接单并自动生成 `LD-xxxx`）；手动 **`Create Freight Order`** 默认折叠收在订单池下方
+* **真实动态订单池（Load Board）与折叠手动建单**：内置独立货物库 **`data/commodities.json`**（23 种加州真实产业货物），`Operations → Freight Dispatch` 顶部动态维护 **`12–18` 单**实时货源（每 **`15 min`** 保留存活旧单并增量补充（未满上限至少补 `1` 单）、`20–90 min` 随机失效模拟同行抢单，支持多维筛选、`LTL` / `Dedicated` 徽章与一键 **`Accept Load`** 接单并自动生成 `LD-xxxx`；未派单前点 **`Return`** 可退回订单池重新挂牌并随机被抢走，手动建单点 **`Delete`** 则彻底删除）；手动 **`Create Freight Order`** 默认折叠收在订单池下方
 
 * **真实 TMS 4 分组运单与时间窗**：展开手动建单后按 **`1. Load & Equipment → 2. Route → 3. Cargo & Requirements → 4. Schedule / Time Window`** 分组（含默认 **`$1,000`** 的 **`Cargo Value ($)`** 货物价值字段；`Load ID` 改为在 **`Open Freight Orders`** 中行内编辑保存），使用动态星期（`Today` \~ `+7d`）+ 整点（`00:00`–`23:00`）填报 **`Earliest Pickup`** 与 **`Delivery Due`**，支持快捷按钮、必迟到提示、远期锁车提醒（`> 6h`）与实时公路里程提示
 
@@ -38,7 +38,7 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 * **多线程调度**：`frontend/js/workers/dispatch-worker.js`（防缓存 `?v=4.4.0`，支持实时进度上报与随时 **Stop Optimization** 保留最佳方案）
 
-* **时钟与实时状态**：`frontend/js/services/clockService.js` 提供纯锚点时间推导、周一至周日循环格式化、车头/挂车/订单实时阶段推导与发车前取消判定；主页面采用轻量级 1 秒局部刷新（`js/app.js?v=4.8.1`），不打断表单输入或地图交互
+* **时钟与实时状态**：`frontend/js/services/clockService.js` 提供纯锚点时间推导、周一至周日循环格式化、车头/挂车/订单实时阶段推导与发车前取消判定；主页面采用轻量级 1 秒局部刷新（`js/app.js?v=4.8.2`），不打断表单输入或地图交互
 
 * **数据与持久化**：
 

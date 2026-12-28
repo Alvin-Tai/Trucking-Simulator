@@ -192,7 +192,11 @@ export function syncLoadBoardState(boardState, { commodities, routing, terminals
       board.target_size = randInt(LOAD_BOARD_MIN_SIZE, LOAD_BOARD_MAX_SIZE, rng);
       board.next_refill_min = simTimeMin + LOAD_BOARD_REFILL_INTERVAL_MIN;
     }
-    const target = Math.max(LOAD_BOARD_MIN_SIZE, Math.min(LOAD_BOARD_MAX_SIZE, Number(board.target_size)));
+    const baseTarget = Math.max(LOAD_BOARD_MIN_SIZE, Math.min(LOAD_BOARD_MAX_SIZE, Number(board.target_size)));
+    // On scheduled refills, keep surviving loads and add at least 1 new load when below MAX.
+    const target = dueForRefill && board.loads.length < LOAD_BOARD_MAX_SIZE
+      ? Math.min(LOAD_BOARD_MAX_SIZE, Math.max(baseTarget, board.loads.length + 1))
+      : baseTarget;
     let guard = 0;
     while (board.loads.length < target && guard < 40) {
       guard++;
