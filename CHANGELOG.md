@@ -2,6 +2,13 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [5.0.2] - 2026-12-29
+### Fixed
+- **Highway Geometry Fetcher Hanging (`scripts/fetch_osm_ca_highways.py`)**:
+  - Replaced the slow statewide Overpass query (which could hang/timeout on 30–60+ MB JSON payloads) with **chunked OSRM corridor routing** across the **30** ordered California highway chains (`router.project-osrm.org`, fallback `routing.openstreetmap.de/routed-car`, max 25 waypoints per request, `steps=true`, exact per-segment `[lat, lng]` centerline + real road `distance`).
+  - Added live flushed per-highway progress (`[1/30] I-5 (66 segs) ... OK`), macOS Python SSL certificate hint, and a strict guard so `geometry_source = "osm_osrm"` is only stamped when `>= 50%` of directed edges are actually enriched (never locks in an empty/failed run).
+  - Updated `README.md` (`V5.0.2`) and bumped `frontend/index.html` cache buster to `js/app.js?v=5.0.2` (UI badge remains **`V5`**).
+
 ## [5.0.1] - 2026-12-29
 ### Added
 - **Offline-First OSM Highway Geometry Enricher (`scripts/fetch_osm_ca_highways.py`)**:
