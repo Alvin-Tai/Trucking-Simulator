@@ -1,6 +1,6 @@
 # Trucking Simulator
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V5.0.2**（界面徽章显示大版本 **`V5`**）。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V5.0.3**（界面徽章显示大版本 **`V5`**）。
 
 ## 1. 项目介绍
 
@@ -38,7 +38,7 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 * **多线程调度**：`frontend/js/workers/dispatch-worker.js`（防缓存 `?v=4.4.0`，支持实时进度上报与随时 **Stop Optimization** 保留最佳方案）
 
-* **时钟与实时状态**：`frontend/js/services/clockService.js` 提供纯锚点时间推导、周一至周日循环格式化、车头/挂车/订单实时阶段推导与发车前取消判定；主页面采用轻量级 1 秒局部刷新（`js/app.js?v=5.0.2`），不打断表单输入或地图交互
+* **时钟与实时状态**：`frontend/js/services/clockService.js` 提供纯锚点时间推导、周一至周日循环格式化、车头/挂车/订单实时阶段推导与发车前取消判定；主页面采用轻量级 1 秒局部刷新（`js/app.js?v=5.0.3`），不打断表单输入或地图交互
 
 * **数据与持久化**：
 
@@ -60,7 +60,7 @@ bash start.command --refresh-roads  # 强制从 OpenStreetMap 重新抓取最新
 bash start.command --offline        # 跳过联网检查，完全离线启动
 ```
 
-* **离线优先机制**：`start.command` 在启动 HTTP 服务前会自动调用 `scripts/fetch_osm_ca_highways.py`（仅用 Python 3 标准库，无额外依赖）。若本地 `data/roads/states/ca.json` 已完成 OSM/OSRM 精修（`geometry_source == "osm_osrm"` 且 `>= 50%` 路段成功），则 **0 秒跳过**；若断网、超时或 API 限流，则保留现有本地路网并正常启动，**绝不阻塞游戏**。
+* **离线优先机制**：`start.command` 在启动 HTTP 服务前会自动调用 `scripts/fetch_osm_ca_highways.py`（仅用 Python 3 标准库，无额外依赖）。若本地 `data/roads/states/ca.json` 已完成 OSM/OSRM 精修（`geometry_source == "osm_osrm_anchors"`），则 **0 秒跳过**；若断网、超时或 API 限流，则保留现有本地路网并正常启动，**绝不阻塞游戏**。
 * *若希望双击启动且被 Gatekeeper 拦截，运行一次 `xattr -d com.apple.quarantine start.command && chmod +x start.command` 即可。*
 
 ### 手动精修高速路网脚本（可选）
@@ -72,7 +72,7 @@ python3 scripts/fetch_osm_ca_highways.py --timeout 20    # 自定义单次 OSRM 
 python3 scripts/fetch_osm_ca_highways.py --skip-snap     # 仅更新高速几何与里程，跳过休息站吸附对齐
 ```
 
-* **说明**：脚本按加州 30 条高速走廊分段请求 OSRM（主节点 `router.project-osrm.org`，备用 `routing.openstreetmap.de/routed-car`，实时打印每条高速进度，通常 10–30 秒完成），抽取精确单中心线并经 Douglas-Peucker 抽稀、重算真实公路 `length_mi`、将 20 个休息站吸附至最近匹配高速边（记录 `snapped_edge_id` 与 `distance_off_road_mi`），并通过原子替换（`.tmp -> os.replace`）写入；若遇断网/超时/SSL 错误则保留本地路网且不错误标记已完成。
+* **说明**：脚本按加州 30 条高速走廊分段请求 OSRM（主节点 `router.project-osrm.org`，备用 `routing.openstreetmap.de/routed-car`，实时打印每条高速进度，通常 10–30 秒完成），仅使用 **78 个真实枢纽交叉口锚点**（剔除旧版直线插值 `MP+` 节点，杜绝荒漠土路绕行与掉头三角形），拉取精确单中心线后**重新按 ~`15 mi` 切分双向路段**、重算真实公路 `length_mi`、将 20 个休息站吸附至最近匹配高速边（记录 `snapped_edge_id` 与 `distance_off_road_mi`），并通过原子替换（`.tmp -> os.replace`）写入；若遇断网/超时/SSL 错误则保留本地路网且不错误标记已完成。
 
 ### Node.js 启动
 

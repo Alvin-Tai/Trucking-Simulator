@@ -2,6 +2,14 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [5.0.3] - 2026-12-29
+### Fixed
+- **Highway Detours & Desert U-Turn Triangles (`scripts/fetch_osm_ca_highways.py`)**:
+  - Removed all synthetic straight-line `MP+` intermediate waypoints before querying OSRM — previously those slightly off-highway points forced OSRM onto dirt roads and caused desert U-turn triangles (e.g., `I-40` near Bigelow Cholla Garden and `I-15` near Cady Mountains).
+  - Routes strictly between the **78** real highway junction/interchange anchors (**30** corridors, **113** real anchor-to-anchor spans, `tol_deg=0.0008`), then **re-slices each real curved centerline into ~`15.0 mi` directed segments** (`NB/SB` or `EB/WB`) so every intermediate node and snapped rest area lies dead-center on the real highway.
+  - Uses `geometry_source: "osm_osrm_anchors"` so existing V5.0.2 installs automatically rebuild on next `bash start.command` (skipping in 0s afterward).
+  - Updated `README.md` (`V5.0.3`) and bumped `frontend/index.html` cache buster to `js/app.js?v=5.0.3` (UI badge remains **`V5`**).
+
 ## [5.0.2] - 2026-12-29
 ### Fixed
 - **Highway Geometry Fetcher Hanging (`scripts/fetch_osm_ca_highways.py`)**:
