@@ -444,7 +444,7 @@ function testV2TimingAndDualSchedules() {
     equipment_units: [{ id: 1, category: 'tractor', model_code: 'FC-2018-DC', status: 'Available' }],
     freight_orders: [{ id: 1, load_id: 'LD-OLD', origin_terminal: 'LA', destination_terminal: 'SD', weight_lbs: 10000, status: 'Open' }]
   });
-  assert.equal(migrated.schema_version, 20);
+  assert.equal(migrated.schema_version, 21);
   assert.equal(migrated.settings.avg_speed_mph, 45);
   assert.equal(migrated.settings.diesel_price_usd_per_gal, 4.1);
   assert.equal(migrated.freight_orders[0].due_in_hours, 24);
@@ -550,7 +550,7 @@ function testV220DockPreloadPenaltyAndRejects() {
     equipment_units: [{ id: 1, category: 'tractor', model_code: 'TRAC-FL-CAS-2018-DC', mpg: 5.9, status: 'Available' }],
     freight_orders: []
   });
-  assert.equal(mig.schema_version, 20);
+  assert.equal(mig.schema_version, 21);
   assert.equal(mig.equipment_units[0].mpg, 6.8);
   assert.equal(mig.settings.late_penalty_usd_per_order, 300);
   assert.equal(mig.settings.base_dock_minutes, 15);
@@ -785,7 +785,7 @@ function testV250ReturnHomeBobtailAndLateCountPriority() {
 
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 20);
+  assert.equal(repo.state.schema_version, 21);
   assert.equal(repo.state.settings.day_cab_hard_max_miles, 450);
   assert.equal(repo.state.settings.day_cab_return_home_threshold_miles, 150);
 
@@ -882,7 +882,7 @@ function testV260ManualRecoveryCapNo300AndLoadStart() {
 
   const migrated7 = new StoreRepository({ terminals, catalog, defaultSettings });
   migrated7.load();
-  assert.equal(migrated7.state.schema_version, 20);
+  assert.equal(migrated7.state.schema_version, 21);
   assert.equal(migrated7.state.settings.day_cab_max_miles, undefined);
   assert.equal(migrated7.state.settings.day_cab_short_recovery_miles, 100);
   assert.equal(migrated7.state.settings.day_cab_short_recovery_rate_usd_per_mile, 2);
@@ -983,7 +983,7 @@ function testV270BreakdownOrderAndMaintenanceModule() {
 
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 20);
+  assert.equal(repo.state.schema_version, 21);
   assert.ok(Array.isArray(repo.state.maintenance_records));
 
   const unit = repo.state.equipment_units[0];
@@ -1044,7 +1044,7 @@ function testV280WabashBrennerTankerRules() {
 
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 20);
+  assert.equal(repo.state.schema_version, 21);
   assert.equal(repo.state.settings.liquid_pump_rate_gpm, 100);
   assert.equal(repo.state.settings.tanker_rate_per_lb_mile, 0.00014);
 
@@ -1399,7 +1399,7 @@ function testV330PartsInventoryAndSideSkirts() {
   globalThis.localStorage._map.clear();
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 20);
+  assert.equal(repo.state.schema_version, 21);
 
   // Buy 1x Wabash AeroSkirt CX
   const row = repo.buyPart(cx, 1);
@@ -1473,7 +1473,7 @@ function testV340ReeferTrailersAndTruConfig() {
   globalThis.localStorage._map.clear();
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 20);
+  assert.equal(repo.state.schema_version, 21);
 
   const u1 = repo.acquireEquipment(utilReefer, 'RF-001', { reeferUnit: tkS600 });
   assert.equal(u1.trailer_type, 'Reefer');
@@ -1517,7 +1517,7 @@ function testV350ReeferOperationsAndTempModes() {
   globalThis.localStorage._map.clear();
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 20);
+  assert.equal(repo.state.schema_version, 21);
 
   const utilReefer = catalog.find((m) => m.model_code === 'TRL-UTIL-3000R-2022-53-RF');
   const rfUnit = repo.acquireEquipment(utilReefer, 'RF-101', { reeferUnit: tkS600 });
@@ -1587,7 +1587,7 @@ function testV400SimClockAndActiveDispatches() {
   globalThis.localStorage._map.clear();
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 20);
+  assert.equal(repo.state.schema_version, 21);
   assert.equal(repo.state.sim_clock.time_scale, 1);
   assert.equal(repo.state.sim_clock.is_paused, false);
   assert.equal(formatSimClock(0), 'Mon, Jan 1 · 00:00');
@@ -1720,7 +1720,7 @@ function testV430TimedExteriorTruckWash() {
   repo.load();
   const baseTs = 1_700_000_000_000;
   repo._reanchorClock(0, baseTs);
-  assert.equal(repo.state.schema_version, 20);
+  assert.equal(repo.state.schema_version, 21);
   assert.equal(repo.state.settings.tractor_wash_minutes, 30);
   assert.equal(repo.state.settings.tractor_wash_cost_usd, 52);
   assert.equal(repo.state.settings.trailer_wash_minutes, 25);
@@ -1786,7 +1786,7 @@ function testV440TimeWindowsPreTripAndCancel() {
   repo.load();
   const baseTs = 1_700_000_000_000;
   repo._reanchorClock(0, baseTs); // Mon · 00:00
-  assert.equal(repo.state.schema_version, 20);
+  assert.equal(repo.state.schema_version, 21);
   assert.equal(repo.state.settings.pre_trip_minutes, 15);
 
   const dayOpts = buildSimDayOptions(0, 8);
@@ -1870,7 +1870,7 @@ function testV450PostTripInspection() {
   repo.load();
   const baseTs = 1_700_000_000_000;
   repo._reanchorClock(0, baseTs);
-  assert.equal(repo.state.schema_version, 20);
+  assert.equal(repo.state.schema_version, 21);
   assert.equal(repo.state.settings.post_trip_minutes, 15);
 
   const routing = new RoutingService(matrix);
@@ -1986,7 +1986,7 @@ function testV460OdometerPmAndTruService() {
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.state = repo.createInitialState();
   repo.save();
-  assert.equal(repo.state.schema_version, 20);
+  assert.equal(repo.state.schema_version, 21);
   assert.equal(repo.state.settings.tractor_pm_minutes, 180);
   assert.equal(repo.state.settings.tractor_pm_cost_usd, 450);
   assert.equal(repo.state.settings.trailer_pm_minutes, 120);
@@ -2142,7 +2142,7 @@ function testV470CalendarSkipCargoValueAndLoadId() {
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.state = repo.createInitialState();
   repo.save();
-  assert.equal(repo.state.schema_version, 20);
+  assert.equal(repo.state.schema_version, 21);
 
   const ord1 = repo.addOrder({
     commodity: 'Electronics',
@@ -2182,3 +2182,90 @@ function testV470CalendarSkipCargoValueAndLoadId() {
 }
 
 testV470CalendarSkipCargoValueAndLoadId();
+
+async function testV480LoadBoardAndCommodities() {
+  const fs = await import('node:fs');
+  const commoditiesRaw = JSON.parse(fs.readFileSync('data/commodities.json', 'utf8'));
+  const commodities = Array.isArray(commoditiesRaw) ? commoditiesRaw : commoditiesRaw.commodities;
+  const routing = new RoutingService(JSON.parse(fs.readFileSync('data/mileage_ca_matrix.json', 'utf8')));
+  const terminalsData = JSON.parse(fs.readFileSync('data/terminals_ca.json', 'utf8'));
+  const terminals = Array.isArray(terminalsData) ? terminalsData : terminalsData.terminals;
+
+  const {
+    LOAD_BOARD_MIN_SIZE,
+    LOAD_BOARD_MAX_SIZE,
+    LOAD_BOARD_REFILL_INTERVAL_MIN,
+    computeLoadMinPhysicalMin
+  } = await import('../frontend/js/services/loadBoardService.js');
+
+  assert.equal(commodities.length, 23, 'Expected 23 California commodities in data/commodities.json');
+  const hasDryVan = commodities.some((c) => c.trailer_type === 'Dry Van');
+  const hasReefer = commodities.some((c) => c.trailer_type === 'Reefer');
+  const hasTanker = commodities.some((c) => c.trailer_type === 'Tanker');
+  assert.ok(hasDryVan && hasReefer && hasTanker, 'Commodities must cover Dry Van, Reefer, and Tanker');
+
+  // Seeded deterministic PRNG
+  let seed = 42;
+  const rng = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 0x100000000;
+  };
+
+  const repo = new StoreRepository({ terminals, catalog, defaultSettings });
+  repo.state = repo.createInitialState();
+  repo._reanchorClock(0, Date.now());
+  repo.state.sim_clock.is_paused = true;
+  repo.save();
+
+  assert.equal(repo.state.schema_version, 21);
+
+  const synced = repo.syncLoadBoardNow({ commodities, routing, terminals, rng }).board;
+  assert.ok(synced.loads.length >= LOAD_BOARD_MIN_SIZE && synced.loads.length <= LOAD_BOARD_MAX_SIZE,
+    `Expected pool size ${LOAD_BOARD_MIN_SIZE}-${LOAD_BOARD_MAX_SIZE}, got ${synced.loads.length}`);
+
+  const simNow = repo.state.sim_clock.anchor_sim_min;
+  for (const load of synced.loads) {
+    assert.ok(load.origin_terminal !== load.destination_terminal, 'Origin and destination must differ');
+    assert.ok(load.road_distance_miles > 0, 'Road distance must come from routing matrix');
+    assert.ok(load.earliest_pickup_min >= simNow && load.earliest_pickup_min <= simNow + 180 + 1e-6,
+      `Earliest pickup must be within 3h: ${load.earliest_pickup_min}`);
+    const minPhys = computeLoadMinPhysicalMin(load, repo.state.settings);
+    assert.ok(load.delivery_due_min >= load.earliest_pickup_min + minPhys + 60 - 1e-3,
+      `Delivery due must be >= earliest + minPhys + 60m for ${load.commodity}`);
+    assert.ok(load.expires_at_min >= simNow + 20 - 1e-3 && load.expires_at_min <= simNow + 90 + 1e-3,
+      `TTL must be 20-90m: ${load.expires_at_min}`);
+    assert.ok(load.weight_lbs > 0 && load.weight_lbs <= 46000,
+      `Weight must be GCWR-safe (<= 46,000 lbs): ${load.weight_lbs}`);
+    if (load.required_trailer_type === 'Tanker') {
+      assert.equal(load.dedicated_only, true, 'Tanker loads must always be Dedicated');
+      assert.ok(load.volume_gal > 0, 'Tanker loads must specify volume_gal');
+    }
+  }
+
+  // Advance past expiry of the first load and verify expiry + refill
+  const firstOffer = synced.loads[0];
+  const expiredBoardId = firstOffer.board_id;
+  repo._reanchorClock(firstOffer.expires_at_min + LOAD_BOARD_REFILL_INTERVAL_MIN + 1, Date.now());
+  repo.save();
+
+  assert.throws(() => repo.acceptLoadBoardOffer(expiredBoardId), /expired|no longer available/i);
+
+  const refilled = repo.syncLoadBoardNow({ commodities, routing, terminals, rng }).board;
+  assert.ok(!refilled.loads.some((l) => l.board_id === expiredBoardId), 'Expired load should be removed');
+  assert.ok(refilled.loads.length >= LOAD_BOARD_MIN_SIZE && refilled.loads.length <= LOAD_BOARD_MAX_SIZE,
+    `Refilled pool size should stay ${LOAD_BOARD_MIN_SIZE}-${LOAD_BOARD_MAX_SIZE}`);
+
+  // Accept a valid load and verify it moves into Open orders with auto LD-xxxx
+  const pick = refilled.loads[0];
+  const beforeCount = refilled.loads.length;
+  const accepted = repo.acceptLoadBoardOffer(pick.board_id);
+  assert.ok(/^LD-\d{4,}$/.test(accepted.load_id), `Expected auto LD-xxxx, got ${accepted.load_id}`);
+  assert.equal(accepted.commodity, pick.commodity);
+  assert.equal(accepted.declared_value_usd, pick.declared_value_usd);
+  assert.equal(accepted.status, 'Open');
+  assert.equal(repo.state.load_board.loads.length, beforeCount - 1, 'Accepted load must leave the Load Board');
+
+  console.log('[PASS] testV480LoadBoardAndCommodities');
+}
+
+await testV480LoadBoardAndCommodities();

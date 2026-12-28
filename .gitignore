@@ -1,0 +1,35 @@
+# 用户数据、本地数据库与备份文件（防止误提交到公开仓库）
+user-data/*
+!user-data/.gitkeep
+backups/*
+!backups/.gitkeep
+
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.db-journal
+
+# 个人学习记录（不上传到仓库）
+project-docs/LEARNING_PROGRESS.md
+
+# macOS 系统垃圾文件
+.DS_Store
+**/.DS_Store
+._*
+.AppleDouble
+.LSOverride
+
+# 本地环境变量与密钥
+.env
+.env.*
+
+# 构建、测试与临时压缩包产物
+node_modules/
+wasm/*.wasm
+wasm/trucking_core.js
+*.o
+*.out
+test_core
+*.log
+*.zip

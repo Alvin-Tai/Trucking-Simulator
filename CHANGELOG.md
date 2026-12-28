@@ -2,6 +2,27 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [4.8.0] - 2026-12-28
+### Added
+- **Standalone California Commodities Catalog (`data/commodities.json`)**:
+  - Added 23 specific, industry-grounded California commodities (`Dry Van`: 12, `Reefer`: 8 across `Chilled`/`Frozen`/`Ambient`, `Food-Grade Tanker`: 3) mapped to realistic terminal origins/destinations (`LA`/`LB` ports, `FRS` agriculture & bulk liquids, `SAC` processing/distribution, `SF`/`OAK` retail/coffee/wine, `SD` biomed/instruments/beverage).
+  - Each commodity specifies realistic cargo sizes (`pallet_range` + weight/cuft per pallet, or `gal_range` + `density_lb_per_gal` capped at `46,000 lbs` GCWR-safe payload), `declared_value_range_usd`, `spawn_weight`, and realistic **`LTL` (majority)** vs **`FTL`/`Dedicated` (minority; Tanker always `Dedicated`)** flags.
+- **Dynamic Realistic `Load Board` (`frontend/js/services/loadBoardService.js`, `storeRepo.js`, `operationsView.js`, `app.js`)**:
+  - Driven purely by `sim_time_min` (zero drift when paused) with a dynamic **`12–18` active load pool**, **`15 min` sim-time refill cadence**, and **`20–90 min` sim-time TTL** simulating competitors claiming loads (`Expiring · Xm` warning when `< 10 min`).
+  - Fixed freight rates sourced directly from **Settings** (with reserved `rate_multiplier: 1.0` for future seasonal/market pricing), `Earliest Pickup` within the next **`3h`**, and `Delivery Due` at least **`+1h`** past physical minimum.
+  - Placed directly inside **`Operations → Freight Dispatch`** above the manual form, with filters for **`Origin`**, **`Destination`**, **`Trailer Type`**, **`Temp Mode`**, and **`Sort`**, plus **`LTL` / `Dedicated`** badges and **`Accept Load`** (re-validates expiry & time window, creates an `Open` order with auto `LD-xxxx`, and removes the offer from the board).
+- **Collapsed Manual `Create Freight Order` Form (`operationsView.js`)**:
+  - Wrapped the existing 4-group manual order form in a default-collapsed `<details id="manualCreateOrderDetails">` right beneath the `Load Board`, preserving identical fields when expanded.
+- **Schema `v21` Migration (`021_load_board_pool`)**: Initializes and non-destructively migrates `state.load_board`.
+- **Tests**: Added `testV480LoadBoardAndCommodities` (`43/43 PASS`); updated schema assertions `20 → 21`.
+
+### Fixed
+- **Load Board Routing Lookup (`loadBoardService.js`)**: Fixed `generateLoadOffer()` to call `routing.getDistance(origin, dest)` instead of `routing.lookup(origin, dest)`.
+
+### Changed
+- **Documentation (`README.md`)**: Refreshed to **`V4.8.0` / `Schema v21`**, showcasing the new `Load Board`, `data/commodities.json`, calendar clock + `Skip ▾`, `Odometer / TRU` column, timed PM/TRU service, C11 core sync, and updated test counts (`43/43` JS, `16/16` C11).
+- **Script Cache-Bust (`index.html`)**: Updated `js/app.js?v=4.8.0`.
+
 ## [4.7.0] - 2026-12-28
 ### Added
 - **Calendar Month/Day Clock & Unified `Skip ▾` Menu (`clockService.js`, `index.html`, `styles.css`, `app.js`)**:

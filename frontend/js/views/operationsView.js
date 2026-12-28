@@ -20,7 +20,136 @@ let planOptions = [];
 let selectedOptionIdx = 0;
 let dispatchWorker = null;
 let activeJobId = 0;
-let opsMode = 'freight'; // 'freight' | 'reposition' | 'active'
+let opsMode = 'freight';
+
+let lbFilterOrigin = '';
+let lbFilterDest = '';
+let lbFilterType = '';
+let lbFilterTemp = '';
+let lbSortBy = 'expires'; // 'expires' | 'revenue' | 'distance'
+
+function getFilteredLoadBoardLoads(ctx) {
+  const raw = ctx.repo.state.load_board?.loads || [];
+  const filtered = raw.filter((l) => {
+    if (lbFilterOrigin && l.origin_terminal !== lbFilterOrigin) return false;
+    if (lbFilterDest && l.destination_terminal !== lbFilterDest) return false;
+    if (lbFilterType && l.required_trailer_type !== lbFilterType) return false;
+    if (lbFilterTemp && l.temp_mode !== lbFilterTemp) return false;
+    return true;
+  });
+  filtered.sort((a, b) => {
+    if (lbSortBy === 'revenue') return Number(b.revenue_usd || 0) - Number(a.revenue_usd || 0);
+    if (lbSortBy === 'distance') return Number(a.road_distance_miles || 0) - Number(b.road_distance_miles || 0);
+    return Number(a.expires_at_min || 0) - Number(b.expires_at_min || 0);
+  });
+  return filtered;
+}
+
+function buildLoadBoardRowsHtml(ctx) {
+  const nowSim = Number(ctx.repo.state.sim_clock?.sim_time_min || 0);
+  const loads = getFilteredLoadBoardLoads(ctx);
+  if (loads.length === 0) {
+    return '<tr><td colspan="7" class="muted">No matching loads available right now. Adjust filters or wait for the next refresh.</td></tr>';
+  }
+  return loads.map((l) => {
+    const isTanker = l.required_trailer_type === 'Tanker';
+    const isReefer = l.required_trailer_type === 'Reefer';
+    const typeBadge = isTanker
+      ? `<span class="badge badge-info" style="font-size:11px;">Tanker · ${l.required_trailer_subtype || 'Food Grade'}</span>`
+      : isReefer
+        ? `<span class="badge badge-info" style="font-size:11px;">Reefer · ${l.temp_mode || 'Chilled'}</span>`
+        : `<span class="badge badge-info" style="font-size:11px;">Dry Van</span>`;
+    const classBadge = l.dedicated_only
+      ? '<span class="badge badge-warn" style="font-size:11px;">Dedicated</span>'
+      : '<span class="badge badge-ok" style="font-size:11px;">LTL</span>';
+    const cargoTxt = isTanker
+      ? `${Number(l.weight_lbs).toLocaleString()} lbs · ${Number(l.volume_gal || 0).toLocaleString()} gal`
+      : `${Number(l.weight_lbs).toLocaleString()} lbs · ${Number(l.volume_cuft || 0).toLocaleString()} cu ft · ${l.pallet_count} plt`;
+    const remMin = Math.max(0, Math.round(Number(l.expires_at_min || 0) - nowSim));
+    const expBadge = remMin < 10
+      ? `<span class="badge badge-err" style="font-size:11px;">Expiring · ${remMin}m</span>`
+      : `<span class="muted" style="font-size:11px;">${remMin}m left</span>`;
+    const rpm = l.road_distance_miles > 0 ? (Number(l.revenue_usd || 0) / Number(l.road_distance_miles)).toFixed(2) : '0.00';
+    return `
+      <tr>
+        <td>
+          <strong>${l.commodity}</strong>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:3px;">${typeBadge} ${classBadge}</div>
+        </td>
+        <td><strong>${l.origin_terminal} → ${l.destination_terminal}</strong><div class="muted" style="font-size:11px;">${l.road_distance_miles} mi</div></td>
+        <td>${cargoTxt}<div class="muted" style="font-size:11px;">Value: $${Number(l.declared_value_usd || 0).toLocaleString()}</div></td>
+        <td style="font-size:12px;">${formatSimClock(l.earliest_pickup_min)}<br/><span class="muted">Due ${formatSimClock(l.delivery_due_min)}</span></td>
+        <td><strong>${formatUsd(l.revenue_usd)}</strong><div class="muted" style="font-size:11px;">$${rpm}/mi</div></td>
+        <td>${expBadge}</td>
+        <td><button type="button" class="btn btn-primary btn-sm accept-lb-btn" data-board-id="${l.board_id}">Accept Load</button></td>
+      </tr>`;
+  }).join('');
+}
+
+export function refreshLoadBoardPanel(container, ctx, forceRerender = false) {
+  if (!container) return;
+  const tbody = container.querySelector('#loadBoardTbody');
+  if (!tbody) return;
+  const totalCount = (ctx.repo.state.load_board?.loads || []).length;
+  const countEl = container.querySelector('#loadBoardCount');
+  if (countEl) countEl.textContent = String(totalCount);
+  const nextRefillEl = container.querySelector('#loadBoardNextRefill');
+  const nowSim = Number(ctx.repo.state.sim_clock?.sim_time_min || 0);
+  const nextRefill = Number(ctx.repo.state.load_board?.next_refill_min || nowSim);
+  if (nextRefillEl) nextRefillEl.textContent = `${Math.max(0, Math.round(nextRefill - nowSim))}m`;
+  if (forceRerender || tbody.dataset.lastCount !== String(totalCount)) {
+    tbody.innerHTML = buildLoadBoardRowsHtml(ctx);
+    tbody.dataset.lastCount = String(totalCount);
+  }
+}
+
+function buildLoadBoardCardHtml(ctx) {
+  const total = (ctx.repo.state.load_board?.loads || []).length;
+  const nowSim = Number(ctx.repo.state.sim_clock?.sim_time_min || 0);
+  const nextRefill = Number(ctx.repo.state.load_board?.next_refill_min || nowSim);
+  const refillIn = Math.max(0, Math.round(nextRefill - nowSim));
+  const termList = ctx.terminals || [];
+  const origOpts = `<option value="">All Origins</option>` + termList.map((t) => `<option value="${t.code}" ${lbFilterOrigin === t.code ? 'selected' : ''}>${t.code}</option>`).join('');
+  const destOpts = `<option value="">All Dest</option>` + termList.map((t) => `<option value="${t.code}" ${lbFilterDest === t.code ? 'selected' : ''}>${t.code}</option>`).join('');
+  return `
+    <div class="card" id="loadBoardCard">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
+        <div>
+          <h2 style="margin:0;">Load Board (<span id="loadBoardCount">${total}</span>)</h2>
+          <span class="muted" style="font-size:12px;">Live California freight pool · Next refill in <strong id="loadBoardNextRefill">${refillIn}m</strong> · Expired loads simulate competitors booking them.</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <select id="lbFilterOrigin" style="padding:4px 8px;font-size:12px;">${origOpts}</select>
+          <select id="lbFilterDest" style="padding:4px 8px;font-size:12px;">${destOpts}</select>
+          <select id="lbFilterType" style="padding:4px 8px;font-size:12px;">
+            <option value="" ${lbFilterType === '' ? 'selected' : ''}>All Types</option>
+            <option value="Dry Van" ${lbFilterType === 'Dry Van' ? 'selected' : ''}>Dry Van</option>
+            <option value="Reefer" ${lbFilterType === 'Reefer' ? 'selected' : ''}>Reefer</option>
+            <option value="Tanker" ${lbFilterType === 'Tanker' ? 'selected' : ''}>Tanker</option>
+          </select>
+          <select id="lbFilterTemp" style="padding:4px 8px;font-size:12px;">
+            <option value="" ${lbFilterTemp === '' ? 'selected' : ''}>All Temps</option>
+            <option value="Ambient" ${lbFilterTemp === 'Ambient' ? 'selected' : ''}>Ambient</option>
+            <option value="Chilled" ${lbFilterTemp === 'Chilled' ? 'selected' : ''}>Chilled</option>
+            <option value="Frozen" ${lbFilterTemp === 'Frozen' ? 'selected' : ''}>Frozen</option>
+          </select>
+          <select id="lbSortBy" style="padding:4px 8px;font-size:12px;">
+            <option value="expires" ${lbSortBy === 'expires' ? 'selected' : ''}>Sort: Expiring Soon</option>
+            <option value="revenue" ${lbSortBy === 'revenue' ? 'selected' : ''}>Sort: Revenue</option>
+            <option value="distance" ${lbSortBy === 'distance' ? 'selected' : ''}>Sort: Shortest</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Commodity &amp; Class</th><th>Route</th><th>Cargo &amp; Value</th><th>Pickup / Due</th><th>Est. Pay</th><th>Expires</th><th>Action</th></tr></thead>
+          <tbody id="loadBoardTbody" data-last-count="${total}">${buildLoadBoardRowsHtml(ctx)}</tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+ // 'freight' | 'reposition' | 'active'
 const activeCardViewMode = {}; // { [planCode]: 'tractor' | 'order' }
 let repoLegs = []; // [{ tractor_unit_id, trailer_unit_id, destination_terminal }]
 let currentRepoPlan = null;
@@ -161,8 +290,10 @@ export function renderOperationsView(container, ctx) {
 
   container.innerHTML = `
     ${modeSwitcher}
-    <div class="card">
-        <h2>Create Freight Order</h2>
+    ${buildLoadBoardCardHtml(ctx)}
+    <details class="card" id="manualCreateOrderDetails">
+        <summary style="cursor:pointer;font-weight:700;font-size:16px;user-select:none;list-style-position:inside;">Create Freight Order (Manual)</summary>
+        <div style="margin-top:12px;">
         <form id="orderForm">
           <div class="settings-group">
             <h3>1. Load &amp; Equipment</h3>
@@ -260,7 +391,8 @@ export function renderOperationsView(container, ctx) {
             <button type="submit" id="addOrderSubmitBtn" class="btn btn-primary">Add Order (Rate $${s.default_rate_per_lb_mile}/lb/mi)</button>
           </div>
         </form>
-    </div>
+        </div>
+    </details>
 
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
@@ -436,6 +568,33 @@ export function renderOperationsView(container, ctx) {
       ctx.renderAll();
     } catch (err) {
       ctx.showBanner(err.message, 'error');
+    }
+  });
+
+  // V4.8.0 Load Board filter & accept handlers
+  const bindLbFilter = (selId, setter) => {
+    container.querySelector(selId)?.addEventListener('change', (e) => {
+      setter(e.target.value);
+      refreshLoadBoardPanel(container, ctx, true);
+    });
+  };
+  bindLbFilter('#lbFilterOrigin', (v) => { lbFilterOrigin = v; });
+  bindLbFilter('#lbFilterDest', (v) => { lbFilterDest = v; });
+  bindLbFilter('#lbFilterType', (v) => { lbFilterType = v; });
+  bindLbFilter('#lbFilterTemp', (v) => { lbFilterTemp = v; });
+  bindLbFilter('#lbSortBy', (v) => { lbSortBy = v || 'expires'; });
+
+  container.querySelector('#loadBoardTbody')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('.accept-lb-btn');
+    if (!btn) return;
+    const boardId = btn.dataset.boardId;
+    try {
+      const ord = ctx.repo.acceptLoadBoardOffer(boardId);
+      ctx.showBanner(`Accepted ${ord.load_id}: ${ord.commodity} (${ord.origin_terminal} → ${ord.destination_terminal}, ${formatUsd(ord.revenue_usd)}). Added to Open Freight Orders.`, 'success');
+      ctx.renderAll();
+    } catch (err) {
+      ctx.showBanner(err.message, 'error');
+      refreshLoadBoardPanel(container, ctx, true);
     }
   });
 

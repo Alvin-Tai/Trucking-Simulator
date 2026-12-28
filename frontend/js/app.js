@@ -4,7 +4,7 @@ import { StoreRepository } from './repositories/storeRepo.js';
 import { renderSettingsView } from './views/settingsView.js';
 import { renderDealerView } from './views/dealerView.js';
 import { renderFleetView, updateFleetLiveCells } from './views/fleetView.js';
-import { renderOperationsView, clearOpsPreviews, refreshActiveDispatchesPanel } from './views/operationsView.js';
+import { renderOperationsView, clearOpsPreviews, refreshActiveDispatchesPanel, refreshLoadBoardPanel } from './views/operationsView.js';
 import { formatSimClock, computeNextMonthDeltaMinutes } from './services/clockService.js';
 import { renderMaintenanceView, refreshMaintenanceLivePanel } from './views/maintenanceView.js';
 import { renderWashView, refreshWashLivePanel } from './views/washView.js';
@@ -24,15 +24,17 @@ async function bootstrap() {
   };
 
   try {
-    const [terminals, matrix, vehicleIndex, partsIndex, reeferUnitsIndex, defaultSettings, geoJson] = await Promise.all([
+    const [terminals, matrix, vehicleIndex, partsIndex, reeferUnitsIndex, defaultSettings, geoJson, commoditiesData] = await Promise.all([
       fetchJson('../data/terminals_ca.json'),
       fetchJson('../data/mileage_ca_matrix.json'),
       fetchJson('../data/vehicles/index.json'),
       fetchJson('../data/parts/index.json'),
       fetchJson('../data/reefer_units/index.json'),
       fetchJson('../data/default_settings.json'),
-      fetchJson('../data/us_lower48.geojson')
+      fetchJson('../data/us_lower48.geojson'),
+      fetchJson('../data/commodities.json')
     ]);
+    const commodities = commoditiesData?.commodities || [];
     const [catalog, partsCatalog, reeferUnits] = await Promise.all([
       Promise.all(vehicleIndex.models.map((rel) => fetchJson(`../data/vehicles/${rel}`))),
       Promise.all(partsIndex.parts.map((rel) => fetchJson(`../data/parts/${rel}`))),
@@ -67,7 +69,8 @@ async function bootstrap() {
 
     statusEl.textContent = `Engine: ${wasmInfo.mode} · Storage: ${opfsLabel} · DB v${repo.state.schema_version}`;
 
-    const ctx = { terminals, routing, catalog, partsCatalog, reeferUnits, geoJson, repo, wasm, showBanner, clearOpsPreviews, renderAll: () => {} };
+    const ctx = { terminals, routing, catalog, partsCatalog, reeferUnits, commodities, geoJson, repo, wasm, showBanner, clearOpsPreviews, renderAll: () => {} };
+    repo.syncLoadBoardNow({ commodities, routing, terminals });
     ctx.renderAll = () => {
       renderOperationsView(document.getElementById('tab-operations'), ctx);
       renderFleetView(document.getElementById('tab-fleet'), ctx);
@@ -179,7 +182,9 @@ async function bootstrap() {
       if (res.settledPlans.length > 0 || (res.settledWashes || []).length > 0 || (res.settledMaintenances || []).length > 0) {
         handleSettled(res.settledPlans, res.settledWashes, res.settledMaintenances);
       } else {
+        repo.syncLoadBoardNow({ commodities, routing, terminals });
         refreshActiveDispatchesPanel(document.getElementById('tab-operations'), ctx);
+        refreshLoadBoardPanel(document.getElementById('tab-operations'), ctx);
         updateFleetLiveCells(document.getElementById('tab-fleet'), ctx);
         refreshWashLivePanel(document.getElementById('tab-wash'), ctx);
         refreshMaintenanceLivePanel(document.getElementById('tab-maintenance'), ctx);
@@ -202,7 +207,9 @@ async function bootstrap() {
       syncClockUi();
       if (res.settledPlans.length > 0 || (res.settledWashes || []).length > 0 || (res.settledMaintenances || []).length > 0) handleSettled(res.settledPlans, res.settledWashes, res.settledMaintenances);
       else if (res.advanced) {
+        repo.syncLoadBoardNow({ commodities, routing, terminals });
         refreshActiveDispatchesPanel(document.getElementById('tab-operations'), ctx);
+        refreshLoadBoardPanel(document.getElementById('tab-operations'), ctx);
         updateFleetLiveCells(document.getElementById('tab-fleet'), ctx);
         refreshWashLivePanel(document.getElementById('tab-wash'), ctx);
         refreshMaintenanceLivePanel(document.getElementById('tab-maintenance'), ctx);
@@ -225,8 +232,12 @@ async function bootstrap() {
           repo.save();
           handleSettled(res.settledPlans, res.settledWashes, res.settledMaintenances);
         } else {
+          const lbRes = repo.syncLoadBoardNow({ commodities, routing, terminals });
           const opsPanel = document.getElementById('tab-operations');
-          if (opsPanel?.classList.contains('active')) refreshActiveDispatchesPanel(opsPanel, ctx);
+          if (opsPanel?.classList.contains('active')) {
+            refreshActiveDispatchesPanel(opsPanel, ctx);
+            refreshLoadBoardPanel(opsPanel, ctx, lbRes.changed);
+          }
           const fleetPanel = document.getElementById('tab-fleet');
           if (fleetPanel?.classList.contains('active')) updateFleetLiveCells(fleetPanel, ctx);
           const washPanel = document.getElementById('tab-wash');

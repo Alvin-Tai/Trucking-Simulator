@@ -1,8 +1,9 @@
 import { generateSimulatedVin } from '../services/vinService.js';
 import { anchorPlanToSimTime, findNextEventMin, computeAnchoredSimTime, canCancelActiveDispatch } from '../services/clockService.js';
+import { syncLoadBoardState, computeLoadMinPhysicalMin } from '../services/loadBoardService.js';
 
 const STORAGE_KEY = 'trucking_simulator_v1_state';
-const CURRENT_SCHEMA_VERSION = 20;
+const CURRENT_SCHEMA_VERSION = 21;
 
 export class StoreRepository {
   constructor({ terminals, catalog, defaultSettings }) {
@@ -138,13 +139,15 @@ export class StoreRepository {
         { version: 17, name: '017_time_windows_and_pre_trip', applied_at: now },
         { version: 18, name: '018_post_trip_inspection', applied_at: now },
         { version: 19, name: '019_odometer_pm_and_tru_hours', applied_at: now },
-        { version: 20, name: '020_declared_value_and_calendar_clock', applied_at: now }
+        { version: 20, name: '020_declared_value_and_calendar_clock', applied_at: now },
+        { version: 21, name: '021_load_board_pool', applied_at: now }
       ],
       settings: structuredClone(this.defaultSettings),
       equipment_units: starterUnits,
       consists: [],
       location_history: starterHistory,
       freight_orders: [],
+      load_board: { loads: [], next_refill_min: 0, target_size: 15, next_id: 1 },
       dispatch_history: [],
       maintenance_records: [],
       wash_records: [],
@@ -287,6 +290,14 @@ export class StoreRepository {
       copy.migrations.push({ version: 20, name: '020_declared_value_and_calendar_clock', applied_at: now });
       copy.schema_version = 20;
     }
+    if (copy.schema_version < 21) {
+      copy.migrations.push({ version: 21, name: '021_load_board_pool', applied_at: now });
+      copy.schema_version = 21;
+    }
+    if (!copy.load_board || typeof copy.load_board !== 'object') {
+      copy.load_board = { loads: [], next_refill_min: 0, target_size: 15, next_id: 1 };
+    }
+    if (!Array.isArray(copy.load_board.loads)) copy.load_board.loads = [];
     if (Array.isArray(copy.freight_orders)) {
       for (const ord of copy.freight_orders) {
         if (!Number.isFinite(Number(ord.declared_value_usd))) ord.declared_value_usd = 1000;
@@ -658,6 +669,70 @@ export class StoreRepository {
       throw new Error(`Cannot delete order ${order.load_id} with status "${order.status}". Only Open orders can be removed.`);
     }
     this.state.freight_orders.splice(idx, 1);
+    this.save();
+    return order;
+  }
+
+  syncLoadBoardNow({ commodities, routing, terminals, rng } = {}) {
+    const simTimeMin = Number(this.state.sim_clock?.sim_time_min || 0);
+    const res = syncLoadBoardState(this.state.load_board, {
+      commodities: commodities || [],
+      routing,
+      terminals: terminals || this.terminals || [],
+      settings: this.state.settings || {},
+      simTimeMin,
+      rng
+    });
+    this.state.load_board = res.board;
+    if (res.changed) this.save();
+    return res;
+  }
+
+  acceptLoadBoardOffer(boardId, nowTs = Date.now()) {
+    const { sim_time_min } = this.syncClock(nowTs);
+    if (!this.state.load_board || !Array.isArray(this.state.load_board.loads)) {
+      throw new Error('Load Board is empty.');
+    }
+    const idx = this.state.load_board.loads.findIndex((l) => l.board_id === boardId);
+    if (idx === -1) {
+      throw new Error(`Load ${boardId} is no longer available (already claimed by another carrier).`);
+    }
+    const offer = this.state.load_board.loads[idx];
+    if (Number(offer.expires_at_min ?? 0) <= sim_time_min + 1e-6) {
+      this.state.load_board.loads.splice(idx, 1);
+      this.save();
+      throw new Error(`Load ${boardId} expired and was claimed by another carrier.`);
+    }
+    const minPhys = computeLoadMinPhysicalMin(offer, this.state.settings || {});
+    const earliestStart = Math.max(sim_time_min, Number(offer.earliest_pickup_min ?? sim_time_min));
+    if (earliestStart + minPhys > Number(offer.delivery_due_min ?? 0) + 1e-6) {
+      this.state.load_board.loads.splice(idx, 1);
+      this.save();
+      throw new Error(`Load ${boardId} can no longer meet its delivery window and was removed.`);
+    }
+    const order = this.addOrder({
+      load_id: '',
+      commodity: offer.commodity,
+      required_trailer_type: offer.required_trailer_type,
+      required_trailer_subtype: offer.required_trailer_subtype,
+      temp_mode: offer.temp_mode,
+      dedicated_only: offer.dedicated_only,
+      weight_lbs: offer.weight_lbs,
+      volume_cuft: offer.volume_cuft,
+      pallet_count: offer.pallet_count,
+      volume_gal: offer.volume_gal,
+      declared_value_usd: offer.declared_value_usd,
+      origin_terminal: offer.origin_terminal,
+      destination_terminal: offer.destination_terminal,
+      road_distance_miles: offer.road_distance_miles,
+      rate_per_lb_mile: offer.rate_per_lb_mile,
+      revenue_usd: offer.revenue_usd,
+      pickup_at_min: offer.pickup_at_min,
+      earliest_pickup_min: offer.earliest_pickup_min,
+      delivery_due_min: offer.delivery_due_min,
+      due_in_hours: Math.max(1, Math.round(((Number(offer.delivery_due_min) - sim_time_min) / 60) * 100) / 100)
+    });
+    this.state.load_board.loads.splice(idx, 1);
     this.save();
     return order;
   }

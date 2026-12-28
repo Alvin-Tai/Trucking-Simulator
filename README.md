@@ -1,6 +1,6 @@
 # Trucking Simulator
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V4.7.0**（界面徽章显示大版本 **`V4`**）。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V4.8.0**（界面徽章显示大版本 **`V4`**）。
 
 ## 1. 项目介绍
 
@@ -10,7 +10,9 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 * **三大挂车类型严格隔离运营**：**Dry Van（干厢）**、**Reefer（冷链，3 档温控独立计费）**、**Food-Grade Tanker（食品级罐车，强制 CIP 洗罐闭环）**
 
-* **真实 TMS 4 分组运单与时间窗**：建单页按 **`1. Load & Equipment → 2. Route → 3. Cargo & Requirements → 4. Schedule / Time Window`** 分组，使用动态星期（`Today` \~ `+7d`）+ 整点（`00:00`–`23:00`）填报 **`Earliest Pickup`** 与 **`Delivery Due`**，支持快捷按钮、必迟到提示、远期锁车提醒（`> 6h`）与实时公路里程提示
+* **真实动态订单池（Load Board）与折叠手动建单**：内置独立货物库 **`data/commodities.json`**（23 种加州真实产业货物），`Operations → Freight Dispatch` 顶部动态维护 **`12–18` 单**实时货源（每 **`15 min`** 补充、`20–90 min` 随机失效模拟同行抢单，支持多维筛选、`LTL` / `Dedicated` 徽章与一键 **`Accept Load`** 接单并自动生成 `LD-xxxx`）；手动 **`Create Freight Order`** 默认折叠收在订单池下方
+
+* **真实 TMS 4 分组运单与时间窗**：展开手动建单后按 **`1. Load & Equipment → 2. Route → 3. Cargo & Requirements → 4. Schedule / Time Window`** 分组（含默认 **`$1,000`** 的 **`Cargo Value ($)`** 货物价值字段；`Load ID` 改为在 **`Open Freight Orders`** 中行内编辑保存），使用动态星期（`Today` \~ `+7d`）+ 整点（`00:00`–`23:00`）填报 **`Earliest Pickup`** 与 **`Delivery Due`**，支持快捷按钮、必迟到提示、远期锁车提醒（`> 6h`）与实时公路里程提示
 
 * **FMCSA 出车 / 收车双检闭环**：每次 `Freight` / `Reposition` 派单出发前执行 **`Pre-Trip Check`（默认 `15 min`）**、收车后执行 **`Post-Trip Check / DVIR`（默认 `15 min`，不计入订单迟到）**；发车前（`Pre-Trip` 或 `Waiting for Pickup` 阶段）支持整单 **`Cancel Dispatch`** 安全回滚
 
@@ -30,21 +32,21 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 * **核心业务与算法**：
 
-  * 纯 **C11**（`core/`）与 JS 引擎（`frontend/js/services/engineService.js`）双端核心规则对齐（成本、配载、GCWR、Day Cab 450/150/100 mi、Tanker/Wash/Dedicated、Side Skirt、Reefer 类型、V3.0 经济优先比较器）；预置 Emscripten 编译脚本（`wasm/build.sh`），未编译 `.wasm` 时通过 `frontend/js/adapters/wasmAdapter.js` 无缝切换至 `js-mirror` 模式
+  * 纯 **C11**（`core/`）与 JS 引擎（`frontend/js/services/engineService.js`）双端核心规则完全同步（成本、配载、GCWR、Day Cab 450/150/100 mi、Tanker/Wash/Dedicated、Side Skirt、Reefer 3 档染色柴油独立计费与 TRU 工时、Pre-Trip / Post-Trip、单站单次 BOL、`<= 4` 批全排列、365 天日历月末截断、货物价值与里程字段）；预置 Emscripten 编译脚本（`wasm/build.sh`），未编译 `.wasm` 时通过 `frontend/js/adapters/wasmAdapter.js` 无缝切换至 `js-mirror` 模式
 
   * 大规模订单启发式搜索（DFS / 模拟退火 SA / 多方案候选生成）、Reefer 染色柴油独立扣费、订单时间窗、`Pre-Trip / Post-Trip` 检查与全局时钟在 JS 层运行
 
 * **多线程调度**：`frontend/js/workers/dispatch-worker.js`（防缓存 `?v=4.4.0`，支持实时进度上报与随时 **Stop Optimization** 保留最佳方案）
 
-* **时钟与实时状态**：`frontend/js/services/clockService.js` 提供纯锚点时间推导、周一至周日循环格式化、车头/挂车/订单实时阶段推导与发车前取消判定；主页面采用轻量级 1 秒局部刷新（`js/app.js?v=4.7.0`），不打断表单输入或地图交互
+* **时钟与实时状态**：`frontend/js/services/clockService.js` 提供纯锚点时间推导、周一至周日循环格式化、车头/挂车/订单实时阶段推导与发车前取消判定；主页面采用轻量级 1 秒局部刷新（`js/app.js?v=4.8.0`），不打断表单输入或地图交互
 
 * **数据与持久化**：
 
   * `database/migrations/` 提供 SQLite 版本化 Schema 与 Migration（`001` / `002`，已通过 Python `sqlite3` 验证）
 
-  * 浏览器开箱使用 `localStorage`（**Schema `v20`**，支持从旧存档无损迁移），并提供一键 JSON 导入/导出备份
+  * 浏览器开箱使用 `localStorage`（**Schema `v21`**，支持从旧存档无损迁移），并提供一键 JSON 导入/导出备份
 
-  * 所有车辆、配件、TRU 与参数按类别独立存放于 `data/vehicles/`、`data/parts/`、`data/reefer_units/`
+  * 所有车辆、配件、TRU 与参数按类别独立存放于 `data/vehicles/`、`data/parts/`、`data/reefer_units/`、`data/commodities.json`
 
 * **地图与里程**：Leaflet + OpenStreetMap（在线自动加载瓦片）+ 内置离线美国本土 Lower 48 GeoJSON SVG 降级渲染 + 本地预置已核验加州 7 城（21 条双向航线）公路里程矩阵（严禁静默退化为直线距离）
 
@@ -80,13 +82,13 @@ npm start
 
 * **显示与控制**：
 
-  * 日期按 **`Mon`–`Sun` 循环**，顶栏显示 **`Mon · HH:MM`**（不含秒）。
+  * 固定 365 天无年份日历（2 月固定 28 天），顶栏显示 **`Mon, Jan 1 · HH:MM`**（不含秒）。
 
   * 左侧圆形状态指示灯：**绿色呼吸** = 运行中，**黄色常亮** = 已暂停。
 
   * 通用内联 SVG **双竖线（暂停）/ 三角（播放）** 图标按钮。
 
-  * 支持 **`1x / 10x / 60x`** 倍速切换、**`+1h`**、**`+4h`** 与 **`Next Event`**（自动跳转至下一个检查/发车/到站/装卸/洗车或洗罐完成时刻）。
+  * 支持 **`1x / 10x / 60x`** 倍速切换与统一 **`Skip ▾`** 下拉菜单（**`+1h` → `+4h` → `+1d` → `+1w` → `+1mo`** [同日月末截断] → **`Next Event`**）。
 
 ### Settings（公司、经济与调度参数）
 
@@ -152,6 +154,8 @@ npm start
 
   * **洗罐 / 外观洗车**：入湾后显示 **`Waiting to Wash`** → 开始清洗后显示 **`Washing · XX%`** → 完成后显示 **`Wash Complete`**（食品罐 CIP 洗罐显示 **`Wash Complete · Clean`**）。
 
+* 独立 **`Odometer / TRU`** 列三行展示：**`Since PM: X mi`**、**`Total: Y mi`**，冷链挂车额外显示第三行 **`TRU: Z hrs`**。
+
 * 支持行内修改 **`Unit #`（Save #）** 与归档设备；禁用自由瞬移改位置；**`Equipment Location History (N)`** 默认折叠（原生 `<details>`）。
 
 ### Wash（洗车与食品级洗罐中心）
@@ -162,9 +166,11 @@ npm start
 
 * **普通外观洗车（Truck Wash）**：全 7 个站点可用（牵引车 **`30 min` / `$52`**、挂车 **`25 min` / `$35`**）；**外观洗车不会清除罐车内部的 `Dirty` 标识**。
 
-### Maintenance（维护检修与侧裙改装）
+### Maintenance（定时保养、冷机检修与侧裙改装）
 
-* 支持将空闲设备移入维护区（锁定不可调度、不可归档、不可进洗车间），当前版本保持即时完成检修并写入维护日志。
+* 支持将空闲设备移入维护区（锁定不可调度、不可归档、不可进洗车间），并与 `Wash` 统一采用全局时钟定时状态流（`Waiting for Service` → `Servicing · XX%` → `Complete · Ready to Release`），完成后需手动点击 **`Remove`** 放行。
+
+* **牵引车 PM**（默认 **`180 min / $450`**，`15k/20k mi` 提醒）、**挂车 PM**（默认 **`120 min / $250`**，`20k/25k mi` 提醒）与冷链挂车独立 **`TRU Service`**（默认 **`120 min / $350`**，`500/750 hrs` 提醒），均可在 **Settings** 自定义；当前版本仅作信息提示，暂不含故障抛锚或强制锁车。
 
 * 支持为进入维护区的 **Dry Van / Reefer** 安装或拆卸库存中的 **Side Skirt（侧裙）**，安装后实时扣减挂车可用载重并提升空/重驶 MPG，卸载后部件退回 **`Parts Inventory`**。
 
@@ -172,15 +178,17 @@ npm start
 
 顶部为 **Lower 48 / 加州 7 城地图** + 固定 3 按钮模式切换：**`Freight Dispatch`** / **`Equipment Repositioning`** / **`Active Dispatches (N)`**。
 
-#### 模式一：Freight Dispatch（货运优化调度）
+#### 模式一：Freight Dispatch（订单池与货运优化调度）
 
-* **真实 TMS 4 分组创建订单**：
+* **动态 Load Board（实时订单池）**：位于手动建单上方，依托 **`data/commodities.json`**（23 种加州真实货物：干厢 12、冷链 8、食品级罐车 3）按站点产业特色动态生成 **`12–18` 单**货源；每 **`15 min`** 补充、**`20–90 min`** 随机失效（剩 `< 10 min` 显示 **`Expiring · Xm`** 警告）；`Earliest Pickup` 落在未来 **`3h`** 内、`Delivery Due` 至少比物理极限多 **`+1h`**；支持按 `Origin` / `Destination` / `Trailer Type` / `Temp Mode` / `Sort` 筛选，点击 **`Accept Load`** 二次校验后转入 `Open Freight Orders` 并自动分配 `LD-xxxx`。
 
-  1. **`1. Load & Equipment`**：先选 **`Trailer Type`**（`Tanker` 时同栏显示 **`Tanker Subtype`**）、`Commodity`、`Load ID`；
+* **真实 TMS 4 分组手动建单（默认折叠）**：
+
+  1. **`1. Load & Equipment`**：先选 **`Trailer Type`**（`Tanker` 时同栏显示 **`Tanker Subtype`**）、`Commodity`（自动分配唯一 `LD-xxxx`，可在 **`Open Freight Orders`** 行内修改 `Load ID`）；
 
   2. **`2. Route`**：起止站点并实时显示公路里程（如 `120.8 mi highway`）；
 
-  3. **`3. Cargo & Requirements`**：按车型动态切换重量、体积/托盘或加仑数、冷链温控（`Chilled` / `Frozen` / `Ambient`）、`Allow Consolidation` 拼箱开关；
+  3. **`3. Cargo & Requirements`**：按车型动态切换重量、体积/托盘或加仑数、冷链温控（`Chilled` / `Frozen` / `Ambient`）、**`Cargo Value ($)`**（默认 `$1,000`）、`Allow Consolidation` 拼箱开关；
 
   4. **`4. Schedule / Time Window`**：动态星期（`Today` \~ `+7d`）+ 整点（`00:00`–`23:00`）填写 **`Earliest Pickup`** 与 **`Delivery Due`**（含 `+4h / +12h / +24h / +48h` 快捷按钮），实时提示预计迟到与 **`> 6h`** 远期锁车。
 
@@ -211,8 +219,8 @@ npm start
 ## 5. 测试命令
 
 ```
-npm run test:c    # 编译并运行纯 C11 核心单元测试（当前 15/15 通过，gcc -std=c11 -O2 -Wall -Wextra -Werror 0 警告）
-npm test          # 运行 JS 集成测试套件（当前 40/40 通过，覆盖 V1–V4.5 全部核心流程、时间窗、双检与洗车/洗罐）
+npm run test:c    # 编译并运行纯 C11 核心单元测试（当前 16/16 通过，gcc -std=c11 -O2 -Wall -Wextra -Werror 0 警告）
+npm test          # 运行 JS 集成测试套件（当前 43/43 通过，覆盖 V1–V4.8 全部核心流程、订单池、日历时钟、保养工时与双检洗车/洗罐）
 npm run test:db   # 运行 SQLite Migration 001/002 UP/DOWN 与约束测试
 
 
@@ -224,4 +232,4 @@ npm run test:db   # 运行 SQLite Migration 001/002 UP/DOWN 与约束测试
 
 2. 浏览器内暂未内置 `@sqlite.org/sqlite-wasm` 二进制包；SQLite 表结构与迁移已通过 Python `sqlite3` 验证。
 
-3. 目前尚未接入公司总现金余额账本（洗罐费、洗车费与调度利润作为不可变记录保存），保养检修（`Maintenance`）暂未接入仿真时钟；地图暂不绘制车辆实时移动动画；暂未启用驾驶员工时（HOS）。
+3. 目前尚未接入公司总现金余额账本（洗罐费、洗车费与调度利润作为不可变记录保存），订单池运价暂固定按 Settings 费率计算（尚未接入季节与市场波动）；地图暂不绘制车辆实时移动动画；暂未启用驾驶员工时（HOS）。
