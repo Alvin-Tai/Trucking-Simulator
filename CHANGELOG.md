@@ -2,6 +2,12 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [4.9.2] - 2026-12-28
+### Fixed
+- **PDP Empty-Reposition Crash (`engineService.js`)**: Fixed a typo on line 923 where `bestTrl` (undefined) was referenced instead of `trl` when computing `trailer_fuel_bonus_pct` for PDP `Empty` reposition legs. Previously, any PDP candidate requiring an empty trailer move before the first pickup silently threw `ReferenceError` and fell back to `Point-to-Point` (e.g., failing to chain `LB → LA → FRS → SAC` for compatible `Chilled` Reefer orders).
+- **Regression Test (`tests/test_js_suite.mjs`)**: Added `testV492PdpEmptyRepositionFix` (`44/44 PASS`).
+- **Documentation (`README.md`)**: Bumped to **`V4.9.2`** (`js/app.js?v=4.9.2`).
+
 ## [4.9.1] - 2026-12-28
 ### Changed
 - **Dealer Reefer Card Cleanup (`dealerView.js`)**:

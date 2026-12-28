@@ -2333,3 +2333,31 @@ async function testV480LoadBoardAndCommodities() {
 }
 
 await testV480LoadBoardAndCommodities();
+
+function testV492PdpEmptyRepositionFix() {
+  const routing = new RoutingService(matrix);
+  const tractors = [
+    { id: 2, unit_number: 'T02', category: 'tractor', cab_type: 'Day Cab', current_terminal: 'SAC', status: 'Available', mpg: 6.8, curb_weight_lbs: 16800, gcwr_lbs: 80000 },
+    { id: 4, unit_number: 'T04', category: 'tractor', cab_type: 'Day Cab', current_terminal: 'LB', status: 'Available', mpg: 6.0, curb_weight_lbs: 16500, gcwr_lbs: 80000 }
+  ];
+  const trailers = [
+    { id: 1, unit_number: 'R001', category: 'trailer', trailer_type: 'Reefer', current_terminal: 'LB', status: 'Available', empty_weight_lbs: 15800, gvwr_lbs: 68000, max_payload_lbs: 44000, max_volume_cuft: 3200, max_pallets: 26, tru_fuel_burn_gph: 0.8, has_side_skirt: false, skirt_fuel_bonus_pct: 0 }
+  ];
+  const orders = [
+    { id: 91, load_id: 'LD-0091', commodity: 'Chilled Chicken', required_trailer_type: 'Reefer', temp_mode: 'Chilled', dedicated_only: false, origin_terminal: 'FRS', destination_terminal: 'SAC', weight_lbs: 16900, volume_cuft: 950, pallet_count: 12, road_distance_miles: 169.6, revenue_usd: 372.61, earliest_pickup_min: 74, due_in_hours: 9.8 },
+    { id: 92, load_id: 'LD-0092', commodity: 'Chilled Flowers', required_trailer_type: 'Reefer', temp_mode: 'Chilled', dedicated_only: false, origin_terminal: 'LA', destination_terminal: 'SAC', weight_lbs: 5800, volume_cuft: 1150, pallet_count: 10, road_distance_miles: 380.0, revenue_usd: 286.52, earliest_pickup_min: 2, due_in_hours: 15.15 }
+  ];
+  const res = evaluateDispatchSequence({
+    orders,
+    tractorsInput: tractors,
+    trailersInput: trailers,
+    distanceLookup: (a, b) => routing.getDistance(a, b),
+    settings: defaultSettings
+  });
+  assert.ok(/PDP/i.test(res.algorithm_name), `Expected PDP route to win, got: ${res.algorithm_name}`);
+  const chain = res.trips.map((t) => `${t.origin_terminal}->${t.destination_terminal}`).join(' | ');
+  assert.equal(chain, 'LB->LA | LA->FRS | FRS->SAC', `Expected LB->LA->FRS->SAC chain, got: ${chain}`);
+  console.log('[PASS] testV492PdpEmptyRepositionFix');
+}
+
+testV492PdpEmptyRepositionFix();

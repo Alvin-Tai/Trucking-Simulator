@@ -920,7 +920,7 @@ function buildPdpCandidate({ orders, tractorsInput, trailersInput, distanceLooku
       const econ = calculateTripCost({
         weight_lbs: 0, loaded_miles: 0, empty_miles: bestEmpty.distance_miles,
         rate_per_lb_mile: rate, driver_cpm, diesel_price, tractor_mpg: bestTrk.mpg,
-        trailer_fuel_bonus_pct: bestTrl.has_side_skirt ? (bestTrl.skirt_fuel_bonus_pct || 0) : 0
+        trailer_fuel_bonus_pct: trl.has_side_skirt ? (trl.skirt_fuel_bonus_pct || 0) : 0
       });
       trips.push({
         sequence_no: seq++, is_empty_reposition: true, leg_type: 'Empty',
