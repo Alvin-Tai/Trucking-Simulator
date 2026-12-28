@@ -35,5 +35,17 @@
   "trailer_wash_minutes": 25,
   "trailer_wash_cost_usd": 35,
   "pre_trip_minutes": 15,
-  "post_trip_minutes": 15
+  "post_trip_minutes": 15,
+  "tractor_pm_warn_miles": 15000,
+  "tractor_pm_overdue_miles": 20000,
+  "tractor_pm_minutes": 180,
+  "tractor_pm_cost_usd": 450,
+  "trailer_pm_warn_miles": 20000,
+  "trailer_pm_overdue_miles": 25000,
+  "trailer_pm_minutes": 120,
+  "trailer_pm_cost_usd": 250,
+  "tru_pm_warn_hours": 500,
+  "tru_pm_overdue_hours": 750,
+  "tru_pm_minutes": 120,
+  "tru_pm_cost_usd": 350
 }

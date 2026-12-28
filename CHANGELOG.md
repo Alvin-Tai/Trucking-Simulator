@@ -2,6 +2,26 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [4.6.0] - 2026-12-27
+### Added
+- **Real Odometer (`odometer_miles`) & Reefer TRU Engine Hours (`tru_engine_hours`) (`storeRepo.js`)**:
+  - Every completed `Freight Dispatch` and `Equipment Repositioning` leg accumulates actual `empty_miles + loaded_miles` onto both the assigned Tractor and Trailer.
+  - Every completed `Loaded` **Reefer** leg accumulates `drive_hours + dock/load/unload_hours` (`100%` for `Chilled` / `Frozen`, `25%` for `Ambient`, matching `0.2 vs 0.8 gal/hr` fuel burn ratio) onto the trailer's `tru_engine_hours`.
+- **Timed Preventive Maintenance (`PM`) & Separate `TRU Service` (`storeRepo.js`, `clockService.js`, `maintenanceView.js`, `fleetView.js`, `app.js`)**:
+  - Unified timed bay UX matching `Wash`: `Waiting for Service` → `Servicing · XX%` (live progress bar, ETA, hides start buttons, disables `Remove`) → `Complete · Ready to Release` (stays locked in `Maintenance` until manually released).
+  - Default `Estimated` intervals/durations/costs (all editable under **Settings → Preventive Maintenance (PM) & TRU Service**):
+    - **Tractor PM**: `15,000 mi` Due Soon / `20,000 mi` Overdue · **`180 min` (3h) / `$450`**
+    - **Trailer PM**: `20,000 mi` Due Soon / `25,000 mi` Overdue · **`120 min` (2h) / `$250`**
+    - **Reefer TRU Service (separate button)**: `500 hrs` Due Soon / `750 hrs` Overdue · **`120 min` (2h) / `$350`** — resets `last_tru_pm_hours` independently from chassis PM (`last_pm_miles`).
+  - Side Skirt install/remove remains available whenever a trailer is idle in `Maintenance` (`!active_maintenance`).
+  - **No breakdowns / damage / hard dispatch locks** in `V4.6.0` — PM badges (`OK` / `PM Due Soon` / `PM Overdue` / `TRU Due Soon` / `TRU Overdue`) are informational only.
+- **Schema `v19` Migration (`019_odometer_pm_and_tru_hours`)**: Non-destructively backfills odometer, TRU hours, PM baselines, and new settings on existing saves.
+- **Tests**: Added `testV460OdometerPmAndTruService` and updated schema assertions to `19`.
+
+### Changed
+- **Documentation (`README.md`)**: Updated current version to `V4.6.0` / `Schema v19` and documented real odometer, timed PM, and separate Reefer TRU Service.
+- **Script Cache-Bust (`index.html`)**: Updated `js/app.js?v=4.6.0`.
+
 ## [4.5.1] - 2026-12-27
 ### Fixed
 - **General Batch Ordering Optimization (`engineService.js`)**:

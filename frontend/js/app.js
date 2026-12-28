@@ -6,7 +6,7 @@ import { renderDealerView } from './views/dealerView.js';
 import { renderFleetView, updateFleetLiveCells } from './views/fleetView.js';
 import { renderOperationsView, clearOpsPreviews, refreshActiveDispatchesPanel } from './views/operationsView.js';
 import { formatSimClock } from './services/clockService.js';
-import { renderMaintenanceView } from './views/maintenanceView.js';
+import { renderMaintenanceView, refreshMaintenanceLivePanel } from './views/maintenanceView.js';
 import { renderWashView, refreshWashLivePanel } from './views/washView.js';
 
 async function fetchJson(url) {
@@ -46,7 +46,7 @@ async function bootstrap() {
     const repo = new StoreRepository({ terminals, catalog, defaultSettings });
     repo.load();
     const initialSync = repo.syncClock(Date.now());
-    if (initialSync.settledPlans.length > 0 || (initialSync.settledWashes && initialSync.settledWashes.length > 0)) {
+    if (initialSync.settledPlans.length > 0 || (initialSync.settledWashes || []).length > 0 || (initialSync.settledMaintenances || []).length > 0) {
       repo.save();
     }
 
@@ -106,10 +106,11 @@ async function bootstrap() {
       }
       if (scaleSel) scaleSel.value = String(clk.time_scale || 1);
       const hasActiveWash = (repo.state.equipment_units || []).some((u) => Boolean(u.active_wash));
-      if (nextEventBtn) nextEventBtn.disabled = (repo.state.active_dispatches || []).length === 0 && !hasActiveWash;
+      const hasActiveMaint = (repo.state.equipment_units || []).some((u) => Boolean(u.active_maintenance));
+      if (nextEventBtn) nextEventBtn.disabled = (repo.state.active_dispatches || []).length === 0 && !hasActiveWash && !hasActiveMaint;
     };
 
-    const handleSettled = (settledPlans = [], settledWashes = []) => {
+    const handleSettled = (settledPlans = [], settledWashes = [], settledMaintenances = []) => {
       const parts = [];
       if (settledPlans.length > 0) {
         parts.push(`Dispatches completed: ${settledPlans.map((p) => p.plan_code).join(', ')} (units released)`);
@@ -120,13 +121,19 @@ async function bootstrap() {
         if (tankDone.length > 0) parts.push(`Tank washout finished: ${tankDone.join(', ')} (Clean — ready to release in Wash tab)`);
         if (extDone.length > 0) parts.push(`Exterior wash finished: ${extDone.join(', ')} (ready to release in Wash tab)`);
       }
+      if (settledMaintenances.length > 0) {
+        const pmDone = settledMaintenances.filter((m) => m.service_mode !== 'tru_service').map((m) => m.unit_number);
+        const truDone = settledMaintenances.filter((m) => m.service_mode === 'tru_service').map((m) => m.unit_number);
+        if (pmDone.length > 0) parts.push(`PM service finished: ${pmDone.join(', ')} (ready to release in Maintenance tab)`);
+        if (truDone.length > 0) parts.push(`TRU service finished: ${truDone.join(', ')} (ready to release in Maintenance tab)`);
+      }
       if (parts.length === 0) return;
       showBanner(parts.join(' · '), 'success');
       ctx.renderAll();
     };
 
-    if (initialSync.settledPlans.length > 0 || (initialSync.settledWashes && initialSync.settledWashes.length > 0)) {
-      handleSettled(initialSync.settledPlans, initialSync.settledWashes || []);
+    if (initialSync.settledPlans.length > 0 || (initialSync.settledWashes || []).length > 0 || (initialSync.settledMaintenances || []).length > 0) {
+      handleSettled(initialSync.settledPlans, initialSync.settledWashes || [], initialSync.settledMaintenances || []);
     }
     syncClockUi();
 
@@ -144,33 +151,36 @@ async function bootstrap() {
     plus1hBtn?.addEventListener('click', () => {
       const res = repo.advanceClock(60);
       syncClockUi();
-      if (res.settledPlans.length > 0 || (res.settledWashes || []).length > 0) handleSettled(res.settledPlans, res.settledWashes);
+      if (res.settledPlans.length > 0 || (res.settledWashes || []).length > 0 || (res.settledMaintenances || []).length > 0) handleSettled(res.settledPlans, res.settledWashes, res.settledMaintenances);
       else {
         refreshActiveDispatchesPanel(document.getElementById('tab-operations'), ctx);
         updateFleetLiveCells(document.getElementById('tab-fleet'), ctx);
         refreshWashLivePanel(document.getElementById('tab-wash'), ctx);
+        refreshMaintenanceLivePanel(document.getElementById('tab-maintenance'), ctx);
       }
     });
 
     plus4hBtn?.addEventListener('click', () => {
       const res = repo.advanceClock(240);
       syncClockUi();
-      if (res.settledPlans.length > 0 || (res.settledWashes || []).length > 0) handleSettled(res.settledPlans, res.settledWashes);
+      if (res.settledPlans.length > 0 || (res.settledWashes || []).length > 0 || (res.settledMaintenances || []).length > 0) handleSettled(res.settledPlans, res.settledWashes, res.settledMaintenances);
       else {
         refreshActiveDispatchesPanel(document.getElementById('tab-operations'), ctx);
         updateFleetLiveCells(document.getElementById('tab-fleet'), ctx);
         refreshWashLivePanel(document.getElementById('tab-wash'), ctx);
+        refreshMaintenanceLivePanel(document.getElementById('tab-maintenance'), ctx);
       }
     });
 
     nextEventBtn?.addEventListener('click', () => {
       const res = repo.advanceToNextEvent();
       syncClockUi();
-      if (res.settledPlans.length > 0 || (res.settledWashes || []).length > 0) handleSettled(res.settledPlans, res.settledWashes);
+      if (res.settledPlans.length > 0 || (res.settledWashes || []).length > 0 || (res.settledMaintenances || []).length > 0) handleSettled(res.settledPlans, res.settledWashes, res.settledMaintenances);
       else if (res.advanced) {
         refreshActiveDispatchesPanel(document.getElementById('tab-operations'), ctx);
         updateFleetLiveCells(document.getElementById('tab-fleet'), ctx);
         refreshWashLivePanel(document.getElementById('tab-wash'), ctx);
+        refreshMaintenanceLivePanel(document.getElementById('tab-maintenance'), ctx);
       }
     });
 
@@ -186,9 +196,9 @@ async function bootstrap() {
       try {
         const res = repo.syncClock(Date.now());
         syncClockUi();
-        if (res.settledPlans.length > 0 || (res.settledWashes || []).length > 0) {
+        if (res.settledPlans.length > 0 || (res.settledWashes || []).length > 0 || (res.settledMaintenances || []).length > 0) {
           repo.save();
-          handleSettled(res.settledPlans, res.settledWashes);
+          handleSettled(res.settledPlans, res.settledWashes, res.settledMaintenances);
         } else {
           const opsPanel = document.getElementById('tab-operations');
           if (opsPanel?.classList.contains('active')) refreshActiveDispatchesPanel(opsPanel, ctx);
@@ -196,6 +206,8 @@ async function bootstrap() {
           if (fleetPanel?.classList.contains('active')) updateFleetLiveCells(fleetPanel, ctx);
           const washPanel = document.getElementById('tab-wash');
           if (washPanel?.classList.contains('active')) refreshWashLivePanel(washPanel, ctx);
+          const maintPanel = document.getElementById('tab-maintenance');
+          if (maintPanel?.classList.contains('active')) refreshMaintenanceLivePanel(maintPanel, ctx);
         }
       } catch (err) {
         console.error('[clock tick error]', err);

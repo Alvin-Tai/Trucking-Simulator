@@ -1,4 +1,5 @@
 import { getLiveUnitActivity } from '../services/clockService.js';
+import { getPmStatus, getTruPmStatus } from './maintenanceView.js';
 
 let fleetMode = 'vehicles'; // 'vehicles' | 'parts'
 
@@ -42,12 +43,26 @@ export function renderFleetView(container, ctx) {
         liveHtml = `<span class="badge badge-ok">Wash Complete</span>`;
       } else if (u.status === 'Washing') {
         liveHtml = `<span class="badge badge-warn">Waiting to Wash</span>`;
+      } else if (u.status === 'Maintenance' && u.active_maintenance) {
+        const span = Math.max(1, Number(u.active_maintenance.end_at_min) - Number(u.active_maintenance.started_at_min));
+        const pct = Math.min(100, Math.max(0, Math.round(((simNow - Number(u.active_maintenance.started_at_min)) / span) * 100)));
+        const lbl = u.active_maintenance.service_mode === 'tru_service' ? 'TRU Servicing' : 'Servicing';
+        liveHtml = `<span class="badge badge-info">${lbl} · ${pct}%</span>`;
+      } else if (u.status === 'Maintenance' && (u.maintenance_completed || u.tru_service_completed)) {
+        liveHtml = `<span class="badge badge-ok">${u.tru_service_completed && !u.maintenance_completed ? 'TRU Complete' : 'PM Complete'}</span>`;
+      } else if (u.status === 'Maintenance') {
+        liveHtml = `<span class="badge badge-warn">Waiting for Service</span>`;
       } else {
         liveHtml = `<span class="badge ${statusBadge}">${u.status}</span>`;
       }
       const tankBadge = u.trailer_type === 'Tanker' ? (u.tank_clean_status === 'Dirty' ? ' <span class="badge badge-err">Dirty</span>' : ' <span class="badge badge-ok">Clean</span>') : '';
       const truBadge = u.trailer_type === 'Reefer' && u.reefer_unit_label ? ` <span class="badge badge-info">${u.reefer_unit_label}</span>` : '';
       const skirtBadge = u.has_side_skirt ? ' <span class="badge badge-ok">Skirted</span>' : '';
+      const pmInfo = getPmStatus(u, ctx.repo.state.settings || {});
+      const truInfo = getTruPmStatus(u, ctx.repo.state.settings || {});
+      const pmBadge = pmInfo.status !== 'OK' ? ` <span class="badge ${pmInfo.badgeCls}">${pmInfo.status}</span>` : '';
+      const truPmBadge = truInfo && truInfo.status !== 'TRU OK' ? ` <span class="badge ${truInfo.badgeCls}">${truInfo.status}</span>` : '';
+      const odoMeta = ` · ${pmInfo.odo.toLocaleString(undefined, { maximumFractionDigits: 1 })} mi${truInfo ? ` · ${truInfo.hrs.toLocaleString(undefined, { maximumFractionDigits: 1 })} TRU hrs` : ''}`;
       const reeferMeta = u.trailer_type === 'Reefer' && u.reefer_unit_label
         ? ` · ${u.reefer_unit_brand || ''} ${u.reefer_unit_model || ''}${u.reefer_fuel_tank_gal ? ` (${u.reefer_fuel_tank_gal} gal tank` : ''}${u.reefer_engine_hours != null ? ` · ${u.reefer_engine_hours} hr)` : u.reefer_fuel_tank_gal ? ')' : ''}`
         : '';
@@ -59,12 +74,12 @@ export function renderFleetView(container, ctx) {
               <input type="text" class="unit-rename-input" data-id="${u.id}" value="${escapeAttr(u.unit_number)}" style="width:120px;padding:4px 8px;" />
               <button class="btn btn-secondary btn-sm rename-btn" data-id="${u.id}">Save #</button>
             </div>
-            <div class="muted" style="margin-top:4px;">${u.year} ${u.manufacturer} ${u.model_name}${reeferMeta}${u.has_side_skirt && u.side_skirt_name ? ` · ${u.side_skirt_name}` : ''}</div>
+            <div class="muted" style="margin-top:4px;">${u.year} ${u.manufacturer} ${u.model_name}${reeferMeta}${odoMeta}${u.has_side_skirt && u.side_skirt_name ? ` · ${u.side_skirt_name}` : ''}</div>
           </td>
           <td><span class="badge badge-info">${u.category.toUpperCase()}${u.cab_type ? ' · ' + u.cab_type : u.trailer_type ? ' · ' + u.trailer_type + (u.trailer_subtype ? ' · ' + u.trailer_subtype : '') : ''}</span>${truBadge}${skirtBadge}</td>
           <td><code>${u.simulated_vin}</code></td>
           <td>${cap}</td>
-          <td><span data-live-status="${u.id}">${liveHtml}</span>${tankBadge}</td>
+          <td><span data-live-status="${u.id}">${liveHtml}</span>${tankBadge}${pmBadge}${truPmBadge}</td>
           <td>
             <strong>${u.current_terminal}</strong>
           </td>
@@ -223,6 +238,15 @@ export function updateFleetLiveCells(container, ctx) {
       cell.innerHTML = `<span class="badge badge-ok">Wash Complete</span>`;
     } else if (u.status === 'Washing') {
       cell.innerHTML = `<span class="badge badge-warn">Waiting to Wash</span>`;
+    } else if (u.status === 'Maintenance' && u.active_maintenance) {
+      const span = Math.max(1, Number(u.active_maintenance.end_at_min) - Number(u.active_maintenance.started_at_min));
+      const pct = Math.min(100, Math.max(0, Math.round(((simTimeMin - Number(u.active_maintenance.started_at_min)) / span) * 100)));
+      const lbl = u.active_maintenance.service_mode === 'tru_service' ? 'TRU Servicing' : 'Servicing';
+      cell.innerHTML = `<span class="badge badge-info">${lbl} · ${pct}%</span>`;
+    } else if (u.status === 'Maintenance' && (u.maintenance_completed || u.tru_service_completed)) {
+      cell.innerHTML = `<span class="badge badge-ok">${u.tru_service_completed && !u.maintenance_completed ? 'TRU Complete' : 'PM Complete'}</span>`;
+    } else if (u.status === 'Maintenance') {
+      cell.innerHTML = `<span class="badge badge-warn">Waiting for Service</span>`;
     } else {
       const cls = u.status === 'Available' ? 'badge-ok' : u.status === 'Archived' ? 'badge-err' : 'badge-warn';
       cell.innerHTML = `<span class="badge ${cls}">${u.status}</span>`;

@@ -2,7 +2,7 @@ import { generateSimulatedVin } from '../services/vinService.js';
 import { anchorPlanToSimTime, findNextEventMin, computeAnchoredSimTime, canCancelActiveDispatch } from '../services/clockService.js';
 
 const STORAGE_KEY = 'trucking_simulator_v1_state';
-const CURRENT_SCHEMA_VERSION = 18;
+const CURRENT_SCHEMA_VERSION = 19;
 
 export class StoreRepository {
   constructor({ terminals, catalog, defaultSettings }) {
@@ -136,7 +136,8 @@ export class StoreRepository {
         { version: 15, name: '015_timed_tank_washout', applied_at: now },
         { version: 16, name: '016_timed_exterior_wash', applied_at: now },
         { version: 17, name: '017_time_windows_and_pre_trip', applied_at: now },
-        { version: 18, name: '018_post_trip_inspection', applied_at: now }
+        { version: 18, name: '018_post_trip_inspection', applied_at: now },
+        { version: 19, name: '019_odometer_pm_and_tru_hours', applied_at: now }
       ],
       settings: structuredClone(this.defaultSettings),
       equipment_units: starterUnits,
@@ -277,6 +278,10 @@ export class StoreRepository {
       copy.migrations.push({ version: 18, name: '018_post_trip_inspection', applied_at: now });
       copy.schema_version = 18;
     }
+    if (copy.schema_version < 19) {
+      copy.migrations.push({ version: 19, name: '019_odometer_pm_and_tru_hours', applied_at: now });
+      copy.schema_version = 19;
+    }
     if (!Array.isArray(copy.maintenance_records)) copy.maintenance_records = [];
     // Non-destructive backfill of V2.x timing & Day Cab settings
     if (!copy.settings) copy.settings = structuredClone(this.defaultSettings);
@@ -296,6 +301,18 @@ export class StoreRepository {
     if (!(copy.settings.trailer_wash_cost_usd >= 0) || copy.settings.trailer_wash_cost_usd == null) copy.settings.trailer_wash_cost_usd = this.defaultSettings?.trailer_wash_cost_usd ?? 35;
     if (!(copy.settings.pre_trip_minutes >= 0) || copy.settings.pre_trip_minutes == null) copy.settings.pre_trip_minutes = this.defaultSettings?.pre_trip_minutes ?? 15;
     if (!(copy.settings.post_trip_minutes >= 0) || copy.settings.post_trip_minutes == null) copy.settings.post_trip_minutes = this.defaultSettings?.post_trip_minutes ?? 15;
+    if (!(copy.settings.tractor_pm_warn_miles >= 0) || copy.settings.tractor_pm_warn_miles == null) copy.settings.tractor_pm_warn_miles = this.defaultSettings?.tractor_pm_warn_miles ?? 15000;
+    if (!(copy.settings.tractor_pm_overdue_miles >= 0) || copy.settings.tractor_pm_overdue_miles == null) copy.settings.tractor_pm_overdue_miles = this.defaultSettings?.tractor_pm_overdue_miles ?? 20000;
+    if (!(copy.settings.tractor_pm_minutes >= 0) || copy.settings.tractor_pm_minutes == null) copy.settings.tractor_pm_minutes = this.defaultSettings?.tractor_pm_minutes ?? 180;
+    if (!(copy.settings.tractor_pm_cost_usd >= 0) || copy.settings.tractor_pm_cost_usd == null) copy.settings.tractor_pm_cost_usd = this.defaultSettings?.tractor_pm_cost_usd ?? 450;
+    if (!(copy.settings.trailer_pm_warn_miles >= 0) || copy.settings.trailer_pm_warn_miles == null) copy.settings.trailer_pm_warn_miles = this.defaultSettings?.trailer_pm_warn_miles ?? 20000;
+    if (!(copy.settings.trailer_pm_overdue_miles >= 0) || copy.settings.trailer_pm_overdue_miles == null) copy.settings.trailer_pm_overdue_miles = this.defaultSettings?.trailer_pm_overdue_miles ?? 25000;
+    if (!(copy.settings.trailer_pm_minutes >= 0) || copy.settings.trailer_pm_minutes == null) copy.settings.trailer_pm_minutes = this.defaultSettings?.trailer_pm_minutes ?? 120;
+    if (!(copy.settings.trailer_pm_cost_usd >= 0) || copy.settings.trailer_pm_cost_usd == null) copy.settings.trailer_pm_cost_usd = this.defaultSettings?.trailer_pm_cost_usd ?? 250;
+    if (!(copy.settings.tru_pm_warn_hours >= 0) || copy.settings.tru_pm_warn_hours == null) copy.settings.tru_pm_warn_hours = this.defaultSettings?.tru_pm_warn_hours ?? 500;
+    if (!(copy.settings.tru_pm_overdue_hours >= 0) || copy.settings.tru_pm_overdue_hours == null) copy.settings.tru_pm_overdue_hours = this.defaultSettings?.tru_pm_overdue_hours ?? 750;
+    if (!(copy.settings.tru_pm_minutes >= 0) || copy.settings.tru_pm_minutes == null) copy.settings.tru_pm_minutes = this.defaultSettings?.tru_pm_minutes ?? 120;
+    if (!(copy.settings.tru_pm_cost_usd >= 0) || copy.settings.tru_pm_cost_usd == null) copy.settings.tru_pm_cost_usd = this.defaultSettings?.tru_pm_cost_usd ?? 350;
     if (!(copy.settings.tanker_rate_per_lb_mile >= 0)) copy.settings.tanker_rate_per_lb_mile = this.defaultSettings?.tanker_rate_per_lb_mile ?? 0.00014;
     if (!(copy.settings.reefer_rate_per_lb_mile >= 0)) copy.settings.reefer_rate_per_lb_mile = this.defaultSettings?.reefer_rate_per_lb_mile ?? 0.00013;
     if (!(copy.settings.reefer_diesel_price_usd_per_gal >= 0)) copy.settings.reefer_diesel_price_usd_per_gal = this.defaultSettings?.reefer_diesel_price_usd_per_gal ?? 5.9;
@@ -326,6 +343,12 @@ export class StoreRepository {
         }
         if (isPreV4 && u.category === 'tractor' && catModel?.specs?.mpg != null) {
           u.mpg = catModel.specs.mpg;
+        }
+        if (!Number.isFinite(Number(u.odometer_miles))) u.odometer_miles = 0;
+        if (!Number.isFinite(Number(u.last_pm_miles))) u.last_pm_miles = 0;
+        if (u.trailer_type === 'Reefer') {
+          if (!Number.isFinite(Number(u.tru_engine_hours))) u.tru_engine_hours = Number(u.reefer_engine_hours || 0) || 0;
+          if (!Number.isFinite(Number(u.last_tru_pm_hours))) u.last_tru_pm_hours = 0;
         }
         if (u.category === 'tractor') {
           if (u.cab_type == null) u.cab_type = catModel?.cab_type ?? null;
@@ -693,38 +716,152 @@ export class StoreRepository {
     const unit = this.state.equipment_units.find((u) => u.id === Number(unitId));
     if (!unit) throw new Error('Equipment unit not found.');
     if (unit.status !== 'Maintenance') throw new Error(`Unit ${unit.unit_number} is not in Maintenance.`);
+    if (unit.active_maintenance) {
+      throw new Error(`Unit ${unit.unit_number} is currently being serviced. Wait for completion before releasing.`);
+    }
     unit.status = 'Available';
     delete unit.maintenance_entered_at;
+    delete unit.maintenance_completed;
+    delete unit.tru_service_completed;
     this.save();
     return unit;
   }
 
-  runUnitMaintenance(unitId, serviceType = 'PM Inspection / Service', note = '') {
+  runUnitMaintenance(unitId, serviceMode = 'pm', note = '', nowTs = Date.now()) {
     const unit = this.state.equipment_units.find((u) => u.id === Number(unitId));
     if (!unit) throw new Error('Equipment unit not found.');
     if (unit.status !== 'Maintenance') {
       throw new Error(`Add ${unit.unit_number} to Maintenance before running service.`);
     }
+    if (unit.active_maintenance) {
+      throw new Error(`Unit ${unit.unit_number} already has a service in progress.`);
+    }
+    const isTru = serviceMode === 'tru_service';
+    if (isTru && unit.trailer_type !== 'Reefer') {
+      throw new Error(`TRU Service applies only to Reefer trailers (${unit.unit_number} is not a Reefer).`);
+    }
     if (!Array.isArray(this.state.maintenance_records)) this.state.maintenance_records = [];
-    const now = new Date().toISOString();
+    const { sim_time_min } = this.syncClock(nowTs);
+    const s = this.state.settings || {};
+    const isTractor = unit.category === 'tractor';
+    const durMin = isTru
+      ? Math.max(0, Number(s.tru_pm_minutes ?? 120))
+      : isTractor
+        ? Math.max(0, Number(s.tractor_pm_minutes ?? 180))
+        : Math.max(0, Number(s.trailer_pm_minutes ?? 120));
+    const costUsd = isTru
+      ? Math.max(0, Number(s.tru_pm_cost_usd ?? 350))
+      : isTractor
+        ? Math.max(0, Number(s.tractor_pm_cost_usd ?? 450))
+        : Math.max(0, Number(s.trailer_pm_cost_usd ?? 250));
+    const serviceType = isTru
+      ? 'Reefer TRU Service'
+      : isTractor
+        ? 'Tractor PM Service'
+        : 'Trailer PM Service';
+
+    if (durMin > 0) {
+      if (isTru) delete unit.tru_service_completed;
+      else delete unit.maintenance_completed;
+      const activeMaint = {
+        started_at_min: sim_time_min,
+        end_at_min: sim_time_min + durMin,
+        duration_min: durMin,
+        cost_usd: costUsd,
+        service_mode: isTru ? 'tru_service' : 'pm',
+        service_type: serviceType,
+        note: String(note || '').trim(),
+        status: 'In Progress'
+      };
+      unit.active_maintenance = activeMaint;
+      this.save();
+      return {
+        ...activeMaint,
+        unit_id: unit.id,
+        unit_number: unit.unit_number,
+        terminal: unit.current_terminal
+      };
+    }
+
+    const now = new Date(nowTs).toISOString();
     const record = {
       id: Date.now() + Math.floor(Math.random() * 1000),
       unit_id: unit.id,
       unit_number: unit.unit_number,
       category: unit.category,
       terminal: unit.current_terminal,
-      service_type: String(serviceType || 'PM Inspection / Service').trim(),
-      // Reserved interface fields for future duration & cost simulation
+      service_mode: isTru ? 'tru_service' : 'pm',
+      service_type: serviceType,
       duration_min: 0,
-      cost_usd: 0,
+      cost_usd: costUsd,
+      odometer_at_service: Math.round((Number(unit.odometer_miles) || 0) * 100) / 100,
+      tru_hours_at_service: isTru ? Math.round((Number(unit.tru_engine_hours) || 0) * 100) / 100 : null,
       status: 'Completed',
       note: String(note || '').trim(),
-      completed_at: now
+      completed_at: now,
+      completed_at_sim_min: sim_time_min
     };
     this.state.maintenance_records.unshift(record);
-    unit.last_service_at = now;
+    if (isTru) {
+      unit.last_tru_pm_hours = Math.round((Number(unit.tru_engine_hours) || 0) * 100) / 100;
+      unit.last_tru_service_at = now;
+      unit.tru_service_completed = true;
+    } else {
+      unit.last_pm_miles = Math.round((Number(unit.odometer_miles) || 0) * 100) / 100;
+      unit.last_service_at = now;
+      unit.maintenance_completed = true;
+    }
     this.save();
     return record;
+  }
+
+  /**
+   * Idempotently settles any active timed Maintenance / TRU Service whose end_at_min <= sim_time_min.
+   * Keeps unit.status === 'Maintenance' so dispatcher manually releases it from Maintenance tab.
+   */
+  settleCompletedMaintenances() {
+    const nowSim = Number(this.state.sim_clock?.sim_time_min || 0);
+    const settled = [];
+    const nowIso = new Date().toISOString();
+    if (!Array.isArray(this.state.maintenance_records)) this.state.maintenance_records = [];
+
+    for (const unit of this.state.equipment_units || []) {
+      const am = unit.active_maintenance;
+      if (!am) continue;
+      if (nowSim + 1e-6 < Number(am.end_at_min ?? 0)) continue;
+
+      const isTru = am.service_mode === 'tru_service';
+      const record = {
+        id: Date.now() + Math.floor(Math.random() * 1000) + settled.length,
+        unit_id: unit.id,
+        unit_number: unit.unit_number,
+        category: unit.category,
+        terminal: unit.current_terminal,
+        service_mode: isTru ? 'tru_service' : 'pm',
+        service_type: am.service_type || (isTru ? 'Reefer TRU Service' : 'PM Service'),
+        duration_min: Number(am.duration_min || 0),
+        cost_usd: Number(am.cost_usd || 0),
+        odometer_at_service: Math.round((Number(unit.odometer_miles) || 0) * 100) / 100,
+        tru_hours_at_service: isTru ? Math.round((Number(unit.tru_engine_hours) || 0) * 100) / 100 : null,
+        status: 'Completed',
+        note: am.note || '',
+        completed_at: nowIso,
+        completed_at_sim_min: Number(am.end_at_min ?? nowSim)
+      };
+      this.state.maintenance_records.unshift(record);
+      if (isTru) {
+        unit.last_tru_pm_hours = Math.round((Number(unit.tru_engine_hours) || 0) * 100) / 100;
+        unit.last_tru_service_at = nowIso;
+        unit.tru_service_completed = true;
+      } else {
+        unit.last_pm_miles = Math.round((Number(unit.odometer_miles) || 0) * 100) / 100;
+        unit.last_service_at = nowIso;
+        unit.maintenance_completed = true;
+      }
+      delete unit.active_maintenance;
+      settled.push(record);
+    }
+    return settled;
   }
 
   addUnitToWash(unitId, washMode = 'truck_wash', terminals = []) {
@@ -1081,7 +1218,8 @@ export class StoreRepository {
     if (ts >= Number(clk.last_real_ts || 0)) clk.last_real_ts = ts;
     const settledPlans = this.settleCompletedDispatches();
     const settledWashes = this.settleCompletedWashes();
-    return { settledPlans, settledWashes, sim_time_min: simNow };
+    const settledMaintenances = this.settleCompletedMaintenances();
+    return { settledPlans, settledWashes, settledMaintenances, sim_time_min: simNow };
   }
 
   _reanchorClock(newSimMin, nowTs = Date.now()) {
@@ -1118,21 +1256,23 @@ export class StoreRepository {
     this._reanchorClock(sim_time_min + d, nowTs);
     const settledPlans = this.settleCompletedDispatches();
     const settledWashes = this.settleCompletedWashes();
+    const settledMaintenances = this.settleCompletedMaintenances();
     this.save();
-    return { settledPlans, settledWashes, sim_time_min: this.state.sim_clock.sim_time_min };
+    return { settledPlans, settledWashes, settledMaintenances, sim_time_min: this.state.sim_clock.sim_time_min };
   }
 
   advanceToNextEvent(nowTs = Date.now()) {
     const { sim_time_min } = this.syncClock(nowTs);
     const next = findNextEventMin(this.state.active_dispatches, sim_time_min, this.state.equipment_units);
     if (next == null) {
-      return { advanced: false, settledPlans: [], settledWashes: [], sim_time_min };
+      return { advanced: false, settledPlans: [], settledWashes: [], settledMaintenances: [], sim_time_min };
     }
     this._reanchorClock(next, nowTs);
     const settledPlans = this.settleCompletedDispatches();
     const settledWashes = this.settleCompletedWashes();
+    const settledMaintenances = this.settleCompletedMaintenances();
     this.save();
-    return { advanced: true, settledPlans, settledWashes, sim_time_min: this.state.sim_clock.sim_time_min };
+    return { advanced: true, settledPlans, settledWashes, settledMaintenances, sim_time_min: this.state.sim_clock.sim_time_min };
   }
 
   /**
@@ -1278,10 +1418,38 @@ export class StoreRepository {
       const sortedTrips = (plan.trips || []).slice().sort((a, b) => (a.end_min ?? 0) - (b.end_min ?? 0));
       for (const trip of sortedTrips) {
         for (const oid of trip.order_ids || []) dispatchedLoadIds.add(oid);
-        if (trip.tractor_unit_id != null) finalTractorTerm.set(trip.tractor_unit_id, trip.destination_terminal);
+        const tripMiles = Math.max(0, Number((trip.empty_miles || 0) + (trip.loaded_miles || 0)) || 0);
+        if (trip.tractor_unit_id != null) {
+          finalTractorTerm.set(trip.tractor_unit_id, trip.destination_terminal);
+          const trk = this.state.equipment_units.find((u) => u.id === trip.tractor_unit_id);
+          if (trk && tripMiles > 0) {
+            trk.odometer_miles = Math.round(((Number(trk.odometer_miles) || 0) + tripMiles) * 100) / 100;
+          }
+        }
         if (trip.trailer_unit_id != null) {
           finalTrailerTerm.set(trip.trailer_unit_id, trip.destination_terminal);
           const trl = this.state.equipment_units.find((u) => u.id === trip.trailer_unit_id);
+          if (trl && tripMiles > 0) {
+            trl.odometer_miles = Math.round(((Number(trl.odometer_miles) || 0) + tripMiles) * 100) / 100;
+          }
+          if (trl?.trailer_type === 'Reefer' && trip.leg_type === 'Loaded') {
+            const driveMin = Math.max(0, Number(trip.drive_min ?? ((trip.arrive_min ?? 0) - (trip.start_min ?? 0))) || 0);
+            const loadDockMin = (trip.load_start_min != null && trip.start_min != null)
+              ? Math.max(0, Number(trip.start_min) - Number(trip.load_start_min))
+              : 0;
+            const unloadDockMin = (trip.arrive_min != null && trip.end_min != null)
+              ? Math.max(0, Number(trip.end_min) - Number(trip.arrive_min))
+              : Math.max(0, Number(trip.unload_min || 0));
+            const totalHours = (driveMin + loadDockMin + unloadDockMin) / 60;
+            const carriedOrds = (trip.order_ids || [])
+              .map((oid) => this.state.freight_orders.find((o) => o.load_id === oid || o.id === oid))
+              .filter(Boolean);
+            const hasActiveCool = carriedOrds.some((o) => ['Chilled', 'Frozen'].includes(o.temp_mode));
+            const factor = (carriedOrds.length > 0 && !hasActiveCool) ? 0.25 : 1.0;
+            if (totalHours > 0) {
+              trl.tru_engine_hours = Math.round(((Number(trl.tru_engine_hours) || 0) + totalHours * factor) * 100) / 100;
+            }
+          }
           if (trl?.trailer_type === 'Tanker' && trip.leg_type === 'Loaded') {
             loadedTankerIds.add(trl.id);
             const firstOrd = (trip.order_ids || [])

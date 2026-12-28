@@ -444,7 +444,7 @@ function testV2TimingAndDualSchedules() {
     equipment_units: [{ id: 1, category: 'tractor', model_code: 'FC-2018-DC', status: 'Available' }],
     freight_orders: [{ id: 1, load_id: 'LD-OLD', origin_terminal: 'LA', destination_terminal: 'SD', weight_lbs: 10000, status: 'Open' }]
   });
-  assert.equal(migrated.schema_version, 18);
+  assert.equal(migrated.schema_version, 19);
   assert.equal(migrated.settings.avg_speed_mph, 45);
   assert.equal(migrated.settings.diesel_price_usd_per_gal, 4.1);
   assert.equal(migrated.freight_orders[0].due_in_hours, 24);
@@ -550,7 +550,7 @@ function testV220DockPreloadPenaltyAndRejects() {
     equipment_units: [{ id: 1, category: 'tractor', model_code: 'TRAC-FL-CAS-2018-DC', mpg: 5.9, status: 'Available' }],
     freight_orders: []
   });
-  assert.equal(mig.schema_version, 18);
+  assert.equal(mig.schema_version, 19);
   assert.equal(mig.equipment_units[0].mpg, 6.8);
   assert.equal(mig.settings.late_penalty_usd_per_order, 300);
   assert.equal(mig.settings.base_dock_minutes, 15);
@@ -785,7 +785,7 @@ function testV250ReturnHomeBobtailAndLateCountPriority() {
 
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 18);
+  assert.equal(repo.state.schema_version, 19);
   assert.equal(repo.state.settings.day_cab_hard_max_miles, 450);
   assert.equal(repo.state.settings.day_cab_return_home_threshold_miles, 150);
 
@@ -882,7 +882,7 @@ function testV260ManualRecoveryCapNo300AndLoadStart() {
 
   const migrated7 = new StoreRepository({ terminals, catalog, defaultSettings });
   migrated7.load();
-  assert.equal(migrated7.state.schema_version, 18);
+  assert.equal(migrated7.state.schema_version, 19);
   assert.equal(migrated7.state.settings.day_cab_max_miles, undefined);
   assert.equal(migrated7.state.settings.day_cab_short_recovery_miles, 100);
   assert.equal(migrated7.state.settings.day_cab_short_recovery_rate_usd_per_mile, 2);
@@ -983,7 +983,7 @@ function testV270BreakdownOrderAndMaintenanceModule() {
 
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 18);
+  assert.equal(repo.state.schema_version, 19);
   assert.ok(Array.isArray(repo.state.maintenance_records));
 
   const unit = repo.state.equipment_units[0];
@@ -993,11 +993,13 @@ function testV270BreakdownOrderAndMaintenanceModule() {
   // Cannot archive while in Maintenance
   assert.throws(() => repo.archiveUnit(unit.id), /Maintenance/i);
 
-  // Instant inspection/service with reserved future duration_min / cost_usd fields
-  const rec = repo.runUnitMaintenance(unit.id, 'PM Inspection / Service');
-  assert.equal(rec.status, 'Completed');
-  assert.equal(rec.duration_min, 0);
-  assert.equal(rec.cost_usd, 0);
+  // V4.6.0: Timed PM service runs on simulation clock and settles via advanceToNextEvent
+  const rec = repo.runUnitMaintenance(unit.id, 'pm');
+  assert.equal(rec.status, 'In Progress');
+  assert.equal(rec.duration_min, 180);
+  assert.equal(rec.cost_usd, 450);
+  const adv = repo.advanceToNextEvent();
+  assert.equal(adv.settledMaintenances.length, 1);
   assert.equal(unit.status, 'Maintenance'); // stays in Maintenance until removed
   assert.ok(unit.last_service_at);
   assert.equal(repo.state.maintenance_records.length, 1);
@@ -1042,7 +1044,7 @@ function testV280WabashBrennerTankerRules() {
 
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 18);
+  assert.equal(repo.state.schema_version, 19);
   assert.equal(repo.state.settings.liquid_pump_rate_gpm, 100);
   assert.equal(repo.state.settings.tanker_rate_per_lb_mile, 0.00014);
 
@@ -1397,7 +1399,7 @@ function testV330PartsInventoryAndSideSkirts() {
   globalThis.localStorage._map.clear();
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 18);
+  assert.equal(repo.state.schema_version, 19);
 
   // Buy 1x Wabash AeroSkirt CX
   const row = repo.buyPart(cx, 1);
@@ -1471,7 +1473,7 @@ function testV340ReeferTrailersAndTruConfig() {
   globalThis.localStorage._map.clear();
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 18);
+  assert.equal(repo.state.schema_version, 19);
 
   const u1 = repo.acquireEquipment(utilReefer, 'RF-001', { reeferUnit: tkS600 });
   assert.equal(u1.trailer_type, 'Reefer');
@@ -1515,7 +1517,7 @@ function testV350ReeferOperationsAndTempModes() {
   globalThis.localStorage._map.clear();
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 18);
+  assert.equal(repo.state.schema_version, 19);
 
   const utilReefer = catalog.find((m) => m.model_code === 'TRL-UTIL-3000R-2022-53-RF');
   const rfUnit = repo.acquireEquipment(utilReefer, 'RF-101', { reeferUnit: tkS600 });
@@ -1585,7 +1587,7 @@ function testV400SimClockAndActiveDispatches() {
   globalThis.localStorage._map.clear();
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 18);
+  assert.equal(repo.state.schema_version, 19);
   assert.equal(repo.state.sim_clock.time_scale, 1);
   assert.equal(repo.state.sim_clock.is_paused, false);
   assert.equal(formatSimClock(0), 'Mon · 00:00');
@@ -1718,7 +1720,7 @@ function testV430TimedExteriorTruckWash() {
   repo.load();
   const baseTs = 1_700_000_000_000;
   repo._reanchorClock(0, baseTs);
-  assert.equal(repo.state.schema_version, 18);
+  assert.equal(repo.state.schema_version, 19);
   assert.equal(repo.state.settings.tractor_wash_minutes, 30);
   assert.equal(repo.state.settings.tractor_wash_cost_usd, 52);
   assert.equal(repo.state.settings.trailer_wash_minutes, 25);
@@ -1784,7 +1786,7 @@ function testV440TimeWindowsPreTripAndCancel() {
   repo.load();
   const baseTs = 1_700_000_000_000;
   repo._reanchorClock(0, baseTs); // Mon · 00:00
-  assert.equal(repo.state.schema_version, 18);
+  assert.equal(repo.state.schema_version, 19);
   assert.equal(repo.state.settings.pre_trip_minutes, 15);
 
   const dayOpts = buildSimDayOptions(0, 8);
@@ -1868,7 +1870,7 @@ function testV450PostTripInspection() {
   repo.load();
   const baseTs = 1_700_000_000_000;
   repo._reanchorClock(0, baseTs);
-  assert.equal(repo.state.schema_version, 18);
+  assert.equal(repo.state.schema_version, 19);
   assert.equal(repo.state.settings.post_trip_minutes, 15);
 
   const routing = new RoutingService(matrix);
@@ -1980,6 +1982,135 @@ testV451GeneralBatchPermutationAndSingleBol();
 
 console.log('All JS integration tests passed.');
 
+function testV460OdometerPmAndTruService() {
+  const repo = new StoreRepository({ terminals, catalog, defaultSettings });
+  repo.state = repo.createInitialState();
+  repo.save();
+  assert.equal(repo.state.schema_version, 19);
+  assert.equal(repo.state.settings.tractor_pm_minutes, 180);
+  assert.equal(repo.state.settings.tractor_pm_cost_usd, 450);
+  assert.equal(repo.state.settings.trailer_pm_minutes, 120);
+  assert.equal(repo.state.settings.trailer_pm_cost_usd, 250);
+  assert.equal(repo.state.settings.tru_pm_minutes, 120);
+  assert.equal(repo.state.settings.tru_pm_cost_usd, 350);
 
+  const trk = repo.state.equipment_units.find((u) => u.category === 'tractor');
+  assert.ok(trk);
+  const reeferModel = catalog.find((m) => m.category === 'trailer' && m.trailer_type === 'Reefer');
+  assert.ok(reeferModel);
+  const rfr = repo.acquireEquipment(reeferModel, 'RFR-PM1');
+  assert.equal(Number(rfr.odometer_miles || 0), 0);
+  assert.equal(Number(rfr.tru_engine_hours || 0), 0);
 
+  // Add Frozen + Ambient Reefer orders and settle dispatches
+  const ordFrozen = repo.addOrder({
+    load_id: 'LD-TRU-1',
+    commodity: 'Ice Cream',
+    origin_terminal: 'LA',
+    destination_terminal: 'SF',
+    required_trailer_type: 'Reefer',
+    temp_mode: 'Frozen',
+    weight_lbs: 20000,
+    volume_cuft: 1000,
+    pallets: 10,
+    allow_consolidation: false
+  });
+  const plan1 = {
+    plan_kind: 'Freight Dispatch',
+    trips: [{
+      tractor_unit_id: trk.id,
+      tractor_unit_number: trk.unit_number,
+      trailer_unit_id: rfr.id,
+      trailer_unit_number: rfr.unit_number,
+      origin_terminal: 'LA',
+      destination_terminal: 'SF',
+      leg_type: 'Loaded',
+      empty_miles: 20,
+      loaded_miles: 380,
+      load_start_min: 0,
+      start_min: 30,
+      arrive_min: 510,
+      end_min: 540,
+      drive_min: 480,
+      unload_min: 30,
+      order_ids: [ordFrozen.load_id]
+    }]
+  };
+  repo.startDispatch(plan1, Date.now());
+  repo.advanceClock(600, Date.now());
+  assert.equal(trk.odometer_miles, 400);
+  assert.equal(rfr.odometer_miles, 400);
+  // Frozen: (480 + 30 + 30) / 60 * 1.0 = 9.0 hrs
+  assert.equal(rfr.tru_engine_hours, 9);
 
+  // Ambient order: 25% TRU hours
+  const ordAmb = repo.addOrder({
+    load_id: 'LD-TRU-2',
+    commodity: 'Produce',
+    origin_terminal: 'SF',
+    destination_terminal: 'LA',
+    required_trailer_type: 'Reefer',
+    temp_mode: 'Ambient',
+    weight_lbs: 10000,
+    volume_cuft: 600,
+    pallets: 6,
+    allow_consolidation: false
+  });
+  const plan2 = {
+    plan_kind: 'Freight Dispatch',
+    trips: [{
+      tractor_unit_id: trk.id,
+      tractor_unit_number: trk.unit_number,
+      trailer_unit_id: rfr.id,
+      trailer_unit_number: rfr.unit_number,
+      origin_terminal: 'SF',
+      destination_terminal: 'LA',
+      leg_type: 'Loaded',
+      empty_miles: 0,
+      loaded_miles: 380,
+      load_start_min: 0,
+      start_min: 30,
+      arrive_min: 450,
+      end_min: 480,
+      drive_min: 420,
+      unload_min: 30,
+      order_ids: [ordAmb.load_id]
+    }]
+  };
+  repo.startDispatch(plan2, Date.now());
+  repo.advanceClock(600, Date.now());
+  assert.equal(trk.odometer_miles, 780);
+  assert.equal(rfr.odometer_miles, 780);
+  // Ambient: (420 + 30 + 30) / 60 * 0.25 = 2.0 hrs -> total 11.0 hrs
+  assert.equal(rfr.tru_engine_hours, 11);
+
+  // Timed TRU Service (independent from chassis PM)
+  repo.addUnitToMaintenance(rfr.id);
+  const truStart = repo.runUnitMaintenance(rfr.id, 'tru_service', 'Oil & filter', Date.now());
+  assert.equal(truStart.status, 'In Progress');
+  assert.throws(() => repo.removeUnitFromMaintenance(rfr.id));
+  const truAdv = repo.advanceToNextEvent(Date.now());
+  assert.equal(truAdv.advanced, true);
+  assert.equal(truAdv.settledMaintenances.length, 1);
+  assert.equal(rfr.status, 'Maintenance'); // manual release
+  assert.equal(rfr.last_tru_pm_hours, 11);
+  assert.equal(Number(rfr.last_pm_miles || 0), 0); // chassis PM NOT reset by TRU service!
+  assert.equal(rfr.tru_service_completed, true);
+
+  // Now run chassis PM service on same Reefer
+  const pmStart = repo.runUnitMaintenance(rfr.id, 'pm', 'Annual chassis PM', Date.now());
+  assert.equal(pmStart.status, 'In Progress');
+  const pmAdv = repo.advanceToNextEvent(Date.now());
+  assert.equal(pmAdv.settledMaintenances.length, 1);
+  assert.equal(rfr.last_pm_miles, 780);
+  assert.equal(rfr.maintenance_completed, true);
+
+  // Manual release
+  repo.removeUnitFromMaintenance(rfr.id);
+  assert.equal(rfr.status, 'Available');
+  assert.equal(rfr.maintenance_completed, undefined);
+  assert.equal(rfr.tru_service_completed, undefined);
+  console.log('[PASS] testV460OdometerPmAndTruService');
+}
+
+testV460OdometerPmAndTruService();

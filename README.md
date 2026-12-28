@@ -1,6 +1,6 @@
 # Trucking Simulator
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V4.5.1**（界面徽章显示大版本 **`V4`**）。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V4.6.0**（界面徽章显示大版本 **`V4`**）。
 
 ## 1. 项目介绍
 
@@ -20,7 +20,7 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 * **定时洗罐与外观洗车**：食品级 CIP 洗罐（默认 **`120 min` / `$250`**）与外观 Truck Wash（牵引车 **`30 min` / `$52`**、挂车 **`25 min` / `$35`**）均接入全局时钟，完成后保持锁定等待手动验收放行
 
-* **维护与改装**：**Maintenance** 模块支持常规检修与 **Dry Van / Reefer 侧裙（Side Skirt）安装/拆卸**，配件统一由 **Dealer → Parts & Accessories** 购置入库
+* **真实里程表、定时保养与冷机工时**：每次派单结算自动累计牵引车/挂车真实里程（`odometer_miles`）与冷柜 **`TRU` 引擎小时数**（`Chilled`/`Frozen` 100%，`Ambient` 25%）；**Maintenance** 接入全局时钟（牵引车 PM **`180 min / $450`**、挂车 PM **`120 min / $250`**、冷柜独立 **`TRU Service` `120 min / $350`**，均可在 **Settings** 自定义），仅做状态提醒，暂不含故障抛锚或强制锁车；空闲时仍支持 **Side Skirt** 侧裙安装/拆卸
 
 * **不可变成本利润快照**：历史调度记录、设备位置历史（默认折叠）、洗罐/洗车/保养日志与 JSON 一键导入/导出备份
 
@@ -36,13 +36,13 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 * **多线程调度**：`frontend/js/workers/dispatch-worker.js`（防缓存 `?v=4.4.0`，支持实时进度上报与随时 **Stop Optimization** 保留最佳方案）
 
-* **时钟与实时状态**：`frontend/js/services/clockService.js` 提供纯锚点时间推导、周一至周日循环格式化、车头/挂车/订单实时阶段推导与发车前取消判定；主页面采用轻量级 1 秒局部刷新（`js/app.js?v=4.5.1`），不打断表单输入或地图交互
+* **时钟与实时状态**：`frontend/js/services/clockService.js` 提供纯锚点时间推导、周一至周日循环格式化、车头/挂车/订单实时阶段推导与发车前取消判定；主页面采用轻量级 1 秒局部刷新（`js/app.js?v=4.6.0`），不打断表单输入或地图交互
 
 * **数据与持久化**：
 
   * `database/migrations/` 提供 SQLite 版本化 Schema 与 Migration（`001` / `002`，已通过 Python `sqlite3` 验证）
 
-  * 浏览器开箱使用 `localStorage`（**Schema `v18`**，支持从旧存档无损迁移），并提供一键 JSON 导入/导出备份
+  * 浏览器开箱使用 `localStorage`（**Schema `v19`**，支持从旧存档无损迁移），并提供一键 JSON 导入/导出备份
 
   * 所有车辆、配件、TRU 与参数按类别独立存放于 `data/vehicles/`、`data/parts/`、`data/reefer_units/`
 

@@ -149,6 +149,54 @@ export function renderSettingsView(container, ctx) {
           </div>
         </div>
 
+        <div class="settings-group">
+          <h3>Preventive Maintenance (PM) &amp; TRU Service</h3>
+          <div class="settings-grid">
+            <label class="field">Tractor PM Due Soon (mi)
+              <input name="tractor_pm_warn_miles" type="number" step="500" min="0" value="${s.tractor_pm_warn_miles ?? 15000}" required />
+            </label>
+            <label class="field">Tractor PM Overdue (mi)
+              <input name="tractor_pm_overdue_miles" type="number" step="500" min="0" value="${s.tractor_pm_overdue_miles ?? 20000}" required />
+            </label>
+            <label class="field">Tractor PM Duration (min)
+              <input name="tractor_pm_minutes" type="number" step="10" min="0" value="${s.tractor_pm_minutes ?? 180}" required />
+              <span class="muted" style="font-size:11px;">Default 180 min (3h, Estimated).</span>
+            </label>
+            <label class="field">Tractor PM Cost ($)
+              <input name="tractor_pm_cost_usd" type="number" step="10" min="0" value="${s.tractor_pm_cost_usd ?? 450}" required />
+              <span class="muted" style="font-size:11px;">Estimated shop PM fee ($450 default).</span>
+            </label>
+            <label class="field">Trailer PM Due Soon (mi)
+              <input name="trailer_pm_warn_miles" type="number" step="500" min="0" value="${s.trailer_pm_warn_miles ?? 20000}" required />
+            </label>
+            <label class="field">Trailer PM Overdue (mi)
+              <input name="trailer_pm_overdue_miles" type="number" step="500" min="0" value="${s.trailer_pm_overdue_miles ?? 25000}" required />
+            </label>
+            <label class="field">Trailer PM Duration (min)
+              <input name="trailer_pm_minutes" type="number" step="10" min="0" value="${s.trailer_pm_minutes ?? 120}" required />
+              <span class="muted" style="font-size:11px;">Default 120 min (2h, Estimated).</span>
+            </label>
+            <label class="field">Trailer PM Cost ($)
+              <input name="trailer_pm_cost_usd" type="number" step="10" min="0" value="${s.trailer_pm_cost_usd ?? 250}" required />
+              <span class="muted" style="font-size:11px;">Estimated chassis/brake/tire PM fee ($250 default).</span>
+            </label>
+            <label class="field">Reefer TRU Due Soon (hrs)
+              <input name="tru_pm_warn_hours" type="number" step="25" min="0" value="${s.tru_pm_warn_hours ?? 500}" required />
+            </label>
+            <label class="field">Reefer TRU Overdue (hrs)
+              <input name="tru_pm_overdue_hours" type="number" step="25" min="0" value="${s.tru_pm_overdue_hours ?? 750}" required />
+            </label>
+            <label class="field">Reefer TRU Service Duration (min)
+              <input name="tru_pm_minutes" type="number" step="10" min="0" value="${s.tru_pm_minutes ?? 120}" required />
+              <span class="muted" style="font-size:11px;">Separate from chassis PM (default 120 min, Estimated).</span>
+            </label>
+            <label class="field">Reefer TRU Service Cost ($)
+              <input name="tru_pm_cost_usd" type="number" step="10" min="0" value="${s.tru_pm_cost_usd ?? 350}" required />
+              <span class="muted" style="font-size:11px;">Estimated refrigeration unit service ($350 default).</span>
+            </label>
+          </div>
+        </div>
+
         <div style="margin-top: 8px;">
           <button type="submit" class="btn btn-primary">Save Settings</button>
         </div>
@@ -200,7 +248,19 @@ export function renderSettingsView(container, ctx) {
       minutes_per_pallet: Math.max(0, Number(fd.get('minutes_per_pallet')) || 0),
       pre_trip_minutes: Math.max(0, Number(fd.get('pre_trip_minutes')) || 0),
       post_trip_minutes: Math.max(0, Number(fd.get('post_trip_minutes')) || 0),
-      drop_hook_minutes: Math.max(0, Number(fd.get('drop_hook_minutes')) || 0)
+      drop_hook_minutes: Math.max(0, Number(fd.get('drop_hook_minutes')) || 0),
+      tractor_pm_warn_miles: Math.max(0, Number(fd.get('tractor_pm_warn_miles')) || 0),
+      tractor_pm_overdue_miles: Math.max(0, Number(fd.get('tractor_pm_overdue_miles')) || 0),
+      tractor_pm_minutes: Math.max(0, Number(fd.get('tractor_pm_minutes')) || 0),
+      tractor_pm_cost_usd: Math.max(0, Number(fd.get('tractor_pm_cost_usd')) || 0),
+      trailer_pm_warn_miles: Math.max(0, Number(fd.get('trailer_pm_warn_miles')) || 0),
+      trailer_pm_overdue_miles: Math.max(0, Number(fd.get('trailer_pm_overdue_miles')) || 0),
+      trailer_pm_minutes: Math.max(0, Number(fd.get('trailer_pm_minutes')) || 0),
+      trailer_pm_cost_usd: Math.max(0, Number(fd.get('trailer_pm_cost_usd')) || 0),
+      tru_pm_warn_hours: Math.max(0, Number(fd.get('tru_pm_warn_hours')) || 0),
+      tru_pm_overdue_hours: Math.max(0, Number(fd.get('tru_pm_overdue_hours')) || 0),
+      tru_pm_minutes: Math.max(0, Number(fd.get('tru_pm_minutes')) || 0),
+      tru_pm_cost_usd: Math.max(0, Number(fd.get('tru_pm_cost_usd')) || 0)
     });
     ctx.showBanner('Settings saved. Historical dispatch snapshots remain unchanged.', 'success');
     ctx.renderAll();

@@ -1,0 +1,3672 @@
+{
+  "app": "Trucking Simulator V1.0",
+  "exported_at": "2026-12-23T06:53:12.299Z",
+  "schema_version": 2,
+  "data": {
+    "schema_version": 2,
+    "migrations": [
+      {
+        "version": 1,
+        "name": "001_initial_schema",
+        "applied_at": "2026-12-21T14:27:17.071Z"
+      },
+      {
+        "version": 2,
+        "name": "002_seed_ca_terminals",
+        "applied_at": "2026-12-21T14:27:17.071Z"
+      }
+    ],
+    "settings": {
+      "username": "Alvin",
+      "company_name": "Alvin Express",
+      "usdot": "000001",
+      "kyu": "",
+      "hq_terminal_code": "LA",
+      "diesel_price_usd_per_gal": 3.8,
+      "driver_cpm_usd": 0.65,
+      "default_rate_per_lb_mile": 0.0001,
+      "unit_system": "US Customary",
+      "currency": "USD",
+      "confidence": "User Defined / Editable",
+      "note": "Default rate $0.00010/lb/mile equals $4.00/mile on a 40,000 lb load. All economic defaults are editable in Settings and do not overwrite historical dispatch snapshots."
+    },
+    "equipment_units": [
+      {
+        "id": 1,
+        "model_code": "TRAC-FL-CAS-2018-DC",
+        "category": "tractor",
+        "manufacturer": "Freightliner",
+        "model_name": "Cascadia Day Cab",
+        "year": 2018,
+        "unit_number": "T01",
+        "simulated_vin": "SIM-TRK-0001-VNM84E",
+        "is_simulated_vin": true,
+        "current_terminal": "SAC",
+        "status": "Available",
+        "mpg": 5.9,
+        "purchase_snapshot": {
+          "engine": "Detroit DD13 (12.8L Diesel)",
+          "horsepower_hp": 450,
+          "torque_lb_ft": 1850,
+          "transmission": "Detroit DT12 12-Speed Automated Manual",
+          "axle_configuration": "6x4 Tandem Axle (12,000 lb front / 40,000 lb rear)",
+          "gvwr_lbs": 52000,
+          "gcwr_lbs": 80000,
+          "fuel_tank_capacity_gal": 160,
+          "fuel_tank_detail": "Dual 80 gal aluminum tanks",
+          "mpg": 5.9,
+          "curb_weight_lbs": 16800,
+          "msrp_usd": 135000
+        },
+        "acquired_at": "2026-12-21T14:27:17.071Z",
+        "archived_at": null,
+        "cab_type": "Day Cab",
+        "curb_weight_lbs": 16800,
+        "gcwr_lbs": 80000
+      },
+      {
+        "id": 2,
+        "model_code": "TRL-UTIL-4000DX-53-DV",
+        "category": "trailer",
+        "manufacturer": "Utility Trailer",
+        "model_name": "4000D-X Composite (53 ft Dry Van)",
+        "year": 2020,
+        "trailer_type": "Dry Van",
+        "unit_number": "D002",
+        "simulated_vin": "SIM-TRL-0002-GX6JED",
+        "is_simulated_vin": true,
+        "current_terminal": "SF",
+        "status": "Available",
+        "max_payload_lbs": 52620,
+        "max_volume_cuft": 4066,
+        "max_pallets": 26,
+        "purchase_snapshot": {
+          "trailer_type": "Dry Van",
+          "empty_weight_lbs": 12380,
+          "gvwr_lbs": 65000,
+          "max_payload_lbs": 52620,
+          "federal_bridge_note": "Actual tractor+trailer+cargo GCWR capped at 80,000 lbs on US Interstates.",
+          "overall_length_ft": 53,
+          "overall_width_in": 102.375,
+          "overall_height_ft": 13.5,
+          "inside_width_in": 101,
+          "inside_height_in": 110.5,
+          "volume_cuft": 4066,
+          "max_pallets_48x40": 26,
+          "msrp_usd": 42000
+        },
+        "acquired_at": "2026-12-21T14:27:17.071Z",
+        "archived_at": null,
+        "empty_weight_lbs": 12380
+      },
+      {
+        "id": 3,
+        "model_code": "TRL-UTIL-4000DX-53-DV",
+        "category": "trailer",
+        "manufacturer": "Utility Trailer",
+        "model_name": "4000D-X Composite (53 ft Dry Van)",
+        "year": 2020,
+        "trailer_type": "Dry Van",
+        "unit_number": "D001",
+        "simulated_vin": "SIM-TRL-0003-V610G7",
+        "is_simulated_vin": true,
+        "current_terminal": "SD",
+        "status": "Available",
+        "mpg": null,
+        "max_payload_lbs": 52620,
+        "max_volume_cuft": 4066,
+        "max_pallets": 26,
+        "purchase_snapshot": {
+          "trailer_type": "Dry Van",
+          "empty_weight_lbs": 12380,
+          "gvwr_lbs": 65000,
+          "max_payload_lbs": 52620,
+          "federal_bridge_note": "Actual tractor+trailer+cargo GCWR capped at 80,000 lbs on US Interstates.",
+          "overall_length_ft": 53,
+          "overall_width_in": 102.375,
+          "overall_height_ft": 13.5,
+          "inside_width_in": 101,
+          "inside_height_in": 110.5,
+          "volume_cuft": 4066,
+          "max_pallets_48x40": 26,
+          "msrp_usd": 42000
+        },
+        "acquired_at": "2026-12-21T14:35:02.665Z",
+        "archived_at": null,
+        "empty_weight_lbs": 12380
+      },
+      {
+        "id": 4,
+        "model_code": "TRAC-FL-CAS-2018-DC",
+        "category": "tractor",
+        "manufacturer": "Freightliner",
+        "model_name": "Cascadia Day Cab",
+        "year": 2018,
+        "trailer_type": null,
+        "unit_number": "T02",
+        "simulated_vin": "SIM-TRK-0004-1DHSRC",
+        "is_simulated_vin": true,
+        "current_terminal": "SF",
+        "status": "Available",
+        "mpg": 5.9,
+        "max_payload_lbs": null,
+        "max_volume_cuft": null,
+        "max_pallets": null,
+        "purchase_snapshot": {
+          "engine": "Detroit DD13 (12.8L Diesel)",
+          "horsepower_hp": 450,
+          "torque_lb_ft": 1850,
+          "transmission": "Detroit DT12 12-Speed Automated Manual",
+          "axle_configuration": "6x4 Tandem Axle (12,000 lb front / 40,000 lb rear)",
+          "gvwr_lbs": 52000,
+          "gcwr_lbs": 80000,
+          "fuel_tank_capacity_gal": 160,
+          "fuel_tank_detail": "Dual 80 gal aluminum tanks",
+          "mpg": 5.9,
+          "curb_weight_lbs": 16800,
+          "msrp_usd": 135000
+        },
+        "acquired_at": "2026-12-22T13:54:54.891Z",
+        "archived_at": null,
+        "cab_type": "Day Cab",
+        "curb_weight_lbs": 16800,
+        "gcwr_lbs": 80000
+      },
+      {
+        "id": 5,
+        "model_code": "TRL-WAB-DURA-2018-53-DV",
+        "category": "trailer",
+        "manufacturer": "Wabash",
+        "model_name": "DuraPlate (53 ft Dry Van)",
+        "year": 2018,
+        "trailer_type": "Dry Van",
+        "unit_number": "D003",
+        "simulated_vin": "SIM-TRL-0005-FSJTKP",
+        "is_simulated_vin": true,
+        "current_terminal": "SAC",
+        "status": "Available",
+        "mpg": null,
+        "max_payload_lbs": 54400,
+        "max_volume_cuft": 4050,
+        "max_pallets": 26,
+        "purchase_snapshot": {
+          "trailer_type": "Dry Van",
+          "empty_weight_lbs": 13600,
+          "gvwr_lbs": 68000,
+          "max_payload_lbs": 54400,
+          "federal_bridge_note": "Actual tractor+trailer+cargo GCWR capped at 80,000 lbs on US Interstates.",
+          "overall_length_ft": 53,
+          "overall_width_in": 102.375,
+          "overall_height_ft": 13.5,
+          "inside_width_in": 101,
+          "inside_height_in": 110.25,
+          "volume_cuft": 4050,
+          "max_pallets_48x40": 26,
+          "msrp_usd": 18990
+        },
+        "acquired_at": "2026-12-22T15:26:04.936Z",
+        "archived_at": null,
+        "empty_weight_lbs": 13600
+      }
+    ],
+    "consists": [],
+    "location_history": [
+      {
+        "id": 1,
+        "equipment_unit_id": 1,
+        "unit_number": "TRK-001",
+        "consist_id": null,
+        "from_terminal": null,
+        "to_terminal": "LA",
+        "reason": "acquired_hq",
+        "notes": "Initial starter tractor placed at Los Angeles HQ",
+        "changed_at": "2026-12-21T14:27:17.071Z"
+      },
+      {
+        "id": 2,
+        "equipment_unit_id": 2,
+        "unit_number": "TRL-001",
+        "consist_id": null,
+        "from_terminal": null,
+        "to_terminal": "LA",
+        "reason": "acquired_hq",
+        "notes": "Initial starter Dry Van placed at Los Angeles HQ",
+        "changed_at": "2026-12-21T14:27:17.071Z"
+      },
+      {
+        "id": 3,
+        "equipment_unit_id": 1,
+        "unit_number": "TRK-001",
+        "consist_id": null,
+        "from_terminal": "LA",
+        "to_terminal": "SF",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0001 trip #1 (0 mi empty + 383.5 mi loaded)",
+        "changed_at": "2026-12-21T14:33:02.435Z"
+      },
+      {
+        "id": 4,
+        "equipment_unit_id": 2,
+        "unit_number": "TRL-001",
+        "consist_id": null,
+        "from_terminal": "LA",
+        "to_terminal": "SF",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0001 trip #1 carrying LD-0001",
+        "changed_at": "2026-12-21T14:33:02.435Z"
+      },
+      {
+        "id": 5,
+        "equipment_unit_id": 3,
+        "unit_number": "001",
+        "consist_id": null,
+        "from_terminal": null,
+        "to_terminal": "LA",
+        "reason": "acquired_hq",
+        "notes": "Acquired from Dealer and placed at HQ (LA)",
+        "changed_at": "2026-12-21T14:35:02.665Z"
+      },
+      {
+        "id": 6,
+        "equipment_unit_id": 1,
+        "unit_number": "TRK-001",
+        "consist_id": null,
+        "from_terminal": "SF",
+        "to_terminal": "SAC",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0002 trip #1 (0 mi empty + 93.3 mi loaded)",
+        "changed_at": "2026-12-21T15:28:37.404Z"
+      },
+      {
+        "id": 7,
+        "equipment_unit_id": 2,
+        "unit_number": "TRL-001",
+        "consist_id": null,
+        "from_terminal": "SF",
+        "to_terminal": "SAC",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0002 trip #1 carrying LD-0002",
+        "changed_at": "2026-12-21T15:28:37.404Z"
+      },
+      {
+        "id": 8,
+        "equipment_unit_id": 1,
+        "unit_number": "TRK-001",
+        "consist_id": null,
+        "from_terminal": "SAC",
+        "to_terminal": "SF",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0002 trip #2 (380 mi empty + 383.5 mi loaded)",
+        "changed_at": "2026-12-21T15:28:37.404Z"
+      },
+      {
+        "id": 9,
+        "equipment_unit_id": 3,
+        "unit_number": "001",
+        "consist_id": null,
+        "from_terminal": "LA",
+        "to_terminal": "SF",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0002 trip #2 carrying LD-0004",
+        "changed_at": "2026-12-21T15:28:37.404Z"
+      },
+      {
+        "id": 10,
+        "equipment_unit_id": 2,
+        "unit_number": "TRL-001",
+        "consist_id": null,
+        "from_terminal": "SAC",
+        "to_terminal": "LA",
+        "reason": "manual_override",
+        "notes": "Manual location override in Fleet",
+        "changed_at": "2026-12-21T15:48:48.089Z"
+      },
+      {
+        "id": 11,
+        "equipment_unit_id": 1,
+        "unit_number": "T01",
+        "consist_id": null,
+        "from_terminal": "SF",
+        "to_terminal": "LA",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0003 trip #1 (383.5 mi empty + 0 mi loaded)",
+        "changed_at": "2026-12-21T16:00:14.333Z"
+      },
+      {
+        "id": 12,
+        "equipment_unit_id": 1,
+        "unit_number": "T01",
+        "consist_id": null,
+        "from_terminal": "LA",
+        "to_terminal": "SF",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0003 trip #2 (0 mi empty + 383.5 mi loaded)",
+        "changed_at": "2026-12-21T16:00:14.333Z"
+      },
+      {
+        "id": 13,
+        "equipment_unit_id": 2,
+        "unit_number": "TRL-001",
+        "consist_id": null,
+        "from_terminal": "LA",
+        "to_terminal": "SF",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0003 trip #2 carrying LD-0006",
+        "changed_at": "2026-12-21T16:00:14.333Z"
+      },
+      {
+        "id": 14,
+        "equipment_unit_id": 2,
+        "unit_number": "D002",
+        "consist_id": null,
+        "from_terminal": "SF",
+        "to_terminal": "LA",
+        "reason": "manual_override",
+        "notes": "Manual location override in Fleet",
+        "changed_at": "2026-12-22T04:21:55.602Z"
+      },
+      {
+        "id": 15,
+        "equipment_unit_id": 3,
+        "unit_number": "D001",
+        "consist_id": null,
+        "from_terminal": "SF",
+        "to_terminal": "LA",
+        "reason": "manual_override",
+        "notes": "Manual location override in Fleet",
+        "changed_at": "2026-12-22T04:24:10.743Z"
+      },
+      {
+        "id": 16,
+        "equipment_unit_id": 1,
+        "unit_number": "T01",
+        "consist_id": null,
+        "from_terminal": "SF",
+        "to_terminal": "LA",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0004 trip #1 (383.5 mi empty + 0 mi loaded)",
+        "changed_at": "2026-12-22T04:51:14.299Z"
+      },
+      {
+        "id": 17,
+        "equipment_unit_id": 1,
+        "unit_number": "T01",
+        "consist_id": null,
+        "from_terminal": "LA",
+        "to_terminal": "SAC",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0004 trip #2 (0 mi empty + 380 mi loaded)",
+        "changed_at": "2026-12-22T04:51:14.299Z"
+      },
+      {
+        "id": 18,
+        "equipment_unit_id": 2,
+        "unit_number": "D002",
+        "consist_id": null,
+        "from_terminal": "LA",
+        "to_terminal": "SAC",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0004 trip #2 carrying LD-0008, LD-0011",
+        "changed_at": "2026-12-22T04:51:14.299Z"
+      },
+      {
+        "id": 19,
+        "equipment_unit_id": 1,
+        "unit_number": "T01",
+        "consist_id": null,
+        "from_terminal": "SAC",
+        "to_terminal": "LA",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0004 trip #3 (380 mi empty + 0 mi loaded)",
+        "changed_at": "2026-12-22T04:51:14.299Z"
+      },
+      {
+        "id": 20,
+        "equipment_unit_id": 1,
+        "unit_number": "T01",
+        "consist_id": null,
+        "from_terminal": "LA",
+        "to_terminal": "SF",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0004 trip #4 (0 mi empty + 383.5 mi loaded)",
+        "changed_at": "2026-12-22T04:51:14.299Z"
+      },
+      {
+        "id": 21,
+        "equipment_unit_id": 3,
+        "unit_number": "D001",
+        "consist_id": null,
+        "from_terminal": "LA",
+        "to_terminal": "SF",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0004 trip #4 carrying LD-0009",
+        "changed_at": "2026-12-22T04:51:14.299Z"
+      },
+      {
+        "id": 22,
+        "equipment_unit_id": 1,
+        "unit_number": "T01",
+        "consist_id": null,
+        "from_terminal": "SF",
+        "to_terminal": "SAC",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0005 trip #1 (93.3 mi empty + 0 mi loaded)",
+        "changed_at": "2026-12-22T05:54:00.421Z"
+      },
+      {
+        "id": 23,
+        "equipment_unit_id": 1,
+        "unit_number": "T01",
+        "consist_id": null,
+        "from_terminal": "SAC",
+        "to_terminal": "SF",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0005 trip #2 (0 mi empty + 93.3 mi loaded)",
+        "changed_at": "2026-12-22T05:54:00.421Z"
+      },
+      {
+        "id": 24,
+        "equipment_unit_id": 2,
+        "unit_number": "D002",
+        "consist_id": null,
+        "from_terminal": "SAC",
+        "to_terminal": "SF",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0005 trip #2 carrying LD-0012",
+        "changed_at": "2026-12-22T05:54:00.421Z"
+      },
+      {
+        "id": 25,
+        "equipment_unit_id": 1,
+        "unit_number": "T01",
+        "consist_id": null,
+        "from_terminal": "SF",
+        "to_terminal": "SD",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0005 trip #3 (0 mi empty + 504.1 mi loaded)",
+        "changed_at": "2026-12-22T05:54:00.421Z"
+      },
+      {
+        "id": 26,
+        "equipment_unit_id": 3,
+        "unit_number": "D001",
+        "consist_id": null,
+        "from_terminal": "SF",
+        "to_terminal": "SD",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0005 trip #3 carrying LD-0013",
+        "changed_at": "2026-12-22T05:54:00.421Z"
+      },
+      {
+        "id": 27,
+        "equipment_unit_id": 2,
+        "unit_number": "D002",
+        "consist_id": null,
+        "from_terminal": "SF",
+        "to_terminal": "SAC",
+        "reason": "manual_override",
+        "notes": "Manual location override in Fleet",
+        "changed_at": "2026-12-22T05:58:23.107Z"
+      },
+      {
+        "id": 28,
+        "equipment_unit_id": 1,
+        "unit_number": "T01",
+        "consist_id": null,
+        "from_terminal": "SD",
+        "to_terminal": "SAC",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0006 trip #1 (505 mi empty + 0 mi loaded)",
+        "changed_at": "2026-12-22T06:00:23.157Z"
+      },
+      {
+        "id": 29,
+        "equipment_unit_id": 1,
+        "unit_number": "T01",
+        "consist_id": null,
+        "from_terminal": "SAC",
+        "to_terminal": "SD",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0006 trip #2 (0 mi empty + 505 mi loaded)",
+        "changed_at": "2026-12-22T06:00:23.157Z"
+      },
+      {
+        "id": 30,
+        "equipment_unit_id": 2,
+        "unit_number": "D002",
+        "consist_id": null,
+        "from_terminal": "SAC",
+        "to_terminal": "SD",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0006 trip #2 carrying LD-0015",
+        "changed_at": "2026-12-22T06:00:23.157Z"
+      },
+      {
+        "id": 31,
+        "equipment_unit_id": 3,
+        "unit_number": "D001",
+        "consist_id": null,
+        "from_terminal": "SD",
+        "to_terminal": "FRS",
+        "reason": "manual_override",
+        "notes": "Manual location override in Fleet",
+        "changed_at": "2026-12-22T12:56:04.536Z"
+      },
+      {
+        "id": 32,
+        "equipment_unit_id": 1,
+        "unit_number": "T01",
+        "consist_id": null,
+        "from_terminal": "SD",
+        "to_terminal": "LA",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0007 trip #1 (120.8 mi empty + 0 mi loaded)",
+        "changed_at": "2026-12-22T13:32:00.002Z"
+      },
+      {
+        "id": 33,
+        "equipment_unit_id": 2,
+        "unit_number": "D002",
+        "consist_id": null,
+        "from_terminal": "SD",
+        "to_terminal": "LA",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0007 trip #1 carrying ",
+        "changed_at": "2026-12-22T13:32:00.002Z"
+      },
+      {
+        "id": 34,
+        "equipment_unit_id": 1,
+        "unit_number": "T01",
+        "consist_id": null,
+        "from_terminal": "LA",
+        "to_terminal": "FRS",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0007 trip #2 (0 mi empty + 220.2 mi loaded)",
+        "changed_at": "2026-12-22T13:32:00.002Z"
+      },
+      {
+        "id": 35,
+        "equipment_unit_id": 2,
+        "unit_number": "D002",
+        "consist_id": null,
+        "from_terminal": "LA",
+        "to_terminal": "FRS",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0007 trip #2 carrying ",
+        "changed_at": "2026-12-22T13:32:00.002Z"
+      },
+      {
+        "id": 36,
+        "equipment_unit_id": 1,
+        "unit_number": "T01",
+        "consist_id": null,
+        "from_terminal": "FRS",
+        "to_terminal": "SF",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0007 trip #3 (0 mi empty + 184.2 mi loaded)",
+        "changed_at": "2026-12-22T13:32:00.002Z"
+      },
+      {
+        "id": 37,
+        "equipment_unit_id": 2,
+        "unit_number": "D002",
+        "consist_id": null,
+        "from_terminal": "FRS",
+        "to_terminal": "SF",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0007 trip #3 carrying LD-0022, LD-0021",
+        "changed_at": "2026-12-22T13:32:00.002Z"
+      },
+      {
+        "id": 38,
+        "equipment_unit_id": 4,
+        "unit_number": "TRK-004",
+        "consist_id": null,
+        "from_terminal": null,
+        "to_terminal": "LA",
+        "reason": "acquired_hq",
+        "notes": "Acquired from Dealer and placed at HQ (LA)",
+        "changed_at": "2026-12-22T13:54:54.891Z"
+      },
+      {
+        "id": 39,
+        "equipment_unit_id": 1,
+        "unit_number": "T01",
+        "consist_id": null,
+        "from_terminal": "SF",
+        "to_terminal": "FRS",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0008 trip #1 (184.2 mi empty + 0 mi loaded)",
+        "changed_at": "2026-12-22T14:13:29.946Z"
+      },
+      {
+        "id": 40,
+        "equipment_unit_id": 1,
+        "unit_number": "T01",
+        "consist_id": null,
+        "from_terminal": "FRS",
+        "to_terminal": "LA",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0008 trip #2 (0 mi empty + 220.2 mi loaded)",
+        "changed_at": "2026-12-22T14:13:29.946Z"
+      },
+      {
+        "id": 41,
+        "equipment_unit_id": 3,
+        "unit_number": "D001",
+        "consist_id": null,
+        "from_terminal": "FRS",
+        "to_terminal": "LA",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0008 trip #2 carrying LD-0025",
+        "changed_at": "2026-12-22T14:13:29.946Z"
+      },
+      {
+        "id": 42,
+        "equipment_unit_id": 1,
+        "unit_number": "T01",
+        "consist_id": null,
+        "from_terminal": "LA",
+        "to_terminal": "SD",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0008 trip #3 (0 mi empty + 120.8 mi loaded)",
+        "changed_at": "2026-12-22T14:13:29.946Z"
+      },
+      {
+        "id": 43,
+        "equipment_unit_id": 3,
+        "unit_number": "D001",
+        "consist_id": null,
+        "from_terminal": "LA",
+        "to_terminal": "SD",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0008 trip #3 carrying LD-0029, LD-0024",
+        "changed_at": "2026-12-22T14:13:29.946Z"
+      },
+      {
+        "id": 44,
+        "equipment_unit_id": 1,
+        "unit_number": "T01",
+        "consist_id": null,
+        "from_terminal": "SD",
+        "to_terminal": "LA",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0008 trip #4 (120.8 mi empty + 0 mi loaded)",
+        "changed_at": "2026-12-22T14:13:29.946Z"
+      },
+      {
+        "id": 45,
+        "equipment_unit_id": 3,
+        "unit_number": "D001",
+        "consist_id": null,
+        "from_terminal": "SD",
+        "to_terminal": "LA",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0008 trip #4 carrying ",
+        "changed_at": "2026-12-22T14:13:29.946Z"
+      },
+      {
+        "id": 46,
+        "equipment_unit_id": 1,
+        "unit_number": "T01",
+        "consist_id": null,
+        "from_terminal": "LA",
+        "to_terminal": "SAC",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0008 trip #5 (0 mi empty + 380 mi loaded)",
+        "changed_at": "2026-12-22T14:13:29.946Z"
+      },
+      {
+        "id": 47,
+        "equipment_unit_id": 3,
+        "unit_number": "D001",
+        "consist_id": null,
+        "from_terminal": "LA",
+        "to_terminal": "SAC",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0008 trip #5 carrying ",
+        "changed_at": "2026-12-22T14:13:29.946Z"
+      },
+      {
+        "id": 48,
+        "equipment_unit_id": 1,
+        "unit_number": "T01",
+        "consist_id": null,
+        "from_terminal": "SAC",
+        "to_terminal": "SF",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0008 trip #6 (0 mi empty + 93.3 mi loaded)",
+        "changed_at": "2026-12-22T14:13:29.946Z"
+      },
+      {
+        "id": 49,
+        "equipment_unit_id": 3,
+        "unit_number": "D001",
+        "consist_id": null,
+        "from_terminal": "SAC",
+        "to_terminal": "SF",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0008 trip #6 carrying LD-0028, LD-0027, LD-0023",
+        "changed_at": "2026-12-22T14:13:29.946Z"
+      },
+      {
+        "id": 50,
+        "equipment_unit_id": 3,
+        "unit_number": "D001",
+        "consist_id": null,
+        "from_terminal": "SF",
+        "to_terminal": "SD",
+        "reason": "manual_override",
+        "notes": "Manual location override in Fleet",
+        "changed_at": "2026-12-22T14:15:05.737Z"
+      },
+      {
+        "id": 51,
+        "equipment_unit_id": 1,
+        "unit_number": "T01",
+        "consist_id": null,
+        "from_terminal": "SF",
+        "to_terminal": "SAC",
+        "reason": "manual_override",
+        "notes": "Manual location override in Fleet",
+        "changed_at": "2026-12-22T14:15:11.983Z"
+      },
+      {
+        "id": 52,
+        "equipment_unit_id": 4,
+        "unit_number": "T02",
+        "consist_id": null,
+        "from_terminal": "LA",
+        "to_terminal": "SD",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0009 trip #1 (120.8 mi empty + 0 mi loaded)",
+        "changed_at": "2026-12-22T14:22:49.904Z"
+      },
+      {
+        "id": 53,
+        "equipment_unit_id": 4,
+        "unit_number": "T02",
+        "consist_id": null,
+        "from_terminal": "SD",
+        "to_terminal": "LA",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0009 trip #2 (120.8 mi empty + 0 mi loaded)",
+        "changed_at": "2026-12-22T14:22:49.904Z"
+      },
+      {
+        "id": 54,
+        "equipment_unit_id": 3,
+        "unit_number": "D001",
+        "consist_id": null,
+        "from_terminal": "SD",
+        "to_terminal": "LA",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0009 trip #2 carrying ",
+        "changed_at": "2026-12-22T14:22:49.904Z"
+      },
+      {
+        "id": 55,
+        "equipment_unit_id": 4,
+        "unit_number": "T02",
+        "consist_id": null,
+        "from_terminal": "LA",
+        "to_terminal": "FRS",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0009 trip #3 (0 mi empty + 220.2 mi loaded)",
+        "changed_at": "2026-12-22T14:22:49.904Z"
+      },
+      {
+        "id": 56,
+        "equipment_unit_id": 3,
+        "unit_number": "D001",
+        "consist_id": null,
+        "from_terminal": "LA",
+        "to_terminal": "FRS",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0009 trip #3 carrying ",
+        "changed_at": "2026-12-22T14:22:49.904Z"
+      },
+      {
+        "id": 57,
+        "equipment_unit_id": 4,
+        "unit_number": "T02",
+        "consist_id": null,
+        "from_terminal": "FRS",
+        "to_terminal": "SAC",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0009 trip #4 (0 mi empty + 169.6 mi loaded)",
+        "changed_at": "2026-12-22T14:22:49.904Z"
+      },
+      {
+        "id": 58,
+        "equipment_unit_id": 3,
+        "unit_number": "D001",
+        "consist_id": null,
+        "from_terminal": "FRS",
+        "to_terminal": "SAC",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0009 trip #4 carrying LD-0031",
+        "changed_at": "2026-12-22T14:22:49.904Z"
+      },
+      {
+        "id": 59,
+        "equipment_unit_id": 4,
+        "unit_number": "T02",
+        "consist_id": null,
+        "from_terminal": "SAC",
+        "to_terminal": "SF",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0009 trip #5 (0 mi empty + 93.3 mi loaded)",
+        "changed_at": "2026-12-22T14:22:49.904Z"
+      },
+      {
+        "id": 60,
+        "equipment_unit_id": 3,
+        "unit_number": "D001",
+        "consist_id": null,
+        "from_terminal": "SAC",
+        "to_terminal": "SF",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0009 trip #5 carrying LD-0030",
+        "changed_at": "2026-12-22T14:22:49.904Z"
+      },
+      {
+        "id": 61,
+        "equipment_unit_id": 5,
+        "unit_number": "TRL-005",
+        "consist_id": null,
+        "from_terminal": null,
+        "to_terminal": "LA",
+        "reason": "acquired_hq",
+        "notes": "Acquired from Dealer and placed at HQ (LA)",
+        "changed_at": "2026-12-22T15:26:04.936Z"
+      },
+      {
+        "id": 62,
+        "equipment_unit_id": 3,
+        "unit_number": "D001",
+        "consist_id": null,
+        "from_terminal": "SF",
+        "to_terminal": "SD",
+        "reason": "manual_override",
+        "notes": "Manual location override in Fleet",
+        "changed_at": "2026-12-22T15:31:07.624Z"
+      },
+      {
+        "id": 63,
+        "equipment_unit_id": 4,
+        "unit_number": "T02",
+        "consist_id": null,
+        "from_terminal": "SF",
+        "to_terminal": "FRS",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0010 trip #1 (184.2 mi empty + 0 mi loaded)",
+        "changed_at": "2026-12-22T15:37:28.605Z"
+      },
+      {
+        "id": 64,
+        "equipment_unit_id": 2,
+        "unit_number": "D002",
+        "consist_id": null,
+        "from_terminal": "SF",
+        "to_terminal": "FRS",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0010 trip #1 carrying ",
+        "changed_at": "2026-12-22T15:37:28.605Z"
+      },
+      {
+        "id": 65,
+        "equipment_unit_id": 4,
+        "unit_number": "T02",
+        "consist_id": null,
+        "from_terminal": "FRS",
+        "to_terminal": "LA",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0010 trip #2 (0 mi empty + 220.2 mi loaded)",
+        "changed_at": "2026-12-22T15:37:28.605Z"
+      },
+      {
+        "id": 66,
+        "equipment_unit_id": 2,
+        "unit_number": "D002",
+        "consist_id": null,
+        "from_terminal": "FRS",
+        "to_terminal": "LA",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0010 trip #2 carrying ",
+        "changed_at": "2026-12-22T15:37:28.605Z"
+      },
+      {
+        "id": 67,
+        "equipment_unit_id": 4,
+        "unit_number": "T02",
+        "consist_id": null,
+        "from_terminal": "LA",
+        "to_terminal": "SD",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0010 trip #3 (0 mi empty + 120.8 mi loaded)",
+        "changed_at": "2026-12-22T15:37:28.605Z"
+      },
+      {
+        "id": 68,
+        "equipment_unit_id": 2,
+        "unit_number": "D002",
+        "consist_id": null,
+        "from_terminal": "LA",
+        "to_terminal": "SD",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0010 trip #3 carrying LD-0035, LD-0037",
+        "changed_at": "2026-12-22T15:37:28.605Z"
+      },
+      {
+        "id": 69,
+        "equipment_unit_id": 4,
+        "unit_number": "T02",
+        "consist_id": null,
+        "from_terminal": "SD",
+        "to_terminal": "LA",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0010 trip #4 (0 mi empty + 120.8 mi loaded)",
+        "changed_at": "2026-12-22T15:37:28.605Z"
+      },
+      {
+        "id": 70,
+        "equipment_unit_id": 2,
+        "unit_number": "D002",
+        "consist_id": null,
+        "from_terminal": "SD",
+        "to_terminal": "LA",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0010 trip #4 carrying ",
+        "changed_at": "2026-12-22T15:37:28.605Z"
+      },
+      {
+        "id": 71,
+        "equipment_unit_id": 4,
+        "unit_number": "T02",
+        "consist_id": null,
+        "from_terminal": "LA",
+        "to_terminal": "SAC",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0010 trip #5 (0 mi empty + 380 mi loaded)",
+        "changed_at": "2026-12-22T15:37:28.605Z"
+      },
+      {
+        "id": 72,
+        "equipment_unit_id": 2,
+        "unit_number": "D002",
+        "consist_id": null,
+        "from_terminal": "LA",
+        "to_terminal": "SAC",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0010 trip #5 carrying LD-0036",
+        "changed_at": "2026-12-22T15:37:28.605Z"
+      },
+      {
+        "id": 73,
+        "equipment_unit_id": 4,
+        "unit_number": "T02",
+        "consist_id": null,
+        "from_terminal": "SAC",
+        "to_terminal": "SF",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0010 trip #6 (0 mi empty + 93.3 mi loaded)",
+        "changed_at": "2026-12-22T15:37:28.605Z"
+      },
+      {
+        "id": 74,
+        "equipment_unit_id": 2,
+        "unit_number": "D002",
+        "consist_id": null,
+        "from_terminal": "SAC",
+        "to_terminal": "SF",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0010 trip #6 carrying LD-0034",
+        "changed_at": "2026-12-22T15:37:28.605Z"
+      },
+      {
+        "id": 75,
+        "equipment_unit_id": 1,
+        "unit_number": "T01",
+        "consist_id": null,
+        "from_terminal": "SAC",
+        "to_terminal": "LA",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0011 trip #1 (380 mi empty + 0 mi loaded)",
+        "changed_at": "2026-12-22T15:40:34.695Z"
+      },
+      {
+        "id": 76,
+        "equipment_unit_id": 1,
+        "unit_number": "T01",
+        "consist_id": null,
+        "from_terminal": "LA",
+        "to_terminal": "SAC",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0011 trip #2 (0 mi empty + 380 mi loaded)",
+        "changed_at": "2026-12-22T15:40:34.695Z"
+      },
+      {
+        "id": 77,
+        "equipment_unit_id": 5,
+        "unit_number": "D003",
+        "consist_id": null,
+        "from_terminal": "LA",
+        "to_terminal": "SAC",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0011 trip #2 carrying LD-0038",
+        "changed_at": "2026-12-22T15:40:34.695Z"
+      },
+      {
+        "id": 78,
+        "equipment_unit_id": 1,
+        "unit_number": "T01",
+        "consist_id": null,
+        "from_terminal": "SAC",
+        "to_terminal": "FRS",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0012 trip #1 (169.6 mi empty + 0 mi loaded)",
+        "changed_at": "2026-12-23T06:53:07.656Z"
+      },
+      {
+        "id": 79,
+        "equipment_unit_id": 5,
+        "unit_number": "D003",
+        "consist_id": null,
+        "from_terminal": "SAC",
+        "to_terminal": "FRS",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0012 trip #1 carrying ",
+        "changed_at": "2026-12-23T06:53:07.656Z"
+      },
+      {
+        "id": 80,
+        "equipment_unit_id": 1,
+        "unit_number": "T01",
+        "consist_id": null,
+        "from_terminal": "FRS",
+        "to_terminal": "LA",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0012 trip #2 (0 mi empty + 220.2 mi loaded)",
+        "changed_at": "2026-12-23T06:53:07.656Z"
+      },
+      {
+        "id": 81,
+        "equipment_unit_id": 5,
+        "unit_number": "D003",
+        "consist_id": null,
+        "from_terminal": "FRS",
+        "to_terminal": "LA",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0012 trip #2 carrying ",
+        "changed_at": "2026-12-23T06:53:07.656Z"
+      },
+      {
+        "id": 82,
+        "equipment_unit_id": 1,
+        "unit_number": "T01",
+        "consist_id": null,
+        "from_terminal": "LA",
+        "to_terminal": "SD",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0012 trip #3 (0 mi empty + 120.8 mi loaded)",
+        "changed_at": "2026-12-23T06:53:07.656Z"
+      },
+      {
+        "id": 83,
+        "equipment_unit_id": 5,
+        "unit_number": "D003",
+        "consist_id": null,
+        "from_terminal": "LA",
+        "to_terminal": "SD",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0012 trip #3 carrying LD-0041, LD-0040",
+        "changed_at": "2026-12-23T06:53:07.656Z"
+      },
+      {
+        "id": 84,
+        "equipment_unit_id": 1,
+        "unit_number": "T01",
+        "consist_id": null,
+        "from_terminal": "SD",
+        "to_terminal": "SAC",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0012 trip #4 (0 mi empty + 505 mi loaded)",
+        "changed_at": "2026-12-23T06:53:07.656Z"
+      },
+      {
+        "id": 85,
+        "equipment_unit_id": 5,
+        "unit_number": "D003",
+        "consist_id": null,
+        "from_terminal": "SD",
+        "to_terminal": "SAC",
+        "reason": "dispatch",
+        "notes": "Completed PLN-0012 trip #4 carrying LD-0039",
+        "changed_at": "2026-12-23T06:53:07.656Z"
+      }
+    ],
+    "freight_orders": [
+      {
+        "id": 1,
+        "load_id": "LD-0001",
+        "commodity": "General Dry Freight",
+        "required_trailer_type": "Dry Van",
+        "weight_lbs": 20000,
+        "volume_cuft": 1500,
+        "pallet_count": 10,
+        "origin_terminal": "LA",
+        "destination_terminal": "SF",
+        "road_distance_miles": 383.5,
+        "rate_per_lb_mile": 0.0001,
+        "revenue_usd": 767,
+        "status": "Completed",
+        "created_at": "2026-12-21T14:29:56.056Z"
+      },
+      {
+        "id": 2,
+        "load_id": "LD-0002",
+        "commodity": "General Dry Freight",
+        "required_trailer_type": "Dry Van",
+        "weight_lbs": 50000,
+        "volume_cuft": 1500,
+        "pallet_count": 10,
+        "origin_terminal": "SF",
+        "destination_terminal": "SAC",
+        "road_distance_miles": 93.3,
+        "rate_per_lb_mile": 0.0001,
+        "revenue_usd": 466.5,
+        "status": "Completed",
+        "created_at": "2026-12-21T14:32:04.700Z"
+      },
+      {
+        "id": 4,
+        "load_id": "LD-0004",
+        "commodity": "General Dry Freight",
+        "required_trailer_type": "Dry Van",
+        "weight_lbs": 20000,
+        "volume_cuft": 1500,
+        "pallet_count": 10,
+        "origin_terminal": "LA",
+        "destination_terminal": "SF",
+        "road_distance_miles": 383.5,
+        "rate_per_lb_mile": 0.0001,
+        "revenue_usd": 767,
+        "status": "Completed",
+        "created_at": "2026-12-21T15:19:17.458Z"
+      },
+      {
+        "id": 6,
+        "load_id": "LD-0006",
+        "commodity": "General Dry Freight",
+        "required_trailer_type": "Dry Van",
+        "weight_lbs": 2000,
+        "volume_cuft": 1500,
+        "pallet_count": 10,
+        "origin_terminal": "LA",
+        "destination_terminal": "SF",
+        "road_distance_miles": 383.5,
+        "rate_per_lb_mile": 0.0001,
+        "revenue_usd": 76.7,
+        "status": "Completed",
+        "created_at": "2026-12-21T15:46:45.757Z"
+      },
+      {
+        "id": 8,
+        "load_id": "LD-0008",
+        "commodity": "Math textbook",
+        "required_trailer_type": "Dry Van",
+        "weight_lbs": 2,
+        "volume_cuft": 1,
+        "pallet_count": 1,
+        "origin_terminal": "LA",
+        "destination_terminal": "SAC",
+        "road_distance_miles": 380,
+        "rate_per_lb_mile": 0.0001,
+        "revenue_usd": 0.08,
+        "status": "Completed",
+        "created_at": "2026-12-22T04:21:15.086Z"
+      },
+      {
+        "id": 9,
+        "load_id": "LD-0009",
+        "commodity": "chips",
+        "required_trailer_type": "Dry Van",
+        "weight_lbs": 30000,
+        "volume_cuft": 2000,
+        "pallet_count": 16,
+        "origin_terminal": "LA",
+        "destination_terminal": "SF",
+        "road_distance_miles": 383.5,
+        "rate_per_lb_mile": 0.0001,
+        "revenue_usd": 1150.5,
+        "status": "Completed",
+        "created_at": "2026-12-22T04:23:09.914Z"
+      },
+      {
+        "id": 11,
+        "load_id": "LD-0011",
+        "commodity": "math cubes",
+        "required_trailer_type": "Dry Van",
+        "weight_lbs": 40000,
+        "volume_cuft": 2800,
+        "pallet_count": 14,
+        "origin_terminal": "LA",
+        "destination_terminal": "SAC",
+        "road_distance_miles": 380,
+        "rate_per_lb_mile": 0.0001,
+        "revenue_usd": 1520,
+        "status": "Completed",
+        "created_at": "2026-12-22T04:36:45.747Z"
+      },
+      {
+        "id": 12,
+        "load_id": "LD-0012",
+        "commodity": "Christmas trees",
+        "required_trailer_type": "Dry Van",
+        "weight_lbs": 23000,
+        "volume_cuft": 1800,
+        "pallet_count": 13,
+        "origin_terminal": "SAC",
+        "destination_terminal": "SF",
+        "road_distance_miles": 93.3,
+        "rate_per_lb_mile": 0.0001,
+        "revenue_usd": 214.59,
+        "status": "Completed",
+        "created_at": "2026-12-22T04:39:21.468Z"
+      },
+      {
+        "id": 13,
+        "load_id": "LD-0013",
+        "commodity": "gift",
+        "required_trailer_type": "Dry Van",
+        "weight_lbs": 50000,
+        "volume_cuft": 3000,
+        "pallet_count": 24,
+        "origin_terminal": "SF",
+        "destination_terminal": "SD",
+        "road_distance_miles": 504.1,
+        "rate_per_lb_mile": 0.0001,
+        "revenue_usd": 2520.5,
+        "status": "Completed",
+        "created_at": "2026-12-22T05:52:13.965Z"
+      },
+      {
+        "id": 15,
+        "load_id": "LD-0015",
+        "commodity": "hotwheels",
+        "required_trailer_type": "Dry Van",
+        "weight_lbs": 51000,
+        "volume_cuft": 4000,
+        "pallet_count": 25,
+        "origin_terminal": "SAC",
+        "destination_terminal": "SD",
+        "road_distance_miles": 505,
+        "rate_per_lb_mile": 0.0001,
+        "revenue_usd": 2575.5,
+        "status": "Completed",
+        "created_at": "2026-12-22T05:58:07.161Z"
+      },
+      {
+        "id": 21,
+        "load_id": "LD-0021",
+        "commodity": "hotwheels",
+        "required_trailer_type": "Dry Van",
+        "weight_lbs": 20000,
+        "volume_cuft": 1500,
+        "pallet_count": 10,
+        "origin_terminal": "LA",
+        "destination_terminal": "SF",
+        "road_distance_miles": 383.5,
+        "rate_per_lb_mile": 0.0001,
+        "revenue_usd": 767,
+        "status": "Completed",
+        "created_at": "2026-12-22T13:20:28.615Z"
+      },
+      {
+        "id": 22,
+        "load_id": "LD-0022",
+        "commodity": "doll",
+        "required_trailer_type": "Dry Van",
+        "weight_lbs": 20000,
+        "volume_cuft": 1500,
+        "pallet_count": 10,
+        "origin_terminal": "FRS",
+        "destination_terminal": "SF",
+        "road_distance_miles": 184.2,
+        "rate_per_lb_mile": 0.0001,
+        "revenue_usd": 368.4,
+        "status": "Completed",
+        "created_at": "2026-12-22T13:20:40.180Z"
+      },
+      {
+        "id": 23,
+        "load_id": "LD-0023",
+        "commodity": "dolls",
+        "required_trailer_type": "Dry Van",
+        "weight_lbs": 20000,
+        "volume_cuft": 2100,
+        "pallet_count": 12,
+        "origin_terminal": "LA",
+        "destination_terminal": "SF",
+        "road_distance_miles": 383.5,
+        "rate_per_lb_mile": 0.0001,
+        "revenue_usd": 767,
+        "status": "Completed",
+        "created_at": "2026-12-22T13:50:02.977Z"
+      },
+      {
+        "id": 24,
+        "load_id": "LD-0024",
+        "commodity": "hotwheels",
+        "required_trailer_type": "Dry Van",
+        "weight_lbs": 38000,
+        "volume_cuft": 2900,
+        "pallet_count": 23,
+        "origin_terminal": "LA",
+        "destination_terminal": "SD",
+        "road_distance_miles": 120.8,
+        "rate_per_lb_mile": 0.0001,
+        "revenue_usd": 459.04,
+        "status": "Completed",
+        "created_at": "2026-12-22T13:50:45.323Z"
+      },
+      {
+        "id": 25,
+        "load_id": "LD-0025",
+        "commodity": "Christmas tree",
+        "required_trailer_type": "Dry Van",
+        "weight_lbs": 20000,
+        "volume_cuft": 1500,
+        "pallet_count": 10,
+        "origin_terminal": "FRS",
+        "destination_terminal": "LA",
+        "road_distance_miles": 220.2,
+        "rate_per_lb_mile": 0.0001,
+        "revenue_usd": 440.4,
+        "status": "Completed",
+        "created_at": "2026-12-22T13:51:12.893Z"
+      },
+      {
+        "id": 27,
+        "load_id": "LD-0027",
+        "commodity": "food",
+        "required_trailer_type": "Dry Van",
+        "weight_lbs": 20000,
+        "volume_cuft": 1500,
+        "pallet_count": 10,
+        "origin_terminal": "LA",
+        "destination_terminal": "SF",
+        "road_distance_miles": 383.5,
+        "rate_per_lb_mile": 0.0001,
+        "revenue_usd": 767,
+        "status": "Completed",
+        "created_at": "2026-12-22T13:51:51.025Z"
+      },
+      {
+        "id": 28,
+        "load_id": "LD-0028",
+        "commodity": "gift",
+        "required_trailer_type": "Dry Van",
+        "weight_lbs": 20,
+        "volume_cuft": 7,
+        "pallet_count": 1,
+        "origin_terminal": "SAC",
+        "destination_terminal": "SF",
+        "road_distance_miles": 93.3,
+        "rate_per_lb_mile": 0.0001,
+        "revenue_usd": 0.19,
+        "status": "Completed",
+        "created_at": "2026-12-22T13:52:43.356Z"
+      },
+      {
+        "id": 29,
+        "load_id": "LD-0029",
+        "commodity": "deco balls",
+        "required_trailer_type": "Dry Van",
+        "weight_lbs": 10,
+        "volume_cuft": 2,
+        "pallet_count": 1,
+        "origin_terminal": "FRS",
+        "destination_terminal": "SD",
+        "road_distance_miles": 339.9,
+        "rate_per_lb_mile": 0.0001,
+        "revenue_usd": 0.34,
+        "status": "Completed",
+        "created_at": "2026-12-22T13:56:36.538Z"
+      },
+      {
+        "id": 30,
+        "load_id": "LD-0030",
+        "commodity": "General Dry Freight",
+        "required_trailer_type": "Dry Van",
+        "weight_lbs": 20000,
+        "volume_cuft": 1500,
+        "pallet_count": 10,
+        "origin_terminal": "LA",
+        "destination_terminal": "SF",
+        "road_distance_miles": 383.5,
+        "rate_per_lb_mile": 0.0001,
+        "revenue_usd": 767,
+        "status": "Completed",
+        "created_at": "2026-12-22T14:14:03.515Z"
+      },
+      {
+        "id": 31,
+        "load_id": "LD-0031",
+        "commodity": "General Dry Freight",
+        "required_trailer_type": "Dry Van",
+        "weight_lbs": 18000,
+        "volume_cuft": 2100,
+        "pallet_count": 12,
+        "origin_terminal": "FRS",
+        "destination_terminal": "SAC",
+        "road_distance_miles": 169.6,
+        "rate_per_lb_mile": 0.0001,
+        "revenue_usd": 305.28,
+        "status": "Completed",
+        "created_at": "2026-12-22T14:14:31.032Z"
+      },
+      {
+        "id": 34,
+        "load_id": "LD-0034",
+        "commodity": "hotwheels",
+        "required_trailer_type": "Dry Van",
+        "weight_lbs": 21000,
+        "volume_cuft": 1500,
+        "pallet_count": 12,
+        "origin_terminal": "LA",
+        "destination_terminal": "SF",
+        "road_distance_miles": 383.5,
+        "rate_per_lb_mile": 0.0001,
+        "revenue_usd": 805.35,
+        "status": "Completed",
+        "created_at": "2026-12-22T15:31:59.349Z"
+      },
+      {
+        "id": 35,
+        "load_id": "LD-0035",
+        "commodity": "General Dry Freight",
+        "required_trailer_type": "Dry Van",
+        "weight_lbs": 2000,
+        "volume_cuft": 150,
+        "pallet_count": 6,
+        "origin_terminal": "LA",
+        "destination_terminal": "SD",
+        "road_distance_miles": 120.8,
+        "rate_per_lb_mile": 0.0001,
+        "revenue_usd": 24.16,
+        "status": "Completed",
+        "created_at": "2026-12-22T15:32:16.054Z"
+      },
+      {
+        "id": 36,
+        "load_id": "LD-0036",
+        "commodity": "General Dry Freight",
+        "required_trailer_type": "Dry Van",
+        "weight_lbs": 12000,
+        "volume_cuft": 1200,
+        "pallet_count": 8,
+        "origin_terminal": "LA",
+        "destination_terminal": "SAC",
+        "road_distance_miles": 380,
+        "rate_per_lb_mile": 0.0001,
+        "revenue_usd": 456,
+        "status": "Completed",
+        "created_at": "2026-12-22T15:32:37.870Z"
+      },
+      {
+        "id": 37,
+        "load_id": "LD-0037",
+        "commodity": "General Dry Freight",
+        "required_trailer_type": "Dry Van",
+        "weight_lbs": 9000,
+        "volume_cuft": 800,
+        "pallet_count": 6,
+        "origin_terminal": "FRS",
+        "destination_terminal": "SD",
+        "road_distance_miles": 339.9,
+        "rate_per_lb_mile": 0.0001,
+        "revenue_usd": 305.91,
+        "status": "Completed",
+        "created_at": "2026-12-22T15:33:03.909Z"
+      },
+      {
+        "id": 38,
+        "load_id": "LD-0038",
+        "commodity": "General Dry Freight",
+        "required_trailer_type": "Dry Van",
+        "weight_lbs": 45000,
+        "volume_cuft": 3800,
+        "pallet_count": 25,
+        "origin_terminal": "LA",
+        "destination_terminal": "SAC",
+        "road_distance_miles": 380,
+        "rate_per_lb_mile": 0.0001,
+        "revenue_usd": 1710,
+        "status": "Completed",
+        "created_at": "2026-12-22T15:38:24.648Z"
+      },
+      {
+        "id": 39,
+        "load_id": "LD-0039",
+        "commodity": "books",
+        "required_trailer_type": "Dry Van",
+        "weight_lbs": 41000,
+        "volume_cuft": 3200,
+        "pallet_count": 24,
+        "origin_terminal": "SD",
+        "destination_terminal": "SAC",
+        "road_distance_miles": 505,
+        "rate_per_lb_mile": 0.0001,
+        "revenue_usd": 2070.5,
+        "status": "Completed",
+        "created_at": "2026-12-23T06:17:35.848Z"
+      },
+      {
+        "id": 40,
+        "load_id": "LD-0040",
+        "commodity": "Christmas trees",
+        "required_trailer_type": "Dry Van",
+        "weight_lbs": 24000,
+        "volume_cuft": 3100,
+        "pallet_count": 14,
+        "origin_terminal": "FRS",
+        "destination_terminal": "SD",
+        "road_distance_miles": 339.9,
+        "rate_per_lb_mile": 0.0001,
+        "revenue_usd": 815.76,
+        "status": "Completed",
+        "created_at": "2026-12-23T06:47:44.606Z"
+      },
+      {
+        "id": 41,
+        "load_id": "LD-0041",
+        "commodity": "decos",
+        "required_trailer_type": "Dry Van",
+        "weight_lbs": 200,
+        "volume_cuft": 150,
+        "pallet_count": 3,
+        "origin_terminal": "LA",
+        "destination_terminal": "SD",
+        "road_distance_miles": 120.8,
+        "rate_per_lb_mile": 0.0001,
+        "revenue_usd": 2.42,
+        "status": "Completed",
+        "created_at": "2026-12-23T06:48:30.743Z"
+      }
+    ],
+    "dispatch_history": [
+      {
+        "id": 12,
+        "plan_code": "PLN-0012",
+        "solver_status": "Best Found",
+        "algorithm_name": "PDP En-Route Pickup & Delivery + Empty Reposition",
+        "allocations": [
+          {
+            "order_id": 40,
+            "load_id": "LD-0040",
+            "trailer_unit_id": 5,
+            "trailer_unit_number": "D003",
+            "origin_terminal": "FRS",
+            "destination_terminal": "SD",
+            "weight_lbs": 24000,
+            "volume_cuft": 3100,
+            "pallet_count": 14,
+            "reservation_note": null,
+            "is_multi_stop": true,
+            "is_pdp": true
+          },
+          {
+            "order_id": 39,
+            "load_id": "LD-0039",
+            "trailer_unit_id": 5,
+            "trailer_unit_number": "D003",
+            "origin_terminal": "SD",
+            "destination_terminal": "SAC",
+            "weight_lbs": 41000,
+            "volume_cuft": 3200,
+            "pallet_count": 24,
+            "reservation_note": null,
+            "is_multi_stop": true,
+            "is_pdp": true
+          },
+          {
+            "order_id": 41,
+            "load_id": "LD-0041",
+            "trailer_unit_id": 5,
+            "trailer_unit_number": "D003",
+            "origin_terminal": "LA",
+            "destination_terminal": "SD",
+            "weight_lbs": 200,
+            "volume_cuft": 150,
+            "pallet_count": 3,
+            "reservation_note": null,
+            "is_multi_stop": true,
+            "is_pdp": true
+          }
+        ],
+        "trips": [
+          {
+            "sequence_no": 1,
+            "is_empty_reposition": true,
+            "leg_type": "Empty",
+            "tractor_unit_id": 1,
+            "tractor_unit_number": "T01",
+            "tractor_origin": "SAC",
+            "trailer_unit_id": 5,
+            "trailer_unit_number": "D003",
+            "origin_terminal": "SAC",
+            "destination_terminal": "FRS",
+            "empty_miles": 169.6,
+            "loaded_miles": 0,
+            "distance_source": "preloaded_matrix",
+            "weight_lbs": 0,
+            "volume_cuft": 0,
+            "pallet_count": 0,
+            "order_ids": [],
+            "pickup_ids": [],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 169.6,
+              "revenue_usd": 0,
+              "driver_cost_usd": 110.24,
+              "fuel_cost_usd": 109.23,
+              "estimated_profit_usd": -219.47
+            }
+          },
+          {
+            "sequence_no": 2,
+            "is_empty_reposition": false,
+            "leg_type": "Loaded",
+            "is_multi_stop": true,
+            "is_pdp": true,
+            "tractor_unit_id": 1,
+            "tractor_unit_number": "T01",
+            "tractor_origin": "FRS",
+            "trailer_unit_id": 5,
+            "trailer_unit_number": "D003",
+            "origin_terminal": "FRS",
+            "destination_terminal": "LA",
+            "empty_miles": 0,
+            "loaded_miles": 220.2,
+            "distance_source": "preloaded_matrix",
+            "weight_lbs": 24000,
+            "volume_cuft": 3100,
+            "pallet_count": 14,
+            "order_ids": [],
+            "pickup_ids": [
+              "LD-0040"
+            ],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 220.2,
+              "revenue_usd": 0,
+              "driver_cost_usd": 143.13,
+              "fuel_cost_usd": 141.82,
+              "estimated_profit_usd": -284.95
+            }
+          },
+          {
+            "sequence_no": 3,
+            "is_empty_reposition": false,
+            "leg_type": "Loaded",
+            "is_multi_stop": true,
+            "is_pdp": true,
+            "tractor_unit_id": 1,
+            "tractor_unit_number": "T01",
+            "tractor_origin": "LA",
+            "trailer_unit_id": 5,
+            "trailer_unit_number": "D003",
+            "origin_terminal": "LA",
+            "destination_terminal": "SD",
+            "empty_miles": 0,
+            "loaded_miles": 120.8,
+            "distance_source": "preloaded_matrix",
+            "weight_lbs": 24200,
+            "volume_cuft": 3250,
+            "pallet_count": 17,
+            "order_ids": [
+              "LD-0041",
+              "LD-0040"
+            ],
+            "pickup_ids": [
+              "LD-0041"
+            ],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 120.8,
+              "revenue_usd": 818.18,
+              "driver_cost_usd": 78.52,
+              "fuel_cost_usd": 77.8,
+              "estimated_profit_usd": 661.86
+            }
+          },
+          {
+            "sequence_no": 4,
+            "is_empty_reposition": false,
+            "leg_type": "Loaded",
+            "is_multi_stop": true,
+            "is_pdp": true,
+            "tractor_unit_id": 1,
+            "tractor_unit_number": "T01",
+            "tractor_origin": "SD",
+            "trailer_unit_id": 5,
+            "trailer_unit_number": "D003",
+            "origin_terminal": "SD",
+            "destination_terminal": "SAC",
+            "empty_miles": 0,
+            "loaded_miles": 505,
+            "distance_source": "preloaded_matrix",
+            "weight_lbs": 41000,
+            "volume_cuft": 3200,
+            "pallet_count": 24,
+            "order_ids": [
+              "LD-0039"
+            ],
+            "pickup_ids": [
+              "LD-0039"
+            ],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 505,
+              "revenue_usd": 2070.5,
+              "driver_cost_usd": 328.25,
+              "fuel_cost_usd": 325.25,
+              "estimated_profit_usd": 1417
+            }
+          }
+        ],
+        "total_revenue_usd": 2888.68,
+        "total_driver_cost_usd": 660.14,
+        "total_fuel_cost_usd": 654.1,
+        "total_estimated_profit_usd": 1574.44,
+        "iterations": 4,
+        "stopped_by_user": false,
+        "created_at": "2026-12-23T06:53:07.656Z"
+      },
+      {
+        "id": 11,
+        "plan_code": "PLN-0011",
+        "solver_status": "Optimal",
+        "algorithm_name": "Point-to-Point + Trailer Reuse / Empty Reposition",
+        "allocations": [
+          {
+            "order_id": 38,
+            "load_id": "LD-0038",
+            "trailer_unit_id": 5,
+            "trailer_unit_number": "D003",
+            "origin_terminal": "LA",
+            "destination_terminal": "SAC",
+            "weight_lbs": 45000,
+            "volume_cuft": 3800,
+            "pallet_count": 25,
+            "reservation_note": null,
+            "is_multi_stop": false,
+            "is_pdp": false
+          }
+        ],
+        "trips": [
+          {
+            "sequence_no": 1,
+            "is_empty_reposition": true,
+            "leg_type": "Bobtail",
+            "tractor_unit_id": 1,
+            "tractor_unit_number": "T01",
+            "tractor_origin": "SAC",
+            "trailer_unit_id": null,
+            "trailer_unit_number": null,
+            "origin_terminal": "SAC",
+            "destination_terminal": "LA",
+            "empty_miles": 380,
+            "loaded_miles": 0,
+            "distance_source": "preloaded_matrix",
+            "weight_lbs": 0,
+            "volume_cuft": 0,
+            "pallet_count": 0,
+            "order_ids": [],
+            "pickup_ids": [],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 380,
+              "revenue_usd": 0,
+              "driver_cost_usd": 247,
+              "fuel_cost_usd": 244.75,
+              "estimated_profit_usd": -491.75
+            }
+          },
+          {
+            "sequence_no": 2,
+            "is_empty_reposition": false,
+            "leg_type": "Loaded",
+            "is_multi_stop": false,
+            "tractor_unit_id": 1,
+            "tractor_unit_number": "T01",
+            "tractor_origin": "LA",
+            "trailer_unit_id": 5,
+            "trailer_unit_number": "D003",
+            "origin_terminal": "LA",
+            "destination_terminal": "SAC",
+            "empty_miles": 0,
+            "loaded_miles": 380,
+            "distance_source": "preloaded_matrix",
+            "weight_lbs": 45000,
+            "volume_cuft": 3800,
+            "pallet_count": 25,
+            "order_ids": [
+              "LD-0038"
+            ],
+            "pickup_ids": [
+              "LD-0038"
+            ],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 380,
+              "revenue_usd": 1710,
+              "driver_cost_usd": 247,
+              "fuel_cost_usd": 244.75,
+              "estimated_profit_usd": 1218.25
+            }
+          }
+        ],
+        "total_revenue_usd": 1710,
+        "total_driver_cost_usd": 494,
+        "total_fuel_cost_usd": 489.5,
+        "total_estimated_profit_usd": 726.5,
+        "iterations": 1,
+        "stopped_by_user": false,
+        "created_at": "2026-12-22T15:40:34.695Z"
+      },
+      {
+        "id": 10,
+        "plan_code": "PLN-0010",
+        "solver_status": "Best Found",
+        "algorithm_name": "PDP En-Route Pickup & Delivery + Empty Reposition",
+        "allocations": [
+          {
+            "order_id": 37,
+            "load_id": "LD-0037",
+            "trailer_unit_id": 2,
+            "trailer_unit_number": "D002",
+            "origin_terminal": "FRS",
+            "destination_terminal": "SD",
+            "weight_lbs": 9000,
+            "volume_cuft": 800,
+            "pallet_count": 6,
+            "reservation_note": null,
+            "is_multi_stop": true,
+            "is_pdp": true
+          },
+          {
+            "order_id": 35,
+            "load_id": "LD-0035",
+            "trailer_unit_id": 2,
+            "trailer_unit_number": "D002",
+            "origin_terminal": "LA",
+            "destination_terminal": "SD",
+            "weight_lbs": 2000,
+            "volume_cuft": 150,
+            "pallet_count": 6,
+            "reservation_note": null,
+            "is_multi_stop": true,
+            "is_pdp": true
+          },
+          {
+            "order_id": 36,
+            "load_id": "LD-0036",
+            "trailer_unit_id": 2,
+            "trailer_unit_number": "D002",
+            "origin_terminal": "LA",
+            "destination_terminal": "SAC",
+            "weight_lbs": 12000,
+            "volume_cuft": 1200,
+            "pallet_count": 8,
+            "reservation_note": null,
+            "is_multi_stop": true,
+            "is_pdp": true
+          },
+          {
+            "order_id": 34,
+            "load_id": "LD-0034",
+            "trailer_unit_id": 2,
+            "trailer_unit_number": "D002",
+            "origin_terminal": "LA",
+            "destination_terminal": "SF",
+            "weight_lbs": 21000,
+            "volume_cuft": 1500,
+            "pallet_count": 12,
+            "reservation_note": null,
+            "is_multi_stop": true,
+            "is_pdp": true
+          }
+        ],
+        "trips": [
+          {
+            "sequence_no": 1,
+            "is_empty_reposition": true,
+            "leg_type": "Empty",
+            "tractor_unit_id": 4,
+            "tractor_unit_number": "T02",
+            "tractor_origin": "SF",
+            "trailer_unit_id": 2,
+            "trailer_unit_number": "D002",
+            "origin_terminal": "SF",
+            "destination_terminal": "FRS",
+            "empty_miles": 184.2,
+            "loaded_miles": 0,
+            "distance_source": "preloaded_matrix",
+            "weight_lbs": 0,
+            "volume_cuft": 0,
+            "pallet_count": 0,
+            "order_ids": [],
+            "pickup_ids": [],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 184.2,
+              "revenue_usd": 0,
+              "driver_cost_usd": 119.73,
+              "fuel_cost_usd": 118.64,
+              "estimated_profit_usd": -238.37
+            }
+          },
+          {
+            "sequence_no": 2,
+            "is_empty_reposition": false,
+            "leg_type": "Loaded",
+            "is_multi_stop": true,
+            "is_pdp": true,
+            "tractor_unit_id": 4,
+            "tractor_unit_number": "T02",
+            "tractor_origin": "FRS",
+            "trailer_unit_id": 2,
+            "trailer_unit_number": "D002",
+            "origin_terminal": "FRS",
+            "destination_terminal": "LA",
+            "empty_miles": 0,
+            "loaded_miles": 220.2,
+            "distance_source": "preloaded_matrix",
+            "weight_lbs": 9000,
+            "volume_cuft": 800,
+            "pallet_count": 6,
+            "order_ids": [],
+            "pickup_ids": [
+              "LD-0037"
+            ],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 220.2,
+              "revenue_usd": 0,
+              "driver_cost_usd": 143.13,
+              "fuel_cost_usd": 141.82,
+              "estimated_profit_usd": -284.95
+            }
+          },
+          {
+            "sequence_no": 3,
+            "is_empty_reposition": false,
+            "leg_type": "Loaded",
+            "is_multi_stop": true,
+            "is_pdp": true,
+            "tractor_unit_id": 4,
+            "tractor_unit_number": "T02",
+            "tractor_origin": "LA",
+            "trailer_unit_id": 2,
+            "trailer_unit_number": "D002",
+            "origin_terminal": "LA",
+            "destination_terminal": "SD",
+            "empty_miles": 0,
+            "loaded_miles": 120.8,
+            "distance_source": "preloaded_matrix",
+            "weight_lbs": 32000,
+            "volume_cuft": 2450,
+            "pallet_count": 24,
+            "order_ids": [
+              "LD-0035",
+              "LD-0037"
+            ],
+            "pickup_ids": [
+              "LD-0034",
+              "LD-0035"
+            ],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 120.8,
+              "revenue_usd": 330.07,
+              "driver_cost_usd": 78.52,
+              "fuel_cost_usd": 77.8,
+              "estimated_profit_usd": 173.75
+            }
+          },
+          {
+            "sequence_no": 4,
+            "is_empty_reposition": false,
+            "leg_type": "Loaded",
+            "is_multi_stop": true,
+            "is_pdp": true,
+            "tractor_unit_id": 4,
+            "tractor_unit_number": "T02",
+            "tractor_origin": "SD",
+            "trailer_unit_id": 2,
+            "trailer_unit_number": "D002",
+            "origin_terminal": "SD",
+            "destination_terminal": "LA",
+            "empty_miles": 0,
+            "loaded_miles": 120.8,
+            "distance_source": "preloaded_matrix",
+            "weight_lbs": 21000,
+            "volume_cuft": 1500,
+            "pallet_count": 12,
+            "order_ids": [],
+            "pickup_ids": [],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 120.8,
+              "revenue_usd": 0,
+              "driver_cost_usd": 78.52,
+              "fuel_cost_usd": 77.8,
+              "estimated_profit_usd": -156.32
+            }
+          },
+          {
+            "sequence_no": 5,
+            "is_empty_reposition": false,
+            "leg_type": "Loaded",
+            "is_multi_stop": true,
+            "is_pdp": true,
+            "tractor_unit_id": 4,
+            "tractor_unit_number": "T02",
+            "tractor_origin": "LA",
+            "trailer_unit_id": 2,
+            "trailer_unit_number": "D002",
+            "origin_terminal": "LA",
+            "destination_terminal": "SAC",
+            "empty_miles": 0,
+            "loaded_miles": 380,
+            "distance_source": "preloaded_matrix",
+            "weight_lbs": 33000,
+            "volume_cuft": 2700,
+            "pallet_count": 20,
+            "order_ids": [
+              "LD-0036"
+            ],
+            "pickup_ids": [
+              "LD-0036"
+            ],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 380,
+              "revenue_usd": 456,
+              "driver_cost_usd": 247,
+              "fuel_cost_usd": 244.75,
+              "estimated_profit_usd": -35.75
+            }
+          },
+          {
+            "sequence_no": 6,
+            "is_empty_reposition": false,
+            "leg_type": "Loaded",
+            "is_multi_stop": true,
+            "is_pdp": true,
+            "tractor_unit_id": 4,
+            "tractor_unit_number": "T02",
+            "tractor_origin": "SAC",
+            "trailer_unit_id": 2,
+            "trailer_unit_number": "D002",
+            "origin_terminal": "SAC",
+            "destination_terminal": "SF",
+            "empty_miles": 0,
+            "loaded_miles": 93.3,
+            "distance_source": "preloaded_matrix",
+            "weight_lbs": 21000,
+            "volume_cuft": 1500,
+            "pallet_count": 12,
+            "order_ids": [
+              "LD-0034"
+            ],
+            "pickup_ids": [],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 93.3,
+              "revenue_usd": 805.35,
+              "driver_cost_usd": 60.65,
+              "fuel_cost_usd": 60.09,
+              "estimated_profit_usd": 684.61
+            }
+          }
+        ],
+        "total_revenue_usd": 1591.42,
+        "total_driver_cost_usd": 727.55,
+        "total_fuel_cost_usd": 720.9,
+        "total_estimated_profit_usd": 142.97,
+        "iterations": 7,
+        "stopped_by_user": false,
+        "created_at": "2026-12-22T15:37:28.605Z"
+      },
+      {
+        "id": 9,
+        "plan_code": "PLN-0009",
+        "solver_status": "Feasible",
+        "algorithm_name": "PDP En-Route Pickup & Delivery + Empty Reposition",
+        "allocations": [
+          {
+            "order_id": 30,
+            "load_id": "LD-0030",
+            "trailer_unit_id": 3,
+            "trailer_unit_number": "D001",
+            "origin_terminal": "LA",
+            "destination_terminal": "SF",
+            "weight_lbs": 20000,
+            "volume_cuft": 1500,
+            "pallet_count": 10,
+            "reservation_note": null,
+            "is_multi_stop": true,
+            "is_pdp": true
+          },
+          {
+            "order_id": 31,
+            "load_id": "LD-0031",
+            "trailer_unit_id": 3,
+            "trailer_unit_number": "D001",
+            "origin_terminal": "FRS",
+            "destination_terminal": "SAC",
+            "weight_lbs": 18000,
+            "volume_cuft": 2100,
+            "pallet_count": 12,
+            "reservation_note": null,
+            "is_multi_stop": true,
+            "is_pdp": true
+          }
+        ],
+        "trips": [
+          {
+            "sequence_no": 1,
+            "is_empty_reposition": true,
+            "leg_type": "Bobtail",
+            "tractor_unit_id": 4,
+            "tractor_unit_number": "T02",
+            "tractor_origin": "LA",
+            "trailer_unit_id": null,
+            "trailer_unit_number": null,
+            "origin_terminal": "LA",
+            "destination_terminal": "SD",
+            "empty_miles": 120.8,
+            "loaded_miles": 0,
+            "distance_source": "preloaded_matrix",
+            "weight_lbs": 0,
+            "volume_cuft": 0,
+            "pallet_count": 0,
+            "order_ids": [],
+            "pickup_ids": [],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 120.8,
+              "revenue_usd": 0,
+              "driver_cost_usd": 78.52,
+              "fuel_cost_usd": 77.8,
+              "estimated_profit_usd": -156.32
+            }
+          },
+          {
+            "sequence_no": 2,
+            "is_empty_reposition": true,
+            "leg_type": "Empty",
+            "tractor_unit_id": 4,
+            "tractor_unit_number": "T02",
+            "tractor_origin": "SD",
+            "trailer_unit_id": 3,
+            "trailer_unit_number": "D001",
+            "origin_terminal": "SD",
+            "destination_terminal": "LA",
+            "empty_miles": 120.8,
+            "loaded_miles": 0,
+            "distance_source": "preloaded_matrix",
+            "weight_lbs": 0,
+            "volume_cuft": 0,
+            "pallet_count": 0,
+            "order_ids": [],
+            "pickup_ids": [],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 120.8,
+              "revenue_usd": 0,
+              "driver_cost_usd": 78.52,
+              "fuel_cost_usd": 77.8,
+              "estimated_profit_usd": -156.32
+            }
+          },
+          {
+            "sequence_no": 3,
+            "is_empty_reposition": false,
+            "leg_type": "Loaded",
+            "is_multi_stop": true,
+            "is_pdp": true,
+            "tractor_unit_id": 4,
+            "tractor_unit_number": "T02",
+            "tractor_origin": "LA",
+            "trailer_unit_id": 3,
+            "trailer_unit_number": "D001",
+            "origin_terminal": "LA",
+            "destination_terminal": "FRS",
+            "empty_miles": 0,
+            "loaded_miles": 220.2,
+            "distance_source": "preloaded_matrix",
+            "weight_lbs": 20000,
+            "volume_cuft": 1500,
+            "pallet_count": 10,
+            "order_ids": [],
+            "pickup_ids": [
+              "LD-0030"
+            ],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 220.2,
+              "revenue_usd": 0,
+              "driver_cost_usd": 143.13,
+              "fuel_cost_usd": 141.82,
+              "estimated_profit_usd": -284.95
+            }
+          },
+          {
+            "sequence_no": 4,
+            "is_empty_reposition": false,
+            "leg_type": "Loaded",
+            "is_multi_stop": true,
+            "is_pdp": true,
+            "tractor_unit_id": 4,
+            "tractor_unit_number": "T02",
+            "tractor_origin": "FRS",
+            "trailer_unit_id": 3,
+            "trailer_unit_number": "D001",
+            "origin_terminal": "FRS",
+            "destination_terminal": "SAC",
+            "empty_miles": 0,
+            "loaded_miles": 169.6,
+            "distance_source": "preloaded_matrix",
+            "weight_lbs": 38000,
+            "volume_cuft": 3600,
+            "pallet_count": 22,
+            "order_ids": [
+              "LD-0031"
+            ],
+            "pickup_ids": [
+              "LD-0031"
+            ],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 169.6,
+              "revenue_usd": 305.28,
+              "driver_cost_usd": 110.24,
+              "fuel_cost_usd": 109.23,
+              "estimated_profit_usd": 85.81
+            }
+          },
+          {
+            "sequence_no": 5,
+            "is_empty_reposition": false,
+            "leg_type": "Loaded",
+            "is_multi_stop": true,
+            "is_pdp": true,
+            "tractor_unit_id": 4,
+            "tractor_unit_number": "T02",
+            "tractor_origin": "SAC",
+            "trailer_unit_id": 3,
+            "trailer_unit_number": "D001",
+            "origin_terminal": "SAC",
+            "destination_terminal": "SF",
+            "empty_miles": 0,
+            "loaded_miles": 93.3,
+            "distance_source": "preloaded_matrix",
+            "weight_lbs": 20000,
+            "volume_cuft": 1500,
+            "pallet_count": 10,
+            "order_ids": [
+              "LD-0030"
+            ],
+            "pickup_ids": [],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 93.3,
+              "revenue_usd": 767,
+              "driver_cost_usd": 60.65,
+              "fuel_cost_usd": 60.09,
+              "estimated_profit_usd": 646.26
+            }
+          }
+        ],
+        "total_revenue_usd": 1072.28,
+        "total_driver_cost_usd": 471.06,
+        "total_fuel_cost_usd": 466.74,
+        "total_estimated_profit_usd": 134.48,
+        "iterations": 2,
+        "stopped_by_user": false,
+        "created_at": "2026-12-22T14:22:49.904Z"
+      },
+      {
+        "id": 8,
+        "plan_code": "PLN-0008",
+        "solver_status": "Feasible",
+        "algorithm_name": "PDP En-Route Pickup & Delivery + Empty Reposition",
+        "allocations": [
+          {
+            "order_id": 23,
+            "load_id": "LD-0023",
+            "trailer_unit_id": 3,
+            "trailer_unit_number": "D001",
+            "origin_terminal": "LA",
+            "destination_terminal": "SF",
+            "weight_lbs": 20000,
+            "volume_cuft": 2100,
+            "pallet_count": 12,
+            "reservation_note": null,
+            "is_multi_stop": true,
+            "is_pdp": true
+          },
+          {
+            "order_id": 24,
+            "load_id": "LD-0024",
+            "trailer_unit_id": 3,
+            "trailer_unit_number": "D001",
+            "origin_terminal": "LA",
+            "destination_terminal": "SD",
+            "weight_lbs": 38000,
+            "volume_cuft": 2900,
+            "pallet_count": 23,
+            "reservation_note": null,
+            "is_multi_stop": true,
+            "is_pdp": true
+          },
+          {
+            "order_id": 25,
+            "load_id": "LD-0025",
+            "trailer_unit_id": 3,
+            "trailer_unit_number": "D001",
+            "origin_terminal": "FRS",
+            "destination_terminal": "LA",
+            "weight_lbs": 20000,
+            "volume_cuft": 1500,
+            "pallet_count": 10,
+            "reservation_note": null,
+            "is_multi_stop": true,
+            "is_pdp": true
+          },
+          {
+            "order_id": 27,
+            "load_id": "LD-0027",
+            "trailer_unit_id": 3,
+            "trailer_unit_number": "D001",
+            "origin_terminal": "LA",
+            "destination_terminal": "SF",
+            "weight_lbs": 20000,
+            "volume_cuft": 1500,
+            "pallet_count": 10,
+            "reservation_note": null,
+            "is_multi_stop": true,
+            "is_pdp": true
+          },
+          {
+            "order_id": 28,
+            "load_id": "LD-0028",
+            "trailer_unit_id": 3,
+            "trailer_unit_number": "D001",
+            "origin_terminal": "SAC",
+            "destination_terminal": "SF",
+            "weight_lbs": 20,
+            "volume_cuft": 7,
+            "pallet_count": 1,
+            "reservation_note": null,
+            "is_multi_stop": true,
+            "is_pdp": true
+          },
+          {
+            "order_id": 29,
+            "load_id": "LD-0029",
+            "trailer_unit_id": 3,
+            "trailer_unit_number": "D001",
+            "origin_terminal": "FRS",
+            "destination_terminal": "SD",
+            "weight_lbs": 10,
+            "volume_cuft": 2,
+            "pallet_count": 1,
+            "reservation_note": null,
+            "is_multi_stop": true,
+            "is_pdp": true
+          }
+        ],
+        "trips": [
+          {
+            "sequence_no": 1,
+            "is_empty_reposition": true,
+            "leg_type": "Bobtail",
+            "tractor_unit_id": 1,
+            "tractor_unit_number": "T01",
+            "tractor_origin": "SF",
+            "trailer_unit_id": null,
+            "trailer_unit_number": null,
+            "origin_terminal": "SF",
+            "destination_terminal": "FRS",
+            "empty_miles": 184.2,
+            "loaded_miles": 0,
+            "distance_source": "preloaded_matrix",
+            "weight_lbs": 0,
+            "volume_cuft": 0,
+            "pallet_count": 0,
+            "order_ids": [],
+            "pickup_ids": [],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 184.2,
+              "revenue_usd": 0,
+              "driver_cost_usd": 119.73,
+              "fuel_cost_usd": 118.64,
+              "estimated_profit_usd": -238.37
+            }
+          },
+          {
+            "sequence_no": 2,
+            "is_empty_reposition": false,
+            "leg_type": "Loaded",
+            "is_multi_stop": true,
+            "is_pdp": true,
+            "tractor_unit_id": 1,
+            "tractor_unit_number": "T01",
+            "tractor_origin": "FRS",
+            "trailer_unit_id": 3,
+            "trailer_unit_number": "D001",
+            "origin_terminal": "FRS",
+            "destination_terminal": "LA",
+            "empty_miles": 0,
+            "loaded_miles": 220.2,
+            "distance_source": "preloaded_matrix",
+            "weight_lbs": 20010,
+            "volume_cuft": 1502,
+            "pallet_count": 11,
+            "order_ids": [
+              "LD-0025"
+            ],
+            "pickup_ids": [
+              "LD-0029",
+              "LD-0025"
+            ],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 220.2,
+              "revenue_usd": 440.4,
+              "driver_cost_usd": 143.13,
+              "fuel_cost_usd": 141.82,
+              "estimated_profit_usd": 155.45
+            }
+          },
+          {
+            "sequence_no": 3,
+            "is_empty_reposition": false,
+            "leg_type": "Loaded",
+            "is_multi_stop": true,
+            "is_pdp": true,
+            "tractor_unit_id": 1,
+            "tractor_unit_number": "T01",
+            "tractor_origin": "LA",
+            "trailer_unit_id": 3,
+            "trailer_unit_number": "D001",
+            "origin_terminal": "LA",
+            "destination_terminal": "SD",
+            "empty_miles": 0,
+            "loaded_miles": 120.8,
+            "distance_source": "preloaded_matrix",
+            "weight_lbs": 38010,
+            "volume_cuft": 2902,
+            "pallet_count": 24,
+            "order_ids": [
+              "LD-0029",
+              "LD-0024"
+            ],
+            "pickup_ids": [
+              "LD-0024"
+            ],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 120.8,
+              "revenue_usd": 459.38,
+              "driver_cost_usd": 78.52,
+              "fuel_cost_usd": 77.8,
+              "estimated_profit_usd": 303.06
+            }
+          },
+          {
+            "sequence_no": 4,
+            "is_empty_reposition": true,
+            "leg_type": "Empty",
+            "is_multi_stop": true,
+            "is_pdp": true,
+            "tractor_unit_id": 1,
+            "tractor_unit_number": "T01",
+            "tractor_origin": "SD",
+            "trailer_unit_id": 3,
+            "trailer_unit_number": "D001",
+            "origin_terminal": "SD",
+            "destination_terminal": "LA",
+            "empty_miles": 120.8,
+            "loaded_miles": 0,
+            "distance_source": "preloaded_matrix",
+            "weight_lbs": 0,
+            "volume_cuft": 0,
+            "pallet_count": 0,
+            "order_ids": [],
+            "pickup_ids": [],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 120.8,
+              "revenue_usd": 0,
+              "driver_cost_usd": 78.52,
+              "fuel_cost_usd": 77.8,
+              "estimated_profit_usd": -156.32
+            }
+          },
+          {
+            "sequence_no": 5,
+            "is_empty_reposition": false,
+            "leg_type": "Loaded",
+            "is_multi_stop": true,
+            "is_pdp": true,
+            "tractor_unit_id": 1,
+            "tractor_unit_number": "T01",
+            "tractor_origin": "LA",
+            "trailer_unit_id": 3,
+            "trailer_unit_number": "D001",
+            "origin_terminal": "LA",
+            "destination_terminal": "SAC",
+            "empty_miles": 0,
+            "loaded_miles": 380,
+            "distance_source": "preloaded_matrix",
+            "weight_lbs": 40000,
+            "volume_cuft": 3600,
+            "pallet_count": 22,
+            "order_ids": [],
+            "pickup_ids": [
+              "LD-0027",
+              "LD-0023"
+            ],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 380,
+              "revenue_usd": 0,
+              "driver_cost_usd": 247,
+              "fuel_cost_usd": 244.75,
+              "estimated_profit_usd": -491.75
+            }
+          },
+          {
+            "sequence_no": 6,
+            "is_empty_reposition": false,
+            "leg_type": "Loaded",
+            "is_multi_stop": true,
+            "is_pdp": true,
+            "tractor_unit_id": 1,
+            "tractor_unit_number": "T01",
+            "tractor_origin": "SAC",
+            "trailer_unit_id": 3,
+            "trailer_unit_number": "D001",
+            "origin_terminal": "SAC",
+            "destination_terminal": "SF",
+            "empty_miles": 0,
+            "loaded_miles": 93.3,
+            "distance_source": "preloaded_matrix",
+            "weight_lbs": 40020,
+            "volume_cuft": 3607,
+            "pallet_count": 23,
+            "order_ids": [
+              "LD-0028",
+              "LD-0027",
+              "LD-0023"
+            ],
+            "pickup_ids": [
+              "LD-0028"
+            ],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 93.3,
+              "revenue_usd": 1534.19,
+              "driver_cost_usd": 60.65,
+              "fuel_cost_usd": 60.09,
+              "estimated_profit_usd": 1413.45
+            }
+          }
+        ],
+        "total_revenue_usd": 2433.97,
+        "total_driver_cost_usd": 727.55,
+        "total_fuel_cost_usd": 720.9,
+        "total_estimated_profit_usd": 985.52,
+        "iterations": 16,
+        "stopped_by_user": false,
+        "created_at": "2026-12-22T14:13:29.946Z"
+      },
+      {
+        "id": 7,
+        "plan_code": "PLN-0007",
+        "solver_status": "Feasible",
+        "algorithm_name": "PDP En-Route Pickup & Delivery + Empty Reposition",
+        "allocations": [
+          {
+            "order_id": 21,
+            "load_id": "LD-0021",
+            "trailer_unit_id": 2,
+            "trailer_unit_number": "D002",
+            "origin_terminal": "LA",
+            "destination_terminal": "SF",
+            "weight_lbs": 20000,
+            "volume_cuft": 1500,
+            "pallet_count": 10,
+            "reservation_note": null,
+            "is_multi_stop": true,
+            "is_pdp": true
+          },
+          {
+            "order_id": 22,
+            "load_id": "LD-0022",
+            "trailer_unit_id": 2,
+            "trailer_unit_number": "D002",
+            "origin_terminal": "FRS",
+            "destination_terminal": "SF",
+            "weight_lbs": 20000,
+            "volume_cuft": 1500,
+            "pallet_count": 10,
+            "reservation_note": null,
+            "is_multi_stop": true,
+            "is_pdp": true
+          }
+        ],
+        "trips": [
+          {
+            "sequence_no": 1,
+            "is_empty_reposition": true,
+            "leg_type": "Empty",
+            "tractor_unit_id": 1,
+            "tractor_unit_number": "T01",
+            "tractor_origin": "SD",
+            "trailer_unit_id": 2,
+            "trailer_unit_number": "D002",
+            "origin_terminal": "SD",
+            "destination_terminal": "LA",
+            "empty_miles": 120.8,
+            "loaded_miles": 0,
+            "distance_source": "preloaded_matrix",
+            "weight_lbs": 0,
+            "volume_cuft": 0,
+            "pallet_count": 0,
+            "order_ids": [],
+            "pickup_ids": [],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 120.8,
+              "revenue_usd": 0,
+              "driver_cost_usd": 78.52,
+              "fuel_cost_usd": 77.8,
+              "estimated_profit_usd": -156.32
+            }
+          },
+          {
+            "sequence_no": 2,
+            "is_empty_reposition": false,
+            "leg_type": "Loaded",
+            "is_multi_stop": true,
+            "is_pdp": true,
+            "tractor_unit_id": 1,
+            "tractor_unit_number": "T01",
+            "tractor_origin": "LA",
+            "trailer_unit_id": 2,
+            "trailer_unit_number": "D002",
+            "origin_terminal": "LA",
+            "destination_terminal": "FRS",
+            "empty_miles": 0,
+            "loaded_miles": 220.2,
+            "distance_source": "preloaded_matrix",
+            "weight_lbs": 20000,
+            "volume_cuft": 1500,
+            "pallet_count": 10,
+            "order_ids": [],
+            "pickup_ids": [
+              "LD-0021"
+            ],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 220.2,
+              "revenue_usd": 0,
+              "driver_cost_usd": 143.13,
+              "fuel_cost_usd": 141.82,
+              "estimated_profit_usd": -284.95
+            }
+          },
+          {
+            "sequence_no": 3,
+            "is_empty_reposition": false,
+            "leg_type": "Loaded",
+            "is_multi_stop": true,
+            "is_pdp": true,
+            "tractor_unit_id": 1,
+            "tractor_unit_number": "T01",
+            "tractor_origin": "FRS",
+            "trailer_unit_id": 2,
+            "trailer_unit_number": "D002",
+            "origin_terminal": "FRS",
+            "destination_terminal": "SF",
+            "empty_miles": 0,
+            "loaded_miles": 184.2,
+            "distance_source": "preloaded_matrix",
+            "weight_lbs": 40000,
+            "volume_cuft": 3000,
+            "pallet_count": 20,
+            "order_ids": [
+              "LD-0022",
+              "LD-0021"
+            ],
+            "pickup_ids": [
+              "LD-0022"
+            ],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 184.2,
+              "revenue_usd": 1135.4,
+              "driver_cost_usd": 119.73,
+              "fuel_cost_usd": 118.64,
+              "estimated_profit_usd": 897.03
+            }
+          }
+        ],
+        "total_revenue_usd": 1135.4,
+        "total_driver_cost_usd": 341.38,
+        "total_fuel_cost_usd": 338.26,
+        "total_estimated_profit_usd": 455.76,
+        "iterations": 2,
+        "stopped_by_user": false,
+        "created_at": "2026-12-22T13:32:00.002Z"
+      },
+      {
+        "id": 6,
+        "plan_code": "PLN-0006",
+        "solver_status": "Optimal",
+        "algorithm_name": "Greedy + Local Search (Swap)",
+        "allocations": [
+          {
+            "order_id": 15,
+            "load_id": "LD-0015",
+            "trailer_unit_id": 2,
+            "trailer_unit_number": "D002",
+            "origin_terminal": "SAC",
+            "destination_terminal": "SD",
+            "weight_lbs": 51000,
+            "volume_cuft": 4000,
+            "pallet_count": 25
+          }
+        ],
+        "trips": [
+          {
+            "sequence_no": 1,
+            "is_empty_reposition": true,
+            "leg_type": "Bobtail",
+            "tractor_unit_id": 1,
+            "tractor_unit_number": "T01",
+            "tractor_origin": "SD",
+            "trailer_unit_id": null,
+            "trailer_unit_number": null,
+            "origin_terminal": "SD",
+            "destination_terminal": "SAC",
+            "empty_miles": 505,
+            "loaded_miles": 0,
+            "distance_source": "preloaded_matrix",
+            "weight_lbs": 0,
+            "volume_cuft": 0,
+            "pallet_count": 0,
+            "order_ids": [],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 505,
+              "revenue_usd": 0,
+              "driver_cost_usd": 328.25,
+              "fuel_cost_usd": 325.25,
+              "estimated_profit_usd": -653.5
+            }
+          },
+          {
+            "sequence_no": 2,
+            "is_empty_reposition": false,
+            "leg_type": "Loaded",
+            "tractor_unit_id": 1,
+            "tractor_unit_number": "T01",
+            "tractor_origin": "SAC",
+            "trailer_unit_id": 2,
+            "trailer_unit_number": "D002",
+            "origin_terminal": "SAC",
+            "destination_terminal": "SD",
+            "empty_miles": 0,
+            "loaded_miles": 505,
+            "weight_lbs": 51000,
+            "volume_cuft": 4000,
+            "pallet_count": 25,
+            "order_ids": [
+              "LD-0015"
+            ],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 505,
+              "revenue_usd": 2575.5,
+              "driver_cost_usd": 328.25,
+              "fuel_cost_usd": 325.25,
+              "estimated_profit_usd": 1922
+            }
+          }
+        ],
+        "total_revenue_usd": 2575.5,
+        "total_driver_cost_usd": 656.5,
+        "total_fuel_cost_usd": 650.5,
+        "total_estimated_profit_usd": 1268.5,
+        "iterations": 1,
+        "stopped_by_user": false,
+        "created_at": "2026-12-22T06:00:23.157Z"
+      },
+      {
+        "id": 5,
+        "plan_code": "PLN-0005",
+        "solver_status": "Feasible",
+        "algorithm_name": "Greedy + Local Search (Swap)",
+        "allocations": [
+          {
+            "order_id": 12,
+            "load_id": "LD-0012",
+            "trailer_unit_id": 2,
+            "trailer_unit_number": "D002",
+            "origin_terminal": "SAC",
+            "destination_terminal": "SF",
+            "weight_lbs": 23000,
+            "volume_cuft": 1800,
+            "pallet_count": 13
+          },
+          {
+            "order_id": 13,
+            "load_id": "LD-0013",
+            "trailer_unit_id": 3,
+            "trailer_unit_number": "D001",
+            "origin_terminal": "SF",
+            "destination_terminal": "SD",
+            "weight_lbs": 50000,
+            "volume_cuft": 3000,
+            "pallet_count": 24
+          }
+        ],
+        "trips": [
+          {
+            "sequence_no": 1,
+            "is_empty_reposition": true,
+            "leg_type": "Bobtail",
+            "tractor_unit_id": 1,
+            "tractor_unit_number": "T01",
+            "tractor_origin": "SF",
+            "trailer_unit_id": null,
+            "trailer_unit_number": null,
+            "origin_terminal": "SF",
+            "destination_terminal": "SAC",
+            "empty_miles": 93.3,
+            "loaded_miles": 0,
+            "distance_source": "preloaded_matrix",
+            "weight_lbs": 0,
+            "volume_cuft": 0,
+            "pallet_count": 0,
+            "order_ids": [],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 93.3,
+              "revenue_usd": 0,
+              "driver_cost_usd": 60.65,
+              "fuel_cost_usd": 60.09,
+              "estimated_profit_usd": -120.74
+            }
+          },
+          {
+            "sequence_no": 2,
+            "is_empty_reposition": false,
+            "leg_type": "Loaded",
+            "tractor_unit_id": 1,
+            "tractor_unit_number": "T01",
+            "tractor_origin": "SAC",
+            "trailer_unit_id": 2,
+            "trailer_unit_number": "D002",
+            "origin_terminal": "SAC",
+            "destination_terminal": "SF",
+            "empty_miles": 0,
+            "loaded_miles": 93.3,
+            "weight_lbs": 23000,
+            "volume_cuft": 1800,
+            "pallet_count": 13,
+            "order_ids": [
+              "LD-0012"
+            ],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 93.3,
+              "revenue_usd": 214.59,
+              "driver_cost_usd": 60.65,
+              "fuel_cost_usd": 60.09,
+              "estimated_profit_usd": 93.85
+            }
+          },
+          {
+            "sequence_no": 3,
+            "is_empty_reposition": false,
+            "leg_type": "Loaded",
+            "tractor_unit_id": 1,
+            "tractor_unit_number": "T01",
+            "tractor_origin": "SF",
+            "trailer_unit_id": 3,
+            "trailer_unit_number": "D001",
+            "origin_terminal": "SF",
+            "destination_terminal": "SD",
+            "empty_miles": 0,
+            "loaded_miles": 504.1,
+            "weight_lbs": 50000,
+            "volume_cuft": 3000,
+            "pallet_count": 24,
+            "order_ids": [
+              "LD-0013"
+            ],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 504.1,
+              "revenue_usd": 2520.5,
+              "driver_cost_usd": 327.67,
+              "fuel_cost_usd": 324.67,
+              "estimated_profit_usd": 1868.16
+            }
+          }
+        ],
+        "total_revenue_usd": 2735.09,
+        "total_driver_cost_usd": 448.97,
+        "total_fuel_cost_usd": 444.85,
+        "total_estimated_profit_usd": 1841.27,
+        "iterations": 2,
+        "stopped_by_user": false,
+        "created_at": "2026-12-22T05:54:00.421Z"
+      },
+      {
+        "id": 4,
+        "plan_code": "PLN-0004",
+        "solver_status": "Feasible",
+        "algorithm_name": "Greedy + Local Search (Swap)",
+        "allocations": [
+          {
+            "order_id": 8,
+            "load_id": "LD-0008",
+            "trailer_unit_id": 2,
+            "trailer_unit_number": "D002",
+            "origin_terminal": "LA",
+            "destination_terminal": "SAC",
+            "weight_lbs": 2,
+            "volume_cuft": 1,
+            "pallet_count": 1
+          },
+          {
+            "order_id": 9,
+            "load_id": "LD-0009",
+            "trailer_unit_id": 3,
+            "trailer_unit_number": "D001",
+            "origin_terminal": "LA",
+            "destination_terminal": "SF",
+            "weight_lbs": 30000,
+            "volume_cuft": 2000,
+            "pallet_count": 16
+          },
+          {
+            "order_id": 11,
+            "load_id": "LD-0011",
+            "trailer_unit_id": 2,
+            "trailer_unit_number": "D002",
+            "origin_terminal": "LA",
+            "destination_terminal": "SAC",
+            "weight_lbs": 40000,
+            "volume_cuft": 2800,
+            "pallet_count": 14
+          }
+        ],
+        "trips": [
+          {
+            "sequence_no": 1,
+            "is_empty_reposition": true,
+            "leg_type": "Bobtail",
+            "tractor_unit_id": 1,
+            "tractor_unit_number": "T01",
+            "tractor_origin": "SF",
+            "trailer_unit_id": null,
+            "trailer_unit_number": null,
+            "origin_terminal": "SF",
+            "destination_terminal": "LA",
+            "empty_miles": 383.5,
+            "loaded_miles": 0,
+            "distance_source": "preloaded_matrix",
+            "weight_lbs": 0,
+            "volume_cuft": 0,
+            "pallet_count": 0,
+            "order_ids": [],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 383.5,
+              "revenue_usd": 0,
+              "driver_cost_usd": 249.28,
+              "fuel_cost_usd": 247,
+              "estimated_profit_usd": -496.27
+            }
+          },
+          {
+            "sequence_no": 2,
+            "is_empty_reposition": false,
+            "leg_type": "Loaded",
+            "tractor_unit_id": 1,
+            "tractor_unit_number": "T01",
+            "tractor_origin": "LA",
+            "trailer_unit_id": 2,
+            "trailer_unit_number": "D002",
+            "origin_terminal": "LA",
+            "destination_terminal": "SAC",
+            "empty_miles": 0,
+            "loaded_miles": 380,
+            "weight_lbs": 40002,
+            "volume_cuft": 2801,
+            "pallet_count": 15,
+            "order_ids": [
+              "LD-0008",
+              "LD-0011"
+            ],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 380,
+              "revenue_usd": 1520.08,
+              "driver_cost_usd": 247,
+              "fuel_cost_usd": 244.75,
+              "estimated_profit_usd": 1028.33
+            }
+          },
+          {
+            "sequence_no": 3,
+            "is_empty_reposition": true,
+            "leg_type": "Bobtail",
+            "tractor_unit_id": 1,
+            "tractor_unit_number": "T01",
+            "tractor_origin": "SAC",
+            "trailer_unit_id": null,
+            "trailer_unit_number": null,
+            "origin_terminal": "SAC",
+            "destination_terminal": "LA",
+            "empty_miles": 380,
+            "loaded_miles": 0,
+            "distance_source": "preloaded_matrix",
+            "weight_lbs": 0,
+            "volume_cuft": 0,
+            "pallet_count": 0,
+            "order_ids": [],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 380,
+              "revenue_usd": 0,
+              "driver_cost_usd": 247,
+              "fuel_cost_usd": 244.75,
+              "estimated_profit_usd": -491.75
+            }
+          },
+          {
+            "sequence_no": 4,
+            "is_empty_reposition": false,
+            "leg_type": "Loaded",
+            "tractor_unit_id": 1,
+            "tractor_unit_number": "T01",
+            "tractor_origin": "LA",
+            "trailer_unit_id": 3,
+            "trailer_unit_number": "D001",
+            "origin_terminal": "LA",
+            "destination_terminal": "SF",
+            "empty_miles": 0,
+            "loaded_miles": 383.5,
+            "weight_lbs": 30000,
+            "volume_cuft": 2000,
+            "pallet_count": 16,
+            "order_ids": [
+              "LD-0009"
+            ],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 383.5,
+              "revenue_usd": 1150.5,
+              "driver_cost_usd": 249.28,
+              "fuel_cost_usd": 247,
+              "estimated_profit_usd": 654.23
+            }
+          }
+        ],
+        "total_revenue_usd": 2670.58,
+        "total_driver_cost_usd": 992.56,
+        "total_fuel_cost_usd": 983.5,
+        "total_estimated_profit_usd": 694.54,
+        "iterations": 4,
+        "stopped_by_user": false,
+        "created_at": "2026-12-22T04:51:14.299Z"
+      },
+      {
+        "id": 3,
+        "plan_code": "PLN-0003",
+        "solver_status": "Optimal",
+        "algorithm_name": "Greedy + Local Search (Swap)",
+        "allocations": [
+          {
+            "order_id": 6,
+            "load_id": "LD-0006",
+            "trailer_unit_id": 2,
+            "trailer_unit_number": "TRL-001",
+            "origin_terminal": "LA",
+            "destination_terminal": "SF",
+            "weight_lbs": 2000,
+            "volume_cuft": 1500,
+            "pallet_count": 10
+          }
+        ],
+        "trips": [
+          {
+            "sequence_no": 1,
+            "is_empty_reposition": true,
+            "leg_type": "Bobtail",
+            "tractor_unit_id": 1,
+            "tractor_unit_number": "T01",
+            "tractor_origin": "SF",
+            "trailer_unit_id": null,
+            "trailer_unit_number": null,
+            "origin_terminal": "SF",
+            "destination_terminal": "LA",
+            "empty_miles": 383.5,
+            "loaded_miles": 0,
+            "distance_source": "preloaded_matrix",
+            "weight_lbs": 0,
+            "volume_cuft": 0,
+            "pallet_count": 0,
+            "order_ids": [],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 383.5,
+              "revenue_usd": 0,
+              "driver_cost_usd": 249.28,
+              "fuel_cost_usd": 247,
+              "estimated_profit_usd": -496.27
+            }
+          },
+          {
+            "sequence_no": 2,
+            "is_empty_reposition": false,
+            "leg_type": "Loaded",
+            "tractor_unit_id": 1,
+            "tractor_unit_number": "T01",
+            "tractor_origin": "LA",
+            "trailer_unit_id": 2,
+            "trailer_unit_number": "TRL-001",
+            "origin_terminal": "LA",
+            "destination_terminal": "SF",
+            "empty_miles": 0,
+            "loaded_miles": 383.5,
+            "weight_lbs": 2000,
+            "volume_cuft": 1500,
+            "pallet_count": 10,
+            "order_ids": [
+              "LD-0006"
+            ],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 383.5,
+              "revenue_usd": 76.7,
+              "driver_cost_usd": 249.28,
+              "fuel_cost_usd": 247,
+              "estimated_profit_usd": -419.57
+            }
+          }
+        ],
+        "total_revenue_usd": 76.7,
+        "total_driver_cost_usd": 498.56,
+        "total_fuel_cost_usd": 494,
+        "total_estimated_profit_usd": -915.84,
+        "iterations": 1,
+        "stopped_by_user": false,
+        "created_at": "2026-12-21T16:00:14.333Z"
+      },
+      {
+        "id": 2,
+        "plan_code": "PLN-0002",
+        "solver_status": "Feasible",
+        "algorithm_name": "Greedy + Local Search (Swap)",
+        "allocations": [
+          {
+            "order_id": 2,
+            "load_id": "LD-0002",
+            "trailer_unit_id": 2,
+            "trailer_unit_number": "TRL-001",
+            "origin_terminal": "SF",
+            "destination_terminal": "SAC",
+            "weight_lbs": 50000,
+            "volume_cuft": 1500,
+            "pallet_count": 10
+          },
+          {
+            "order_id": 4,
+            "load_id": "LD-0004",
+            "trailer_unit_id": 3,
+            "trailer_unit_number": "001",
+            "origin_terminal": "LA",
+            "destination_terminal": "SF",
+            "weight_lbs": 20000,
+            "volume_cuft": 1500,
+            "pallet_count": 10
+          }
+        ],
+        "trips": [
+          {
+            "sequence_no": 1,
+            "tractor_unit_id": 1,
+            "tractor_unit_number": "TRK-001",
+            "tractor_origin": "SF",
+            "trailer_unit_id": 2,
+            "trailer_unit_number": "TRL-001",
+            "origin_terminal": "SF",
+            "destination_terminal": "SAC",
+            "empty_miles": 0,
+            "loaded_miles": 93.3,
+            "weight_lbs": 50000,
+            "volume_cuft": 1500,
+            "pallet_count": 10,
+            "order_ids": [
+              "LD-0002"
+            ],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 93.3,
+              "revenue_usd": 466.5,
+              "driver_cost_usd": 60.65,
+              "fuel_cost_usd": 60.09,
+              "estimated_profit_usd": 345.76
+            }
+          },
+          {
+            "sequence_no": 2,
+            "tractor_unit_id": 1,
+            "tractor_unit_number": "TRK-001",
+            "tractor_origin": "SAC",
+            "trailer_unit_id": 3,
+            "trailer_unit_number": "001",
+            "origin_terminal": "LA",
+            "destination_terminal": "SF",
+            "empty_miles": 380,
+            "loaded_miles": 383.5,
+            "weight_lbs": 20000,
+            "volume_cuft": 1500,
+            "pallet_count": 10,
+            "order_ids": [
+              "LD-0004"
+            ],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 763.5,
+              "revenue_usd": 767,
+              "driver_cost_usd": 496.28,
+              "fuel_cost_usd": 491.75,
+              "estimated_profit_usd": -221.02
+            }
+          }
+        ],
+        "total_revenue_usd": 1233.5,
+        "total_driver_cost_usd": 556.93,
+        "total_fuel_cost_usd": 551.84,
+        "total_estimated_profit_usd": 124.74,
+        "iterations": 2,
+        "stopped_by_user": false,
+        "created_at": "2026-12-21T15:28:37.404Z"
+      },
+      {
+        "id": 1,
+        "plan_code": "PLN-0001",
+        "solver_status": "Optimal",
+        "algorithm_name": "Greedy + Local Search (Swap)",
+        "allocations": [
+          {
+            "order_id": 1,
+            "load_id": "LD-0001",
+            "trailer_unit_id": 2,
+            "trailer_unit_number": "TRL-001",
+            "origin_terminal": "LA",
+            "destination_terminal": "SF",
+            "weight_lbs": 20000,
+            "volume_cuft": 1500,
+            "pallet_count": 10
+          }
+        ],
+        "trips": [
+          {
+            "sequence_no": 1,
+            "tractor_unit_id": 1,
+            "tractor_unit_number": "TRK-001",
+            "tractor_origin": "LA",
+            "trailer_unit_id": 2,
+            "trailer_unit_number": "TRL-001",
+            "origin_terminal": "LA",
+            "destination_terminal": "SF",
+            "empty_miles": 0,
+            "loaded_miles": 383.5,
+            "weight_lbs": 20000,
+            "volume_cuft": 1500,
+            "pallet_count": 10,
+            "order_ids": [
+              "LD-0001"
+            ],
+            "snapshot": {
+              "rate_used": 0.0001,
+              "driver_cpm_used": 0.65,
+              "diesel_price_used": 3.8,
+              "mpg_used": 5.9
+            },
+            "economics": {
+              "total_actual_miles": 383.5,
+              "revenue_usd": 767,
+              "driver_cost_usd": 249.28,
+              "fuel_cost_usd": 247,
+              "estimated_profit_usd": 270.73
+            }
+          }
+        ],
+        "total_revenue_usd": 767,
+        "total_driver_cost_usd": 249.28,
+        "total_fuel_cost_usd": 247,
+        "total_estimated_profit_usd": 270.73,
+        "iterations": 1,
+        "stopped_by_user": false,
+        "created_at": "2026-12-21T14:33:02.435Z"
+      }
+    ],
+    "next_ids": {
+      "unit": 6,
+      "history": 86,
+      "order": 42,
+      "consist": 1,
+      "plan": 13
+    },
+    "event_logs": [
+      {
+        "id": 1,
+        "level": "INFO",
+        "module": "init",
+        "message": "Initialized Trucking Simulator V1.0 store",
+        "at": "2026-12-21T14:27:17.071Z"
+      },
+      {
+        "id": 2,
+        "level": "INFO",
+        "module": "fleet",
+        "message": "Renamed unit TRK-001 -> 01",
+        "at": "2026-12-21T15:39:25.116Z"
+      },
+      {
+        "id": 3,
+        "level": "INFO",
+        "module": "fleet",
+        "message": "Renamed unit 01 -> T01",
+        "at": "2026-12-21T15:39:50.962Z"
+      },
+      {
+        "id": 4,
+        "level": "INFO",
+        "module": "fleet",
+        "message": "Renamed unit TRL-001 -> TRL-001",
+        "at": "2026-12-21T15:39:52.328Z"
+      },
+      {
+        "id": 5,
+        "level": "INFO",
+        "module": "fleet",
+        "message": "Renamed unit 001 -> 001",
+        "at": "2026-12-21T15:39:53.467Z"
+      },
+      {
+        "id": 6,
+        "level": "INFO",
+        "module": "fleet",
+        "message": "Renamed unit TRL-001 -> D002",
+        "at": "2026-12-22T04:19:06.084Z"
+      },
+      {
+        "id": 7,
+        "level": "INFO",
+        "module": "fleet",
+        "message": "Renamed unit 001 -> D001",
+        "at": "2026-12-22T04:19:13.120Z"
+      },
+      {
+        "id": 8,
+        "level": "INFO",
+        "module": "fleet",
+        "message": "Renamed unit D001 -> D001",
+        "at": "2026-12-22T04:19:16.440Z"
+      },
+      {
+        "id": 9,
+        "level": "INFO",
+        "module": "fleet",
+        "message": "Renamed unit TRK-004 -> T02",
+        "at": "2026-12-22T13:55:22.683Z"
+      },
+      {
+        "id": 10,
+        "level": "INFO",
+        "module": "fleet",
+        "message": "Renamed unit T02 -> T02",
+        "at": "2026-12-22T13:55:24.442Z"
+      },
+      {
+        "id": 11,
+        "level": "INFO",
+        "module": "fleet",
+        "message": "Renamed unit TRL-005 -> D003",
+        "at": "2026-12-22T15:26:18.695Z"
+      },
+      {
+        "id": 12,
+        "level": "INFO",
+        "module": "fleet",
+        "message": "Renamed unit D003 -> D003",
+        "at": "2026-12-22T15:26:20.148Z"
+      }
+    ]
+  }
+}

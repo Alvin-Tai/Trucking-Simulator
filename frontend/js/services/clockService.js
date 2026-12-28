@@ -165,9 +165,10 @@ export function findNextEventMin(activeDispatches, simTimeMin, equipmentUnits = 
     }
   }
   for (const u of equipmentUnits || []) {
-    const t = u?.active_wash?.end_at_min;
-    if (typeof t === 'number' && t > simTimeMin + eps) {
-      if (next == null || t < next) next = t;
+    for (const t of [u?.active_wash?.end_at_min, u?.active_maintenance?.end_at_min]) {
+      if (typeof t === 'number' && t > simTimeMin + eps) {
+        if (next == null || t < next) next = t;
+      }
     }
   }
   return next;
