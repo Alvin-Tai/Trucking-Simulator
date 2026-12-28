@@ -20,6 +20,11 @@ extern "C" {
 #define TS_DEFAULT_LIQUID_PUMP_GPM 100.0
 #define TS_DEFAULT_DAY_CAB_MAX_MILES TS_DEFAULT_DAY_CAB_HARD_MAX_MILES
 #define TS_DEFAULT_DUE_HOURS     24.0
+#define TS_DEFAULT_REEFER_DIESEL_PRICE      5.90
+#define TS_DEFAULT_REEFER_AMBIENT_BURN_GPH  0.20
+#define TS_DEFAULT_PRE_TRIP_MINUTES         15
+#define TS_DEFAULT_POST_TRIP_MINUTES        15
+#define TS_DEFAULT_DECLARED_VALUE_USD       1000.0
 
 typedef enum {
     TS_SOLVER_NONE = 0,
@@ -69,6 +74,13 @@ typedef enum {
     TS_LEG_LOADED = 2
 } ts_leg_type_t;
 
+typedef enum {
+    TS_TEMP_NONE = 0,
+    TS_TEMP_AMBIENT = 1,
+    TS_TEMP_CHILLED = 2,
+    TS_TEMP_FROZEN = 3
+} ts_temp_mode_t;
+
 typedef struct {
     double weight_lbs;
     double loaded_miles;
@@ -86,6 +98,7 @@ typedef struct {
     double fuel_cost_usd;
     double estimated_profit_usd;
     double total_actual_miles;
+    double reefer_fuel_cost_usd; /* V3.5.0: dyed off-highway diesel for Reefer TRU */
 } ts_trip_cost_result_t;
 
 typedef struct {
@@ -104,6 +117,9 @@ typedef struct {
     ts_trailer_subtype_t required_subtype;
     double volume_gal;
     int dedicated_only;
+    /* V3.5.0–V4.7.0 Reefer temp mode & cargo declared value */
+    ts_temp_mode_t temp_mode;
+    double declared_value_usd;
 } ts_order_t;
 
 typedef struct {
@@ -131,6 +147,10 @@ typedef struct {
     double reefer_fuel_tank_gal;
     double reefer_fuel_burn_gph;
     double reefer_engine_hours;
+    /* V4.6.0 odometer & PM tracking */
+    double odometer_miles;
+    double last_pm_miles;
+    double last_tru_pm_hours;
 } ts_trailer_t;
 
 typedef struct {
@@ -145,6 +165,9 @@ typedef struct {
     int available_at_min;
     int hos_drive_used_min;
     int rest_until_min;
+    /* V4.6.0 odometer & PM tracking */
+    double odometer_miles;
+    double last_pm_miles;
 } ts_tractor_t;
 
 typedef struct {
@@ -183,6 +206,13 @@ typedef struct {
     int service_min;
     int start_min;
     int end_min;
+    /* V4.4.0–V4.5.1 time windows, Pre/Post-Trip & single BOL per terminal */
+    int pickup_wait_min;
+    int pre_trip_start_min;
+    int pre_trip_end_min;
+    int post_trip_start_min;
+    int post_trip_end_min;
+    int same_terminal_after_unload;
     ts_trip_cost_result_t economics;
 } ts_trip_t;
 
@@ -297,6 +327,32 @@ double ts_calc_manual_reposition_recovery_cost_usd(
     double short_recovery_miles, double short_recovery_rate_usd_per_mile,
     double hotel_fee_usd, int *out_type /* 0=none, 1=recovery, 2=hotel */
 );
+
+/* V3.5.0–V4.7.0 synced core helpers (Reefer fuel, TRU hrs, Pre/Post-Trip, single BOL, batch perms, calendar) */
+double ts_calc_reefer_fuel_cost_usd(
+    ts_temp_mode_t temp_mode, double total_hours,
+    double unit_burn_gph, double ambient_burn_gph,
+    double reefer_diesel_price
+);
+double ts_calc_tru_hours_for_leg(
+    ts_temp_mode_t temp_mode,
+    int drive_min, int load_dock_min, int unload_dock_min
+);
+int ts_calc_pre_trip_window(int ready_min, int pre_trip_minutes, int *out_start_min, int *out_end_min);
+int ts_calc_post_trip_window(int final_end_min, int post_trip_minutes, int *out_start_min, int *out_end_min);
+int ts_calc_pickup_wait_min(int arrive_or_ready_min, int earliest_pickup_min);
+int ts_calc_load_dock_minutes_single_bol(
+    int pallets, int base_dock_minutes, int minutes_per_pallet, int same_terminal_after_unload
+);
+void ts_accumulate_odometer_and_tru(
+    ts_tractor_t *tractor, ts_trailer_t *trailer,
+    double empty_miles, double loaded_miles,
+    int is_loaded_reefer, ts_temp_mode_t temp_mode,
+    int drive_min, int load_dock_min, int unload_dock_min
+);
+int ts_generate_batch_orderings(int n, int out_orders[][TS_MAX_ORDERS], int max_out);
+void ts_calendar_from_abs_day(int abs_day, int *out_month_idx, int *out_day_of_month, int *out_weekday_idx);
+int ts_next_month_delta_minutes(int sim_time_min);
 
 #ifdef __cplusplus
 }

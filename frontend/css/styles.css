@@ -232,3 +232,55 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; }
   align-items: center;
   justify-content: center;
 }
+
+/* V4.7.0: Unified Skip dropdown menu */
+.clock-skip-wrap {
+  position: relative;
+  display: inline-block;
+}
+.clock-skip-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 170px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+  padding: 4px;
+  z-index: 1200;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.clock-skip-menu[hidden] {
+  display: none;
+}
+.clock-skip-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: left;
+}
+.clock-skip-item:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+.clock-skip-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.clock-skip-item.clock-skip-next {
+  border-top: 1px solid var(--border);
+  margin-top: 2px;
+  padding-top: 8px;
+  color: var(--accent);
+}

@@ -17,6 +17,7 @@ int ts_calculate_trip_cost(const ts_trip_cost_input_t *in, ts_trip_cost_result_t
     out->revenue_usd = revenue;
     out->driver_cost_usd = driver_cost;
     out->fuel_cost_usd = fuel_cost;
+    out->reefer_fuel_cost_usd = 0.0;
     out->estimated_profit_usd = revenue - driver_cost - fuel_cost;
     return 0;
 }

@@ -5,7 +5,7 @@ import { renderSettingsView } from './views/settingsView.js';
 import { renderDealerView } from './views/dealerView.js';
 import { renderFleetView, updateFleetLiveCells } from './views/fleetView.js';
 import { renderOperationsView, clearOpsPreviews, refreshActiveDispatchesPanel } from './views/operationsView.js';
-import { formatSimClock } from './services/clockService.js';
+import { formatSimClock, computeNextMonthDeltaMinutes } from './services/clockService.js';
 import { renderMaintenanceView, refreshMaintenanceLivePanel } from './views/maintenanceView.js';
 import { renderWashView, refreshWashLivePanel } from './views/washView.js';
 
@@ -84,9 +84,33 @@ async function bootstrap() {
     const dotEl = document.getElementById('simClockDot');
     const toggleBtn = document.getElementById('clockToggleBtn');
     const scaleSel = document.getElementById('clockScaleSel');
+    const skipMenuBtn = document.getElementById('clockSkipMenuBtn');
+    const skipMenu = document.getElementById('clockSkipMenu');
     const plus1hBtn = document.getElementById('clockPlus1hBtn');
     const plus4hBtn = document.getElementById('clockPlus4hBtn');
+    const plus1dBtn = document.getElementById('clockPlus1dBtn');
+    const plus1wBtn = document.getElementById('clockPlus1wBtn');
+    const plus1moBtn = document.getElementById('clockPlus1moBtn');
     const nextEventBtn = document.getElementById('clockNextEventBtn');
+
+    const closeSkipMenu = () => {
+      if (skipMenu) skipMenu.hidden = true;
+      if (skipMenuBtn) skipMenuBtn.setAttribute('aria-expanded', 'false');
+    };
+    skipMenuBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!skipMenu) return;
+      const open = skipMenu.hidden;
+      skipMenu.hidden = !open;
+      skipMenuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    document.addEventListener('click', (e) => {
+      if (!skipMenu || skipMenu.hidden) return;
+      if (!skipMenu.contains(e.target) && e.target !== skipMenuBtn) closeSkipMenu();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeSkipMenu();
+    });
 
     const ICON_PAUSE_SVG = '<svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="0.8"/><rect x="7" y="1.5" width="3" height="9" rx="0.8"/></svg>';
     const ICON_PLAY_SVG = '<svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M2.5 1.5L10.2 6L2.5 10.5V1.5Z"/></svg>';
@@ -148,31 +172,32 @@ async function bootstrap() {
       syncClockUi();
     });
 
-    plus1hBtn?.addEventListener('click', () => {
-      const res = repo.advanceClock(60);
+    const runSkipAdvance = (deltaMinutes) => {
+      closeSkipMenu();
+      const res = repo.advanceClock(deltaMinutes);
       syncClockUi();
-      if (res.settledPlans.length > 0 || (res.settledWashes || []).length > 0 || (res.settledMaintenances || []).length > 0) handleSettled(res.settledPlans, res.settledWashes, res.settledMaintenances);
-      else {
+      if (res.settledPlans.length > 0 || (res.settledWashes || []).length > 0 || (res.settledMaintenances || []).length > 0) {
+        handleSettled(res.settledPlans, res.settledWashes, res.settledMaintenances);
+      } else {
         refreshActiveDispatchesPanel(document.getElementById('tab-operations'), ctx);
         updateFleetLiveCells(document.getElementById('tab-fleet'), ctx);
         refreshWashLivePanel(document.getElementById('tab-wash'), ctx);
         refreshMaintenanceLivePanel(document.getElementById('tab-maintenance'), ctx);
+        renderOperationsView(document.getElementById('tab-operations'), ctx);
       }
-    });
+    };
 
-    plus4hBtn?.addEventListener('click', () => {
-      const res = repo.advanceClock(240);
-      syncClockUi();
-      if (res.settledPlans.length > 0 || (res.settledWashes || []).length > 0 || (res.settledMaintenances || []).length > 0) handleSettled(res.settledPlans, res.settledWashes, res.settledMaintenances);
-      else {
-        refreshActiveDispatchesPanel(document.getElementById('tab-operations'), ctx);
-        updateFleetLiveCells(document.getElementById('tab-fleet'), ctx);
-        refreshWashLivePanel(document.getElementById('tab-wash'), ctx);
-        refreshMaintenanceLivePanel(document.getElementById('tab-maintenance'), ctx);
-      }
+    plus1hBtn?.addEventListener('click', () => runSkipAdvance(60));
+    plus4hBtn?.addEventListener('click', () => runSkipAdvance(240));
+    plus1dBtn?.addEventListener('click', () => runSkipAdvance(1440));
+    plus1wBtn?.addEventListener('click', () => runSkipAdvance(10080));
+    plus1moBtn?.addEventListener('click', () => {
+      const curSim = Number(repo.ensureClockState().sim_time_min || 0);
+      runSkipAdvance(computeNextMonthDeltaMinutes(curSim));
     });
 
     nextEventBtn?.addEventListener('click', () => {
+      closeSkipMenu();
       const res = repo.advanceToNextEvent();
       syncClockUi();
       if (res.settledPlans.length > 0 || (res.settledWashes || []).length > 0 || (res.settledMaintenances || []).length > 0) handleSettled(res.settledPlans, res.settledWashes, res.settledMaintenances);

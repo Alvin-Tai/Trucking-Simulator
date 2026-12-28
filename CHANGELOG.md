@@ -2,6 +2,26 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [4.7.0] - 2026-12-28
+### Added
+- **Calendar Month/Day Clock & Unified `Skip ▾` Menu (`clockService.js`, `index.html`, `styles.css`, `app.js`)**:
+  - Global clock now displays weekday + month/day + time (**`Mon, Jan 1 · 00:00`**) using a fixed 365-day year (no year shown, February fixed at 28 days) to prepare for future seasons.
+  - All skip actions are grouped in one compact **`Skip ▾`** dropdown ordered by duration: **`+1h` → `+4h` → `+1d` → `+1w` → `+1mo` → `Next Event`** (auto-closes on select / outside click / Escape; `+1mo` clamps to same day of next month, e.g., `Jan 31 → Feb 28`).
+- **Dedicated `Odometer / TRU` Column in Fleet (`fleetView.js`)**:
+  - Split odometer & Reefer TRU hours out of the model subtitle into their own column: line 1 **`Since PM: X mi`**, line 2 **`Total: Y mi`**, line 3 **`TRU: Z hrs`** (Reefers only).
+- **Order Cargo Value (`declared_value_usd`) & Inline `Load ID` Editing (`storeRepo.js`, `operationsView.js`)**:
+  - Added **`Cargo Value ($)`** under **`3. Cargo & Requirements`** defaulting to **`$1,000`** (stored on orders and backfilled for existing saves in `Schema v20`).
+  - Removed manual `Load ID` input from `Create Freight Order` (always auto-generates unique `LD-xxxx`); **`Open Freight Orders`** now supports inline `Load ID` editing + **`Save`** with non-empty & uniqueness checks (locked read-only once dispatched).
+- **Full C11 Core Engine Synchronization (`core/include/trucking_core.h`, `core/src/cost.c`, `core/src/dispatch.c`, `core/tests/test_core.c`)**:
+  - Synced V3.5.0–V4.7.0 core helpers: Reefer 3-mode dyed diesel cost, TRU hours accumulation, `Pre-Trip` / `Post-Trip` windows, `pickup_wait_min`, single `Check-in/BOL` per terminal stop, exact batch permutations (`<= 4` batches), fixed 365-day calendar & next-month clamping, and `declared_value_usd` / odometer fields.
+  - Added `test_v350_v470_synced_core_features` (`16/16 PASS` under `gcc -std=c11 -O2 -Wall -Wextra -Werror`).
+- **Schema `v20` Migration (`020_declared_value_and_calendar_clock`)**: Backfills `declared_value_usd: 1000` on existing orders.
+- **Tests**: Added `testV470CalendarSkipCargoValueAndLoadId` (`42/42 PASS`).
+
+### Changed
+- **Documentation (`README.md`)**: Updated current version to `V4.7.0` / `Schema v20`.
+- **Script Cache-Bust (`index.html`)**: Updated `js/app.js?v=4.7.0`.
+
 ## [4.6.0] - 2026-12-27
 ### Added
 - **Real Odometer (`odometer_miles`) & Reefer TRU Engine Hours (`tru_engine_hours`) (`storeRepo.js`)**:

@@ -2,7 +2,7 @@ import { generateSimulatedVin } from '../services/vinService.js';
 import { anchorPlanToSimTime, findNextEventMin, computeAnchoredSimTime, canCancelActiveDispatch } from '../services/clockService.js';
 
 const STORAGE_KEY = 'trucking_simulator_v1_state';
-const CURRENT_SCHEMA_VERSION = 19;
+const CURRENT_SCHEMA_VERSION = 20;
 
 export class StoreRepository {
   constructor({ terminals, catalog, defaultSettings }) {
@@ -137,7 +137,8 @@ export class StoreRepository {
         { version: 16, name: '016_timed_exterior_wash', applied_at: now },
         { version: 17, name: '017_time_windows_and_pre_trip', applied_at: now },
         { version: 18, name: '018_post_trip_inspection', applied_at: now },
-        { version: 19, name: '019_odometer_pm_and_tru_hours', applied_at: now }
+        { version: 19, name: '019_odometer_pm_and_tru_hours', applied_at: now },
+        { version: 20, name: '020_declared_value_and_calendar_clock', applied_at: now }
       ],
       settings: structuredClone(this.defaultSettings),
       equipment_units: starterUnits,
@@ -281,6 +282,15 @@ export class StoreRepository {
     if (copy.schema_version < 19) {
       copy.migrations.push({ version: 19, name: '019_odometer_pm_and_tru_hours', applied_at: now });
       copy.schema_version = 19;
+    }
+    if (copy.schema_version < 20) {
+      copy.migrations.push({ version: 20, name: '020_declared_value_and_calendar_clock', applied_at: now });
+      copy.schema_version = 20;
+    }
+    if (Array.isArray(copy.freight_orders)) {
+      for (const ord of copy.freight_orders) {
+        if (!Number.isFinite(Number(ord.declared_value_usd))) ord.declared_value_usd = 1000;
+      }
     }
     if (!Array.isArray(copy.maintenance_records)) copy.maintenance_records = [];
     // Non-destructive backfill of V2.x timing & Day Cab settings
@@ -602,6 +612,7 @@ export class StoreRepository {
       road_distance_miles: Number(orderInput.road_distance_miles),
       rate_per_lb_mile: Number(orderInput.rate_per_lb_mile),
       revenue_usd: Number(orderInput.revenue_usd),
+      declared_value_usd: orderInput.declared_value_usd != null && Number.isFinite(Number(orderInput.declared_value_usd)) ? Math.max(0, Number(orderInput.declared_value_usd)) : 1000,
       due_in_hours: dueInHours,
       pickup_at_min: orderInput.pickup_at_min != null ? Number(orderInput.pickup_at_min) : null,
       delivery_due_min: orderInput.delivery_due_min != null ? Number(orderInput.delivery_due_min) : null,
@@ -622,6 +633,23 @@ export class StoreRepository {
    * Deletes an Open freight order so users can remove unfeasible/over-capacity orders.
    * Completed orders are preserved for historical dispatch audit integrity.
    */
+  updateOrderLoadId(orderId, newLoadId) {
+    const order = this.state.freight_orders.find((o) => o.id === Number(orderId));
+    if (!order) throw new Error('Order not found.');
+    if (order.status !== 'Open') {
+      throw new Error(`Cannot rename order ${order.load_id} with status "${order.status}". Only Open orders can be renamed.`);
+    }
+    const clean = String(newLoadId || '').trim();
+    if (!clean) throw new Error('Load ID cannot be empty.');
+    if (clean === order.load_id) return order;
+    if (this.state.freight_orders.some((o) => o.id !== order.id && o.load_id === clean)) {
+      throw new Error(`Load ID "${clean}" already exists.`);
+    }
+    order.load_id = clean;
+    this.save();
+    return order;
+  }
+
   deleteOrder(orderId) {
     const idx = this.state.freight_orders.findIndex((o) => o.id === orderId);
     if (idx === -1) throw new Error('Order not found.');

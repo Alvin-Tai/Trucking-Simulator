@@ -87,10 +87,15 @@ export function renderOperationsView(container, ctx) {
     .map(
       (o) => `
       <tr>
-        <td><strong>${o.load_id}</strong></td>
+        <td>
+          <div style="display:flex;gap:4px;align-items:center;">
+            <input type="text" class="order-loadid-input" data-id="${o.id}" value="${o.load_id.replace(/"/g, '&quot;')}" style="width:98px;padding:3px 6px;font-size:12px;" />
+            <button type="button" class="btn btn-secondary btn-sm save-loadid-btn" data-id="${o.id}" style="padding:3px 6px;">Save</button>
+          </div>
+        </td>
         <td>${o.commodity}</td>
         <td>${o.origin_terminal} → ${o.destination_terminal} (${o.road_distance_miles} mi)</td>
-        <td>${o.required_trailer_type === 'Tanker' ? `${o.weight_lbs.toLocaleString()} lbs · ${(o.volume_gal || 0).toLocaleString()} gal (${o.required_trailer_subtype || 'Food Grade'})` : `${o.weight_lbs.toLocaleString()} lbs · ${o.volume_cuft.toLocaleString()} cu ft · ${o.pallet_count} plt${o.required_trailer_type === 'Reefer' ? ` · <span class="badge badge-info" style="font-size:0.7rem;">${o.temp_mode || 'Chilled'}</span>` : ''}${o.dedicated_only ? ' · <span class="badge warn" style="font-size:0.7rem;">Dedicated</span>' : ''}`}</td>
+        <td>${o.required_trailer_type === 'Tanker' ? `${o.weight_lbs.toLocaleString()} lbs · ${(o.volume_gal || 0).toLocaleString()} gal (${o.required_trailer_subtype || 'Food Grade'})` : `${o.weight_lbs.toLocaleString()} lbs · ${o.volume_cuft.toLocaleString()} cu ft · ${o.pallet_count} plt${o.required_trailer_type === 'Reefer' ? ` · <span class="badge badge-info" style="font-size:0.7rem;">${o.temp_mode || 'Chilled'}</span>` : ''}${o.dedicated_only ? ' · <span class="badge warn" style="font-size:0.7rem;">Dedicated</span>' : ''}`}<div class="muted" style="font-size:11px;">Value: $${Number(o.declared_value_usd ?? 1000).toLocaleString()}</div></td>
         <td>${formatOrderWindowLabel(o)}</td>
         <td>${formatUsd(o.revenue_usd)}</td>
         <td><button class="btn btn-danger btn-sm delete-order-btn" data-id="${o.id}">Delete</button></td>
@@ -175,9 +180,7 @@ export function renderOperationsView(container, ctx) {
               <label class="field">Commodity
                 <input name="commodity" value="General Dry Freight" required />
               </label>
-              <label class="field">Load ID (optional)
-                <input name="load_id" placeholder="Auto LD-XXXX" />
-              </label>
+
             </div>
           </div>
 
@@ -216,6 +219,9 @@ export function renderOperationsView(container, ctx) {
                   <option value="Frozen">Frozen (0°F · full burn)</option>
                   <option value="Ambient">Ambient (55–65°F · light burn)</option>
                 </select>
+              </label>
+              <label class="field">Cargo Value ($)
+                <input name="declared_value_usd" type="number" min="0" step="100" value="1000" required />
               </label>
               <label class="field" id="dryVanConsolidationField" style="display:flex;align-items:center;gap:8px;padding-top:20px;cursor:pointer;">
                 <input name="allow_consolidation" type="checkbox" checked style="width:auto;" />
@@ -404,8 +410,10 @@ export function renderOperationsView(container, ctx) {
           ? (ctx.repo.state.settings.reefer_rate_per_lb_mile ?? 0.00013)
           : ctx.repo.state.settings.default_rate_per_lb_mile;
       const revenue = Math.round((weight * distInfo.distance_miles * rate + Number.EPSILON) * 100) / 100;
+      const rawDeclared = Number(fd.get('declared_value_usd'));
       const ord = ctx.repo.addOrder({
-        load_id: String(fd.get('load_id') || ''),
+        load_id: '',
+        declared_value_usd: Number.isFinite(rawDeclared) && rawDeclared >= 0 ? rawDeclared : 1000,
         commodity: String(fd.get('commodity') || ''),
         origin_terminal: origin,
         destination_terminal: dest,
@@ -429,6 +437,24 @@ export function renderOperationsView(container, ctx) {
     } catch (err) {
       ctx.showBanner(err.message, 'error');
     }
+  });
+
+  container.querySelectorAll('.save-loadid-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = Number(btn.dataset.id);
+      const input = container.querySelector(`.order-loadid-input[data-id="${id}"]`);
+      try {
+        const oldVal = (ctx.repo.state.freight_orders.find((o) => o.id === id) || {}).load_id;
+        const ord = ctx.repo.updateOrderLoadId(id, input?.value || '');
+        if (currentPlan && oldVal && oldVal !== ord.load_id) {
+          clearOpsPreviews();
+        }
+        ctx.showBanner(`Updated Load ID to "${ord.load_id}".`, 'success');
+        ctx.renderAll();
+      } catch (err) {
+        ctx.showBanner(err.message, 'error');
+      }
+    });
   });
 
   container.querySelectorAll('.delete-order-btn').forEach((btn) => {

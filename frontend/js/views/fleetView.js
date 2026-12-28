@@ -62,7 +62,12 @@ export function renderFleetView(container, ctx) {
       const truInfo = getTruPmStatus(u, ctx.repo.state.settings || {});
       const pmBadge = pmInfo.status !== 'OK' ? ` <span class="badge ${pmInfo.badgeCls}">${pmInfo.status}</span>` : '';
       const truPmBadge = truInfo && truInfo.status !== 'TRU OK' ? ` <span class="badge ${truInfo.badgeCls}">${truInfo.status}</span>` : '';
-      const odoMeta = ` · ${pmInfo.odo.toLocaleString(undefined, { maximumFractionDigits: 1 })} mi${truInfo ? ` · ${truInfo.hrs.toLocaleString(undefined, { maximumFractionDigits: 1 })} TRU hrs` : ''}`;
+      const odoColHtml = `
+        <div style="font-size:12px;line-height:1.45;white-space:nowrap;">
+          <div>Since PM: <strong>${pmInfo.sincePm.toLocaleString(undefined, { maximumFractionDigits: 1 })} mi</strong></div>
+          <div class="muted">Total: ${pmInfo.odo.toLocaleString(undefined, { maximumFractionDigits: 1 })} mi</div>
+          ${truInfo ? `<div class="muted">TRU: ${truInfo.hrs.toLocaleString(undefined, { maximumFractionDigits: 1 })} hrs</div>` : ''}
+        </div>`;
       const reeferMeta = u.trailer_type === 'Reefer' && u.reefer_unit_label
         ? ` · ${u.reefer_unit_brand || ''} ${u.reefer_unit_model || ''}${u.reefer_fuel_tank_gal ? ` (${u.reefer_fuel_tank_gal} gal tank` : ''}${u.reefer_engine_hours != null ? ` · ${u.reefer_engine_hours} hr)` : u.reefer_fuel_tank_gal ? ')' : ''}`
         : '';
@@ -74,11 +79,12 @@ export function renderFleetView(container, ctx) {
               <input type="text" class="unit-rename-input" data-id="${u.id}" value="${escapeAttr(u.unit_number)}" style="width:120px;padding:4px 8px;" />
               <button class="btn btn-secondary btn-sm rename-btn" data-id="${u.id}">Save #</button>
             </div>
-            <div class="muted" style="margin-top:4px;">${u.year} ${u.manufacturer} ${u.model_name}${reeferMeta}${odoMeta}${u.has_side_skirt && u.side_skirt_name ? ` · ${u.side_skirt_name}` : ''}</div>
+            <div class="muted" style="margin-top:4px;">${u.year} ${u.manufacturer} ${u.model_name}${reeferMeta}${u.has_side_skirt && u.side_skirt_name ? ` · ${u.side_skirt_name}` : ''}</div>
           </td>
           <td><span class="badge badge-info">${u.category.toUpperCase()}${u.cab_type ? ' · ' + u.cab_type : u.trailer_type ? ' · ' + u.trailer_type + (u.trailer_subtype ? ' · ' + u.trailer_subtype : '') : ''}</span>${truBadge}${skirtBadge}</td>
           <td><code>${u.simulated_vin}</code></td>
           <td>${cap}</td>
+          <td>${odoColHtml}</td>
           <td><span data-live-status="${u.id}">${liveHtml}</span>${tankBadge}${pmBadge}${truPmBadge}</td>
           <td>
             <strong>${u.current_terminal}</strong>
@@ -136,8 +142,8 @@ export function renderFleetView(container, ctx) {
     ? `
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Unit # &amp; Model</th><th>Category</th><th>VIN (Simulated)</th><th>Capacity / MPG</th><th>Status</th><th>Terminal</th><th>Actions</th></tr></thead>
-          <tbody>${rows || '<tr><td colspan="7" class="muted">No equipment acquired yet. Visit Dealer to add units.</td></tr>'}</tbody>
+          <thead><tr><th>Unit # &amp; Model</th><th>Category</th><th>VIN (Simulated)</th><th>Capacity / MPG</th><th>Odometer / TRU</th><th>Status</th><th>Terminal</th><th>Actions</th></tr></thead>
+          <tbody>${rows || '<tr><td colspan="8" class="muted">No equipment acquired yet. Visit Dealer to add units.</td></tr>'}</tbody>
         </table>
       </div>`
     : `

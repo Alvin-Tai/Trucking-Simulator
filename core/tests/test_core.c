@@ -434,6 +434,58 @@ static void test_v260_v340_synced_core_features(void) {
     printf("[PASS] test_v260_v340_synced_core_features\n");
 }
 
+
+static void test_v350_v470_synced_core_features(void) {
+    /* 1. Reefer 3-mode dyed diesel cost */
+    double frozen_cost = ts_calc_reefer_fuel_cost_usd(TS_TEMP_FROZEN, 10.0, 0.8, 0.2, 5.90);
+    double ambient_cost = ts_calc_reefer_fuel_cost_usd(TS_TEMP_AMBIENT, 10.0, 0.8, 0.2, 5.90);
+    assert(fabs(frozen_cost - 47.20) < 1e-6);
+    assert(fabs(ambient_cost - 11.80) < 1e-6);
+
+    /* 2. Pre-Trip / Post-Trip windows & pickup wait */
+    int pt_s = 0, pt_e = 0, po_s = 0, po_e = 0;
+    assert(ts_calc_pre_trip_window(0, 15, &pt_s, &pt_e) == 15);
+    assert(pt_s == 0 && pt_e == 15);
+    assert(ts_calc_post_trip_window(500, 15, &po_s, &po_e) == 515);
+    assert(po_s == 500 && po_e == 515);
+    assert(ts_calc_pickup_wait_min(100, 180) == 80);
+    assert(ts_calc_pickup_wait_min(200, 180) == 0);
+
+    /* 3. Single Check-in/BOL per terminal stop */
+    assert(ts_calc_load_dock_minutes_single_bol(10, 15, 2, 0) == 35);
+    assert(ts_calc_load_dock_minutes_single_bol(10, 15, 2, 1) == 20);
+
+    /* 4. Odometer & TRU hours accumulation */
+    ts_tractor_t trk; memset(&trk, 0, sizeof(trk));
+    ts_trailer_t trl; memset(&trl, 0, sizeof(trl));
+    trl.type = TS_TRAILER_REEFER;
+    ts_accumulate_odometer_and_tru(&trk, &trl, 20.0, 380.0, 1, TS_TEMP_FROZEN, 480, 30, 30);
+    ts_accumulate_odometer_and_tru(&trk, &trl, 0.0, 380.0, 1, TS_TEMP_AMBIENT, 420, 30, 30);
+    assert(fabs(trk.odometer_miles - 780.0) < 1e-6);
+    assert(fabs(trl.odometer_miles - 780.0) < 1e-6);
+    assert(fabs(trl.reefer_engine_hours - 11.0) < 1e-6);
+
+    /* 5. General batch permutations (3! = 6) */
+    int perms[32][TS_MAX_ORDERS];
+    assert(ts_generate_batch_orderings(3, perms, 32) == 6);
+
+    /* 6. Fixed 365-day calendar & next-month clamping */
+    int m = 0, dom = 0, wd = 0;
+    ts_calendar_from_abs_day(30, &m, &dom, &wd); /* Jan 31 */
+    assert(m == 0 && dom == 31);
+    int d_jan31 = 30 * 1440;
+    int delta_feb = ts_next_month_delta_minutes(d_jan31);
+    ts_calendar_from_abs_day((d_jan31 + delta_feb) / 1440, &m, &dom, &wd);
+    assert(m == 1 && dom == 28); /* clamped to Feb 28 */
+
+    int d_mar31 = (31 + 28 + 30) * 1440; /* Mar 31 */
+    int delta_apr = ts_next_month_delta_minutes(d_mar31);
+    ts_calendar_from_abs_day((d_mar31 + delta_apr) / 1440, &m, &dom, &wd);
+    assert(m == 3 && dom == 30); /* clamped to Apr 30 */
+
+    printf("[PASS] test_v350_v470_synced_core_features\n");
+}
+
 int main(void) {
     test_cost_calculation();
     test_allocation_constraints_and_gcwr();
@@ -450,6 +502,7 @@ int main(void) {
     test_v240_day_cab_two_tier_hotel_fee();
     test_v300_compare_economic_first();
     test_v260_v340_synced_core_features();
-    printf("All C11 core tests passed (15/15).\n");
+    test_v350_v470_synced_core_features();
+    printf("All C11 core tests passed (16/16).\n");
     return 0;
 }

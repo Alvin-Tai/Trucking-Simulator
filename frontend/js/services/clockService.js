@@ -5,6 +5,45 @@
  */
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]; // fixed 365-day year (no leap year)
+
+export function calendarFromAbsDay(absDay) {
+  const d = Math.max(0, Math.floor(Number(absDay) || 0));
+  let doy = d % 365;
+  let monthIdx = 0;
+  while (monthIdx < 11 && doy >= MONTH_DAYS[monthIdx]) {
+    doy -= MONTH_DAYS[monthIdx];
+    monthIdx++;
+  }
+  return {
+    absDay: d,
+    yearIdx: Math.floor(d / 365),
+    monthIdx,
+    monthName: MONTH_NAMES[monthIdx],
+    dayOfMonth: doy + 1,
+    weekday: WEEKDAYS[d % 7]
+  };
+}
+
+/**
+ * Returns minutes to advance from simTimeMin to the same day of next month
+ * (clamped to the last day of next month; e.g. Jan 31 -> Feb 28, Mar 31 -> Apr 30).
+ */
+export function computeNextMonthDeltaMinutes(simTimeMin) {
+  const rawMin = Math.max(0, Number(simTimeMin) || 0);
+  const absDay = Math.floor(rawMin / 1440);
+  const remMin = rawMin - absDay * 1440;
+  const cal = calendarFromAbsDay(absDay);
+  const nextMonthIdx = (cal.monthIdx + 1) % 12;
+  const targetYearIdx = cal.yearIdx + (cal.monthIdx === 11 ? 1 : 0);
+  const targetDayOfMonth = Math.min(cal.dayOfMonth, MONTH_DAYS[nextMonthIdx]);
+  let targetDoy = targetDayOfMonth - 1;
+  for (let m = 0; m < nextMonthIdx; m++) targetDoy += MONTH_DAYS[m];
+  const targetAbsDay = targetYearIdx * 365 + targetDoy;
+  const targetMin = targetAbsDay * 1440 + remMin;
+  return Math.max(0, targetMin - rawMin);
+}
 
 export function computeAnchoredSimTime(clock, nowTs = Date.now()) {
   if (!clock || typeof clock !== 'object') return 0;
@@ -21,19 +60,19 @@ export function formatSimClock(simTimeMin, includeSeconds = false) {
   const rawMin = Math.max(0, Number(simTimeMin) || 0);
   if (!includeSeconds) {
     const total = Math.floor(rawMin);
-    const weekday = WEEKDAYS[Math.floor(total / 1440) % 7];
+    const cal = calendarFromAbsDay(Math.floor(total / 1440));
     const rem = total % 1440;
     const hh = String(Math.floor(rem / 60)).padStart(2, '0');
     const mm = String(rem % 60).padStart(2, '0');
-    return `${weekday} · ${hh}:${mm}`;
+    return `${cal.weekday}, ${cal.monthName} ${cal.dayOfMonth} · ${hh}:${mm}`;
   }
   const totalSec = Math.floor(rawMin * 60 + 1e-9);
-  const weekday = WEEKDAYS[Math.floor(totalSec / 86400) % 7];
+  const cal = calendarFromAbsDay(Math.floor(totalSec / 86400));
   const remSec = totalSec % 86400;
   const hh = String(Math.floor(remSec / 3600)).padStart(2, '0');
   const mm = String(Math.floor((remSec % 3600) / 60)).padStart(2, '0');
   const ss = String(remSec % 60).padStart(2, '0');
-  return `${weekday} · ${hh}:${mm}:${ss}`;
+  return `${cal.weekday}, ${cal.monthName} ${cal.dayOfMonth} · ${hh}:${mm}:${ss}`;
 }
 
 export function formatDurationShort(minutes) {
@@ -53,9 +92,9 @@ export function buildSimDayOptions(simTimeMin, count = 8) {
   const opts = [];
   for (let offset = 0; offset < count; offset++) {
     const absDay = baseDayIdx + offset;
-    const weekday = WEEKDAYS[absDay % 7];
+    const cal = calendarFromAbsDay(absDay);
     const tag = offset === 0 ? ' (Today)' : ` (+${offset}d)`;
-    opts.push({ absDay, offset, weekday, label: `${weekday}${tag}` });
+    opts.push({ absDay, offset, weekday: cal.weekday, label: `${cal.weekday}, ${cal.monthName} ${cal.dayOfMonth}${tag}` });
   }
   return opts;
 }

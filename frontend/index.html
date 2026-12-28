@@ -20,16 +20,24 @@
     <div class="header-actions">
       <div id="simClockBar" class="sim-clock-bar" aria-label="Simulation Clock">
         <span id="simClockDot" class="sim-clock-dot running" aria-hidden="true"></span>
-        <span id="simClockReadout" class="sim-clock-readout">Mon · 00:00</span>
+        <span id="simClockReadout" class="sim-clock-readout">Mon, Jan 1 · 00:00</span>
         <button id="clockToggleBtn" class="btn btn-secondary btn-sm sim-clock-icon-btn" title="Pause simulation clock" aria-label="Pause simulation clock"></button>
         <select id="clockScaleSel" class="sim-clock-select" title="Simulation speed">
           <option value="1">1x</option>
           <option value="10">10x</option>
           <option value="60">60x</option>
         </select>
-        <button id="clockPlus1hBtn" class="btn btn-secondary btn-sm" title="Advance 1 hour">+1h</button>
-        <button id="clockPlus4hBtn" class="btn btn-secondary btn-sm" title="Advance 4 hours">+4h</button>
-        <button id="clockNextEventBtn" class="btn btn-primary btn-sm" title="Jump to next dispatch event">Next Event</button>
+        <div class="clock-skip-wrap">
+          <button id="clockSkipMenuBtn" class="btn btn-secondary btn-sm" type="button" aria-haspopup="menu" aria-expanded="false" title="Advance simulation clock">Skip ▾</button>
+          <div id="clockSkipMenu" class="clock-skip-menu" role="menu" hidden>
+            <button id="clockPlus1hBtn" class="clock-skip-item" type="button" role="menuitem">+1h <span class="muted">1 hour</span></button>
+            <button id="clockPlus4hBtn" class="clock-skip-item" type="button" role="menuitem">+4h <span class="muted">4 hours</span></button>
+            <button id="clockPlus1dBtn" class="clock-skip-item" type="button" role="menuitem">+1d <span class="muted">1 day</span></button>
+            <button id="clockPlus1wBtn" class="clock-skip-item" type="button" role="menuitem">+1w <span class="muted">7 days</span></button>
+            <button id="clockPlus1moBtn" class="clock-skip-item" type="button" role="menuitem">+1mo <span class="muted">Next month</span></button>
+            <button id="clockNextEventBtn" class="clock-skip-item clock-skip-next" type="button" role="menuitem">Next Event <span class="muted">Jump</span></button>
+          </div>
+        </div>
       </div>
       <span id="runtimeStatus" class="status-chip">Initializing…</span>
       <button id="exportBackupBtn" class="btn btn-secondary">Export Backup</button>
@@ -60,6 +68,6 @@
   </main>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script type="module" src="js/app.js?v=4.6.0"></script>
+  <script type="module" src="js/app.js?v=4.7.0"></script>
 </body>
 </html>

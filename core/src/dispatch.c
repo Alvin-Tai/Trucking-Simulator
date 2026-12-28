@@ -1219,3 +1219,148 @@ double ts_calc_manual_reposition_recovery_cost_usd(
     if (out_type) *out_type = 2;
     return round(fee * 100.0) / 100.0;
 }
+
+/* V3.5.0–V4.7.0 synced core helpers */
+double ts_calc_reefer_fuel_cost_usd(
+    ts_temp_mode_t temp_mode, double total_hours,
+    double unit_burn_gph, double ambient_burn_gph,
+    double reefer_diesel_price
+) {
+    if (temp_mode == TS_TEMP_NONE || total_hours <= 0.0 || reefer_diesel_price <= 0.0) {
+        return 0.0;
+    }
+    double burn_gph = (temp_mode == TS_TEMP_AMBIENT)
+        ? (ambient_burn_gph >= 0.0 ? ambient_burn_gph : TS_DEFAULT_REEFER_AMBIENT_BURN_GPH)
+        : (unit_burn_gph >= 0.0 ? unit_burn_gph : 0.8);
+    return round(total_hours * burn_gph * reefer_diesel_price * 100.0) / 100.0;
+}
+
+double ts_calc_tru_hours_for_leg(
+    ts_temp_mode_t temp_mode,
+    int drive_min, int load_dock_min, int unload_dock_min
+) {
+    int total_min = (drive_min > 0 ? drive_min : 0)
+        + (load_dock_min > 0 ? load_dock_min : 0)
+        + (unload_dock_min > 0 ? unload_dock_min : 0);
+    if (total_min <= 0) return 0.0;
+    double factor = (temp_mode == TS_TEMP_AMBIENT) ? 0.25 : 1.0;
+    return round(((double)total_min / 60.0) * factor * 100.0) / 100.0;
+}
+
+int ts_calc_pre_trip_window(int ready_min, int pre_trip_minutes, int *out_start_min, int *out_end_min) {
+    int start = ready_min > 0 ? ready_min : 0;
+    int dur = pre_trip_minutes > 0 ? pre_trip_minutes : 0;
+    int end = start + dur;
+    if (out_start_min) *out_start_min = start;
+    if (out_end_min) *out_end_min = end;
+    return end;
+}
+
+int ts_calc_post_trip_window(int final_end_min, int post_trip_minutes, int *out_start_min, int *out_end_min) {
+    int start = final_end_min > 0 ? final_end_min : 0;
+    int dur = post_trip_minutes > 0 ? post_trip_minutes : 0;
+    int end = start + dur;
+    if (out_start_min) *out_start_min = start;
+    if (out_end_min) *out_end_min = end;
+    return end;
+}
+
+int ts_calc_pickup_wait_min(int arrive_or_ready_min, int earliest_pickup_min) {
+    if (earliest_pickup_min <= 0 || arrive_or_ready_min >= earliest_pickup_min) return 0;
+    return earliest_pickup_min - arrive_or_ready_min;
+}
+
+int ts_calc_load_dock_minutes_single_bol(
+    int pallets, int base_dock_minutes, int minutes_per_pallet, int same_terminal_after_unload
+) {
+    int base = (same_terminal_after_unload || base_dock_minutes <= 0) ? 0 : base_dock_minutes;
+    int per_plt = minutes_per_pallet > 0 ? minutes_per_pallet : 0;
+    int plt = pallets > 0 ? pallets : 0;
+    return base + plt * per_plt;
+}
+
+void ts_accumulate_odometer_and_tru(
+    ts_tractor_t *tractor, ts_trailer_t *trailer,
+    double empty_miles, double loaded_miles,
+    int is_loaded_reefer, ts_temp_mode_t temp_mode,
+    int drive_min, int load_dock_min, int unload_dock_min
+) {
+    double miles = (empty_miles > 0.0 ? empty_miles : 0.0) + (loaded_miles > 0.0 ? loaded_miles : 0.0);
+    if (tractor && miles > 0.0) {
+        tractor->odometer_miles = round((tractor->odometer_miles + miles) * 100.0) / 100.0;
+    }
+    if (trailer) {
+        if (miles > 0.0) {
+            trailer->odometer_miles = round((trailer->odometer_miles + miles) * 100.0) / 100.0;
+        }
+        if (is_loaded_reefer && trailer->type == TS_TRAILER_REEFER) {
+            double hrs = ts_calc_tru_hours_for_leg(temp_mode, drive_min, load_dock_min, unload_dock_min);
+            if (hrs > 0.0) {
+                trailer->reefer_engine_hours = round((trailer->reefer_engine_hours + hrs) * 100.0) / 100.0;
+            }
+        }
+    }
+}
+
+static void gen_batch_perms_rec(int *arr, int n, int idx, int out_orders[][TS_MAX_ORDERS], int max_out, int *out_count) {
+    if (*out_count >= max_out) return;
+    if (idx == n) {
+        memcpy(out_orders[*out_count], arr, (size_t)n * sizeof(int));
+        (*out_count)++;
+        return;
+    }
+    for (int i = idx; i < n; i++) {
+        int tmp = arr[idx]; arr[idx] = arr[i]; arr[i] = tmp;
+        gen_batch_perms_rec(arr, n, idx + 1, out_orders, max_out, out_count);
+        tmp = arr[idx]; arr[idx] = arr[i]; arr[i] = tmp;
+    }
+}
+
+int ts_generate_batch_orderings(int n, int out_orders[][TS_MAX_ORDERS], int max_out) {
+    if (n <= 0 || n > TS_MAX_ORDERS || !out_orders || max_out <= 0) return 0;
+    int arr[TS_MAX_ORDERS];
+    for (int i = 0; i < n; i++) arr[i] = i;
+    int count = 0;
+    if (n <= 4) {
+        gen_batch_perms_rec(arr, n, 0, out_orders, max_out, &count);
+        return count;
+    }
+    /* Forward + reverse for n > 4 */
+    memcpy(out_orders[count++], arr, (size_t)n * sizeof(int));
+    if (count < max_out) {
+        for (int i = 0; i < n; i++) out_orders[count][i] = n - 1 - i;
+        count++;
+    }
+    return count;
+}
+
+static const int TS_MONTH_DAYS[12] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+
+void ts_calendar_from_abs_day(int abs_day, int *out_month_idx, int *out_day_of_month, int *out_weekday_idx) {
+    int d = abs_day > 0 ? abs_day : 0;
+    int doy = d % 365;
+    int m = 0;
+    while (m < 11 && doy >= TS_MONTH_DAYS[m]) {
+        doy -= TS_MONTH_DAYS[m];
+        m++;
+    }
+    if (out_month_idx) *out_month_idx = m;
+    if (out_day_of_month) *out_day_of_month = doy + 1;
+    if (out_weekday_idx) *out_weekday_idx = d % 7;
+}
+
+int ts_next_month_delta_minutes(int sim_time_min) {
+    int raw = sim_time_min > 0 ? sim_time_min : 0;
+    int abs_day = raw / 1440;
+    int rem_min = raw % 1440;
+    int year_idx = abs_day / 365;
+    int month_idx = 0, dom = 1;
+    ts_calendar_from_abs_day(abs_day, &month_idx, &dom, NULL);
+    int next_month = (month_idx + 1) % 12;
+    int target_year = year_idx + (month_idx == 11 ? 1 : 0);
+    int target_dom = dom < TS_MONTH_DAYS[next_month] ? dom : TS_MONTH_DAYS[next_month];
+    int target_doy = target_dom - 1;
+    for (int m = 0; m < next_month; m++) target_doy += TS_MONTH_DAYS[m];
+    int target_min = (target_year * 365 + target_doy) * 1440 + rem_min;
+    return target_min > raw ? (target_min - raw) : 0;
+}

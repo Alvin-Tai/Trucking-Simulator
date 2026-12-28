@@ -1,22 +1,29 @@
-# Test Report — Trucking Simulator V1.0
+# Test Report — Trucking Simulator V4.7.0
 
-Executed on sandbox environment (`gcc 12.2.0`, `node v18.20.4`, `Python 3.11.2 / stdlib sqlite3`) on `2026-12-21`.
+Executed in sandbox (`gcc`, `node v18.20.4`, `Python 3 / stdlib sqlite3`) on `2026-12-28`.
 
 ## Executed & Passed
-1. **Pure C11 Core Unit Tests** (`gcc -std=c11 -Wall -Wextra -O2`)
-   - `[PASS] test_cost_calculation` — Revenue/Driver/Fuel/Profit matched formula (`profit=$1037.72` on 40,000 lbs, LA→SF 383.5 mi).
-   - `[PASS] test_allocation_constraints` — Verified origin terminal match, weight limit, volume limit, and pallet limit rejection.
-   - `[PASS] test_dispatch_consolidation` — Consolidated 2 LA→SF orders onto 1 Dry Van (`trips=1`, `status=1 Feasible`, `profit=$769.27`).
-2. **JavaScript Business Logic Integration Tests** (`node tests/test_js_suite.mjs`)
-   - `[PASS] testRoutingService` — Bidirectional verified CA highway distances & explicit error on missing route (no straight-line fallback).
-   - `[PASS] testProfitAndSnapshotImmutability` — Revenue, Driver Cost (loaded + empty), Fuel Cost, and Estimated Profit verified.
-   - `[PASS] testTrailerAllocationConstraints` — Origin, type (`Reefer` rejected by `Dry Van`), weight, volume, pallet count, and multi-order consolidation verified.
-   - `[PASS] testFleetAndConsistCollectiveMove` — `SIM-` VIN prefix, collective consist move, archive blocked while in active consist.
-   - `[PASS] testDispatchAndHistorySnapshot` — Equipment position updates to destination, settings change does not overwrite historical dispatch snapshot, backup export/import roundtrip verified.
-3. **SQLite Migration & Constraint Tests** (`python3 tests/test_sqlite_migration.py`)
-   - `[PASS]` Migration `001_initial_schema` UP/DOWN, `002_seed_ca_terminals` UP/DOWN, `PRAGMA integrity_check == ok`, 5 terminals & 20 directed route rows, FK enforcement, negative diesel price `CHECK` rejection, non-`SIM-` VIN `CHECK` rejection, and user equipment preservation across `002 DOWN`.
+1. **Pure C11 Core Unit Tests (`16/16 PASS`)**
+   - Command: `gcc -std=c11 -O2 -Wall -Wextra -Werror -Icore/include core/src/*.c core/tests/*.c -lm -o /tmp/test_core && /tmp/test_core`
+   - Covers: cost calculation, federal `80,000 lbs` GCWR & allocation, Multi-Stop/PDP/Bobtail/Empty Reposition, joint tractor-trailer selection, Day Cab `450 mi` hard max & two-tier hotel/recovery fees, dock/preload/late penalty, economic-first comparator (`compare_plans`), V2.6.0–V3.4.0 synced helpers, and **`test_v350_v470_synced_core_features`** (Reefer 3-mode dyed diesel cost, TRU engine hours, Pre/Post-Trip windows, `pickup_wait_min`, single Check-in/BOL per terminal stop, exact `<= 4` batch permutations, odometer accumulation, fixed 365-day calendar & next-month clamping).
+
+2. **JavaScript Integration & End-to-End Logic Suite (`42/42 PASS`)**
+   - Command: `node tests/test_js_suite.mjs`
+   - Syntax checks passed via `node --check` on all modified JS modules.
+   - Latest V4.x tests verified:
+     - `[PASS] testV400SimClockAndActiveDispatches` — pure anchor clock, weekday/month/day formatting, active dispatches.
+     - `[PASS] testV430TimedExteriorTruckWash` — timed exterior truck wash & manual release.
+     - `[PASS] testV440TimeWindowsPreTripAndCancel` — dynamic `Today..+7d` date/hour options, `Pre-Trip Check`, pre-departure `Cancel Dispatch`.
+     - `[PASS] testV450PostTripInspection` — `Post-Trip Check / DVIR` excluded from order late status.
+     - `[PASS] testV451GeneralBatchPermutationAndSingleBol` — general batch permutation (`empty=93.3mi, profit=$802.53` on Reefer pair) & single `Check-in/BOL`.
+     - `[PASS] testV460OdometerPmAndTruService` — `odometer_miles`, Reefer `tru_engine_hours` (`100%` Frozen / `25%` Ambient), timed `PM Service` (`180m/$450` tractor, `120m/$250` trailer), independent `TRU Service` (`120m/$350`), manual release.
+     - `[PASS] testV470CalendarSkipCargoValueAndLoadId` — fixed 365-day calendar (`Jan 31 → Feb 28`, `Mar 31 → Apr 30`, `Dec 15 → Jan 15`), `declared_value_usd` default `$1,000`, inline `Load ID` rename + duplicate/empty validation.
+
+3. **SQLite Migration & Constraint Tests (`PASS`)**
+   - Command: `python3 tests/test_sqlite_migration.py`
+   - Output: `[PASS] SQLite migration 001/002 UP/DOWN, FK, CHECK constraints, and user data preservation passed.`
 
 ## Not Executed in Sandbox (Pending Local macOS Intel Verification)
-- **Emscripten C11 → `.wasm` compilation** (`wasm/build.sh`): `emcc` is not installed in the sandbox VM.
-- **Browser interactive UI & Leaflet tile rendering**: No GUI browser automation executed in sandbox; offline GeoJSON SVG fallback and ES Module structure are included.
-- **OPFS / `@sqlite.org/sqlite-wasm` runtime persistence**: Optional npm binary package is not bundled in this offline zero-dependency ZIP.
+- **Emscripten C11 → `.wasm` compilation** (`wasm/build.sh`): `emcc` is not installed in the sandbox VM; runtime seamlessly uses `js-mirror` until compiled locally.
+- **Interactive browser UI & Leaflet online tiles**: No headless GUI browser run in sandbox; verified via syntax checks and Node ESM integration tests.
+- **OPFS / `@sqlite.org/sqlite-wasm` runtime persistence**: Optional npm binary package is not bundled.

@@ -444,7 +444,7 @@ function testV2TimingAndDualSchedules() {
     equipment_units: [{ id: 1, category: 'tractor', model_code: 'FC-2018-DC', status: 'Available' }],
     freight_orders: [{ id: 1, load_id: 'LD-OLD', origin_terminal: 'LA', destination_terminal: 'SD', weight_lbs: 10000, status: 'Open' }]
   });
-  assert.equal(migrated.schema_version, 19);
+  assert.equal(migrated.schema_version, 20);
   assert.equal(migrated.settings.avg_speed_mph, 45);
   assert.equal(migrated.settings.diesel_price_usd_per_gal, 4.1);
   assert.equal(migrated.freight_orders[0].due_in_hours, 24);
@@ -550,7 +550,7 @@ function testV220DockPreloadPenaltyAndRejects() {
     equipment_units: [{ id: 1, category: 'tractor', model_code: 'TRAC-FL-CAS-2018-DC', mpg: 5.9, status: 'Available' }],
     freight_orders: []
   });
-  assert.equal(mig.schema_version, 19);
+  assert.equal(mig.schema_version, 20);
   assert.equal(mig.equipment_units[0].mpg, 6.8);
   assert.equal(mig.settings.late_penalty_usd_per_order, 300);
   assert.equal(mig.settings.base_dock_minutes, 15);
@@ -785,7 +785,7 @@ function testV250ReturnHomeBobtailAndLateCountPriority() {
 
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 19);
+  assert.equal(repo.state.schema_version, 20);
   assert.equal(repo.state.settings.day_cab_hard_max_miles, 450);
   assert.equal(repo.state.settings.day_cab_return_home_threshold_miles, 150);
 
@@ -882,7 +882,7 @@ function testV260ManualRecoveryCapNo300AndLoadStart() {
 
   const migrated7 = new StoreRepository({ terminals, catalog, defaultSettings });
   migrated7.load();
-  assert.equal(migrated7.state.schema_version, 19);
+  assert.equal(migrated7.state.schema_version, 20);
   assert.equal(migrated7.state.settings.day_cab_max_miles, undefined);
   assert.equal(migrated7.state.settings.day_cab_short_recovery_miles, 100);
   assert.equal(migrated7.state.settings.day_cab_short_recovery_rate_usd_per_mile, 2);
@@ -983,7 +983,7 @@ function testV270BreakdownOrderAndMaintenanceModule() {
 
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 19);
+  assert.equal(repo.state.schema_version, 20);
   assert.ok(Array.isArray(repo.state.maintenance_records));
 
   const unit = repo.state.equipment_units[0];
@@ -1044,7 +1044,7 @@ function testV280WabashBrennerTankerRules() {
 
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 19);
+  assert.equal(repo.state.schema_version, 20);
   assert.equal(repo.state.settings.liquid_pump_rate_gpm, 100);
   assert.equal(repo.state.settings.tanker_rate_per_lb_mile, 0.00014);
 
@@ -1399,7 +1399,7 @@ function testV330PartsInventoryAndSideSkirts() {
   globalThis.localStorage._map.clear();
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 19);
+  assert.equal(repo.state.schema_version, 20);
 
   // Buy 1x Wabash AeroSkirt CX
   const row = repo.buyPart(cx, 1);
@@ -1473,7 +1473,7 @@ function testV340ReeferTrailersAndTruConfig() {
   globalThis.localStorage._map.clear();
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 19);
+  assert.equal(repo.state.schema_version, 20);
 
   const u1 = repo.acquireEquipment(utilReefer, 'RF-001', { reeferUnit: tkS600 });
   assert.equal(u1.trailer_type, 'Reefer');
@@ -1517,7 +1517,7 @@ function testV350ReeferOperationsAndTempModes() {
   globalThis.localStorage._map.clear();
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 19);
+  assert.equal(repo.state.schema_version, 20);
 
   const utilReefer = catalog.find((m) => m.model_code === 'TRL-UTIL-3000R-2022-53-RF');
   const rfUnit = repo.acquireEquipment(utilReefer, 'RF-101', { reeferUnit: tkS600 });
@@ -1587,15 +1587,15 @@ function testV400SimClockAndActiveDispatches() {
   globalThis.localStorage._map.clear();
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 19);
+  assert.equal(repo.state.schema_version, 20);
   assert.equal(repo.state.sim_clock.time_scale, 1);
   assert.equal(repo.state.sim_clock.is_paused, false);
-  assert.equal(formatSimClock(0), 'Mon · 00:00');
-  assert.equal(formatSimClock(1505), 'Tue · 01:05');
-  assert.equal(formatSimClock(7 * 1440), 'Mon · 00:00'); // Cycles Mon-Sun cleanly
-  assert.equal(formatSimClock(6 * 1440 + 1439), 'Sun · 23:59');
-  assert.equal(formatSimClock(0, true), 'Mon · 00:00:00');
-  assert.equal(formatSimClock(1.5, true), 'Mon · 00:01:30');
+  assert.equal(formatSimClock(0), 'Mon, Jan 1 · 00:00');
+  assert.equal(formatSimClock(1505), 'Tue, Jan 2 · 01:05');
+  assert.equal(formatSimClock(7 * 1440), 'Mon, Jan 8 · 00:00'); // Advances weekday & date
+  assert.equal(formatSimClock(6 * 1440 + 1439), 'Sun, Jan 7 · 23:59');
+  assert.equal(formatSimClock(0, true), 'Mon, Jan 1 · 00:00:00');
+  assert.equal(formatSimClock(1.5, true), 'Mon, Jan 1 · 00:01:30');
 
   // Pure anchor formula: offline catch-up & negative drift guard
   const t0 = 1_700_000_000_000;
@@ -1720,7 +1720,7 @@ function testV430TimedExteriorTruckWash() {
   repo.load();
   const baseTs = 1_700_000_000_000;
   repo._reanchorClock(0, baseTs);
-  assert.equal(repo.state.schema_version, 19);
+  assert.equal(repo.state.schema_version, 20);
   assert.equal(repo.state.settings.tractor_wash_minutes, 30);
   assert.equal(repo.state.settings.tractor_wash_cost_usd, 52);
   assert.equal(repo.state.settings.trailer_wash_minutes, 25);
@@ -1786,13 +1786,13 @@ function testV440TimeWindowsPreTripAndCancel() {
   repo.load();
   const baseTs = 1_700_000_000_000;
   repo._reanchorClock(0, baseTs); // Mon · 00:00
-  assert.equal(repo.state.schema_version, 19);
+  assert.equal(repo.state.schema_version, 20);
   assert.equal(repo.state.settings.pre_trip_minutes, 15);
 
   const dayOpts = buildSimDayOptions(0, 8);
   assert.equal(dayOpts.length, 8);
-  assert.equal(dayOpts[0].label, 'Mon (Today)');
-  assert.equal(dayOpts[7].label, 'Mon (+7d)');
+  assert.equal(dayOpts[0].label, 'Mon, Jan 1 (Today)');
+  assert.equal(dayOpts[7].label, 'Mon, Jan 8 (+7d)');
   assert.equal(simAbsMinFromDayHour(1, 8), 1440 + 480);
 
   const routing = new RoutingService(matrix);
@@ -1870,7 +1870,7 @@ function testV450PostTripInspection() {
   repo.load();
   const baseTs = 1_700_000_000_000;
   repo._reanchorClock(0, baseTs);
-  assert.equal(repo.state.schema_version, 19);
+  assert.equal(repo.state.schema_version, 20);
   assert.equal(repo.state.settings.post_trip_minutes, 15);
 
   const routing = new RoutingService(matrix);
@@ -1986,7 +1986,7 @@ function testV460OdometerPmAndTruService() {
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.state = repo.createInitialState();
   repo.save();
-  assert.equal(repo.state.schema_version, 19);
+  assert.equal(repo.state.schema_version, 20);
   assert.equal(repo.state.settings.tractor_pm_minutes, 180);
   assert.equal(repo.state.settings.tractor_pm_cost_usd, 450);
   assert.equal(repo.state.settings.trailer_pm_minutes, 120);
@@ -2114,3 +2114,71 @@ function testV460OdometerPmAndTruService() {
 }
 
 testV460OdometerPmAndTruService();
+
+import { computeNextMonthDeltaMinutes, calendarFromAbsDay } from '../frontend/js/services/clockService.js';
+
+function testV470CalendarSkipCargoValueAndLoadId() {
+  // 1. Calendar formatting (no year, fixed 28-day Feb)
+  assert.equal(formatSimClock(0, false), 'Mon, Jan 1 · 00:00');
+  const jan31Min = 30 * 1440 + 14 * 60 + 30;
+  assert.equal(formatSimClock(jan31Min, false), 'Wed, Jan 31 · 14:30');
+  const febDelta = computeNextMonthDeltaMinutes(jan31Min);
+  assert.equal(formatSimClock(jan31Min + febDelta, false), 'Wed, Feb 28 · 14:30'); // clamped
+
+  const mar31Min = (31 + 28 + 30) * 1440;
+  const aprDelta = computeNextMonthDeltaMinutes(mar31Min);
+  const aprCal = calendarFromAbsDay((mar31Min + aprDelta) / 1440);
+  assert.equal(aprCal.monthName, 'Apr');
+  assert.equal(aprCal.dayOfMonth, 30);
+
+  // Dec 15 -> Jan 15 (year wrap, 365 days)
+  const dec15Min = (365 - 17) * 1440;
+  const janDelta = computeNextMonthDeltaMinutes(dec15Min);
+  const janCal = calendarFromAbsDay((dec15Min + janDelta) / 1440);
+  assert.equal(janCal.monthName, 'Jan');
+  assert.equal(janCal.dayOfMonth, 15);
+
+  // 2. Default declared_value_usd = 1000 & inline Load ID rename
+  const repo = new StoreRepository({ terminals, catalog, defaultSettings });
+  repo.state = repo.createInitialState();
+  repo.save();
+  assert.equal(repo.state.schema_version, 20);
+
+  const ord1 = repo.addOrder({
+    commodity: 'Electronics',
+    origin_terminal: 'LA',
+    destination_terminal: 'SF',
+    required_trailer_type: 'Dry Van',
+    weight_lbs: 15000,
+    volume_cuft: 1000,
+    pallet_count: 10,
+    road_distance_miles: 380,
+    rate_per_lb_mile: 0.0001,
+    revenue_usd: 570
+  });
+  assert.equal(ord1.declared_value_usd, 1000);
+  const ord2 = repo.addOrder({
+    commodity: 'Books',
+    origin_terminal: 'SF',
+    destination_terminal: 'LA',
+    required_trailer_type: 'Dry Van',
+    weight_lbs: 10000,
+    volume_cuft: 800,
+    pallet_count: 8,
+    road_distance_miles: 380,
+    rate_per_lb_mile: 0.0001,
+    revenue_usd: 380,
+    declared_value_usd: 25000
+  });
+  assert.equal(ord2.declared_value_usd, 25000);
+
+  // Inline Load ID rename + duplicate protection
+  repo.updateOrderLoadId(ord1.id, 'PO-9001');
+  assert.equal(ord1.load_id, 'PO-9001');
+  assert.throws(() => repo.updateOrderLoadId(ord2.id, 'PO-9001'), /already exists/i);
+  assert.throws(() => repo.updateOrderLoadId(ord2.id, '   '), /cannot be empty/i);
+
+  console.log('[PASS] testV470CalendarSkipCargoValueAndLoadId');
+}
+
+testV470CalendarSkipCargoValueAndLoadId();
