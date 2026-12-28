@@ -1,0 +1,296 @@
+{
+  "state": "CA",
+  "version": "1.0.0",
+  "rest_areas": [
+    {
+      "id": "RA_CA_I5_TEJON",
+      "name": "Tejon Pass / Lebec Rest Area (Laval Rd Truck Stops)",
+      "highway": "I-5",
+      "direction": "NB/SB",
+      "type": "Commercial Truck Stop",
+      "lat": 34.978,
+      "lng": -118.947,
+      "parking_spaces": 300,
+      "amenities": [
+        "Restrooms",
+        "Diesel",
+        "Scales",
+        "Food"
+      ]
+    },
+    {
+      "id": "RA_CA_I5_BUTTONWILLOW",
+      "name": "Buttonwillow Rest Area",
+      "highway": "I-5",
+      "direction": "NB/SB",
+      "type": "Caltrans Rest Area",
+      "lat": 35.401,
+      "lng": -119.512,
+      "parking_spaces": 60,
+      "amenities": [
+        "Restrooms",
+        "Water",
+        "Picnic"
+      ]
+    },
+    {
+      "id": "RA_CA_I5_COALINGA",
+      "name": "Coalinga-Avenal Rest Area",
+      "highway": "I-5",
+      "direction": "NB/SB",
+      "type": "Caltrans Rest Area",
+      "lat": 36.112,
+      "lng": -120.133,
+      "parking_spaces": 65,
+      "amenities": [
+        "Restrooms",
+        "Water"
+      ]
+    },
+    {
+      "id": "RA_CA_I5_JOHN_CHUCK",
+      "name": "John 'Chuck' Erreca Rest Area",
+      "highway": "I-5",
+      "direction": "NB/SB",
+      "type": "Caltrans Rest Area",
+      "lat": 36.898,
+      "lng": -120.846,
+      "parking_spaces": 70,
+      "amenities": [
+        "Restrooms",
+        "Water",
+        "Pet Area"
+      ]
+    },
+    {
+      "id": "RA_CA_I5_WESTLEY",
+      "name": "Westley Rest Area",
+      "highway": "I-5",
+      "direction": "NB/SB",
+      "type": "Caltrans Rest Area",
+      "lat": 37.554,
+      "lng": -121.218,
+      "parking_spaces": 55,
+      "amenities": [
+        "Restrooms",
+        "Water"
+      ]
+    },
+    {
+      "id": "RA_CA_I5_DUNNIGAN",
+      "name": "Dunnigan Rest Area",
+      "highway": "I-5",
+      "direction": "NB/SB",
+      "type": "Caltrans Rest Area",
+      "lat": 38.894,
+      "lng": -121.972,
+      "parking_spaces": 50,
+      "amenities": [
+        "Restrooms",
+        "Water"
+      ]
+    },
+    {
+      "id": "RA_CA_I5_MAXWELL",
+      "name": "Maxwell Rest Area",
+      "highway": "I-5",
+      "direction": "NB/SB",
+      "type": "Caltrans Rest Area",
+      "lat": 39.277,
+      "lng": -122.192,
+      "parking_spaces": 60,
+      "amenities": [
+        "Restrooms",
+        "Water"
+      ]
+    },
+    {
+      "id": "RA_CA_I5_ALISAL",
+      "name": "Camp Pendleton / Aliso Creek Rest Area",
+      "highway": "I-5",
+      "direction": "NB/SB",
+      "type": "Caltrans Rest Area",
+      "lat": 33.249,
+      "lng": -117.424,
+      "parking_spaces": 80,
+      "amenities": [
+        "Restrooms",
+        "Water"
+      ]
+    },
+    {
+      "id": "RA_CA_SR99_TIPTON",
+      "name": "Tipton Rest Area",
+      "highway": "SR-99",
+      "direction": "NB/SB",
+      "type": "Caltrans Rest Area",
+      "lat": 36.06,
+      "lng": -119.313,
+      "parking_spaces": 45,
+      "amenities": [
+        "Restrooms",
+        "Water"
+      ]
+    },
+    {
+      "id": "RA_CA_SR99_CHOWCHILLA",
+      "name": "Chowchilla / Enoch Christoffersen Rest Area",
+      "highway": "SR-99",
+      "direction": "NB/SB",
+      "type": "Caltrans Rest Area",
+      "lat": 37.453,
+      "lng": -120.779,
+      "parking_spaces": 55,
+      "amenities": [
+        "Restrooms",
+        "Water"
+      ]
+    },
+    {
+      "id": "RA_CA_I80_HUNTER",
+      "name": "Hunter Hill Rest Area",
+      "highway": "I-80",
+      "direction": "WB",
+      "type": "Caltrans Rest Area",
+      "lat": 38.122,
+      "lng": -122.212,
+      "parking_spaces": 35,
+      "amenities": [
+        "Restrooms",
+        "Water"
+      ]
+    },
+    {
+      "id": "RA_CA_I80_DONNER",
+      "name": "Donner Summit Rest Area",
+      "highway": "I-80",
+      "direction": "EB/WB",
+      "type": "Caltrans Rest Area",
+      "lat": 39.342,
+      "lng": -120.327,
+      "parking_spaces": 50,
+      "amenities": [
+        "Restrooms",
+        "Water",
+        "Chain Area"
+      ]
+    },
+    {
+      "id": "RA_CA_I10_ONTARIO",
+      "name": "TA / Petro Ontario Stopping Center",
+      "highway": "I-10",
+      "direction": "EB/WB",
+      "type": "Commercial Truck Stop",
+      "lat": 34.066,
+      "lng": -117.562,
+      "parking_spaces": 450,
+      "amenities": [
+        "Restrooms",
+        "Diesel",
+        "Scales",
+        "Showers",
+        "Food"
+      ]
+    },
+    {
+      "id": "RA_CA_I10_WHITEWATER",
+      "name": "Whitewater Rest Area",
+      "highway": "I-10",
+      "direction": "EB/WB",
+      "type": "Caltrans Rest Area",
+      "lat": 33.922,
+      "lng": -116.652,
+      "parking_spaces": 60,
+      "amenities": [
+        "Restrooms",
+        "Water"
+      ]
+    },
+    {
+      "id": "RA_CA_I10_CACTUS",
+      "name": "Cactus City Rest Area",
+      "highway": "I-10",
+      "direction": "EB/WB",
+      "type": "Caltrans Rest Area",
+      "lat": 33.681,
+      "lng": -115.966,
+      "parking_spaces": 55,
+      "amenities": [
+        "Restrooms",
+        "Water"
+      ]
+    },
+    {
+      "id": "RA_CA_I15_BARSTOW",
+      "name": "Pilot / Love's Barstow Freight Plaza",
+      "highway": "I-15",
+      "direction": "NB/SB",
+      "type": "Commercial Truck Stop",
+      "lat": 34.866,
+      "lng": -117.078,
+      "parking_spaces": 220,
+      "amenities": [
+        "Restrooms",
+        "Diesel",
+        "Scales",
+        "Food"
+      ]
+    },
+    {
+      "id": "RA_CA_I15_VALLIS",
+      "name": "Valley Wells Rest Area",
+      "highway": "I-15",
+      "direction": "NB/SB",
+      "type": "Caltrans Rest Area",
+      "lat": 35.468,
+      "lng": -115.661,
+      "parking_spaces": 60,
+      "amenities": [
+        "Restrooms",
+        "Water"
+      ]
+    },
+    {
+      "id": "RA_CA_I40_LUDLOW",
+      "name": "Fenner Rest Area",
+      "highway": "I-40",
+      "direction": "EB/WB",
+      "type": "Caltrans Rest Area",
+      "lat": 34.819,
+      "lng": -115.176,
+      "parking_spaces": 45,
+      "amenities": [
+        "Restrooms",
+        "Water"
+      ]
+    },
+    {
+      "id": "RA_CA_I8_BUCKMAN",
+      "name": "Buckman Springs Rest Area",
+      "highway": "I-8",
+      "direction": "EB/WB",
+      "type": "Caltrans Rest Area",
+      "lat": 32.79,
+      "lng": -116.494,
+      "parking_spaces": 40,
+      "amenities": [
+        "Restrooms",
+        "Water"
+      ]
+    },
+    {
+      "id": "RA_CA_US101_CAMP_ROBERTS",
+      "name": "Camp Roberts Rest Area",
+      "highway": "US-101",
+      "direction": "NB/SB",
+      "type": "Caltrans Rest Area",
+      "lat": 35.804,
+      "lng": -120.751,
+      "parking_spaces": 50,
+      "amenities": [
+        "Restrooms",
+        "Water"
+      ]
+    }
+  ]
+}

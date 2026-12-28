@@ -1,0 +1,241 @@
+/**
+ * V5.0.0 Offline Multi-State Directed Highway Graph & Dijkstra Routing Engine.
+ * Supports ~15 mi directed segments (NB/SB, EB/WB), terminal logistics-hub
+ * connectors, interstate border nodes, real rest areas, closed-road rerouting,
+ * and backend truck position interpolation.
+ */
+
+export const TRAFFIC_SPEED_MULTIPLIERS = {
+  clear: 1.0,      // ~55 mph (green)
+  slow: 0.6,       // ~33 mph (yellow)
+  congested: 0.28  // ~15 mph (red)
+};
+
+export class RoadGraphService {
+  constructor() {
+    this.nodes = new Map();       // nodeId -> node
+    this.edges = new Map();       // edgeId -> edge
+    this.adj = new Map();         // nodeId -> [edge, ...]
+    this.connectors = new Map();  // terminalCode -> connector
+    this.borderNodes = new Set();
+    this.restAreas = [];
+    this.states = [];
+  }
+
+  /**
+   * Load one or more state graphs into a single unified network.
+   * Future states (e.g. NV, OR, AZ) join automatically via shared BORDER_* nodes.
+   */
+  loadFromStates(indexData = {}, stateDatas = [], restAreaDatas = []) {
+    this.nodes.clear();
+    this.edges.clear();
+    this.adj.clear();
+    this.connectors.clear();
+    this.borderNodes = new Set(indexData.border_nodes || []);
+    this.states = Array.isArray(indexData.states) ? [...indexData.states] : [];
+    this.restAreas = [];
+
+    for (const sd of stateDatas) {
+      for (const n of sd.nodes || []) {
+        this.nodes.set(n.id, { ...n });
+        if (!this.adj.has(n.id)) this.adj.set(n.id, []);
+        if (n.is_border) this.borderNodes.add(n.id);
+      }
+      for (const e of sd.edges || []) {
+        const edge = { ...e };
+        this.edges.set(edge.id, edge);
+        if (!this.adj.has(edge.from)) this.adj.set(edge.from, []);
+        this.adj.get(edge.from).push(edge);
+      }
+      for (const c of sd.terminal_connectors || []) {
+        this.connectors.set(c.terminal_code, { ...c });
+      }
+    }
+
+    for (const rd of restAreaDatas) {
+      for (const ra of rd.rest_areas || []) {
+        this.restAreas.push({ ...ra });
+      }
+    }
+    return this;
+  }
+
+  getEdgeEffectiveSpeedMph(edge, edgeOverrides = null) {
+    const ov = edgeOverrides?.get?.(edge.id) || edgeOverrides?.[edge.id] || null;
+    if (ov?.is_closed ?? edge.is_closed) return 0;
+    const base = Math.max(1, Number(edge.base_speed_mph || 55));
+    const state = ov?.traffic_state || edge.traffic_state || 'clear';
+    const trafficMult = TRAFFIC_SPEED_MULTIPLIERS[state] ?? 1.0;
+    const eventMult = Math.max(0.05, Number(ov?.speed_multiplier ?? edge.speed_multiplier ?? 1.0));
+    return base * trafficMult * eventMult;
+  }
+
+  /**
+   * Run Dijkstra between two terminal codes or node IDs.
+   * @param {string} originCode - Terminal code (e.g. 'LA') or graph node ID.
+   * @param {string} destCode - Terminal code (e.g. 'SAC') or graph node ID.
+   * @param {{ mode?: 'distance' | 'time', edgeOverrides?: Map|Object }} options
+   */
+  findShortestPath(originCode, destCode, options = {}) {
+    const mode = options.mode === 'time' ? 'time' : 'distance';
+    const edgeOverrides = options.edgeOverrides || null;
+
+    if (!originCode || !destCode) {
+      throw new Error('Origin and destination are required.');
+    }
+    if (originCode === destCode) {
+      return {
+        origin: originCode,
+        destination: destCode,
+        mode,
+        distance_miles: 0,
+        travel_minutes: 0,
+        edges: [],
+        node_ids: [],
+        highways: []
+      };
+    }
+
+    const startConn = this.connectors.get(originCode) || null;
+    const endConn = this.connectors.get(destCode) || null;
+    const startNode = startConn ? startConn.entry_node : originCode;
+    const endNode = endConn ? endConn.entry_node : destCode;
+
+    if (!this.nodes.has(startNode)) throw new Error(`Unknown origin node/terminal: ${originCode}`);
+    if (!this.nodes.has(endNode)) throw new Error(`Unknown destination node/terminal: ${destCode}`);
+
+    const dist = new Map();
+    const prevEdge = new Map();
+    const visited = new Set();
+    const pq = [{ node: startNode, cost: 0 }];
+    dist.set(startNode, 0);
+
+    while (pq.length > 0) {
+      // Simple min-selection (graph is ~300 nodes -> < 1 ms)
+      let bestIdx = 0;
+      for (let i = 1; i < pq.length; i++) {
+        if (pq[i].cost < pq[bestIdx].cost) bestIdx = i;
+      }
+      const { node, cost } = pq.splice(bestIdx, 1)[0];
+      if (visited.has(node)) continue;
+      visited.add(node);
+      if (node === endNode) break;
+
+      const outEdges = this.adj.get(node) || [];
+      for (const e of outEdges) {
+        if (visited.has(e.to)) continue;
+        const speed = this.getEdgeEffectiveSpeedMph(e, edgeOverrides);
+        if (speed <= 0) continue; // closed road
+        const weight = mode === 'time' ? (e.length_mi / speed) * 60 : e.length_mi;
+        const nextCost = cost + weight;
+        if (nextCost < (dist.get(e.to) ?? Infinity)) {
+          dist.set(e.to, nextCost);
+          prevEdge.set(e.to, e);
+          pq.push({ node: e.to, cost: nextCost });
+        }
+      }
+    }
+
+    if (!dist.has(endNode)) {
+      throw new Error(`No open highway route found from ${originCode} to ${destCode}.`);
+    }
+
+    const edges = [];
+    const nodeIds = [endNode];
+    let cur = endNode;
+    while (cur !== startNode) {
+      const e = prevEdge.get(cur);
+      edges.push(e);
+      cur = e.from;
+      nodeIds.push(cur);
+    }
+    edges.reverse();
+    nodeIds.reverse();
+
+    let totalMiles = (startConn?.distance_mi || 0) + (endConn?.distance_mi || 0);
+    let totalMin =
+      (startConn ? (startConn.distance_mi / (startConn.base_speed_mph || 30)) * 60 : 0) +
+      (endConn ? (endConn.distance_mi / (endConn.base_speed_mph || 30)) * 60 : 0);
+    const highways = [];
+    for (const e of edges) {
+      totalMiles += e.length_mi;
+      const spd = this.getEdgeEffectiveSpeedMph(e, edgeOverrides);
+      totalMin += (e.length_mi / spd) * 60;
+      if (highways[highways.length - 1] !== e.highway) {
+        highways.push(e.highway);
+      }
+    }
+
+    return {
+      origin: originCode,
+      destination: destCode,
+      mode,
+      distance_miles: Math.round(totalMiles * 10) / 10,
+      travel_minutes: Math.round(totalMin),
+      edges,
+      node_ids: nodeIds,
+      highways,
+      start_connector: startConn,
+      end_connector: endConn
+    };
+  }
+
+  /** Drop-in compatible helper matching RoutingService.getDistance(). */
+  getDistance(originCode, destCode, options = {}) {
+    const res = this.findShortestPath(originCode, destCode, options);
+    return {
+      distance_miles: res.distance_miles,
+      travel_minutes: res.travel_minutes,
+      highways: res.highways,
+      source_type: 'offline_road_graph',
+      confidence: 'Verified / Estimated'
+    };
+  }
+
+  /**
+   * Interpolate exact backend truck position along a computed path.
+   * Ready for future live map markers, HOS rest area checks, and rerouting.
+   */
+  getPositionAlongPath(path, distanceTraveledMi) {
+    if (!path || !Array.isArray(path.edges) || path.edges.length === 0) return null;
+    const total = Number(path.distance_miles || 0);
+    let rem = Math.max(0, Math.min(total, Number(distanceTraveledMi || 0)));
+
+    const startMi = Number(path.start_connector?.distance_mi || 0);
+    if (rem <= startMi && path.start_connector) {
+      const f = startMi > 0 ? rem / startMi : 0;
+      const [a, b] = path.start_connector.coords;
+      return {
+        edge_id: `CONN_${path.origin}`,
+        highway: path.start_connector.label || 'Local Connector',
+        direction: 'OUT',
+        mile_offset: Math.round(rem * 10) / 10,
+        lat: a[0] + (b[0] - a[0]) * f,
+        lng: a[1] + (b[1] - a[1]) * f,
+        traffic_state: 'clear',
+        remaining_mi: Math.round((total - rem) * 10) / 10
+      };
+    }
+    rem -= startMi;
+
+    for (const e of path.edges) {
+      if (rem <= e.length_mi || e === path.edges[path.edges.length - 1]) {
+        const clamped = Math.min(e.length_mi, Math.max(0, rem));
+        const f = e.length_mi > 0 ? clamped / e.length_mi : 0;
+        const [a, b] = e.coords;
+        return {
+          edge_id: e.id,
+          highway: e.highway,
+          direction: e.direction,
+          mile_offset: Math.round(clamped * 10) / 10,
+          lat: a[0] + (b[0] - a[0]) * f,
+          lng: a[1] + (b[1] - a[1]) * f,
+          traffic_state: e.traffic_state || 'clear',
+          remaining_mi: Math.round(Math.max(0, total - Math.min(total, distanceTraveledMi)) * 10) / 10
+        };
+      }
+      rem -= e.length_mi;
+    }
+    return null;
+  }
+}

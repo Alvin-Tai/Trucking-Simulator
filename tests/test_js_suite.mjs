@@ -10,6 +10,7 @@ import { calculateTripCost,
   evaluateDispatchSequence, formatMinutes, compareDispatchPlans, calcDockMinutes, findPhysicallyInfeasibleOrders, annotatePlanWithTiming, buildTractorTerminalStops, evaluateManualRepositionPlan, calcDayCabHotelFee, calcManualRepositionRecoveryCost } from '../frontend/js/services/engineService.js';
 import { StoreRepository } from '../frontend/js/repositories/storeRepo.js';
 import { formatSimClock, getLiveUnitActivity, findNextEventMin, canCancelActiveDispatch, buildSimDayOptions, simAbsMinFromDayHour } from '../frontend/js/services/clockService.js';
+import { RoadGraphService } from '../frontend/js/services/roadGraphService.js';
 import { DEDICATED_TRAILER_TYPES, isDedicatedOrder } from '../frontend/js/services/engineService.js';
 import { getRateForTrailerType, generateLoadOffer } from '../frontend/js/services/loadBoardService.js';
 
@@ -2449,3 +2450,47 @@ function testV4111PolarTanker7000() {
 }
 
 testV4111PolarTanker7000();
+
+function testV500RoadGraphAndLogisticsTerminals() {
+  const roadIndex = loadJson('data/roads/index.json');
+  const roadStates = roadIndex.states.map((st) => loadJson(`data/roads/states/${st}.json`));
+  const restFiles = roadIndex.rest_areas_files.map((rf) => loadJson(`data/roads/${rf}`));
+  const graph = new RoadGraphService().loadFromStates(roadIndex, roadStates, restFiles);
+
+  assert.ok(graph.nodes.size >= 250, `Expected >=250 nodes, got ${graph.nodes.size}`);
+  assert.ok(graph.edges.size >= 500, `Expected >=500 directed edges, got ${graph.edges.size}`);
+  assert.equal(graph.restAreas.length, 20, 'Expected 20 California rest areas');
+  for (const b of ['BORDER_CA_OR_I5', 'BORDER_CA_NV_I80', 'BORDER_CA_NV_I15', 'BORDER_CA_AZ_I40', 'BORDER_CA_AZ_I10', 'BORDER_CA_AZ_I8']) {
+    assert.ok(graph.borderNodes.has(b), `Missing interstate border node ${b}`);
+  }
+
+  for (const t of terminals) {
+    assert.ok(t.logistics_zone, `Terminal ${t.code} must be relocated to a logistics_zone`);
+  }
+
+  // All 8 x 7 = 56 ordered terminal pairs must be connected
+  let pairs = 0;
+  for (const a of terminals) {
+    for (const b of terminals) {
+      if (a.code === b.code) continue;
+      const p = graph.findShortestPath(a.code, b.code, { mode: 'distance' });
+      assert.ok(p.distance_miles > 0 && p.travel_minutes > 0 && p.edges.length > 0, `Path ${a.code}->${b.code} failed`);
+      pairs++;
+    }
+  }
+  assert.equal(pairs, 56);
+
+  // Reroute test: close one edge on LA -> SAC shortest path and verify alternate path works
+  const basePath = graph.findShortestPath('LA', 'SAC', { mode: 'time' });
+  const midEdge = basePath.edges[Math.floor(basePath.edges.length / 2)];
+  const overrides = new Map([[midEdge.id, { is_closed: true }]]);
+  const altPath = graph.findShortestPath('LA', 'SAC', { mode: 'time', edgeOverrides: overrides });
+  assert.ok(!altPath.edges.some((e) => e.id === midEdge.id), 'Rerouted path must avoid closed edge');
+
+  // Backend position interpolation (no truck markers on map yet)
+  const pos = graph.getPositionAlongPath(basePath, 50);
+  assert.ok(pos && pos.highway && pos.direction && Number.isFinite(pos.lat) && Number.isFinite(pos.lng), 'Position interpolation failed');
+  console.log(`[PASS] testV500RoadGraphAndLogisticsTerminals (nodes=${graph.nodes.size}, edges=${graph.edges.size}, LA->SAC=${basePath.distance_miles}mi/${basePath.travel_minutes}m, alt=${altPath.distance_miles}mi)`);
+}
+
+testV500RoadGraphAndLogisticsTerminals();

@@ -1,6 +1,6 @@
 # Trucking Simulator
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V4.11.1**（界面徽章显示大版本 **`V4`**）。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V5.0.1**（界面徽章显示大版本 **`V5`**）。
 
 ## 1. 项目介绍
 
@@ -28,7 +28,7 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 ## 2. 技术架构
 
-* **前端界面**：原生 HTML + CSS + JavaScript（ES Modules，无重型框架）；UI 主版本徽章仅显示大版本（**`V4`**）
+* **前端界面**：原生 HTML + CSS + JavaScript（ES Modules，无重型框架）；UI 主版本徽章仅显示大版本（**`V5`**）
 
 * **核心业务与算法**：
 
@@ -38,7 +38,7 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 * **多线程调度**：`frontend/js/workers/dispatch-worker.js`（防缓存 `?v=4.4.0`，支持实时进度上报与随时 **Stop Optimization** 保留最佳方案）
 
-* **时钟与实时状态**：`frontend/js/services/clockService.js` 提供纯锚点时间推导、周一至周日循环格式化、车头/挂车/订单实时阶段推导与发车前取消判定；主页面采用轻量级 1 秒局部刷新（`js/app.js?v=4.9.2`），不打断表单输入或地图交互
+* **时钟与实时状态**：`frontend/js/services/clockService.js` 提供纯锚点时间推导、周一至周日循环格式化、车头/挂车/订单实时阶段推导与发车前取消判定；主页面采用轻量级 1 秒局部刷新（`js/app.js?v=5.0.1`），不打断表单输入或地图交互
 
 * **数据与持久化**：
 
@@ -48,19 +48,31 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
   * 所有车辆、配件、TRU 与参数按类别独立存放于 `data/vehicles/`、`data/parts/`、`data/reefer_units/`、`data/commodities.json`
 
-* **地图与里程**：Leaflet + OpenStreetMap（在线自动加载瓦片）+ 内置离线美国本土 Lower 48 GeoJSON SVG 降级渲染 + 本地预置已核验加州 8 城（28 条双向航线）公路里程矩阵（严禁静默退化为直线距离）
+* **地图、路网与里程**：Leaflet + OpenStreetMap（在线自动加载瓦片）+ 内置离线美国本土 Lower 48 GeoJSON SVG 降级渲染；内置加州有向高速路网 **`data/roads/states/ca.json`**（**278** 节点 / **626** 条约 `15 mi` 有向路段，预留 6 个跨州接口节点）+ **20 个真实休息站/卡车站**（`data/roads/rest_areas/ca_rest_areas.json`）+ 离线 Dijkstra 路由引擎（`frontend/js/services/roadGraphService.js`）+ 已核验 8 城物流中心公路里程矩阵（严禁静默退化为直线距离）
 
 ## 3. 启动方式（严禁直接双击 `file://` 打开）
 
 ### macOS 终端启动
 
+```bash
+bash start.command                  # 推荐：首次启动自动拉取真实 OSM 高速曲线并对齐休息站；完成后 0 秒跳过
+bash start.command --refresh-roads  # 强制从 OpenStreetMap 重新抓取最新高速几何并重新对齐休息站
+bash start.command --offline        # 跳过联网检查，完全离线启动
 ```
-bash start.command
 
+* **离线优先机制**：`start.command` 在启动 HTTP 服务前会自动调用 `scripts/fetch_osm_ca_highways.py`（仅用 Python 3 标准库，无额外依赖）。若本地 `data/roads/states/ca.json` 已完成 OSM 精修（`geometry_source == "osm_overpass"`），则 **0 秒跳过**；若断网、超时或 API 限流，则保留现有本地路网并正常启动，**绝不阻塞游戏**。
+* *若希望双击启动且被 Gatekeeper 拦截，运行一次 `xattr -d com.apple.quarantine start.command && chmod +x start.command` 即可。*
 
+### 手动精修高速路网脚本（可选）
+
+```bash
+python3 scripts/fetch_osm_ca_highways.py                 # 仅在未精修时执行，否则 0 秒跳过
+python3 scripts/fetch_osm_ca_highways.py --force         # 强制重新拉取 OSM 高速曲线并覆盖本地几何
+python3 scripts/fetch_osm_ca_highways.py --timeout 60    # 自定义 Overpass API 请求超时（秒，默认 45）
+python3 scripts/fetch_osm_ca_highways.py --skip-snap     # 仅更新高速几何与里程，跳过休息站吸附对齐
 ```
 
-*若希望双击启动且被 Gatekeeper 拦截，运行一次 `xattr -d com.apple.quarantine start.command && chmod +x start.command` 即可。*
+* **说明**：脚本会自动在主镜像（`overpass-api.de`）与备用镜像（`overpass.kumi.systems`）间回退，使用 Douglas-Peucker 抽稀折线、重算真实 `length_mi`、将 20 个休息站吸附至最近匹配高速边（记录 `snapped_edge_id` 与 `distance_off_road_mi`），并通过原子替换（`.tmp -> os.replace`）写入，保证不损坏本地路网文件。
 
 ### Node.js 启动
 
@@ -199,7 +211,7 @@ npm start
 
 ### Operations（三板块调度中心）
 
-顶部为 **Lower 48 / 加州 7 城地图** + 固定 3 按钮模式切换：**`Freight Dispatch`** / **`Equipment Repositioning`** / **`Active Dispatches (N)`**。
+顶部为 **Lower 48 / 加州 8 城物流中心地图**（含 **278** 节点 / **626** 条高速有向路段与 **20** 个可点击查看详情的真实休息站/卡车站；后台预留车辆沿路网定位接口，暂不在地图绘制车标）+ 固定 3 按钮模式切换：**`Freight Dispatch`** / **`Equipment Repositioning`** / **`Active Dispatches (N)`**。
 
 #### 模式一：Freight Dispatch（订单池与货运优化调度）
 
@@ -243,7 +255,7 @@ npm start
 
 ```
 npm run test:c    # 编译并运行纯 C11 核心单元测试（当前 16/16 通过，gcc -std=c11 -O2 -Wall -Wextra -Werror 0 警告）
-npm test          # 运行 JS 集成测试套件（当前 47/47 通过，覆盖 V1–V4.11 全部核心流程、订单池、日历时钟、保养工时、散粮斗车、Dealer 筛选、PDP 链式调配与双检洗车/洗罐）
+npm test          # 运行 JS 集成测试套件（当前 48/48 通过，覆盖 V1–V4.11 全部核心流程、订单池、日历时钟、保养工时、散粮斗车、Dealer 筛选、PDP 链式调配与双检洗车/洗罐）
 npm run test:db   # 运行 SQLite Migration 001/002 UP/DOWN 与约束测试
 
 

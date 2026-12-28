@@ -2,6 +2,36 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [5.0.1] - 2026-12-29
+### Added
+- **Offline-First OSM Highway Geometry Enricher (`scripts/fetch_osm_ca_highways.py`)**:
+  - Python 3 stdlib-only script that fetches real California motorway polylines from OpenStreetMap Overpass API (with fallback mirror `overpass.kumi.systems`), simplifies polylines via Douglas-Peucker, recomputes true `length_mi` while keeping the Dijkstra node/edge topology intact, and snaps all **20** Rest Areas onto the nearest matching highway edge (`snapped_edge_id`, `distance_off_road_mi`).
+  - Supports `--force`, `--timeout <sec>`, and `--skip-snap`.
+  - Uses atomic `.tmp -> os.replace()` writes, skips immediately (0s) once `geometry_source == "osm_overpass"` unless `--force` is passed, and exits `0` on network/API failure so offline play is never blocked.
+- **`start.command` Integration**:
+  - Automatically runs `scripts/fetch_osm_ca_highways.py` on first launch (0s skip afterward), never blocking startup when offline.
+  - Added `--refresh-roads` (force re-fetch latest OSM geometry & re-snap rest areas) and `--offline` (skip network check completely).
+- **Documentation & Tests**:
+  - Updated `README.md` to **`V5.0.1`** with full startup flag documentation (`--refresh-roads`, `--offline`), direct script CLI usage, and V5 highway network & rest-area overview.
+  - Bumped `frontend/index.html` cache buster to `js/app.js?v=5.0.1` (UI major badge remains **`V5`**).
+
+## [5.0.0] - 2026-12-28
+### Added
+- **Offline Multi-State Directed California Highway Graph (`data/roads/`, `scripts/build_ca_road_graph.py`)**:
+  - Added **278 nodes** and **626 directed edges** (~15 mi segments, `NB/SB` or `EB/WB`) covering major CA Interstates, US Routes, and State freight corridors (`I-5`, `SR-99`, `US-101`, `I-80`, `I-10`, `I-15`, `I-40`, `I-8`, `I-880`, `I-680`, `I-280`, `I-580`, `I-205`, `I-505`, `US-50`, `I-405`, `I-710`, `I-605`, `I-210`, `I-215`, `I-105`, `I-805`, `SR-60`, `SR-91`, `SR-58`, `SR-46`, `SR-152`, `SR-14`, `SR-4`, `SR-905`).
+  - Pre-defined **6 interstate border nodes** (`BORDER_CA_OR_I5`, `BORDER_CA_NV_I80`, `BORDER_CA_NV_I15`, `BORDER_CA_AZ_I40`, `BORDER_CA_AZ_I10`, `BORDER_CA_AZ_I8`) and modular `data/roads/states/<state>.json` structure for zero-code future state expansion.
+  - Pre-reserved `traffic_state`, `speed_multiplier`, and `is_closed` fields on every edge for V5.1 live traffic and future weather/accidents/construction.
+- **Offline Dijkstra Routing Engine (`frontend/js/services/roadGraphService.js`)**:
+  - Supports `mode: 'distance' | 'time'`, automatic rerouting around closed/congested edges, and backend truck position interpolation (`getPositionAlongPath()`).
+- **20 Real California Rest Areas & Truck Stops (`data/roads/rest_areas/ca_rest_areas.json`)**:
+  - Rendered on the Leaflet map with clickable popups (name, highway/direction, type, parking spaces, amenities) to lay the foundation for future HOS.
+- **All 8 Terminals Relocated to Real Logistics/Warehousing Hubs (`data/terminals_ca.json`)**:
+  - Moved out of downtowns: `LA` (Commerce/Vernon), `LB` (Port of Long Beach/Terminal Island), `SD` (Otay Mesa), `SF` (South San Francisco Industrial Park), `OAK` (Port of Oakland Maritime), `SAC` (West Sacramento Port), `FRS` (South Fresno North Ave Industrial Park), `STK` (Arch Airport/Mariposa Rd).
+- **UI & Tests**:
+  - Bumped UI major version badge **`V4 → V5`** (`frontend/index.html?v=5.0.0`).
+  - Rendered the color-coded highway network and clickable Rest Areas on the map (no truck markers rendered yet).
+  - Added `testV500RoadGraphAndLogisticsTerminals` (**`48/48 PASS`**).
+
 ## [4.11.1] - 2026-12-28
 ### Added
 - **New Food-Grade Tanker — `2021 Polar 3A Sanitary 7000 gal (Single Comp)`** (`TRL-POL-3A-2021-7000-FG`, `data/vehicles/index.json` `17 → 18` models):

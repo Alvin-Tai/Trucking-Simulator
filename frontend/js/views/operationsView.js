@@ -1012,6 +1012,41 @@ function initMap(mapEl, ctx) {
           })
         }).addTo(leafletMap);
       }
+      // V5.0.0: Render offline CA highway network (green/yellow/red by traffic_state)
+      if (ctx.roadGraph) {
+        const stateColor = { clear: '#22c55e', slow: '#eab308', congested: '#ef4444' };
+        const drawnPairs = new Set();
+        for (const e of ctx.roadGraph.edges.values()) {
+          const pairKey = e.from < e.to ? `${e.from}|${e.to}` : `${e.to}|${e.from}`;
+          if (drawnPairs.has(pairKey)) continue;
+          drawnPairs.add(pairKey);
+          const col = e.is_closed ? '#64748b' : (stateColor[e.traffic_state] || '#22c55e');
+          window.L.polyline(e.coords, {
+            color: col,
+            weight: e.area_type === 'urban' ? 3 : 2.2,
+            opacity: 0.85,
+            dashArray: e.is_closed ? '4, 6' : null
+          })
+            .addTo(leafletMap)
+            .bindPopup(`<strong>${e.highway} (${e.direction})</strong><br/>Segment: ${e.length_mi} mi · ${e.area_type}<br/>Status: ${e.is_closed ? 'Closed' : (e.traffic_state || 'clear')}`);
+        }
+        for (const c of ctx.roadGraph.connectors.values()) {
+          window.L.polyline(c.coords, { color: '#94a3b8', weight: 1.5, dashArray: '3, 4', opacity: 0.7 }).addTo(leafletMap);
+        }
+        // Rest Areas layer (clickable popups, no truck icons rendered)
+        for (const ra of ctx.roadGraph.restAreas || []) {
+          const isTruckStop = ra.type === 'Commercial Truck Stop';
+          window.L.circleMarker([ra.lat, ra.lng], {
+            radius: isTruckStop ? 4.5 : 3.5,
+            color: isTruckStop ? '#f97316' : '#a855f7',
+            fillColor: isTruckStop ? '#f97316' : '#a855f7',
+            fillOpacity: 0.9,
+            weight: 1
+          })
+            .addTo(leafletMap)
+            .bindPopup(`<strong>${ra.name}</strong><br/>${ra.highway} (${ra.direction}) · ${ra.type}<br/>Parking: ${ra.parking_spaces} spaces<br/>Amenities: ${(ra.amenities || []).join(', ')}`);
+        }
+      }
       for (const t of ctx.terminals) {
         const count = ctx.repo.state.equipment_units.filter((u) => u.current_terminal === t.code && u.status !== 'Archived').length;
         window.L.circleMarker([t.lat, t.lng], {
@@ -1020,7 +1055,7 @@ function initMap(mapEl, ctx) {
           fillOpacity: 0.9
         })
           .addTo(leafletMap)
-          .bindPopup(`<strong>${t.code} — ${t.name}</strong><br/>Active Units: ${count}`);
+          .bindPopup(`<strong>${t.code} — ${t.name}</strong>${t.logistics_zone ? `<br/>${t.logistics_zone}` : ''}<br/>Active Units: ${count}`);
       }
       return;
     } catch {

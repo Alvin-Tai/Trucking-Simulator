@@ -1,4 +1,5 @@
 import { RoutingService } from './services/routingService.js';
+import { RoadGraphService } from './services/roadGraphService.js';
 import { WasmAdapter } from './adapters/wasmAdapter.js';
 import { StoreRepository } from './repositories/storeRepo.js';
 import { renderSettingsView } from './views/settingsView.js';
@@ -24,7 +25,7 @@ async function bootstrap() {
   };
 
   try {
-    const [terminals, matrix, vehicleIndex, partsIndex, reeferUnitsIndex, defaultSettings, geoJson, commoditiesData] = await Promise.all([
+    const [terminals, matrix, vehicleIndex, partsIndex, reeferUnitsIndex, defaultSettings, geoJson, commoditiesData, roadIndex] = await Promise.all([
       fetchJson('../data/terminals_ca.json'),
       fetchJson('../data/mileage_ca_matrix.json'),
       fetchJson('../data/vehicles/index.json'),
@@ -32,16 +33,20 @@ async function bootstrap() {
       fetchJson('../data/reefer_units/index.json'),
       fetchJson('../data/default_settings.json'),
       fetchJson('../data/us_lower48.geojson'),
-      fetchJson('../data/commodities.json')
+      fetchJson('../data/commodities.json'),
+      fetchJson('../data/roads/index.json')
     ]);
     const commodities = commoditiesData?.commodities || [];
-    const [catalog, partsCatalog, reeferUnits] = await Promise.all([
+    const [catalog, partsCatalog, reeferUnits, roadStates, restAreaFiles] = await Promise.all([
       Promise.all(vehicleIndex.models.map((rel) => fetchJson(`../data/vehicles/${rel}`))),
       Promise.all(partsIndex.parts.map((rel) => fetchJson(`../data/parts/${rel}`))),
-      Promise.all(reeferUnitsIndex.units.map((rel) => fetchJson(`../data/reefer_units/${rel}`)))
+      Promise.all(reeferUnitsIndex.units.map((rel) => fetchJson(`../data/reefer_units/${rel}`))),
+      Promise.all((roadIndex.states || []).map((st) => fetchJson(`../data/roads/states/${st}.json`))),
+      Promise.all((roadIndex.rest_areas_files || []).map((rf) => fetchJson(`../data/roads/${rf}`)))
     ]);
 
     const routing = new RoutingService(matrix);
+    const roadGraph = new RoadGraphService().loadFromStates(roadIndex, roadStates, restAreaFiles);
     const wasm = new WasmAdapter();
     const wasmInfo = await wasm.init();
 
@@ -69,7 +74,7 @@ async function bootstrap() {
 
     statusEl.textContent = `Engine: ${wasmInfo.mode} · Storage: ${opfsLabel} · DB v${repo.state.schema_version}`;
 
-    const ctx = { terminals, routing, catalog, partsCatalog, reeferUnits, commodities, geoJson, repo, wasm, showBanner, clearOpsPreviews, renderAll: () => {} };
+    const ctx = { terminals, routing, roadGraph, catalog, partsCatalog, reeferUnits, commodities, geoJson, repo, wasm, showBanner, clearOpsPreviews, renderAll: () => {} };
     repo.syncLoadBoardNow({ commodities, routing, terminals });
     ctx.renderAll = () => {
       renderOperationsView(document.getElementById('tab-operations'), ctx);
@@ -300,7 +305,7 @@ async function bootstrap() {
     });
   } catch (err) {
     statusEl.textContent = 'Startup Error';
-    showBanner(`Failed to initialize Trucking Simulator V4: ${err.message}`, 'error');
+    showBanner(`Failed to initialize Trucking Simulator V5: ${err.message}`, 'error');
   }
 }
 

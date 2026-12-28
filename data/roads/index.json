@@ -1,0 +1,17 @@
+{
+  "version": "1.0.0",
+  "states": [
+    "ca"
+  ],
+  "border_nodes": [
+    "BORDER_CA_OR_I5",
+    "BORDER_CA_NV_I80",
+    "BORDER_CA_NV_I15",
+    "BORDER_CA_AZ_I40",
+    "BORDER_CA_AZ_I10",
+    "BORDER_CA_AZ_I8"
+  ],
+  "rest_areas_files": [
+    "rest_areas/ca_rest_areas.json"
+  ]
+}
