@@ -1,0 +1,43 @@
+{
+  "model_code": "TRAC-FL-CAS-2018-SL",
+  "category": "tractor",
+  "manufacturer": "Freightliner",
+  "model_name": "Cascadia 126 (72\" Sleeper)",
+  "year": 2018,
+  "cab_type": "Sleeper",
+  "compatible_trailer_types": [
+    "Dry Van"
+  ],
+  "specs": {
+    "engine": "Detroit DD15 (14.8L Diesel)",
+    "horsepower_hp": 455,
+    "torque_lb_ft": 1650,
+    "transmission": "Detroit DT12 12-Speed Automated Manual",
+    "axle_configuration": "6x4 Tandem Axle (12,000 lb front / 40,000 lb rear)",
+    "gvwr_lbs": 52000,
+    "gcwr_lbs": 80000,
+    "fuel_tank_capacity_gal": 200,
+    "fuel_tank_detail": "Dual 100 gal aluminum tanks",
+    "mpg": 6.6,
+    "curb_weight_lbs": 19500,
+    "msrp_usd": 155000
+  },
+  "field_confidence": {
+    "engine": "Verified (New Cascadia 126 standard DD15)",
+    "horsepower_hp": "Verified",
+    "torque_lb_ft": "Estimated (typical DD15 455 HP rating)",
+    "transmission": "Verified",
+    "axle_configuration": "Verified",
+    "fuel_tank_capacity_gal": "Estimated (typical 72\" sleeper dual 100 gal tanks)",
+    "mpg": "Estimated (6.6 MPG, below 2018 Day Cab 6.8 MPG and above 2016 Evolution 6.3 MPG)",
+    "curb_weight_lbs": "Estimated (72\" raised-roof sleeper range 18,000-22,000 lbs)",
+    "msrp_usd": "Estimated (2018 new Class 8 sleeper factory list estimate)"
+  },
+  "source_url": "https://www.freightlinernorthwest.com/freightliner-cascadia-brochure.pdf",
+  "secondary_sources": [
+    "https://www.aatrucksales.com/post/understanding-freightliner-cascadia-weight-and-specifications-a-practical-guide-for-owner-operators"
+  ],
+  "unit_system": "US Customary (lbs, hp, lb-ft, US gal, mi/gal, USD)",
+  "collected_at": "2026-12-28",
+  "confidence": "Verified / Estimated"
+}

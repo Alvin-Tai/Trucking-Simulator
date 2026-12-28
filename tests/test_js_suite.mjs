@@ -2329,7 +2329,7 @@ async function testV480LoadBoardAndCommodities() {
   const starterTractor = repo.state.equipment_units.find((u) => u.category === 'tractor');
   assert.equal(starterTractor?.model_code, 'TRAC-INT-9100I-2003-DC', 'Default starter tractor must be 2003 International 9100i (Day Cab)');
   assert.equal(starterTractor?.cab_type, 'Day Cab');
-  assert.equal(starterTractor?.mpg, 6.0);
+  assert.equal(starterTractor?.mpg, 5.4);
 
   console.log('[PASS] testV480LoadBoardAndCommodities');
 }
@@ -2413,3 +2413,26 @@ function testV4100GrainTrailerAndCommodities() {
 }
 
 testV4100GrainTrailerAndCommodities();
+
+function testV4110CascadiaLineupAnd9100iMpg() {
+  assert.equal(catalog.length, 17, `Expected 17 total vehicle models, got ${catalog.length}`);
+  const i9100 = catalog.find((m) => m.model_code === 'TRAC-INT-9100I-2003-DC');
+  assert.equal(i9100?.specs?.mpg, 5.4, '2003 International 9100i MPG must be updated to 5.4');
+
+  const expected = [
+    ['TRAC-FL-CAS-2018-SL', 6.6, 'Sleeper'],
+    ['TRAC-FL-CAS-2026-SL', 7.3, 'Sleeper'],
+    ['TRAC-FL-CAS-2026-DC', 7.5, 'Day Cab'],
+    ['TRAC-FL-CAS-2012-SL', 5.8, 'Sleeper'],
+    ['TRAC-FL-CAS-2012-DC', 6.0, 'Day Cab'],
+  ];
+  for (const [code, mpg, cab] of expected) {
+    const m = catalog.find((x) => x.model_code === code);
+    assert.ok(m, `Missing model ${code}`);
+    assert.equal(m.specs.mpg, mpg, `${code} MPG mismatch`);
+    assert.equal(m.cab_type, cab, `${code} cab_type mismatch`);
+  }
+  console.log('[PASS] testV4110CascadiaLineupAnd9100iMpg');
+}
+
+testV4110CascadiaLineupAnd9100iMpg();

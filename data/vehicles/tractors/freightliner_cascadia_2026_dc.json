@@ -1,0 +1,43 @@
+{
+  "model_code": "TRAC-FL-CAS-2026-DC",
+  "category": "tractor",
+  "manufacturer": "Freightliner",
+  "model_name": "Cascadia 116/126 (Day Cab · Gen 5)",
+  "year": 2026,
+  "cab_type": "Day Cab",
+  "compatible_trailer_types": [
+    "Dry Van"
+  ],
+  "specs": {
+    "engine": "Detroit Gen 5 DD13 (12.8L Diesel)",
+    "horsepower_hp": 450,
+    "torque_lb_ft": 1850,
+    "transmission": "Detroit DT12 12-Speed Automated Manual",
+    "axle_configuration": "6x4 Tandem Axle (12,000 lb front / 40,000 lb rear)",
+    "gvwr_lbs": 52000,
+    "gcwr_lbs": 80000,
+    "fuel_tank_capacity_gal": 160,
+    "fuel_tank_detail": "Dual 80 gal aluminum tanks",
+    "mpg": 7.5,
+    "curb_weight_lbs": 17500,
+    "msrp_usd": 170000
+  },
+  "field_confidence": {
+    "engine": "Verified (Freightliner 5th Gen Cascadia specs)",
+    "horsepower_hp": "Verified (DD13 370-525 HP range)",
+    "torque_lb_ft": "Verified (1,250-1,850 lb-ft range)",
+    "transmission": "Verified",
+    "axle_configuration": "Verified",
+    "fuel_tank_capacity_gal": "Estimated (typical Class 8 day cab dual 80 gal tanks)",
+    "mpg": "Estimated (7.5 MPG regional day cab, lighter than 72\" sleeper)",
+    "curb_weight_lbs": "Estimated (typical Gen 5 day cab empty weight)",
+    "msrp_usd": "Estimated (based on CommercialTruckTrader 2026 new Day Cab listings $169,900-$179,900)"
+  },
+  "source_url": "https://www.freightliner.com/trucks/cascadia/specifications/",
+  "secondary_sources": [
+    "https://www.commercialtrucktrader.com/2026-Freightliner-Cascadia/trucks-for-sale?make=Freightliner%7C2310628&model=CASCADIA%7C764865769&year=2026"
+  ],
+  "unit_system": "US Customary (lbs, hp, lb-ft, US gal, mi/gal, USD)",
+  "collected_at": "2026-12-28",
+  "confidence": "Verified / Estimated"
+}

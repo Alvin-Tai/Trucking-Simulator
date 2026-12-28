@@ -1,0 +1,43 @@
+{
+  "model_code": "TRAC-FL-CAS-2012-DC",
+  "category": "tractor",
+  "manufacturer": "Freightliner",
+  "model_name": "Cascadia 125 (Day Cab)",
+  "year": 2012,
+  "cab_type": "Day Cab",
+  "compatible_trailer_types": [
+    "Dry Van"
+  ],
+  "specs": {
+    "engine": "Detroit DD13 (12.8L Diesel)",
+    "horsepower_hp": 435,
+    "torque_lb_ft": 1550,
+    "transmission": "Eaton Fuller 10-Speed Manual",
+    "axle_configuration": "6x4 Tandem Axle (12,000 lb front / 40,000 lb rear)",
+    "gvwr_lbs": 52000,
+    "gcwr_lbs": 80000,
+    "fuel_tank_capacity_gal": 160,
+    "fuel_tank_detail": "Dual 80 gal aluminum tanks",
+    "mpg": 6,
+    "curb_weight_lbs": 16600,
+    "msrp_usd": 115000
+  },
+  "field_confidence": {
+    "engine": "Verified (2012 Cascadia 125 Day Cab listing)",
+    "horsepower_hp": "Verified",
+    "torque_lb_ft": "Estimated (typical DD13 435 HP rating)",
+    "transmission": "Verified (Eaton Fuller 10-Speed Manual)",
+    "axle_configuration": "Verified",
+    "fuel_tank_capacity_gal": "Verified (dual 80 gal aluminum tanks)",
+    "mpg": "Estimated (6.0 MPG, adjusted slightly above Fuelly 2012 combined avg 5.80 MPG for lighter day cab)",
+    "curb_weight_lbs": "Estimated (typical Gen 1 Class 8 6x4 day cab)",
+    "msrp_usd": "Estimated (2012 new Class 8 day cab factory list estimate)"
+  },
+  "source_url": "https://www.exceltruckgroup.com/product/2012-freightliner-cascadia-125-6/",
+  "secondary_sources": [
+    "https://www.fuelly.com/truck/freightliner/cascadia/2012"
+  ],
+  "unit_system": "US Customary (lbs, hp, lb-ft, US gal, mi/gal, USD)",
+  "collected_at": "2026-12-28",
+  "confidence": "Verified / Estimated"
+}

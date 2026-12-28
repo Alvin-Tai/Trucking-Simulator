@@ -17,7 +17,7 @@
     "gcwr_lbs": 80000,
     "fuel_tank_capacity_gal": 160,
     "fuel_tank_detail": "Dual 80 gal aluminum tanks",
-    "mpg": 6.0,
+    "mpg": 5.4,
     "curb_weight_lbs": 16500,
     "msrp_usd": 95000
   },
@@ -28,7 +28,7 @@
     "transmission": "Verified",
     "axle_configuration": "Verified",
     "fuel_tank_capacity_gal": "Estimated (dual aluminum tanks verified on listings; 160 gal total typical for Class 8 day cab)",
-    "mpg": "Estimated (6.0 MPG for 2003-era non-aero Class 8 6x4 day cab with Cummins N14)",
+    "mpg": "Estimated (5.4 MPG for 2003-era non-aero Class 8 6x4 day cab with Cummins N14 & 3.90 rear ratio)",
     "curb_weight_lbs": "Estimated (typical Class 8 6x4 day cab with N14; varies by wheelbase/options)",
     "msrp_usd": "Estimated (2003 new Class 8 day cab factory list estimate; 2024-2026 used auction/listing range $7,260-$19,500)"
   },

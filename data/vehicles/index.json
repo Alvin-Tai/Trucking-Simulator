@@ -1,5 +1,5 @@
 {
-  "version": "1.6.0",
+  "version": "1.7.0",
   "models": [
     "tractors/freightliner_cascadia_2018_dc.json",
     "tractors/freightliner_cascadia_2016_sl.json",
@@ -12,6 +12,11 @@
     "trailers/wabash_arcticlite_2022_53_rf.json",
     "tractors/international_9100i_2003_dc.json",
     "trailers/wilson_pacesetter_2017_41_gr.json",
-    "trailers/wilson_pacesetter_2017_50_spread_gr.json"
+    "trailers/wilson_pacesetter_2017_50_spread_gr.json",
+    "tractors/freightliner_cascadia_2018_sl.json",
+    "tractors/freightliner_cascadia_2026_sl.json",
+    "tractors/freightliner_cascadia_2026_dc.json",
+    "tractors/freightliner_cascadia_2012_sl.json",
+    "tractors/freightliner_cascadia_2012_dc.json"
   ]
 }

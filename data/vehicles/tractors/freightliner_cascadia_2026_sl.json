@@ -1,0 +1,43 @@
+{
+  "model_code": "TRAC-FL-CAS-2026-SL",
+  "category": "tractor",
+  "manufacturer": "Freightliner",
+  "model_name": "Cascadia 126 (72\" Sleeper · Gen 5)",
+  "year": 2026,
+  "cab_type": "Sleeper",
+  "compatible_trailer_types": [
+    "Dry Van"
+  ],
+  "specs": {
+    "engine": "Detroit Gen 5 DD15 (14.8L Diesel)",
+    "horsepower_hp": 505,
+    "torque_lb_ft": 1750,
+    "transmission": "Detroit DT12 12-Speed Automated Manual",
+    "axle_configuration": "6x4 Tandem Axle (12,000 lb front / 40,000 lb rear)",
+    "gvwr_lbs": 52000,
+    "gcwr_lbs": 80000,
+    "fuel_tank_capacity_gal": 200,
+    "fuel_tank_detail": "Dual 100 gal aluminum tanks",
+    "mpg": 7.3,
+    "curb_weight_lbs": 20000,
+    "msrp_usd": 185000
+  },
+  "field_confidence": {
+    "engine": "Verified (Freightliner 5th Gen Cascadia specs)",
+    "horsepower_hp": "Verified (425-505 HP range; 505 HP flagship rating)",
+    "torque_lb_ft": "Verified (1,550-1,850 lb-ft range)",
+    "transmission": "Verified",
+    "axle_configuration": "Verified",
+    "fuel_tank_capacity_gal": "Verified (new 2026 Cascadia 72\" sleeper listing)",
+    "mpg": "Estimated (7.3 MPG long-haul, reflecting up to 8% aero/powertrain gain over Gen 4)",
+    "curb_weight_lbs": "Estimated (typical 72\" raised-roof sleeper with full fairings)",
+    "msrp_usd": "Estimated (based on 2026-2027 new sleeper listings $169,995-$203,900)"
+  },
+  "source_url": "https://www.freightliner.com/trucks/cascadia/specifications/",
+  "secondary_sources": [
+    "https://www.truckpaper.com/listings/new-freightliner-cascadia-sleeper-trucks-for-sale/?Category=16045&Manufacturer=FREIGHTLINER&ModelGroup=CASCADIA&Condition=NEW"
+  ],
+  "unit_system": "US Customary (lbs, hp, lb-ft, US gal, mi/gal, USD)",
+  "collected_at": "2026-12-28",
+  "confidence": "Verified / Estimated"
+}

@@ -2,6 +2,22 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [4.11.0] - 2026-12-28
+### Added
+- **5 New Freightliner Cascadia Tractor Models** (`data/vehicles/tractors/`, `data/vehicles/index.json` `12 → 17` models):
+  - **`2018 Cascadia 126 (72" Sleeper)`** (`TRAC-FL-CAS-2018-SL`): DD15 455 HP / DT12 / 200 gal / `19,500 lbs` / **`6.6 MPG`** / `$155,000` MSRP.
+  - **`2026 Cascadia 126 (72" Sleeper · Gen 5)`** (`TRAC-FL-CAS-2026-SL`): Gen 5 DD15 505 HP / DT12 / 200 gal / `20,000 lbs` / **`7.3 MPG`** / `$185,000` MSRP.
+  - **`2026 Cascadia 116/126 (Day Cab · Gen 5)`** (`TRAC-FL-CAS-2026-DC`): Gen 5 DD13 450 HP / DT12 / 160 gal / `17,500 lbs` / **`7.5 MPG`** / `$170,000` MSRP.
+  - **`2012 Cascadia 125 (72" Sleeper)`** (`TRAC-FL-CAS-2012-SL`): DD15 455 HP / Eaton Fuller 10-Speed / 200 gal / `19,300 lbs` / **`5.8 MPG`** (Fuelly Verified) / `$130,000` MSRP.
+  - **`2012 Cascadia 125 (Day Cab)`** (`TRAC-FL-CAS-2012-DC`): DD13 435 HP / Eaton Fuller 10-Speed / 160 gal / `16,600 lbs` / **`6.0 MPG`** / `$115,000` MSRP.
+- **Dealer Grouping & Filtering (`frontend/js/views/dealerView.js`)**:
+  - Grouped **Vehicles** into structured category sections (`Tractors · Day Cab`, `Tractors · Sleeper`, `Trailers · Dry Van`, `Trailers · Reefer`, `Trailers · Tanker`, `Trailers · Grain`) with item counts, sorted newest first.
+  - Added **Type** filter, **Brand** filter, **keyword search** (model, year, brand, engine), and **Reset** button.
+
+### Changed
+- **`2003 International 9100i (Day Cab)` Fuel Economy**: Adjusted `mpg` from `6.0` → **`5.4`** to better reflect non-aero early-2000s Cummins N14 + 3.90 rear ratio day cab duty.
+- **Tests & Docs**: Added `testV4110CascadiaLineupAnd9100iMpg` (**`46/46 PASS`**), updated `README.md` to **`V4.11.0`**, and bumped `frontend/index.html` to `js/app.js?v=4.11.0`.
+
 ## [4.10.0] - 2026-12-28
 ### Added
 - **New Trailer Type — `Grain` (Grain Hopper, strictly `Dedicated`)**:
