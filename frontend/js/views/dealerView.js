@@ -32,18 +32,21 @@ export function renderDealerView(container, ctx) {
 
     return `
       <div style="margin-top:10px;padding:10px;border:1px solid var(--border);border-radius:8px;background:rgba(255,255,255,0.02);">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
           <label style="font-size:12px;font-weight:600;color:var(--text);">Reefer Unit (TRU)</label>
           <select class="tru-select" data-model="${m.model_code}" style="padding:4px 8px;border-radius:6px;font-size:12px;max-width:100%;">
             ${options}
           </select>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;padding-top:6px;border-top:1px solid var(--border);font-size:12px;">
-          <div><span class="muted">Total Weight</span><div><strong>${totalWeight.toLocaleString()} lbs</strong></div></div>
-          <div><span class="muted">Max Payload (GVWR)</span><div><strong>${maxPayload.toLocaleString()} lbs</strong></div></div>
-          <div><span class="muted">Reefer Fuel Burn</span><div><strong>${sp.avg_fuel_burn_gph ?? 0.8} gal/hr</strong></div></div>
-          <div><span class="muted">Total MSRP</span><div><strong>$${totalMsrp.toLocaleString()}</strong></div></div>
-        </div>
+        <details style="margin-top:6px;">
+          <summary style="cursor:pointer;color:var(--accent);font-size:12px;font-weight:500;user-select:none;">Combined Summary (${tru.short_label || tru.model_name})</summary>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;margin-top:6px;padding-top:6px;border-top:1px solid var(--border);font-size:12px;">
+            <div><span class="muted">Total Weight</span><div><strong>${totalWeight.toLocaleString()} lbs</strong></div></div>
+            <div><span class="muted">Max Payload (GVWR)</span><div><strong>${maxPayload.toLocaleString()} lbs</strong></div></div>
+            <div><span class="muted">Reefer Fuel Burn</span><div><strong>${sp.avg_fuel_burn_gph ?? 0.8} gal/hr</strong></div></div>
+            <div><span class="muted">Total MSRP</span><div><strong>$${totalMsrp.toLocaleString()}</strong></div></div>
+          </div>
+        </details>
       </div>
     `;
   };
@@ -93,7 +96,6 @@ export function renderDealerView(container, ctx) {
               <h3 style="margin-bottom:4px;">${m.year} ${m.manufacturer} ${m.model_name}</h3>
               <span class="badge badge-info">${m.category.toUpperCase()}${m.cab_type ? ' · ' + m.cab_type : m.trailer_type ? ' · ' + m.trailer_type + (m.trailer_subtype ? ' · ' + m.trailer_subtype : '') : ''}</span>
               <span class="badge badge-warn">${m.confidence}</span>
-              ${isReefer ? `<div class="muted" style="font-size:12px;margin-top:4px;">Bare Box: ${Number(m.specs.empty_weight_lbs || 0).toLocaleString()} lbs · Base MSRP: $${Number(m.specs.msrp_usd || 0).toLocaleString()}</div>` : ''}
             </div>
             <div class="row-actions">
               <button class="btn btn-primary btn-sm acquire-btn" data-model="${m.model_code}">Acquire to HQ (${ctx.repo.state.settings.hq_terminal_code})</button>

@@ -111,5 +111,22 @@
     "tank_washout_types": [
       "Food Grade"
     ]
+  },
+  {
+    "code": "STK",
+    "name": "Stockton Terminal",
+    "city": "Stockton",
+    "state": "CA",
+    "lat": 37.9577,
+    "lng": -121.2908,
+    "is_hq": false,
+    "is_active": true,
+    "source": "US Census / Port of Stockton Freight Hub Coordinates",
+    "confidence": "Verified",
+    "has_truck_wash": true,
+    "has_tank_washout": true,
+    "tank_washout_types": [
+      "Food Grade"
+    ]
   }
 ]

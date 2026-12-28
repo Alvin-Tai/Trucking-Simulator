@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "updated_at": "2026-12-28",
-  "note": "Real-world California freight catalog for the V4.8.0 Load Board. Weights, densities, and declared values are realistic Estimated ranges aligned with 53 ft Dry Van/Reefer and Food-Grade Tanker capacity limits (80,000 lbs federal GCWR).",
+  "note": "Expanded California freight commodities catalog (93 real-world items: 50 Dry Van, 31 Reefer, 12 Food-Grade Tanker) mapped to 8 California terminals including Stockton (STK).",
   "commodities": [
     {
       "id": "imp_electronics_ltl",
@@ -12,12 +12,34 @@
       "temp_mode": null,
       "load_class": "LTL",
       "dedicated_only": false,
-      "pallet_range": [4, 10],
-      "weight_per_pallet_lbs": [750, 1200],
-      "cuft_per_pallet": [85, 115],
-      "declared_value_range_usd": [35000, 95000],
-      "origin_terminals": ["LA", "LB", "OAK"],
-      "dest_terminals": ["SF", "SAC", "SD", "FRS"],
+      "pallet_range": [
+        4,
+        10
+      ],
+      "weight_per_pallet_lbs": [
+        750,
+        1200
+      ],
+      "cuft_per_pallet": [
+        85,
+        115
+      ],
+      "declared_value_range_usd": [
+        35000,
+        95000
+      ],
+      "origin_terminals": [
+        "LA",
+        "LB",
+        "OAK"
+      ],
+      "dest_terminals": [
+        "SF",
+        "SAC",
+        "SD",
+        "FRS",
+        "STK"
+      ],
       "spawn_weight": 3
     },
     {
@@ -29,12 +51,31 @@
       "temp_mode": null,
       "load_class": "FTL",
       "dedicated_only": true,
-      "pallet_range": [18, 24],
-      "weight_per_pallet_lbs": [900, 1300],
-      "cuft_per_pallet": [95, 120],
-      "declared_value_range_usd": [110000, 240000],
-      "origin_terminals": ["LA", "LB"],
-      "dest_terminals": ["SF", "SAC", "SD"],
+      "pallet_range": [
+        18,
+        24
+      ],
+      "weight_per_pallet_lbs": [
+        900,
+        1300
+      ],
+      "cuft_per_pallet": [
+        95,
+        120
+      ],
+      "declared_value_range_usd": [
+        110000,
+        240000
+      ],
+      "origin_terminals": [
+        "LA",
+        "LB"
+      ],
+      "dest_terminals": [
+        "SF",
+        "SAC",
+        "SD"
+      ],
       "spawn_weight": 1
     },
     {
@@ -46,12 +87,34 @@
       "temp_mode": null,
       "load_class": "LTL",
       "dedicated_only": false,
-      "pallet_range": [6, 14],
-      "weight_per_pallet_lbs": [420, 720],
-      "cuft_per_pallet": [95, 125],
-      "declared_value_range_usd": [18000, 52000],
-      "origin_terminals": ["LA", "LB", "OAK"],
-      "dest_terminals": ["SF", "SD", "SAC", "FRS"],
+      "pallet_range": [
+        6,
+        14
+      ],
+      "weight_per_pallet_lbs": [
+        420,
+        720
+      ],
+      "cuft_per_pallet": [
+        95,
+        125
+      ],
+      "declared_value_range_usd": [
+        18000,
+        52000
+      ],
+      "origin_terminals": [
+        "LA",
+        "LB",
+        "OAK"
+      ],
+      "dest_terminals": [
+        "SF",
+        "SD",
+        "SAC",
+        "FRS",
+        "STK"
+      ],
       "spawn_weight": 3
     },
     {
@@ -63,12 +126,33 @@
       "temp_mode": null,
       "load_class": "LTL",
       "dedicated_only": false,
-      "pallet_range": [5, 12],
-      "weight_per_pallet_lbs": [800, 1250],
-      "cuft_per_pallet": [100, 130],
-      "declared_value_range_usd": [12000, 36000],
-      "origin_terminals": ["LA", "LB", "OAK"],
-      "dest_terminals": ["SF", "SAC", "SD", "FRS"],
+      "pallet_range": [
+        5,
+        12
+      ],
+      "weight_per_pallet_lbs": [
+        800,
+        1250
+      ],
+      "cuft_per_pallet": [
+        100,
+        130
+      ],
+      "declared_value_range_usd": [
+        12000,
+        36000
+      ],
+      "origin_terminals": [
+        "LA",
+        "LB",
+        "OAK"
+      ],
+      "dest_terminals": [
+        "SF",
+        "SAC",
+        "SD",
+        "FRS"
+      ],
       "spawn_weight": 3
     },
     {
@@ -80,12 +164,34 @@
       "temp_mode": null,
       "load_class": "LTL",
       "dedicated_only": false,
-      "pallet_range": [4, 12],
-      "weight_per_pallet_lbs": [1100, 1750],
-      "cuft_per_pallet": [75, 100],
-      "declared_value_range_usd": [14000, 48000],
-      "origin_terminals": ["LA", "LB", "SD"],
-      "dest_terminals": ["SF", "SAC", "OAK", "FRS"],
+      "pallet_range": [
+        4,
+        12
+      ],
+      "weight_per_pallet_lbs": [
+        1100,
+        1750
+      ],
+      "cuft_per_pallet": [
+        75,
+        100
+      ],
+      "declared_value_range_usd": [
+        14000,
+        48000
+      ],
+      "origin_terminals": [
+        "LA",
+        "LB",
+        "SD"
+      ],
+      "dest_terminals": [
+        "SF",
+        "SAC",
+        "OAK",
+        "FRS",
+        "STK"
+      ],
       "spawn_weight": 3
     },
     {
@@ -97,12 +203,37 @@
       "temp_mode": null,
       "load_class": "LTL",
       "dedicated_only": false,
-      "pallet_range": [6, 14],
-      "weight_per_pallet_lbs": [500, 880],
-      "cuft_per_pallet": [95, 125],
-      "declared_value_range_usd": [15000, 42000],
-      "origin_terminals": ["LA", "SF", "OAK", "SAC", "SD"],
-      "dest_terminals": ["LA", "SF", "OAK", "SAC", "SD", "FRS"],
+      "pallet_range": [
+        6,
+        14
+      ],
+      "weight_per_pallet_lbs": [
+        500,
+        880
+      ],
+      "cuft_per_pallet": [
+        95,
+        125
+      ],
+      "declared_value_range_usd": [
+        15000,
+        42000
+      ],
+      "origin_terminals": [
+        "LA",
+        "SF",
+        "OAK",
+        "SAC",
+        "SD"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SF",
+        "OAK",
+        "SAC",
+        "SD",
+        "FRS"
+      ],
       "spawn_weight": 4
     },
     {
@@ -114,12 +245,33 @@
       "temp_mode": null,
       "load_class": "LTL",
       "dedicated_only": false,
-      "pallet_range": [6, 14],
-      "weight_per_pallet_lbs": [450, 750],
-      "cuft_per_pallet": [105, 130],
-      "declared_value_range_usd": [5000, 16000],
-      "origin_terminals": ["SAC", "OAK", "LA"],
-      "dest_terminals": ["FRS", "SF", "SD", "LB"],
+      "pallet_range": [
+        6,
+        14
+      ],
+      "weight_per_pallet_lbs": [
+        450,
+        750
+      ],
+      "cuft_per_pallet": [
+        105,
+        130
+      ],
+      "declared_value_range_usd": [
+        5000,
+        16000
+      ],
+      "origin_terminals": [
+        "SAC",
+        "OAK",
+        "LA"
+      ],
+      "dest_terminals": [
+        "FRS",
+        "SF",
+        "SD",
+        "LB"
+      ],
       "spawn_weight": 2
     },
     {
@@ -131,12 +283,33 @@
       "temp_mode": null,
       "load_class": "FTL",
       "dedicated_only": true,
-      "pallet_range": [20, 24],
-      "weight_per_pallet_lbs": [1550, 1800],
-      "cuft_per_pallet": [80, 95],
-      "declared_value_range_usd": [22000, 45000],
-      "origin_terminals": ["FRS", "SAC"],
-      "dest_terminals": ["LA", "LB", "SF", "OAK", "SD"],
+      "pallet_range": [
+        20,
+        24
+      ],
+      "weight_per_pallet_lbs": [
+        1550,
+        1800
+      ],
+      "cuft_per_pallet": [
+        80,
+        95
+      ],
+      "declared_value_range_usd": [
+        22000,
+        45000
+      ],
+      "origin_terminals": [
+        "FRS",
+        "SAC"
+      ],
+      "dest_terminals": [
+        "LA",
+        "LB",
+        "SF",
+        "OAK",
+        "SD"
+      ],
       "spawn_weight": 2
     },
     {
@@ -148,12 +321,33 @@
       "temp_mode": null,
       "load_class": "FTL",
       "dedicated_only": false,
-      "pallet_range": [18, 22],
-      "weight_per_pallet_lbs": [1650, 1950],
-      "cuft_per_pallet": [78, 92],
-      "declared_value_range_usd": [18000, 38000],
-      "origin_terminals": ["SD", "SAC", "SF"],
-      "dest_terminals": ["LA", "LB", "OAK", "FRS"],
+      "pallet_range": [
+        18,
+        22
+      ],
+      "weight_per_pallet_lbs": [
+        1650,
+        1950
+      ],
+      "cuft_per_pallet": [
+        78,
+        92
+      ],
+      "declared_value_range_usd": [
+        18000,
+        38000
+      ],
+      "origin_terminals": [
+        "SD",
+        "SAC",
+        "SF"
+      ],
+      "dest_terminals": [
+        "LA",
+        "LB",
+        "OAK",
+        "FRS"
+      ],
       "spawn_weight": 2
     },
     {
@@ -165,12 +359,32 @@
       "temp_mode": null,
       "load_class": "LTL",
       "dedicated_only": false,
-      "pallet_range": [4, 10],
-      "weight_per_pallet_lbs": [900, 1300],
-      "cuft_per_pallet": [75, 95],
-      "declared_value_range_usd": [25000, 68000],
-      "origin_terminals": ["SF", "OAK"],
-      "dest_terminals": ["LA", "SD", "SAC", "FRS"],
+      "pallet_range": [
+        4,
+        10
+      ],
+      "weight_per_pallet_lbs": [
+        900,
+        1300
+      ],
+      "cuft_per_pallet": [
+        75,
+        95
+      ],
+      "declared_value_range_usd": [
+        25000,
+        68000
+      ],
+      "origin_terminals": [
+        "SF",
+        "OAK"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SD",
+        "SAC",
+        "FRS"
+      ],
       "spawn_weight": 2
     },
     {
@@ -182,12 +396,32 @@
       "temp_mode": null,
       "load_class": "LTL",
       "dedicated_only": false,
-      "pallet_range": [5, 12],
-      "weight_per_pallet_lbs": [1400, 1750],
-      "cuft_per_pallet": [70, 90],
-      "declared_value_range_usd": [28000, 72000],
-      "origin_terminals": ["FRS", "SAC"],
-      "dest_terminals": ["LB", "OAK", "LA", "SF"],
+      "pallet_range": [
+        5,
+        12
+      ],
+      "weight_per_pallet_lbs": [
+        1400,
+        1750
+      ],
+      "cuft_per_pallet": [
+        70,
+        90
+      ],
+      "declared_value_range_usd": [
+        28000,
+        72000
+      ],
+      "origin_terminals": [
+        "FRS",
+        "SAC"
+      ],
+      "dest_terminals": [
+        "LB",
+        "OAK",
+        "LA",
+        "SF"
+      ],
       "spawn_weight": 3
     },
     {
@@ -199,12 +433,33 @@
       "temp_mode": null,
       "load_class": "LTL",
       "dedicated_only": false,
-      "pallet_range": [4, 10],
-      "weight_per_pallet_lbs": [1450, 1950],
-      "cuft_per_pallet": [60, 82],
-      "declared_value_range_usd": [9000, 24000],
-      "origin_terminals": ["SAC", "LA", "SD"],
-      "dest_terminals": ["SF", "OAK", "FRS", "LB"],
+      "pallet_range": [
+        4,
+        10
+      ],
+      "weight_per_pallet_lbs": [
+        1450,
+        1950
+      ],
+      "cuft_per_pallet": [
+        60,
+        82
+      ],
+      "declared_value_range_usd": [
+        9000,
+        24000
+      ],
+      "origin_terminals": [
+        "SAC",
+        "LA",
+        "SD"
+      ],
+      "dest_terminals": [
+        "SF",
+        "OAK",
+        "FRS",
+        "LB"
+      ],
       "spawn_weight": 2
     },
     {
@@ -216,12 +471,32 @@
       "temp_mode": "Chilled",
       "load_class": "LTL",
       "dedicated_only": false,
-      "pallet_range": [6, 12],
-      "weight_per_pallet_lbs": [950, 1250],
-      "cuft_per_pallet": [90, 110],
-      "declared_value_range_usd": [18000, 46000],
-      "origin_terminals": ["FRS"],
-      "dest_terminals": ["LA", "SF", "SD", "SAC", "OAK"],
+      "pallet_range": [
+        6,
+        12
+      ],
+      "weight_per_pallet_lbs": [
+        950,
+        1250
+      ],
+      "cuft_per_pallet": [
+        90,
+        110
+      ],
+      "declared_value_range_usd": [
+        18000,
+        46000
+      ],
+      "origin_terminals": [
+        "FRS"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SF",
+        "SD",
+        "SAC",
+        "OAK"
+      ],
       "spawn_weight": 3
     },
     {
@@ -233,12 +508,33 @@
       "temp_mode": "Chilled",
       "load_class": "LTL",
       "dedicated_only": false,
-      "pallet_range": [6, 14],
-      "weight_per_pallet_lbs": [1400, 1750],
-      "cuft_per_pallet": [85, 105],
-      "declared_value_range_usd": [16000, 42000],
-      "origin_terminals": ["FRS", "SAC"],
-      "dest_terminals": ["LA", "LB", "SF", "OAK", "SD"],
+      "pallet_range": [
+        6,
+        14
+      ],
+      "weight_per_pallet_lbs": [
+        1400,
+        1750
+      ],
+      "cuft_per_pallet": [
+        85,
+        105
+      ],
+      "declared_value_range_usd": [
+        16000,
+        42000
+      ],
+      "origin_terminals": [
+        "FRS",
+        "SAC"
+      ],
+      "dest_terminals": [
+        "LA",
+        "LB",
+        "SF",
+        "OAK",
+        "SD"
+      ],
       "spawn_weight": 3
     },
     {
@@ -250,12 +546,32 @@
       "temp_mode": "Chilled",
       "load_class": "LTL",
       "dedicated_only": false,
-      "pallet_range": [4, 10],
-      "weight_per_pallet_lbs": [1200, 1600],
-      "cuft_per_pallet": [78, 95],
-      "declared_value_range_usd": [15000, 38000],
-      "origin_terminals": ["FRS", "SF"],
-      "dest_terminals": ["LA", "SD", "SAC", "OAK"],
+      "pallet_range": [
+        4,
+        10
+      ],
+      "weight_per_pallet_lbs": [
+        1200,
+        1600
+      ],
+      "cuft_per_pallet": [
+        78,
+        95
+      ],
+      "declared_value_range_usd": [
+        15000,
+        38000
+      ],
+      "origin_terminals": [
+        "FRS",
+        "SF"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SD",
+        "SAC",
+        "OAK"
+      ],
       "spawn_weight": 2
     },
     {
@@ -267,12 +583,33 @@
       "temp_mode": "Frozen",
       "load_class": "LTL",
       "dedicated_only": false,
-      "pallet_range": [4, 10],
-      "weight_per_pallet_lbs": [1300, 1700],
-      "cuft_per_pallet": [72, 92],
-      "declared_value_range_usd": [28000, 68000],
-      "origin_terminals": ["LB", "LA", "OAK"],
-      "dest_terminals": ["SF", "SAC", "SD", "FRS"],
+      "pallet_range": [
+        4,
+        10
+      ],
+      "weight_per_pallet_lbs": [
+        1300,
+        1700
+      ],
+      "cuft_per_pallet": [
+        72,
+        92
+      ],
+      "declared_value_range_usd": [
+        28000,
+        68000
+      ],
+      "origin_terminals": [
+        "LB",
+        "LA",
+        "OAK"
+      ],
+      "dest_terminals": [
+        "SF",
+        "SAC",
+        "SD",
+        "FRS"
+      ],
       "spawn_weight": 3
     },
     {
@@ -284,12 +621,31 @@
       "temp_mode": "Frozen",
       "load_class": "FTL",
       "dedicated_only": true,
-      "pallet_range": [18, 22],
-      "weight_per_pallet_lbs": [1100, 1450],
-      "cuft_per_pallet": [90, 110],
-      "declared_value_range_usd": [32000, 65000],
-      "origin_terminals": ["FRS", "SAC"],
-      "dest_terminals": ["LA", "SF", "SD"],
+      "pallet_range": [
+        18,
+        22
+      ],
+      "weight_per_pallet_lbs": [
+        1100,
+        1450
+      ],
+      "cuft_per_pallet": [
+        90,
+        110
+      ],
+      "declared_value_range_usd": [
+        32000,
+        65000
+      ],
+      "origin_terminals": [
+        "FRS",
+        "SAC"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SF",
+        "SD"
+      ],
       "spawn_weight": 1
     },
     {
@@ -301,12 +657,31 @@
       "temp_mode": "Chilled",
       "load_class": "FTL",
       "dedicated_only": true,
-      "pallet_range": [4, 8],
-      "weight_per_pallet_lbs": [650, 950],
-      "cuft_per_pallet": [70, 90],
-      "declared_value_range_usd": [95000, 220000],
-      "origin_terminals": ["SD", "SF"],
-      "dest_terminals": ["LA", "SAC", "OAK"],
+      "pallet_range": [
+        4,
+        8
+      ],
+      "weight_per_pallet_lbs": [
+        650,
+        950
+      ],
+      "cuft_per_pallet": [
+        70,
+        90
+      ],
+      "declared_value_range_usd": [
+        95000,
+        220000
+      ],
+      "origin_terminals": [
+        "SD",
+        "SF"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SAC",
+        "OAK"
+      ],
       "spawn_weight": 1
     },
     {
@@ -318,12 +693,32 @@
       "temp_mode": "Ambient",
       "load_class": "LTL",
       "dedicated_only": false,
-      "pallet_range": [5, 12],
-      "weight_per_pallet_lbs": [1450, 1750],
-      "cuft_per_pallet": [72, 88],
-      "declared_value_range_usd": [26000, 75000],
-      "origin_terminals": ["SAC", "SF", "OAK"],
-      "dest_terminals": ["LA", "SD", "FRS"],
+      "pallet_range": [
+        5,
+        12
+      ],
+      "weight_per_pallet_lbs": [
+        1450,
+        1750
+      ],
+      "cuft_per_pallet": [
+        72,
+        88
+      ],
+      "declared_value_range_usd": [
+        26000,
+        75000
+      ],
+      "origin_terminals": [
+        "SAC",
+        "SF",
+        "OAK"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SD",
+        "FRS"
+      ],
       "spawn_weight": 2
     },
     {
@@ -335,12 +730,32 @@
       "temp_mode": "Ambient",
       "load_class": "LTL",
       "dedicated_only": false,
-      "pallet_range": [4, 10],
-      "weight_per_pallet_lbs": [1000, 1400],
-      "cuft_per_pallet": [78, 96],
-      "declared_value_range_usd": [22000, 58000],
-      "origin_terminals": ["SF", "LA"],
-      "dest_terminals": ["SD", "SAC", "FRS", "OAK"],
+      "pallet_range": [
+        4,
+        10
+      ],
+      "weight_per_pallet_lbs": [
+        1000,
+        1400
+      ],
+      "cuft_per_pallet": [
+        78,
+        96
+      ],
+      "declared_value_range_usd": [
+        22000,
+        58000
+      ],
+      "origin_terminals": [
+        "SF",
+        "LA"
+      ],
+      "dest_terminals": [
+        "SD",
+        "SAC",
+        "FRS",
+        "OAK"
+      ],
       "spawn_weight": 2
     },
     {
@@ -352,11 +767,25 @@
       "temp_mode": null,
       "load_class": "FTL",
       "dedicated_only": true,
-      "gal_range": [4500, 5200],
+      "gal_range": [
+        4500,
+        5200
+      ],
       "density_lb_per_gal": 8.6,
-      "declared_value_range_usd": [14000, 26000],
-      "origin_terminals": ["FRS"],
-      "dest_terminals": ["LA", "SF", "SAC", "OAK"],
+      "declared_value_range_usd": [
+        14000,
+        26000
+      ],
+      "origin_terminals": [
+        "FRS",
+        "STK"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SF",
+        "SAC",
+        "OAK"
+      ],
       "spawn_weight": 2
     },
     {
@@ -368,11 +797,26 @@
       "temp_mode": null,
       "load_class": "FTL",
       "dedicated_only": true,
-      "gal_range": [4800, 5800],
+      "gal_range": [
+        4800,
+        5800
+      ],
       "density_lb_per_gal": 7.6,
-      "declared_value_range_usd": [24000, 46000],
-      "origin_terminals": ["FRS", "LB", "SAC"],
-      "dest_terminals": ["LA", "SF", "SD", "OAK"],
+      "declared_value_range_usd": [
+        24000,
+        46000
+      ],
+      "origin_terminals": [
+        "FRS",
+        "LB",
+        "SAC"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SF",
+        "SD",
+        "OAK"
+      ],
       "spawn_weight": 2
     },
     {
@@ -384,11 +828,2626 @@
       "temp_mode": null,
       "load_class": "FTL",
       "dedicated_only": true,
-      "gal_range": [4500, 5200],
+      "gal_range": [
+        4500,
+        5200
+      ],
       "density_lb_per_gal": 8.8,
-      "declared_value_range_usd": [28000, 54000],
-      "origin_terminals": ["FRS"],
-      "dest_terminals": ["LA", "LB", "SAC", "SD"],
+      "declared_value_range_usd": [
+        28000,
+        54000
+      ],
+      "origin_terminals": [
+        "FRS"
+      ],
+      "dest_terminals": [
+        "LA",
+        "LB",
+        "SAC",
+        "SD"
+      ],
+      "spawn_weight": 1
+    },
+    {
+      "id": "shelled_walnuts_ltl",
+      "name": "San Joaquin Valley Shelled Walnuts (Cartons)",
+      "category": "Agriculture",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        6,
+        14
+      ],
+      "weight_per_pallet_lbs": [
+        1100,
+        1450
+      ],
+      "cuft_per_pallet": [
+        85,
+        105
+      ],
+      "declared_value_range_usd": [
+        22000,
+        52000
+      ],
+      "origin_terminals": [
+        "STK",
+        "FRS"
+      ],
+      "dest_terminals": [
+        "LA",
+        "LB",
+        "OAK",
+        "SF",
+        "SAC"
+      ],
+      "spawn_weight": 3
+    },
+    {
+      "id": "roasted_pistachios_ltl",
+      "name": "Roasted In-Shell Pistachios (Retail Cases)",
+      "category": "Agriculture",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        5,
+        12
+      ],
+      "weight_per_pallet_lbs": [
+        950,
+        1300
+      ],
+      "cuft_per_pallet": [
+        90,
+        110
+      ],
+      "declared_value_range_usd": [
+        28000,
+        65000
+      ],
+      "origin_terminals": [
+        "FRS",
+        "STK"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SF",
+        "SD",
+        "OAK",
+        "SAC"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "sun_dried_raisins_ltl",
+      "name": "Central Valley Seedless Raisins (Bulk Cases)",
+      "category": "Food & Beverage",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        6,
+        14
+      ],
+      "weight_per_pallet_lbs": [
+        1200,
+        1550
+      ],
+      "cuft_per_pallet": [
+        80,
+        95
+      ],
+      "declared_value_range_usd": [
+        16000,
+        38000
+      ],
+      "origin_terminals": [
+        "FRS"
+      ],
+      "dest_terminals": [
+        "STK",
+        "SAC",
+        "LA",
+        "OAK",
+        "SF"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "bagged_ca_rice_ftl",
+      "name": "California Medium-Grain White Rice (50 lb Bags)",
+      "category": "Food & Beverage",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "FTL",
+      "dedicated_only": true,
+      "pallet_range": [
+        20,
+        24
+      ],
+      "weight_per_pallet_lbs": [
+        1800,
+        1900
+      ],
+      "cuft_per_pallet": [
+        70,
+        85
+      ],
+      "declared_value_range_usd": [
+        18000,
+        30000
+      ],
+      "origin_terminals": [
+        "SAC",
+        "STK"
+      ],
+      "dest_terminals": [
+        "LA",
+        "LB",
+        "OAK",
+        "SF",
+        "SD"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "bulk_flour_pallets_ftl",
+      "name": "Enriched All-Purpose Wheat Flour (Palletized Sacks)",
+      "category": "Food & Beverage",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "FTL",
+      "dedicated_only": true,
+      "pallet_range": [
+        18,
+        22
+      ],
+      "weight_per_pallet_lbs": [
+        1850,
+        2000
+      ],
+      "cuft_per_pallet": [
+        70,
+        85
+      ],
+      "declared_value_range_usd": [
+        14000,
+        24000
+      ],
+      "origin_terminals": [
+        "STK",
+        "SAC"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SF",
+        "OAK",
+        "FRS",
+        "SD"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "dry_pasta_cases_ltl",
+      "name": "Dry Semolina Pasta (Foodservice Cases)",
+      "category": "Food & Beverage",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        6,
+        14
+      ],
+      "weight_per_pallet_lbs": [
+        900,
+        1250
+      ],
+      "cuft_per_pallet": [
+        95,
+        115
+      ],
+      "declared_value_range_usd": [
+        12000,
+        28000
+      ],
+      "origin_terminals": [
+        "STK",
+        "SAC",
+        "LA"
+      ],
+      "dest_terminals": [
+        "SF",
+        "OAK",
+        "SD",
+        "FRS"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "canned_beans_soups_ltl",
+      "name": "Canned Legumes & Ready-to-Serve Soups",
+      "category": "Food & Beverage",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        8,
+        16
+      ],
+      "weight_per_pallet_lbs": [
+        1350,
+        1650
+      ],
+      "cuft_per_pallet": [
+        75,
+        90
+      ],
+      "declared_value_range_usd": [
+        14000,
+        32000
+      ],
+      "origin_terminals": [
+        "STK",
+        "SAC",
+        "FRS"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SF",
+        "OAK",
+        "SD"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "packaged_olive_oil_ltl",
+      "name": "Bottled California Extra-Virgin Olive Oil (Cases)",
+      "category": "Food & Beverage",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        4,
+        10
+      ],
+      "weight_per_pallet_lbs": [
+        1150,
+        1450
+      ],
+      "cuft_per_pallet": [
+        75,
+        95
+      ],
+      "declared_value_range_usd": [
+        24000,
+        60000
+      ],
+      "origin_terminals": [
+        "SAC",
+        "STK",
+        "FRS"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SF",
+        "OAK",
+        "SD"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "boxed_cereal_snacks_ltl",
+      "name": "Breakfast Cereals & Granola Bars (Pallets)",
+      "category": "Food & Beverage",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        8,
+        16
+      ],
+      "weight_per_pallet_lbs": [
+        500,
+        750
+      ],
+      "cuft_per_pallet": [
+        110,
+        130
+      ],
+      "declared_value_range_usd": [
+        15000,
+        35000
+      ],
+      "origin_terminals": [
+        "SAC",
+        "STK",
+        "LA"
+      ],
+      "dest_terminals": [
+        "SF",
+        "OAK",
+        "SD",
+        "FRS"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "bottled_spring_water_ftl",
+      "name": "Bottled Purified Spring Water (Shrink-Wrapped)",
+      "category": "Food & Beverage",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "FTL",
+      "dedicated_only": true,
+      "pallet_range": [
+        20,
+        24
+      ],
+      "weight_per_pallet_lbs": [
+        1800,
+        1920
+      ],
+      "cuft_per_pallet": [
+        75,
+        90
+      ],
+      "declared_value_range_usd": [
+        8000,
+        15000
+      ],
+      "origin_terminals": [
+        "LA",
+        "SAC",
+        "SD"
+      ],
+      "dest_terminals": [
+        "SF",
+        "OAK",
+        "STK",
+        "FRS",
+        "LB"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "energy_drinks_cans_ltl",
+      "name": "Canned Energy Drinks & Electrolyte Cases",
+      "category": "Food & Beverage",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        6,
+        14
+      ],
+      "weight_per_pallet_lbs": [
+        1450,
+        1750
+      ],
+      "cuft_per_pallet": [
+        75,
+        90
+      ],
+      "declared_value_range_usd": [
+        18000,
+        42000
+      ],
+      "origin_terminals": [
+        "LA",
+        "SD",
+        "LB"
+      ],
+      "dest_terminals": [
+        "SF",
+        "OAK",
+        "SAC",
+        "STK",
+        "FRS"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "hot_sauce_condiments_ltl",
+      "name": "Bottled Condiments, Salsa & Hot Sauce Cases",
+      "category": "Food & Beverage",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        5,
+        12
+      ],
+      "weight_per_pallet_lbs": [
+        1250,
+        1550
+      ],
+      "cuft_per_pallet": [
+        75,
+        95
+      ],
+      "declared_value_range_usd": [
+        14000,
+        34000
+      ],
+      "origin_terminals": [
+        "LA",
+        "STK",
+        "FRS"
+      ],
+      "dest_terminals": [
+        "SF",
+        "OAK",
+        "SAC",
+        "SD"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "dry_pet_food_bags_ltl",
+      "name": "Dry Dog & Cat Food (Palletized Kibble Bags)",
+      "category": "Consumer Goods",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        8,
+        16
+      ],
+      "weight_per_pallet_lbs": [
+        1300,
+        1650
+      ],
+      "cuft_per_pallet": [
+        85,
+        105
+      ],
+      "declared_value_range_usd": [
+        16000,
+        38000
+      ],
+      "origin_terminals": [
+        "STK",
+        "SAC",
+        "LA"
+      ],
+      "dest_terminals": [
+        "SF",
+        "OAK",
+        "SD",
+        "FRS"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "household_detergent_ltl",
+      "name": "Laundry Detergent Jugs & Dishwashing Cartons",
+      "category": "Consumer Goods",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        6,
+        14
+      ],
+      "weight_per_pallet_lbs": [
+        1350,
+        1700
+      ],
+      "cuft_per_pallet": [
+        80,
+        95
+      ],
+      "declared_value_range_usd": [
+        14000,
+        32000
+      ],
+      "origin_terminals": [
+        "LA",
+        "LB",
+        "STK"
+      ],
+      "dest_terminals": [
+        "SF",
+        "OAK",
+        "SAC",
+        "SD",
+        "FRS"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "bath_tissue_pallets_ftl",
+      "name": "Packaged Bath Tissue & Facial Tissue (Full Load)",
+      "category": "Paper Products",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "FTL",
+      "dedicated_only": true,
+      "pallet_range": [
+        22,
+        26
+      ],
+      "weight_per_pallet_lbs": [
+        420,
+        580
+      ],
+      "cuft_per_pallet": [
+        125,
+        140
+      ],
+      "declared_value_range_usd": [
+        16000,
+        28000
+      ],
+      "origin_terminals": [
+        "STK",
+        "SAC",
+        "LA"
+      ],
+      "dest_terminals": [
+        "SF",
+        "OAK",
+        "SD",
+        "FRS"
+      ],
+      "spawn_weight": 1
+    },
+    {
+      "id": "office_copy_paper_ltl",
+      "name": "Palletized 8.5x11 Copy Paper & Envelopes",
+      "category": "Paper Products",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        6,
+        12
+      ],
+      "weight_per_pallet_lbs": [
+        1500,
+        1800
+      ],
+      "cuft_per_pallet": [
+        65,
+        80
+      ],
+      "declared_value_range_usd": [
+        12000,
+        26000
+      ],
+      "origin_terminals": [
+        "OAK",
+        "LA",
+        "STK"
+      ],
+      "dest_terminals": [
+        "SF",
+        "SAC",
+        "SD",
+        "FRS"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "printed_books_text_ltl",
+      "name": "Hardcover Textbooks & Retail Books (Cartons)",
+      "category": "Retail",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        4,
+        10
+      ],
+      "weight_per_pallet_lbs": [
+        1250,
+        1550
+      ],
+      "cuft_per_pallet": [
+        65,
+        85
+      ],
+      "declared_value_range_usd": [
+        18000,
+        45000
+      ],
+      "origin_terminals": [
+        "SF",
+        "OAK",
+        "LA"
+      ],
+      "dest_terminals": [
+        "SD",
+        "SAC",
+        "STK",
+        "FRS"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "imported_small_appliances_ltl",
+      "name": "Imported Kitchen & Home Small Appliances",
+      "category": "Electronics",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        6,
+        12
+      ],
+      "weight_per_pallet_lbs": [
+        650,
+        950
+      ],
+      "cuft_per_pallet": [
+        105,
+        125
+      ],
+      "declared_value_range_usd": [
+        26000,
+        68000
+      ],
+      "origin_terminals": [
+        "LB",
+        "LA",
+        "OAK"
+      ],
+      "dest_terminals": [
+        "SF",
+        "SAC",
+        "STK",
+        "FRS",
+        "SD"
+      ],
+      "spawn_weight": 3
+    },
+    {
+      "id": "led_lighting_fixtures_ltl",
+      "name": "Commercial LED Lighting Fixtures & Drivers",
+      "category": "Industrial",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        5,
+        12
+      ],
+      "weight_per_pallet_lbs": [
+        650,
+        950
+      ],
+      "cuft_per_pallet": [
+        100,
+        120
+      ],
+      "declared_value_range_usd": [
+        22000,
+        56000
+      ],
+      "origin_terminals": [
+        "LA",
+        "LB",
+        "SD"
+      ],
+      "dest_terminals": [
+        "SF",
+        "OAK",
+        "SAC",
+        "STK",
+        "FRS"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "cordless_power_tools_ltl",
+      "name": "Cordless Power Tools & Contractor Kits",
+      "category": "Hardware",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        4,
+        10
+      ],
+      "weight_per_pallet_lbs": [
+        950,
+        1300
+      ],
+      "cuft_per_pallet": [
+        85,
+        105
+      ],
+      "declared_value_range_usd": [
+        32000,
+        82000
+      ],
+      "origin_terminals": [
+        "LB",
+        "LA",
+        "OAK"
+      ],
+      "dest_terminals": [
+        "SAC",
+        "STK",
+        "FRS",
+        "SD",
+        "SF"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "passenger_tires_ltl",
+      "name": "New Passenger & Light-Truck Tires (Stacked)",
+      "category": "Automotive",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        8,
+        16
+      ],
+      "weight_per_pallet_lbs": [
+        700,
+        950
+      ],
+      "cuft_per_pallet": [
+        110,
+        130
+      ],
+      "declared_value_range_usd": [
+        18000,
+        44000
+      ],
+      "origin_terminals": [
+        "LB",
+        "LA",
+        "OAK"
+      ],
+      "dest_terminals": [
+        "SAC",
+        "STK",
+        "FRS",
+        "SD",
+        "SF"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "aluminum_wheels_ltl",
+      "name": "Boxed Alloy Wheels & Brake Rotor Assemblies",
+      "category": "Automotive",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        4,
+        10
+      ],
+      "weight_per_pallet_lbs": [
+        1250,
+        1600
+      ],
+      "cuft_per_pallet": [
+        75,
+        95
+      ],
+      "declared_value_range_usd": [
+        22000,
+        54000
+      ],
+      "origin_terminals": [
+        "LB",
+        "LA"
+      ],
+      "dest_terminals": [
+        "SD",
+        "OAK",
+        "SF",
+        "SAC",
+        "STK"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "athletic_footwear_ltl",
+      "name": "Imported Athletic Footwear & Sportswear Cases",
+      "category": "Apparel",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        6,
+        14
+      ],
+      "weight_per_pallet_lbs": [
+        520,
+        760
+      ],
+      "cuft_per_pallet": [
+        110,
+        130
+      ],
+      "declared_value_range_usd": [
+        34000,
+        85000
+      ],
+      "origin_terminals": [
+        "LB",
+        "LA",
+        "OAK"
+      ],
+      "dest_terminals": [
+        "SF",
+        "SAC",
+        "SD",
+        "STK"
+      ],
+      "spawn_weight": 3
+    },
+    {
+      "id": "outdoor_sporting_gear_ltl",
+      "name": "Camping Gear, Coolers & Sporting Goods",
+      "category": "Retail",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        6,
+        12
+      ],
+      "weight_per_pallet_lbs": [
+        480,
+        720
+      ],
+      "cuft_per_pallet": [
+        115,
+        135
+      ],
+      "declared_value_range_usd": [
+        20000,
+        48000
+      ],
+      "origin_terminals": [
+        "LB",
+        "OAK",
+        "SD"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SF",
+        "SAC",
+        "STK",
+        "FRS"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "toy_games_cartons_ltl",
+      "name": "Board Games, Plush Toys & Seasonal Retail",
+      "category": "Retail",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        6,
+        14
+      ],
+      "weight_per_pallet_lbs": [
+        420,
+        680
+      ],
+      "cuft_per_pallet": [
+        115,
+        135
+      ],
+      "declared_value_range_usd": [
+        18000,
+        46000
+      ],
+      "origin_terminals": [
+        "LB",
+        "LA",
+        "OAK"
+      ],
+      "dest_terminals": [
+        "SF",
+        "SAC",
+        "STK",
+        "SD",
+        "FRS"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "ceramic_floor_tile_ltl",
+      "name": "Boxed Porcelain & Ceramic Floor Tile",
+      "category": "Building Materials",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        4,
+        8
+      ],
+      "weight_per_pallet_lbs": [
+        2100,
+        2450
+      ],
+      "cuft_per_pallet": [
+        45,
+        60
+      ],
+      "declared_value_range_usd": [
+        12000,
+        28000
+      ],
+      "origin_terminals": [
+        "LA",
+        "LB",
+        "STK"
+      ],
+      "dest_terminals": [
+        "SF",
+        "OAK",
+        "SAC",
+        "SD",
+        "FRS"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "engineered_flooring_ltl",
+      "name": "Cartoned Engineered Hardwood Flooring Planks",
+      "category": "Building Materials",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        6,
+        12
+      ],
+      "weight_per_pallet_lbs": [
+        1400,
+        1750
+      ],
+      "cuft_per_pallet": [
+        70,
+        85
+      ],
+      "declared_value_range_usd": [
+        18000,
+        42000
+      ],
+      "origin_terminals": [
+        "STK",
+        "OAK",
+        "LA"
+      ],
+      "dest_terminals": [
+        "SF",
+        "SAC",
+        "SD",
+        "FRS"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "plumbing_valves_fittings_ltl",
+      "name": "Copper & PVC Plumbing Valves & Fittings",
+      "category": "Building Materials",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        4,
+        10
+      ],
+      "weight_per_pallet_lbs": [
+        1150,
+        1500
+      ],
+      "cuft_per_pallet": [
+        75,
+        95
+      ],
+      "declared_value_range_usd": [
+        20000,
+        52000
+      ],
+      "origin_terminals": [
+        "LA",
+        "STK",
+        "SAC"
+      ],
+      "dest_terminals": [
+        "SF",
+        "OAK",
+        "SD",
+        "FRS"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "hvac_air_handlers_ltl",
+      "name": "Packaged HVAC Ducting & Air Handler Units",
+      "category": "Industrial",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        5,
+        10
+      ],
+      "weight_per_pallet_lbs": [
+        750,
+        1050
+      ],
+      "cuft_per_pallet": [
+        110,
+        130
+      ],
+      "declared_value_range_usd": [
+        26000,
+        64000
+      ],
+      "origin_terminals": [
+        "SAC",
+        "STK",
+        "LA"
+      ],
+      "dest_terminals": [
+        "SF",
+        "OAK",
+        "SD",
+        "FRS"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "ambient_medical_supplies_ltl",
+      "name": "Sterile Gauze, IV Kits & Surgical Disposables",
+      "category": "Medical",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        5,
+        11
+      ],
+      "weight_per_pallet_lbs": [
+        600,
+        850
+      ],
+      "cuft_per_pallet": [
+        95,
+        115
+      ],
+      "declared_value_range_usd": [
+        38000,
+        90000
+      ],
+      "origin_terminals": [
+        "SD",
+        "LA"
+      ],
+      "dest_terminals": [
+        "SF",
+        "OAK",
+        "SAC",
+        "STK",
+        "FRS"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "lab_glassware_ltl",
+      "name": "Biotech Laboratory Glassware & Pipette Tips",
+      "category": "Medical",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        4,
+        9
+      ],
+      "weight_per_pallet_lbs": [
+        650,
+        900
+      ],
+      "cuft_per_pallet": [
+        95,
+        115
+      ],
+      "declared_value_range_usd": [
+        30000,
+        72000
+      ],
+      "origin_terminals": [
+        "SD",
+        "SF",
+        "OAK"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SAC",
+        "STK"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "hotel_linens_towels_ltl",
+      "name": "Commercial Hotel Linens, Sheets & Towels",
+      "category": "Hospitality",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        6,
+        12
+      ],
+      "weight_per_pallet_lbs": [
+        650,
+        900
+      ],
+      "cuft_per_pallet": [
+        105,
+        125
+      ],
+      "declared_value_range_usd": [
+        14000,
+        32000
+      ],
+      "origin_terminals": [
+        "LA",
+        "LB"
+      ],
+      "dest_terminals": [
+        "SF",
+        "SD",
+        "OAK",
+        "SAC",
+        "STK"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "plastic_food_containers_ltl",
+      "name": "Clamshell Produce Boxes & Takeout Packaging",
+      "category": "Packaging",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        8,
+        16
+      ],
+      "weight_per_pallet_lbs": [
+        380,
+        580
+      ],
+      "cuft_per_pallet": [
+        120,
+        140
+      ],
+      "declared_value_range_usd": [
+        12000,
+        26000
+      ],
+      "origin_terminals": [
+        "STK",
+        "LA",
+        "SAC"
+      ],
+      "dest_terminals": [
+        "FRS",
+        "SF",
+        "OAK",
+        "SD"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "glass_wine_bottles_empty_ftl",
+      "name": "Empty Glass Wine Bottles (Palletized Cases)",
+      "category": "Packaging",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "FTL",
+      "dedicated_only": true,
+      "pallet_range": [
+        20,
+        24
+      ],
+      "weight_per_pallet_lbs": [
+        1500,
+        1750
+      ],
+      "cuft_per_pallet": [
+        85,
+        105
+      ],
+      "declared_value_range_usd": [
+        18000,
+        30000
+      ],
+      "origin_terminals": [
+        "OAK",
+        "STK",
+        "LA"
+      ],
+      "dest_terminals": [
+        "SAC",
+        "FRS",
+        "SF",
+        "SD"
+      ],
+      "spawn_weight": 1
+    },
+    {
+      "id": "cosmetics_skincare_ltl",
+      "name": "Packaged Personal Care & Haircare Products",
+      "category": "Consumer Goods",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        4,
+        10
+      ],
+      "weight_per_pallet_lbs": [
+        850,
+        1150
+      ],
+      "cuft_per_pallet": [
+        85,
+        105
+      ],
+      "declared_value_range_usd": [
+        28000,
+        70000
+      ],
+      "origin_terminals": [
+        "LA",
+        "SF",
+        "SD"
+      ],
+      "dest_terminals": [
+        "OAK",
+        "SAC",
+        "STK",
+        "FRS"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "office_ergonomic_chairs_ltl",
+      "name": "Boxed Ergonomic Office Chairs & Monitor Arms",
+      "category": "Furniture",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        6,
+        12
+      ],
+      "weight_per_pallet_lbs": [
+        520,
+        760
+      ],
+      "cuft_per_pallet": [
+        115,
+        135
+      ],
+      "declared_value_range_usd": [
+        22000,
+        52000
+      ],
+      "origin_terminals": [
+        "SF",
+        "OAK",
+        "LA"
+      ],
+      "dest_terminals": [
+        "SAC",
+        "STK",
+        "SD",
+        "FRS"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "solar_inverters_racking_ltl",
+      "name": "Boxed Solar Micro-Inverters & Mounting Kits",
+      "category": "Electronics",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        4,
+        10
+      ],
+      "weight_per_pallet_lbs": [
+        1050,
+        1400
+      ],
+      "cuft_per_pallet": [
+        85,
+        105
+      ],
+      "declared_value_range_usd": [
+        36000,
+        88000
+      ],
+      "origin_terminals": [
+        "OAK",
+        "SF",
+        "SD"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SAC",
+        "STK",
+        "FRS"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "restaurant_equipment_ltl",
+      "name": "Crated Stainless Prep Tables & Small Ovens",
+      "category": "Industrial",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        4,
+        8
+      ],
+      "weight_per_pallet_lbs": [
+        850,
+        1200
+      ],
+      "cuft_per_pallet": [
+        100,
+        120
+      ],
+      "declared_value_range_usd": [
+        20000,
+        50000
+      ],
+      "origin_terminals": [
+        "LA",
+        "STK",
+        "SAC"
+      ],
+      "dest_terminals": [
+        "SF",
+        "OAK",
+        "SD",
+        "FRS"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "chilled_cherries_ltl",
+      "name": "Fresh Bing Cherries (Hydro-Cooled Lugs)",
+      "category": "Produce",
+      "trailer_type": "Reefer",
+      "trailer_subtype": null,
+      "temp_mode": "Chilled",
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        6,
+        12
+      ],
+      "weight_per_pallet_lbs": [
+        1100,
+        1350
+      ],
+      "cuft_per_pallet": [
+        85,
+        105
+      ],
+      "declared_value_range_usd": [
+        26000,
+        58000
+      ],
+      "origin_terminals": [
+        "STK",
+        "FRS"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SF",
+        "OAK",
+        "SD",
+        "SAC"
+      ],
+      "spawn_weight": 3
+    },
+    {
+      "id": "chilled_peaches_nectarines_ltl",
+      "name": "Fresh Peaches & Nectarines (Tree-Ripened)",
+      "category": "Produce",
+      "trailer_type": "Reefer",
+      "trailer_subtype": null,
+      "temp_mode": "Chilled",
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        6,
+        14
+      ],
+      "weight_per_pallet_lbs": [
+        1150,
+        1450
+      ],
+      "cuft_per_pallet": [
+        85,
+        105
+      ],
+      "declared_value_range_usd": [
+        16000,
+        36000
+      ],
+      "origin_terminals": [
+        "FRS",
+        "STK"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SF",
+        "OAK",
+        "SD",
+        "SAC"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "chilled_avocados_ltl",
+      "name": "California Hass Avocados (Pre-Cooled Cartons)",
+      "category": "Produce",
+      "trailer_type": "Reefer",
+      "trailer_subtype": null,
+      "temp_mode": "Chilled",
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        6,
+        12
+      ],
+      "weight_per_pallet_lbs": [
+        1150,
+        1400
+      ],
+      "cuft_per_pallet": [
+        85,
+        100
+      ],
+      "declared_value_range_usd": [
+        24000,
+        54000
+      ],
+      "origin_terminals": [
+        "SD",
+        "LA"
+      ],
+      "dest_terminals": [
+        "SF",
+        "OAK",
+        "SAC",
+        "STK",
+        "FRS"
+      ],
+      "spawn_weight": 3
+    },
+    {
+      "id": "chilled_blueberries_ltl",
+      "name": "Fresh Organic Blueberries (Clamshells)",
+      "category": "Produce",
+      "trailer_type": "Reefer",
+      "trailer_subtype": null,
+      "temp_mode": "Chilled",
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        4,
+        10
+      ],
+      "weight_per_pallet_lbs": [
+        900,
+        1150
+      ],
+      "cuft_per_pallet": [
+        90,
+        110
+      ],
+      "declared_value_range_usd": [
+        22000,
+        48000
+      ],
+      "origin_terminals": [
+        "FRS",
+        "STK"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SF",
+        "OAK",
+        "SD",
+        "SAC"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "chilled_leafy_greens_ltl",
+      "name": "Pre-Washed Spring Mix & Baby Spinach",
+      "category": "Produce",
+      "trailer_type": "Reefer",
+      "trailer_subtype": null,
+      "temp_mode": "Chilled",
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        6,
+        14
+      ],
+      "weight_per_pallet_lbs": [
+        750,
+        1000
+      ],
+      "cuft_per_pallet": [
+        100,
+        120
+      ],
+      "declared_value_range_usd": [
+        14000,
+        32000
+      ],
+      "origin_terminals": [
+        "FRS",
+        "STK"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SF",
+        "OAK",
+        "SD",
+        "SAC"
+      ],
+      "spawn_weight": 3
+    },
+    {
+      "id": "chilled_broccoli_cauliflower_ltl",
+      "name": "Iced Broccoli Crowns & Cauliflower Cases",
+      "category": "Produce",
+      "trailer_type": "Reefer",
+      "trailer_subtype": null,
+      "temp_mode": "Chilled",
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        8,
+        16
+      ],
+      "weight_per_pallet_lbs": [
+        1100,
+        1400
+      ],
+      "cuft_per_pallet": [
+        90,
+        110
+      ],
+      "declared_value_range_usd": [
+        12000,
+        28000
+      ],
+      "origin_terminals": [
+        "FRS",
+        "STK"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SF",
+        "OAK",
+        "SAC",
+        "SD"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "chilled_navel_oranges_ftl",
+      "name": "Fresh Navel Oranges & Lemons (Full Reefer)",
+      "category": "Produce",
+      "trailer_type": "Reefer",
+      "trailer_subtype": null,
+      "temp_mode": "Chilled",
+      "load_class": "FTL",
+      "dedicated_only": true,
+      "pallet_range": [
+        20,
+        24
+      ],
+      "weight_per_pallet_lbs": [
+        1650,
+        1850
+      ],
+      "cuft_per_pallet": [
+        80,
+        95
+      ],
+      "declared_value_range_usd": [
+        18000,
+        32000
+      ],
+      "origin_terminals": [
+        "FRS"
+      ],
+      "dest_terminals": [
+        "LA",
+        "LB",
+        "OAK",
+        "SF",
+        "SAC",
+        "STK",
+        "SD"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "chilled_cut_flowers_ltl",
+      "name": "Refrigerated Cut Flowers & Floral Bouquets",
+      "category": "Floral",
+      "trailer_type": "Reefer",
+      "trailer_subtype": null,
+      "temp_mode": "Chilled",
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        4,
+        10
+      ],
+      "weight_per_pallet_lbs": [
+        500,
+        720
+      ],
+      "cuft_per_pallet": [
+        110,
+        130
+      ],
+      "declared_value_range_usd": [
+        18000,
+        42000
+      ],
+      "origin_terminals": [
+        "SD",
+        "LA",
+        "SF"
+      ],
+      "dest_terminals": [
+        "OAK",
+        "SAC",
+        "STK",
+        "FRS"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "chilled_butter_cream_ltl",
+      "name": "Grade-AA Butter Blocks & Heavy Cream Cartons",
+      "category": "Dairy",
+      "trailer_type": "Reefer",
+      "trailer_subtype": null,
+      "temp_mode": "Chilled",
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        6,
+        12
+      ],
+      "weight_per_pallet_lbs": [
+        1450,
+        1750
+      ],
+      "cuft_per_pallet": [
+        75,
+        90
+      ],
+      "declared_value_range_usd": [
+        24000,
+        52000
+      ],
+      "origin_terminals": [
+        "FRS",
+        "STK"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SF",
+        "OAK",
+        "SD",
+        "SAC"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "chilled_fluid_milk_cases_ltl",
+      "name": "Cartoned Whole Milk & Kefir (Retail Dairy)",
+      "category": "Dairy",
+      "trailer_type": "Reefer",
+      "trailer_subtype": null,
+      "temp_mode": "Chilled",
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        8,
+        14
+      ],
+      "weight_per_pallet_lbs": [
+        1550,
+        1850
+      ],
+      "cuft_per_pallet": [
+        75,
+        90
+      ],
+      "declared_value_range_usd": [
+        14000,
+        30000
+      ],
+      "origin_terminals": [
+        "FRS",
+        "STK",
+        "SAC"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SF",
+        "OAK",
+        "SD"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "chilled_fresh_beef_ltl",
+      "name": "Vacuum-Packed Prime Beef Cuts (Boxed)",
+      "category": "Protein",
+      "trailer_type": "Reefer",
+      "trailer_subtype": null,
+      "temp_mode": "Chilled",
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        6,
+        12
+      ],
+      "weight_per_pallet_lbs": [
+        1450,
+        1750
+      ],
+      "cuft_per_pallet": [
+        70,
+        85
+      ],
+      "declared_value_range_usd": [
+        38000,
+        82000
+      ],
+      "origin_terminals": [
+        "FRS",
+        "STK"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SF",
+        "OAK",
+        "SD",
+        "SAC"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "chilled_poultry_cases_ltl",
+      "name": "Chilled Chicken Breasts & Turkey Cuts",
+      "category": "Protein",
+      "trailer_type": "Reefer",
+      "trailer_subtype": null,
+      "temp_mode": "Chilled",
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        6,
+        14
+      ],
+      "weight_per_pallet_lbs": [
+        1400,
+        1700
+      ],
+      "cuft_per_pallet": [
+        75,
+        90
+      ],
+      "declared_value_range_usd": [
+        20000,
+        46000
+      ],
+      "origin_terminals": [
+        "FRS",
+        "STK"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SF",
+        "OAK",
+        "SD",
+        "SAC"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "chilled_deli_meats_ltl",
+      "name": "Sliced Deli Meats, Bacon & Smoked Sausage",
+      "category": "Protein",
+      "trailer_type": "Reefer",
+      "trailer_subtype": null,
+      "temp_mode": "Chilled",
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        5,
+        10
+      ],
+      "weight_per_pallet_lbs": [
+        1250,
+        1550
+      ],
+      "cuft_per_pallet": [
+        75,
+        90
+      ],
+      "declared_value_range_usd": [
+        24000,
+        54000
+      ],
+      "origin_terminals": [
+        "LA",
+        "SAC",
+        "STK"
+      ],
+      "dest_terminals": [
+        "SF",
+        "OAK",
+        "SD",
+        "FRS"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "chilled_shell_eggs_ltl",
+      "name": "Cartoned Grade-A Shell Eggs (Cooled)",
+      "category": "Dairy",
+      "trailer_type": "Reefer",
+      "trailer_subtype": null,
+      "temp_mode": "Chilled",
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        8,
+        14
+      ],
+      "weight_per_pallet_lbs": [
+        950,
+        1200
+      ],
+      "cuft_per_pallet": [
+        95,
+        115
+      ],
+      "declared_value_range_usd": [
+        14000,
+        32000
+      ],
+      "origin_terminals": [
+        "FRS",
+        "STK"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SF",
+        "OAK",
+        "SD",
+        "SAC"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "chilled_raw_dough_ltl",
+      "name": "Refrigerated Artisan Bread & Pizza Dough",
+      "category": "Bakery",
+      "trailer_type": "Reefer",
+      "trailer_subtype": null,
+      "temp_mode": "Chilled",
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        5,
+        12
+      ],
+      "weight_per_pallet_lbs": [
+        1200,
+        1500
+      ],
+      "cuft_per_pallet": [
+        80,
+        95
+      ],
+      "declared_value_range_usd": [
+        14000,
+        30000
+      ],
+      "origin_terminals": [
+        "SAC",
+        "STK",
+        "OAK"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SF",
+        "SD",
+        "FRS"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "frozen_shrimp_seafood_ltl",
+      "name": "IQF Frozen Pacific Shrimp & Scallops",
+      "category": "Seafood",
+      "trailer_type": "Reefer",
+      "trailer_subtype": null,
+      "temp_mode": "Frozen",
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        4,
+        10
+      ],
+      "weight_per_pallet_lbs": [
+        1250,
+        1550
+      ],
+      "cuft_per_pallet": [
+        75,
+        95
+      ],
+      "declared_value_range_usd": [
+        36000,
+        84000
+      ],
+      "origin_terminals": [
+        "LB",
+        "LA",
+        "OAK"
+      ],
+      "dest_terminals": [
+        "SF",
+        "SD",
+        "SAC",
+        "STK",
+        "FRS"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "frozen_french_fries_ftl",
+      "name": "Frozen Seasoned French Fries (Full Load)",
+      "category": "Frozen Food",
+      "trailer_type": "Reefer",
+      "trailer_subtype": null,
+      "temp_mode": "Frozen",
+      "load_class": "FTL",
+      "dedicated_only": true,
+      "pallet_range": [
+        20,
+        24
+      ],
+      "weight_per_pallet_lbs": [
+        1550,
+        1750
+      ],
+      "cuft_per_pallet": [
+        85,
+        100
+      ],
+      "declared_value_range_usd": [
+        22000,
+        36000
+      ],
+      "origin_terminals": [
+        "SAC",
+        "STK",
+        "FRS"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SF",
+        "OAK",
+        "SD"
+      ],
+      "spawn_weight": 1
+    },
+    {
+      "id": "frozen_pizza_entrees_ltl",
+      "name": "Frozen Retail Pizzas & Ready Meals",
+      "category": "Frozen Food",
+      "trailer_type": "Reefer",
+      "trailer_subtype": null,
+      "temp_mode": "Frozen",
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        8,
+        16
+      ],
+      "weight_per_pallet_lbs": [
+        1000,
+        1300
+      ],
+      "cuft_per_pallet": [
+        90,
+        110
+      ],
+      "declared_value_range_usd": [
+        18000,
+        40000
+      ],
+      "origin_terminals": [
+        "LA",
+        "SAC",
+        "STK"
+      ],
+      "dest_terminals": [
+        "SF",
+        "OAK",
+        "SD",
+        "FRS"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "frozen_mixed_berries_ltl",
+      "name": "IQF Frozen Strawberries, Peaches & Berries",
+      "category": "Frozen Food",
+      "trailer_type": "Reefer",
+      "trailer_subtype": null,
+      "temp_mode": "Frozen",
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        8,
+        16
+      ],
+      "weight_per_pallet_lbs": [
+        1300,
+        1600
+      ],
+      "cuft_per_pallet": [
+        80,
+        95
+      ],
+      "declared_value_range_usd": [
+        20000,
+        44000
+      ],
+      "origin_terminals": [
+        "FRS",
+        "STK"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SF",
+        "OAK",
+        "SD",
+        "SAC"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "frozen_vegetables_cases_ltl",
+      "name": "Frozen Broccoli, Peas & Corn Blend Cases",
+      "category": "Frozen Food",
+      "trailer_type": "Reefer",
+      "trailer_subtype": null,
+      "temp_mode": "Frozen",
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        8,
+        16
+      ],
+      "weight_per_pallet_lbs": [
+        1250,
+        1550
+      ],
+      "cuft_per_pallet": [
+        80,
+        95
+      ],
+      "declared_value_range_usd": [
+        14000,
+        30000
+      ],
+      "origin_terminals": [
+        "FRS",
+        "STK"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SF",
+        "OAK",
+        "SD",
+        "SAC"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "chilled_probiotics_enzymes_ltl",
+      "name": "Food Enzymes & Probiotic Culture Vials",
+      "category": "Biotech",
+      "trailer_type": "Reefer",
+      "trailer_subtype": null,
+      "temp_mode": "Chilled",
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        2,
+        6
+      ],
+      "weight_per_pallet_lbs": [
+        650,
+        950
+      ],
+      "cuft_per_pallet": [
+        80,
+        100
+      ],
+      "declared_value_range_usd": [
+        45000,
+        98000
+      ],
+      "origin_terminals": [
+        "SD",
+        "SF",
+        "OAK"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SAC",
+        "STK"
+      ],
+      "spawn_weight": 1
+    },
+    {
+      "id": "ambient_craft_beer_kegs_ltl",
+      "name": "Temp-Protected Craft Beer Cans & Kegs",
+      "category": "Beverage",
+      "trailer_type": "Reefer",
+      "trailer_subtype": null,
+      "temp_mode": "Ambient",
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        6,
+        12
+      ],
+      "weight_per_pallet_lbs": [
+        1450,
+        1750
+      ],
+      "cuft_per_pallet": [
+        75,
+        90
+      ],
+      "declared_value_range_usd": [
+        18000,
+        42000
+      ],
+      "origin_terminals": [
+        "SD",
+        "SF",
+        "OAK",
+        "SAC"
+      ],
+      "dest_terminals": [
+        "LA",
+        "STK",
+        "FRS"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "ambient_latex_coatings_ltl",
+      "name": "Freeze-Protected Architectural Latex Paint",
+      "category": "Industrial",
+      "trailer_type": "Reefer",
+      "trailer_subtype": null,
+      "temp_mode": "Ambient",
+      "load_class": "LTL",
+      "dedicated_only": false,
+      "pallet_range": [
+        6,
+        12
+      ],
+      "weight_per_pallet_lbs": [
+        1400,
+        1700
+      ],
+      "cuft_per_pallet": [
+        75,
+        90
+      ],
+      "declared_value_range_usd": [
+        16000,
+        36000
+      ],
+      "origin_terminals": [
+        "LA",
+        "OAK",
+        "STK"
+      ],
+      "dest_terminals": [
+        "SF",
+        "SD",
+        "SAC",
+        "FRS"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "bulk_skim_milk_tanker",
+      "name": "Bulk Grade-A Skim Milk (3A Sanitary)",
+      "category": "Bulk Liquid",
+      "trailer_type": "Tanker",
+      "trailer_subtype": "Food Grade",
+      "temp_mode": null,
+      "load_class": "FTL",
+      "dedicated_only": true,
+      "gal_range": [
+        4600,
+        5300
+      ],
+      "density_lb_per_gal": 8.6,
+      "declared_value_range_usd": [
+        12000,
+        22000
+      ],
+      "origin_terminals": [
+        "FRS",
+        "STK"
+      ],
+      "dest_terminals": [
+        "LA",
+        "OAK",
+        "SAC",
+        "SF"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "bulk_heavy_cream_tanker",
+      "name": "Bulk Pasteurized Heavy Cream (Food Grade)",
+      "category": "Bulk Liquid",
+      "trailer_type": "Tanker",
+      "trailer_subtype": "Food Grade",
+      "temp_mode": null,
+      "load_class": "FTL",
+      "dedicated_only": true,
+      "gal_range": [
+        4500,
+        5300
+      ],
+      "density_lb_per_gal": 8.3,
+      "declared_value_range_usd": [
+        22000,
+        38000
+      ],
+      "origin_terminals": [
+        "FRS",
+        "STK"
+      ],
+      "dest_terminals": [
+        "LA",
+        "OAK",
+        "SF",
+        "SAC"
+      ],
+      "spawn_weight": 1
+    },
+    {
+      "id": "bulk_liquid_whey_tanker",
+      "name": "Bulk Sweet Liquid Whey Concentrate",
+      "category": "Bulk Liquid",
+      "trailer_type": "Tanker",
+      "trailer_subtype": "Food Grade",
+      "temp_mode": null,
+      "load_class": "FTL",
+      "dedicated_only": true,
+      "gal_range": [
+        4400,
+        5100
+      ],
+      "density_lb_per_gal": 8.8,
+      "declared_value_range_usd": [
+        10000,
+        18000
+      ],
+      "origin_terminals": [
+        "FRS",
+        "STK"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SAC",
+        "OAK"
+      ],
+      "spawn_weight": 1
+    },
+    {
+      "id": "bulk_canola_oil_tanker",
+      "name": "Bulk Refined Canola Cooking Oil",
+      "category": "Bulk Liquid",
+      "trailer_type": "Tanker",
+      "trailer_subtype": "Food Grade",
+      "temp_mode": null,
+      "load_class": "FTL",
+      "dedicated_only": true,
+      "gal_range": [
+        5000,
+        5900
+      ],
+      "density_lb_per_gal": 7.6,
+      "declared_value_range_usd": [
+        20000,
+        34000
+      ],
+      "origin_terminals": [
+        "STK",
+        "OAK",
+        "LB"
+      ],
+      "dest_terminals": [
+        "LA",
+        "FRS",
+        "SAC",
+        "SF"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "bulk_olive_oil_tanker",
+      "name": "Bulk Extra-Virgin Olive Oil (Food Grade)",
+      "category": "Bulk Liquid",
+      "trailer_type": "Tanker",
+      "trailer_subtype": "Food Grade",
+      "temp_mode": null,
+      "load_class": "FTL",
+      "dedicated_only": true,
+      "gal_range": [
+        4800,
+        5800
+      ],
+      "density_lb_per_gal": 7.6,
+      "declared_value_range_usd": [
+        48000,
+        82000
+      ],
+      "origin_terminals": [
+        "SAC",
+        "STK",
+        "FRS"
+      ],
+      "dest_terminals": [
+        "LA",
+        "OAK",
+        "SF",
+        "LB"
+      ],
+      "spawn_weight": 1
+    },
+    {
+      "id": "bulk_apple_juice_conc_tanker",
+      "name": "Bulk Apple Juice Concentrate (Food Grade)",
+      "category": "Bulk Liquid",
+      "trailer_type": "Tanker",
+      "trailer_subtype": "Food Grade",
+      "temp_mode": null,
+      "load_class": "FTL",
+      "dedicated_only": true,
+      "gal_range": [
+        3800,
+        4200
+      ],
+      "density_lb_per_gal": 10.9,
+      "declared_value_range_usd": [
+        22000,
+        36000
+      ],
+      "origin_terminals": [
+        "FRS",
+        "STK"
+      ],
+      "dest_terminals": [
+        "LA",
+        "OAK",
+        "LB",
+        "SAC"
+      ],
+      "spawn_weight": 1
+    },
+    {
+      "id": "bulk_liquid_sucrose_tanker",
+      "name": "Bulk Liquid Sucrose Syrup (67 Brix)",
+      "category": "Bulk Liquid",
+      "trailer_type": "Tanker",
+      "trailer_subtype": "Food Grade",
+      "temp_mode": null,
+      "load_class": "FTL",
+      "dedicated_only": true,
+      "gal_range": [
+        3700,
+        4100
+      ],
+      "density_lb_per_gal": 11.1,
+      "declared_value_range_usd": [
+        16000,
+        28000
+      ],
+      "origin_terminals": [
+        "STK",
+        "OAK",
+        "LB"
+      ],
+      "dest_terminals": [
+        "LA",
+        "FRS",
+        "SAC",
+        "SD"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "bulk_wine_bulk_tanker",
+      "name": "Bulk Finished Table Wine (Sanitary Tank)",
+      "category": "Bulk Liquid",
+      "trailer_type": "Tanker",
+      "trailer_subtype": "Food Grade",
+      "temp_mode": null,
+      "load_class": "FTL",
+      "dedicated_only": true,
+      "gal_range": [
+        4800,
+        5400
+      ],
+      "density_lb_per_gal": 8.3,
+      "declared_value_range_usd": [
+        26000,
+        48000
+      ],
+      "origin_terminals": [
+        "STK",
+        "SAC",
+        "FRS"
+      ],
+      "dest_terminals": [
+        "OAK",
+        "SF",
+        "LA",
+        "LB"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "bulk_purified_water_tanker",
+      "name": "Bulk Potable Spring Water (Beverage Plant)",
+      "category": "Bulk Liquid",
+      "trailer_type": "Tanker",
+      "trailer_subtype": "Food Grade",
+      "temp_mode": null,
+      "load_class": "FTL",
+      "dedicated_only": true,
+      "gal_range": [
+        4800,
+        5400
+      ],
+      "density_lb_per_gal": 8.34,
+      "declared_value_range_usd": [
+        4000,
+        9000
+      ],
+      "origin_terminals": [
+        "SAC",
+        "LA",
+        "SD"
+      ],
+      "dest_terminals": [
+        "STK",
+        "FRS",
+        "OAK",
+        "SF",
+        "LB"
+      ],
       "spawn_weight": 1
     }
   ]

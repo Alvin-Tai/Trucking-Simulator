@@ -2,6 +2,29 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [4.9.1] - 2026-12-28
+### Changed
+- **Dealer Reefer Card Cleanup (`dealerView.js`)**:
+  - Collapsed the 4 derived TRU fields (`Total Weight`, `Max Payload (GVWR)`, `Reefer Fuel Burn`, `Total MSRP`) into a default-collapsed **`Combined Summary`** `<details>` right under the TRU selector.
+  - Removed the duplicate **`Bare Box / Base MSRP`** subtitle line from the card header (already present in `View Body Specifications`).
+- **TRU PM Default Intervals (`default_settings.json`, `storeRepo.js`)**: Updated default Reefer TRU Service intervals from `500 / 750 hrs` to **`1,000 hrs` (Due Soon) / `1,250 hrs` (Overdue)**.
+- **Load Board Pool Size (`loadBoardService.js`)**: Increased dynamic pool range from `12–18` to **`17–21`** loads to match the 8-terminal network and improve LTL consolidation opportunities.
+- **Documentation (`README.md`)**: Updated to **`V4.9.1`** (`js/app.js?v=4.9.1`).
+
+## [4.9.0] - 2026-12-28
+### Added
+- **New California Terminal — `Stockton Terminal` (`STK`) (`data/terminals_ca.json`, `data/mileage_ca_matrix.json`)**:
+  - Added `STK` (`37.9577, -121.2908`) with **`has_truck_wash: true`** and certified **`Food Grade` tank washout** (`TankerWash USA`, `Foodliner Stockton`, `California Tank Lines`).
+  - Added 7 verified bidirectional highway routes (`28` total pairs): `STK↔SAC 48 mi`, `STK↔OAK 75 mi`, `STK↔SF 84 mi`, `STK↔FRS 129 mi`, `STK↔LA 339 mi`, `STK↔LB 363 mi`, `STK↔SD 459 mi` (exceeds `Day Cab 450 mi` limit by 9 mi).
+- **New Starter Tractor — `2003 International 9100i (Day Cab)` (`data/vehicles/tractors/international_9100i_2003_dc.json`, `data/vehicles/index.json`, `storeRepo.js`)**:
+  - `Cummins N14 (14.0L Diesel)`, `370 HP` (`Verified`), `1,450 lb-ft` (`Estimated`), `10-Speed Manual`, `6x4 Tandem Axle`, `52,000` GVWR / `80,000` GCWR, `160 gal` dual tanks (`Estimated`), `6.0 MPG` (`Estimated`), `16,500 lbs` curb weight (`Estimated`), `msrp_usd: $95,000` (`Estimated` new-vehicle list price; no CARB emissions rules modeled).
+  - Set as the **default starter tractor (`TRK-001` at `LA`)** on new saves, replacing `2018 Freightliner Cascadia (Day Cab)`.
+- **Expanded California Commodities Catalog (`data/commodities.json`)**:
+  - Added **70 new real-world California commodities** (`93` total: **`Dry Van`: 50**, **`Reefer`: 31**, **`Food-Grade Tanker`: 12**) and integrated **`STK`** across realistic Central Valley, agricultural, food-processing, bulk-liquid, and inland distribution lanes.
+
+### Changed
+- **Documentation & Tests (`README.md`, `tests/test_js_suite.mjs`)**: Updated to **`V4.9.0`** (`js/app.js?v=4.9.0`), 8 terminals / 28 routes, 10 vehicle models, and 93 commodities (`43/43 PASS`).
+
 ## [4.8.2] - 2026-12-28
 ### Added
 - **Return Accepted Load Board Orders to Pool (`storeRepo.js`, `operationsView.js`)**:

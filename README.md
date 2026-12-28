@@ -1,16 +1,16 @@
 # Trucking Simulator
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V4.8.2**（界面徽章显示大版本 **`V4`**）。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V4.9.1**（界面徽章显示大版本 **`V4`**）。
 
 ## 1. 项目介绍
 
-Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理与物流调度模拟软件。围绕 **Operations、Fleet、Maintenance、Wash、Dealer、Settings** 六大核心模块与顶栏全局仿真时钟展开，基于加州 7 个枢纽（`LA`、`SF`、`SD`、`SAC`、`FRS`、`LB`、`OAK`，默认总部 `LA`）与已核验的双向公路里程矩阵，支持：
+Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理与物流调度模拟软件。围绕 **Operations、Fleet、Maintenance、Wash、Dealer、Settings** 六大核心模块与顶栏全局仿真时钟展开，基于加州 8 个枢纽（`LA`、`SF`、`SD`、`SAC`、`FRS`、`LB`、`OAK`、`STK`，默认总部 `LA`）与已核验的双向公路里程矩阵，支持：
 
 * **全局仿真时钟（纯锚点公式）**：默认 **`1x` 实时运行**，固定 365 天无年份日历（`Mon, Jan 1 · HH:MM`，2 月固定 28 天），支持切后台与关闭浏览器后的离线追赶、**Play / Pause**（通用 SVG 图标 + 呼吸指示灯）、倍速切换（`1x / 10x / 60x`），以及统一 **`Skip ▾`** 菜单（`+1h / +4h / +1d / +1w / +1mo / Next Event`，`+1mo` 按下个月同日月末截断）
 
 * **三大挂车类型严格隔离运营**：**Dry Van（干厢）**、**Reefer（冷链，3 档温控独立计费）**、**Food-Grade Tanker（食品级罐车，强制 CIP 洗罐闭环）**
 
-* **真实动态订单池（Load Board）与折叠手动建单**：内置独立货物库 **`data/commodities.json`**（23 种加州真实产业货物），`Operations → Freight Dispatch` 顶部动态维护 **`12–18` 单**实时货源（每 **`15 min`** 保留存活旧单并增量补充（未满上限至少补 `1` 单）、`20–90 min` 随机失效模拟同行抢单，支持多维筛选、`LTL` / `Dedicated` 徽章与一键 **`Accept Load`** 接单并自动生成 `LD-xxxx`；未派单前点 **`Return`** 可退回订单池重新挂牌并随机被抢走，手动建单点 **`Delete`** 则彻底删除）；手动 **`Create Freight Order`** 默认折叠收在订单池下方
+* **真实动态订单池（Load Board）与折叠手动建单**：内置独立货物库 **`data/commodities.json`**（93 种加州真实产业货物），`Operations → Freight Dispatch` 顶部动态维护 **`17–21` 单**实时货源（每 **`15 min`** 保留存活旧单并增量补充（未满上限至少补 `1` 单）、`20–90 min` 随机失效模拟同行抢单，支持多维筛选、`LTL` / `Dedicated` 徽章与一键 **`Accept Load`** 接单并自动生成 `LD-xxxx`；未派单前点 **`Return`** 可退回订单池重新挂牌并随机被抢走，手动建单点 **`Delete`** 则彻底删除）；手动 **`Create Freight Order`** 默认折叠收在订单池下方
 
 * **真实 TMS 4 分组运单与时间窗**：展开手动建单后按 **`1. Load & Equipment → 2. Route → 3. Cargo & Requirements → 4. Schedule / Time Window`** 分组（含默认 **`$1,000`** 的 **`Cargo Value ($)`** 货物价值字段；`Load ID` 改为在 **`Open Freight Orders`** 中行内编辑保存），使用动态星期（`Today` \~ `+7d`）+ 整点（`00:00`–`23:00`）填报 **`Earliest Pickup`** 与 **`Delivery Due`**，支持快捷按钮、必迟到提示、远期锁车提醒（`> 6h`）与实时公路里程提示
 
@@ -38,7 +38,7 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 * **多线程调度**：`frontend/js/workers/dispatch-worker.js`（防缓存 `?v=4.4.0`，支持实时进度上报与随时 **Stop Optimization** 保留最佳方案）
 
-* **时钟与实时状态**：`frontend/js/services/clockService.js` 提供纯锚点时间推导、周一至周日循环格式化、车头/挂车/订单实时阶段推导与发车前取消判定；主页面采用轻量级 1 秒局部刷新（`js/app.js?v=4.8.2`），不打断表单输入或地图交互
+* **时钟与实时状态**：`frontend/js/services/clockService.js` 提供纯锚点时间推导、周一至周日循环格式化、车头/挂车/订单实时阶段推导与发车前取消判定；主页面采用轻量级 1 秒局部刷新（`js/app.js?v=4.9.1`），不打断表单输入或地图交互
 
 * **数据与持久化**：
 
@@ -48,7 +48,7 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
   * 所有车辆、配件、TRU 与参数按类别独立存放于 `data/vehicles/`、`data/parts/`、`data/reefer_units/`、`data/commodities.json`
 
-* **地图与里程**：Leaflet + OpenStreetMap（在线自动加载瓦片）+ 内置离线美国本土 Lower 48 GeoJSON SVG 降级渲染 + 本地预置已核验加州 7 城（21 条双向航线）公路里程矩阵（严禁静默退化为直线距离）
+* **地图与里程**：Leaflet + OpenStreetMap（在线自动加载瓦片）+ 内置离线美国本土 Lower 48 GeoJSON SVG 降级渲染 + 本地预置已核验加州 8 城（28 条双向航线）公路里程矩阵（严禁静默退化为直线距离）
 
 ## 3. 启动方式（严禁直接双击 `file://` 打开）
 
@@ -140,7 +140,7 @@ npm start
 
 * 车型参数统一采用**新车 MSRP 口径**并标注来源置信度（`Verified` / `Estimated` / `User Defined`）；支持展开折叠式参数表与 **Acquire to HQ** 购置到总部。
 
-* **内置 9 款车型**：牵引车 4 款（`2018 Freightliner Cascadia Day Cab`、`2016 Freightliner Cascadia Evolution 72" Sleeper`、`2017 Kenworth T680 Day Cab`、`2017 Kenworth T680 76" Sleeper`）、干厢挂车 2 款（`2020 Utility 4000D-X`、`2018 Wabash DuraPlate`）、食品级罐车 1 款（`2022 Wabash Brenner 6500 gal 3A Sanitary`）、冷链挂车 2 款（`2022 Utility 3000R`、`2022 Wabash ArcticLite`，购置时可选配 **`Thermo King Precedent S-600`** 或 **`Carrier Transicold X4 7500`**）。
+* **内置 10 款车型**：牵引车 5 款（`2003 International 9100i Day Cab` [Cummins N14 / 370 HP，新存档默认首发车]、`2018 Freightliner Cascadia Day Cab`、`2016 Freightliner Cascadia Evolution 72" Sleeper`、`2017 Kenworth T680 Day Cab`、`2017 Kenworth T680 76" Sleeper`）、干厢挂车 2 款（`2020 Utility 4000D-X`、`2018 Wabash DuraPlate`）、食品级罐车 1 款（`2022 Wabash Brenner 6500 gal 3A Sanitary`）、冷链挂车 2 款（`2022 Utility 3000R`、`2022 Wabash ArcticLite`，购置时可选配 **`Thermo King Precedent S-600`** 或 **`Carrier Transicold X4 7500`**）。
 
 * **配件商城（3 款侧裙，`data/parts/`）**：**Wabash DuraPlate AeroSkirt (53 ft)**（`$1,200`）、**Wabash AeroSkirt CX (53 ft)**（`$1,400`）与 **Transtex EDGE Skirt**（`$750`）。
 
@@ -162,15 +162,15 @@ npm start
 
 * 提供 **`Tank Washout (Interior)`** 与 **`Truck Wash (Exterior)`** 两个子板块，共用同一套定时状态流（`Waiting to Wash` → `Washing · XX%` → `Wash Complete · Ready to Release`），进行中隐藏开始按钮并禁用 **`Remove`**，完成后需手动点击 **`Remove`** 验收放行。
 
-* **食品级罐车认证洗罐站**：仅限 **`LA`、`FRS`、`LB`、`OAK`** 4 个认证站点支持内部 CIP 洗罐；罐车完成一次 `Loaded` 货运后自动标为 **`Dirty`**，未洗净前禁止接下一单。
+* **食品级罐车认证洗罐站**：仅限 **`LA`、`FRS`、`LB`、`OAK`、`STK`** 5 个认证站点支持内部 CIP 洗罐；罐车完成一次 `Loaded` 货运后自动标为 **`Dirty`**，未洗净前禁止接下一单。
 
-* **普通外观洗车（Truck Wash）**：全 7 个站点可用（牵引车 **`30 min` / `$52`**、挂车 **`25 min` / `$35`**）；**外观洗车不会清除罐车内部的 `Dirty` 标识**。
+* **普通外观洗车（Truck Wash）**：全 8 个站点可用（牵引车 **`30 min` / `$52`**、挂车 **`25 min` / `$35`**）；**外观洗车不会清除罐车内部的 `Dirty` 标识**。
 
 ### Maintenance（定时保养、冷机检修与侧裙改装）
 
 * 支持将空闲设备移入维护区（锁定不可调度、不可归档、不可进洗车间），并与 `Wash` 统一采用全局时钟定时状态流（`Waiting for Service` → `Servicing · XX%` → `Complete · Ready to Release`），完成后需手动点击 **`Remove`** 放行。
 
-* **牵引车 PM**（默认 **`180 min / $450`**，`15k/20k mi` 提醒）、**挂车 PM**（默认 **`120 min / $250`**，`20k/25k mi` 提醒）与冷链挂车独立 **`TRU Service`**（默认 **`120 min / $350`**，`500/750 hrs` 提醒），均可在 **Settings** 自定义；当前版本仅作信息提示，暂不含故障抛锚或强制锁车。
+* **牵引车 PM**（默认 **`180 min / $450`**，`15k/20k mi` 提醒）、**挂车 PM**（默认 **`120 min / $250`**，`20k/25k mi` 提醒）与冷链挂车独立 **`TRU Service`**（默认 **`120 min / $350`**，`1,000/1,250 hrs` 提醒），均可在 **Settings** 自定义；当前版本仅作信息提示，暂不含故障抛锚或强制锁车。
 
 * 支持为进入维护区的 **Dry Van / Reefer** 安装或拆卸库存中的 **Side Skirt（侧裙）**，安装后实时扣减挂车可用载重并提升空/重驶 MPG，卸载后部件退回 **`Parts Inventory`**。
 
@@ -180,7 +180,7 @@ npm start
 
 #### 模式一：Freight Dispatch（订单池与货运优化调度）
 
-* **动态 Load Board（实时订单池）**：位于手动建单上方，依托 **`data/commodities.json`**（23 种加州真实货物：干厢 12、冷链 8、食品级罐车 3）按站点产业特色动态生成 **`12–18` 单**货源；每 **`15 min`** 补充、**`20–90 min`** 随机失效（固定 `380px` 吸顶滚动窗口查看，前台仅显示距装货时间 **`Pickup In`**，隐藏真实失效时间模拟同行随时抢单，且暂停刷新页面不洗牌）；`Earliest Pickup` 落在未来 **`3h`** 内、`Delivery Due` 至少比物理极限多 **`+1h`**；支持按 `Origin` / `Destination` / `Trailer Type` / `Temp Mode` / `Sort` 筛选，点击 **`Accept Load`** 二次校验后转入 `Open Freight Orders` 并自动分配 `LD-xxxx`。
+* **动态 Load Board（实时订单池）**：位于手动建单上方，依托 **`data/commodities.json`**（93 种加州真实货物：干厢 50、冷链 31、食品级罐车 12）按站点产业特色动态生成 **`17–21` 单**货源；每 **`15 min`** 补充、**`20–90 min`** 随机失效（固定 `380px` 吸顶滚动窗口查看，前台仅显示距装货时间 **`Pickup In`**，隐藏真实失效时间模拟同行随时抢单，且暂停刷新页面不洗牌）；`Earliest Pickup` 落在未来 **`3h`** 内、`Delivery Due` 至少比物理极限多 **`+1h`**；支持按 `Origin` / `Destination` / `Trailer Type` / `Temp Mode` / `Sort` 筛选，点击 **`Accept Load`** 二次校验后转入 `Open Freight Orders` 并自动分配 `LD-xxxx`。
 
 * **真实 TMS 4 分组手动建单（默认折叠）**：
 

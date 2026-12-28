@@ -150,6 +150,55 @@
       "distance_miles": 493.0,
       "source_url": "https://www.rome2rio.com/s/Oakland/San-Diego",
       "confidence": "Verified"
+    },
+    {
+      "origin": "STK",
+      "destination": "SAC",
+      "distance_miles": 48.0,
+      "source_url": "https://www.travelmath.com/distance/from/Stockton,+CA/to/Sacramento,+CA",
+      "confidence": "Verified"
+    },
+    {
+      "origin": "STK",
+      "destination": "OAK",
+      "distance_miles": 75.0,
+      "source_url": "https://www.travelmath.com/distance/from/Stockton,+CA/to/Oakland,+CA",
+      "confidence": "Verified"
+    },
+    {
+      "origin": "STK",
+      "destination": "SF",
+      "distance_miles": 84.0,
+      "source_url": "https://www.travelmath.com/distance/from/Stockton,+CA/to/San+Francisco,+CA",
+      "confidence": "Verified"
+    },
+    {
+      "origin": "STK",
+      "destination": "FRS",
+      "distance_miles": 129.0,
+      "source_url": "https://www.travelmath.com/distance/from/Stockton,+CA/to/Fresno,+CA",
+      "confidence": "Verified"
+    },
+    {
+      "origin": "STK",
+      "destination": "LA",
+      "distance_miles": 339.0,
+      "source_url": "https://www.travelmath.com/distance/from/Stockton,+CA/to/Los+Angeles,+CA",
+      "confidence": "Verified"
+    },
+    {
+      "origin": "STK",
+      "destination": "LB",
+      "distance_miles": 363.0,
+      "source_url": "https://www.travelmath.com/distance/from/Stockton,+CA/to/Long+Beach,+CA",
+      "confidence": "Verified"
+    },
+    {
+      "origin": "STK",
+      "destination": "SD",
+      "distance_miles": 459.0,
+      "source_url": "https://www.travelmath.com/distance/from/Stockton,+CA/to/San+Diego,+CA",
+      "confidence": "Verified"
     }
   ]
 }

@@ -3,8 +3,8 @@
  * Pure functions driven by sim_time_min (zero background drift when clock is paused).
  */
 
-export const LOAD_BOARD_MIN_SIZE = 12;
-export const LOAD_BOARD_MAX_SIZE = 18;
+export const LOAD_BOARD_MIN_SIZE = 17;
+export const LOAD_BOARD_MAX_SIZE = 21;
 export const LOAD_BOARD_REFILL_INTERVAL_MIN = 15;
 const MAX_GCWR_SAFE_PAYLOAD_LBS = 46000;
 

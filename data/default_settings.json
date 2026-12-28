@@ -44,8 +44,8 @@
   "trailer_pm_overdue_miles": 25000,
   "trailer_pm_minutes": 120,
   "trailer_pm_cost_usd": 250,
-  "tru_pm_warn_hours": 500,
-  "tru_pm_overdue_hours": 750,
+  "tru_pm_warn_hours": 1000,
+  "tru_pm_overdue_hours": 1250,
   "tru_pm_minutes": 120,
   "tru_pm_cost_usd": 350
 }

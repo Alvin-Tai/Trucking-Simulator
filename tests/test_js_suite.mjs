@@ -706,10 +706,10 @@ testV230StopLogAndManualReposition();
 
 function testV240TerminalsKenworthAndHotelTier() {
   // 1. 7 terminals (added LB & OAK) and 21 verified highway routes
-  assert.equal(terminals.length, 7);
+  assert.equal(terminals.length, 8);
   assert.ok(terminals.some((t) => t.code === 'LB'));
   assert.ok(terminals.some((t) => t.code === 'OAK'));
-  assert.equal(matrix.routes.length, 21);
+  assert.equal(matrix.routes.length, 28);
   const routing = new RoutingService(matrix);
   assert.equal(routing.getDistance('LB', 'LA').distance_miles, 22.0);
   assert.equal(routing.getDistance('OAK', 'SF').distance_miles, 12.0);
@@ -1314,7 +1314,7 @@ testV312DryVanDedicatedToggle();
 function testV320WashModuleAndTankerOncePerDispatch() {
   // 1. Certified Tank Washout terminals: LA, LB, FRS, OAK (true); SD, SF, SAC (false); Truck Wash = all 7
   const woCodes = terminals.filter((t) => t.has_tank_washout).map((t) => t.code).sort();
-  assert.deepEqual(woCodes, ['FRS', 'LA', 'LB', 'OAK']);
+  assert.deepEqual(woCodes, ['FRS', 'LA', 'LB', 'OAK', 'STK']);
   assert.equal(terminals.every((t) => t.has_truck_wash === true), true);
 
   // 2. Single-use-per-dispatch: 1 Clean Tanker CANNOT fulfill 2 Tanker orders in one run
@@ -2198,7 +2198,10 @@ async function testV480LoadBoardAndCommodities() {
     computeLoadMinPhysicalMin
   } = await import('../frontend/js/services/loadBoardService.js');
 
-  assert.equal(commodities.length, 23, 'Expected 23 California commodities in data/commodities.json');
+  assert.equal(commodities.length, 93, 'Expected 93 California commodities in data/commodities.json');
+  assert.equal(commodities.filter((c) => c.trailer_type === 'Dry Van').length, 50);
+  assert.equal(commodities.filter((c) => c.trailer_type === 'Reefer').length, 31);
+  assert.equal(commodities.filter((c) => c.trailer_type === 'Tanker').length, 12);
   const hasDryVan = commodities.some((c) => c.trailer_type === 'Dry Van');
   const hasReefer = commodities.some((c) => c.trailer_type === 'Reefer');
   const hasTanker = commodities.some((c) => c.trailer_type === 'Tanker');
@@ -2312,6 +2315,19 @@ async function testV480LoadBoardAndCommodities() {
   assert.equal(expRemoved.returned_to_board, false, 'Expired load_board order must not be re-listed');
   assert.equal(expRemoved.return_reason, 'expired', 'Should report expired return reason');
   assert.equal(repo.state.load_board.loads.length, lbLenBeforeExpReturn, 'No zombie load added to Load Board');
+
+
+  // V4.9.0: Stockton terminal (STK), 28 routes, 2003 International 9100i starter tractor
+  const stk = terminals.find((t) => t.code === 'STK');
+  assert.ok(stk && stk.has_truck_wash && stk.has_tank_washout, 'STK must exist with truck wash and food-grade tank washout');
+  assert.equal(terminals.length, 8, 'Expected 8 California terminals including STK');
+  assert.equal(routing.getDistance('STK', 'SD').distance_miles, 459, 'STK <-> SD must be 459 mi');
+  assert.equal(routing.getDistance('STK', 'LA').distance_miles, 339, 'STK <-> LA must be 339 mi');
+  assert.equal(routing.getDistance('STK', 'SAC').distance_miles, 48, 'STK <-> SAC must be 48 mi');
+  const starterTractor = repo.state.equipment_units.find((u) => u.category === 'tractor');
+  assert.equal(starterTractor?.model_code, 'TRAC-INT-9100I-2003-DC', 'Default starter tractor must be 2003 International 9100i (Day Cab)');
+  assert.equal(starterTractor?.cab_type, 'Day Cab');
+  assert.equal(starterTractor?.mpg, 6.0);
 
   console.log('[PASS] testV480LoadBoardAndCommodities');
 }

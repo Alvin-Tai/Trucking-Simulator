@@ -35,7 +35,7 @@ export class StoreRepository {
 
   createInitialState() {
     const now = new Date().toISOString();
-    const tractorModel = this.catalog.find((m) => m.category === 'tractor');
+    const tractorModel = this.catalog.find((m) => m.model_code === 'TRAC-INT-9100I-2003-DC') || this.catalog.find((m) => m.category === 'tractor');
     const trailerModel = this.catalog.find((m) => m.category === 'trailer');
 
     // Provide one starter tractor & one starter dry van at LA HQ so users can immediately test Operations
@@ -330,8 +330,8 @@ export class StoreRepository {
     if (!(copy.settings.trailer_pm_overdue_miles >= 0) || copy.settings.trailer_pm_overdue_miles == null) copy.settings.trailer_pm_overdue_miles = this.defaultSettings?.trailer_pm_overdue_miles ?? 25000;
     if (!(copy.settings.trailer_pm_minutes >= 0) || copy.settings.trailer_pm_minutes == null) copy.settings.trailer_pm_minutes = this.defaultSettings?.trailer_pm_minutes ?? 120;
     if (!(copy.settings.trailer_pm_cost_usd >= 0) || copy.settings.trailer_pm_cost_usd == null) copy.settings.trailer_pm_cost_usd = this.defaultSettings?.trailer_pm_cost_usd ?? 250;
-    if (!(copy.settings.tru_pm_warn_hours >= 0) || copy.settings.tru_pm_warn_hours == null) copy.settings.tru_pm_warn_hours = this.defaultSettings?.tru_pm_warn_hours ?? 500;
-    if (!(copy.settings.tru_pm_overdue_hours >= 0) || copy.settings.tru_pm_overdue_hours == null) copy.settings.tru_pm_overdue_hours = this.defaultSettings?.tru_pm_overdue_hours ?? 750;
+    if (!(copy.settings.tru_pm_warn_hours >= 0) || copy.settings.tru_pm_warn_hours == null) copy.settings.tru_pm_warn_hours = this.defaultSettings?.tru_pm_warn_hours ?? 1000;
+    if (!(copy.settings.tru_pm_overdue_hours >= 0) || copy.settings.tru_pm_overdue_hours == null) copy.settings.tru_pm_overdue_hours = this.defaultSettings?.tru_pm_overdue_hours ?? 1250;
     if (!(copy.settings.tru_pm_minutes >= 0) || copy.settings.tru_pm_minutes == null) copy.settings.tru_pm_minutes = this.defaultSettings?.tru_pm_minutes ?? 120;
     if (!(copy.settings.tru_pm_cost_usd >= 0) || copy.settings.tru_pm_cost_usd == null) copy.settings.tru_pm_cost_usd = this.defaultSettings?.tru_pm_cost_usd ?? 350;
     if (!(copy.settings.tanker_rate_per_lb_mile >= 0)) copy.settings.tanker_rate_per_lb_mile = this.defaultSettings?.tanker_rate_per_lb_mile ?? 0.00014;

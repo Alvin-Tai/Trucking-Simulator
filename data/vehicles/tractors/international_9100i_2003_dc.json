@@ -1,0 +1,43 @@
+{
+  "model_code": "TRAC-INT-9100I-2003-DC",
+  "category": "tractor",
+  "manufacturer": "International",
+  "model_name": "9100i (Day Cab)",
+  "year": 2003,
+  "compatible_trailer_types": [
+    "Dry Van"
+  ],
+  "specs": {
+    "engine": "Cummins N14 (14.0L Diesel)",
+    "horsepower_hp": 370,
+    "torque_lb_ft": 1450,
+    "transmission": "10-Speed Manual",
+    "axle_configuration": "6x4 Tandem Axle (12,000 lb front / 40,000 lb rear)",
+    "gvwr_lbs": 52000,
+    "gcwr_lbs": 80000,
+    "fuel_tank_capacity_gal": 160,
+    "fuel_tank_detail": "Dual 80 gal aluminum tanks",
+    "mpg": 6.0,
+    "curb_weight_lbs": 16500,
+    "msrp_usd": 95000
+  },
+  "field_confidence": {
+    "engine": "Verified",
+    "horsepower_hp": "Verified",
+    "torque_lb_ft": "Estimated (typical Cummins N14 370 HP calibration)",
+    "transmission": "Verified",
+    "axle_configuration": "Verified",
+    "fuel_tank_capacity_gal": "Estimated (dual aluminum tanks verified on listings; 160 gal total typical for Class 8 day cab)",
+    "mpg": "Estimated (6.0 MPG for 2003-era non-aero Class 8 6x4 day cab with Cummins N14)",
+    "curb_weight_lbs": "Estimated (typical Class 8 6x4 day cab with N14; varies by wheelbase/options)",
+    "msrp_usd": "Estimated (2003 new Class 8 day cab factory list estimate; 2024-2026 used auction/listing range $7,260-$19,500)"
+  },
+  "source_url": "https://www.purplewave.com/market-value/commercial-trucks-medium-heavy-duty/trucks/semi-trucks/international/9100",
+  "secondary_sources": [
+    "https://www.truckpaper.com/listings/for-sale/international/9100/trucks-and-trailers"
+  ],
+  "unit_system": "US Customary (lbs, hp, lb-ft, US gal, mi/gal, USD)",
+  "collected_at": "2026-12-28",
+  "confidence": "Verified / Estimated",
+  "cab_type": "Day Cab"
+}
