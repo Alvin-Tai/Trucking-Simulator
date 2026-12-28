@@ -1,6 +1,6 @@
 # Trucking Simulator
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V4.11.0**（界面徽章显示大版本 **`V4`**）。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V4.11.1**（界面徽章显示大版本 **`V4`**）。
 
 ## 1. 项目介绍
 
@@ -104,6 +104,8 @@ npm start
 
   * **Reefer Rate**：默认 **`$0.00013 / lb / mi`**（约比干厢高 30%）
 
+  * **Grain Hopper Rate**：默认 **`$0.00011 / lb / mi`**（约比干厢高 10%，参考农业斗车 0–15% 溢价基准）
+
   * **Reefer Fuel Price**：默认 **`$5.90 / gal`**（冷机专用免税染色柴油 dyed diesel）
 
   * **Reefer Ambient Burn**：默认 **`0.2 gal / hr`**（`Ambient` 间歇启停油耗；`Chilled` / `Frozen` 按冷机额定油耗计算）
@@ -134,19 +136,40 @@ npm start
 
 * 修改默认参数不会影响已保存的历史调度快照。
 
-### Dealer（车辆目录、冷机选配与配件商城）
+### Dealer（车辆目录、分类筛选、冷机选配与配件商城）
 
-* 顶部提供 **`Vehicles`** 与 **`Parts & Accessories`** 两个子板块。
+* 顶部提供 **`Vehicles`** 与 **`Parts & Accessories`** 两个子板块；**`Vehicles`** 按类型分组（`Tractors · Day Cab`、`Tractors · Sleeper`、`Trailers · Dry Van`、`Trailers · Reefer`、`Trailers · Tanker`、`Trailers · Grain`，组内按年份倒序），并支持**按类型筛选、按品牌筛选与关键词搜索**（匹配车型/年份/品牌/发动机）。
 
-* 车型参数统一采用**新车 MSRP 口径**并标注来源置信度（`Verified` / `Estimated` / `User Defined`）；支持展开折叠式参数表与 **Acquire to HQ** 购置到总部。
+* 车型与配件参数统一采用**新车 MSRP 口径**并标注来源置信度（`Verified` / `Estimated` / `User Defined`）；**每张卡片标题栏直接展示售价徽章**（冷链挂车随所选冷机显示含冷机总价 `MSRP (w/ TRU)`，`Combined Summary` 默认折叠）；支持展开参数表与 **Acquire to HQ** 购置到总部。
 
-* **内置 10 款车型**：牵引车 5 款（`2003 International 9100i Day Cab` [Cummins N14 / 370 HP，新存档默认首发车]、`2018 Freightliner Cascadia Day Cab`、`2016 Freightliner Cascadia Evolution 72" Sleeper`、`2017 Kenworth T680 Day Cab`、`2017 Kenworth T680 76" Sleeper`）、干厢挂车 2 款（`2020 Utility 4000D-X`、`2018 Wabash DuraPlate`）、食品级罐车 1 款（`2022 Wabash Brenner 6500 gal 3A Sanitary`）、冷链挂车 2 款（`2022 Utility 3000R`、`2022 Wabash ArcticLite`，购置时可选配 **`Thermo King Precedent S-600`** 或 **`Carrier Transicold X4 7500`**）。
+* **内置 18 款车型**（冷链挂车购置时可选配 **`Thermo King Precedent S-600`** 或 **`Carrier Transicold X4 7500`**；新存档默认首发牵引车为 `2003 International 9100i (Day Cab)`）：
+
+| 类别 | 年代 | 品牌 | 型号 |
+|---|---|---|---|
+| Tractor · Day Cab | 2026 | Freightliner | Cascadia 116/126 (Day Cab · Gen 5) |
+| Tractor · Day Cab | 2018 | Freightliner | Cascadia (Day Cab) |
+| Tractor · Day Cab | 2017 | Kenworth | T680 (Day Cab) |
+| Tractor · Day Cab | 2012 | Freightliner | Cascadia 125 (Day Cab) |
+| Tractor · Day Cab | 2003 | International | 9100i (Day Cab) |
+| Tractor · Sleeper | 2026 | Freightliner | Cascadia 126 (72" Sleeper · Gen 5) |
+| Tractor · Sleeper | 2018 | Freightliner | Cascadia 126 (72" Sleeper) |
+| Tractor · Sleeper | 2017 | Kenworth | T680 (76" Sleeper) |
+| Tractor · Sleeper | 2016 | Freightliner | Cascadia Evolution (72" Sleeper) |
+| Tractor · Sleeper | 2012 | Freightliner | Cascadia 125 (72" Sleeper) |
+| Trailer · Dry Van | 2020 | Utility Trailer | 4000D-X Composite (53 ft Dry Van) |
+| Trailer · Dry Van | 2018 | Wabash | DuraPlate (53 ft Dry Van) |
+| Trailer · Reefer | 2022 | Utility Trailer | 3000R (53 ft Reefer) |
+| Trailer · Reefer | 2022 | Wabash | ArcticLite (53 ft Reefer) |
+| Trailer · Tanker | 2022 | Wabash | Brenner 6500 gal (3A Sanitary) |
+| Trailer · Tanker | 2021 | Polar | 3A Sanitary 7000 gal (Single Comp) |
+| Trailer · Grain | 2017 | Wilson Trailer | Pacesetter 41 ft (Grain Hopper) |
+| Trailer · Grain | 2017 | Wilson Trailer | Pacesetter 50 ft DWH-600 (Grain Hopper) |
 
 * **配件商城（3 款侧裙，`data/parts/`）**：**Wabash DuraPlate AeroSkirt (53 ft)**（`$1,200`）、**Wabash AeroSkirt CX (53 ft)**（`$1,400`）与 **Transtex EDGE Skirt**（`$750`）。
 
 ### Fleet（车队与配件库存）
 
-* 提供 **`Vehicles`** 与 **`Parts Inventory`** 两个子板块，按 `TRACTOR` / `TRAILER` 分组并按 `Unit #` 自然排序，显示 `Day Cab` / `Sleeper`、`Dry Van` / `Reefer` / `Tanker`、冷机型号、绿色 **`Skirted`** 徽章与罐车 **`Clean` / `Dirty`** 标签。
+* 提供 **`Vehicles`** 与 **`Parts Inventory`** 两个子板块，按 `TRACTOR` / `TRAILER` 分组并按 `Unit #` 自然排序，显示 `Day Cab` / `Sleeper`、`Dry Van` / `Reefer` / `Tanker` / `Grain`、冷机型号、绿色 **`Skirted`** 徽章与罐车 **`Clean` / `Dirty`** 标签。
 
 * **实时动态状态**（纯函数推导，不每秒写 `localStorage`）：
 
@@ -188,7 +211,7 @@ npm start
 
   2. **`2. Route`**：起止站点并实时显示公路里程（如 `120.8 mi highway`）；
 
-  3. **`3. Cargo & Requirements`**：按车型动态切换重量、体积/托盘或加仑数、冷链温控（`Chilled` / `Frozen` / `Ambient`）、**`Cargo Value ($)`**（默认 `$1,000`）、`Allow Consolidation` 拼箱开关；
+  3. **`3. Cargo & Requirements`**：按车型动态切换重量、体积/托盘或加仑数（`Grain` 自动隐藏托盘与拼箱选项，强制 `Dedicated`）、冷链温控（`Chilled` / `Frozen` / `Ambient`）、**`Cargo Value ($)`**（默认 `$1,000`）、`Allow Consolidation` 拼箱开关；完整 109 种货物清单见 **`project-docs/COMMODITIES_CATALOG.md`**；
 
   4. **`4. Schedule / Time Window`**：动态星期（`Today` \~ `+7d`）+ 整点（`00:00`–`23:00`）填写 **`Earliest Pickup`** 与 **`Delivery Due`**（含 `+4h / +12h / +24h / +48h` 快捷按钮），实时提示预计迟到与 **`> 6h`** 远期锁车。
 
@@ -220,7 +243,7 @@ npm start
 
 ```
 npm run test:c    # 编译并运行纯 C11 核心单元测试（当前 16/16 通过，gcc -std=c11 -O2 -Wall -Wextra -Werror 0 警告）
-npm test          # 运行 JS 集成测试套件（当前 44/44 通过，覆盖 V1–V4.8 全部核心流程、订单池、日历时钟、保养工时与双检洗车/洗罐）
+npm test          # 运行 JS 集成测试套件（当前 47/47 通过，覆盖 V1–V4.11 全部核心流程、订单池、日历时钟、保养工时、散粮斗车、Dealer 筛选、PDP 链式调配与双检洗车/洗罐）
 npm run test:db   # 运行 SQLite Migration 001/002 UP/DOWN 与约束测试
 
 

@@ -2,6 +2,14 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [4.11.1] - 2026-12-28
+### Added
+- **New Food-Grade Tanker — `2021 Polar 3A Sanitary 7000 gal (Single Comp)`** (`TRL-POL-3A-2021-7000-FG`, `data/vehicles/index.json` `17 → 18` models):
+  - Single-compartment 304 SS insulated barrel, `42.5 ft`, `7,000 gal` (`Verified`), `14,800 lbs` empty (`Estimated`), `65,000 lbs` GVWR (`Estimated`), `$99,000` MSRP (`Estimated`).
+### Changed
+- **Dealer Card MSRP Display (`frontend/js/views/dealerView.js`)**: Displayed each vehicle's MSRP (including combined `w/ TRU` total for Reefer trailers) and part MSRP directly on the card header without requiring opening the specifications dropdown.
+- **Tests & Docs**: Added `testV4111PolarTanker7000` (**`47/47 PASS`**), updated `README.md` to **`V4.11.1`**, and bumped `frontend/index.html` to `js/app.js?v=4.11.1`.
+
 ## [4.11.0] - 2026-12-28
 ### Added
 - **5 New Freightliner Cascadia Tractor Models** (`data/vehicles/tractors/`, `data/vehicles/index.json` `12 → 17` models):

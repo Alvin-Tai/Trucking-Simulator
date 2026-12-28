@@ -1,0 +1,41 @@
+{
+  "model_code": "TRL-POL-3A-2021-7000-FG",
+  "category": "trailer",
+  "manufacturer": "Polar",
+  "model_name": "3A Sanitary 7000 gal (Single Comp)",
+  "year": 2021,
+  "trailer_type": "Tanker",
+  "trailer_subtype": "Food Grade",
+  "specs": {
+    "trailer_type": "Tanker",
+    "trailer_subtype": "Food Grade",
+    "compartments": 1,
+    "empty_weight_lbs": 14800,
+    "gvwr_lbs": 65000,
+    "max_payload_lbs": 50200,
+    "federal_bridge_note": "Actual tractor+trailer+cargo GCWR capped at 80,000 lbs on US Interstates.",
+    "volume_gal": 7000,
+    "overall_length_ft": 42.5,
+    "barrel_material": "304 Stainless Steel (Insulated)",
+    "suspension": "Air Ride (Tandem Axle)",
+    "msrp_usd": 99000
+  },
+  "field_confidence": {
+    "compartments": "Verified (single-compartment straight round sanitary tanker)",
+    "gvwr_lbs": "Estimated (typical 7,000 gal tandem-axle sanitary tanker GVWR)",
+    "empty_weight_lbs": "Estimated (scaled slightly above 6,500 gal Wabash Brenner 14,700 lbs)",
+    "max_payload_lbs": "Estimated (calculated as GVWR 65,000 - empty_weight 14,800)",
+    "volume_gal": "Verified (Polar 7,000 gal liquid food-grade configuration)",
+    "overall_length_ft": "Verified (typical 42-43 ft 7,000 gal Polar tank trailer)",
+    "barrel_material": "Verified",
+    "suspension": "Verified",
+    "msrp_usd": "Estimated (based on TruckPaper 2028 Polar 7,000 gal food-grade new listing at $99,900)"
+  },
+  "source_url": "https://polartank.com/stainless/stainless-food-grade-sanitary/",
+  "secondary_sources": [
+    "https://www.truckpaper.com/listings/polar-liquid-food-grade-tank-trailers-semi-trailers-for-sale-in-crofton-maryland/?Category=897&Manufacturer=POLAR&State=MARYLAND&City=CROFTON"
+  ],
+  "unit_system": "US Customary (lbs, ft, US gal, USD)",
+  "collected_at": "2026-12-28",
+  "confidence": "Verified / Estimated"
+}

@@ -119,6 +119,7 @@ export function renderDealerView(container, ctx) {
             <h3 style="margin-bottom:4px;">${m.year} ${m.manufacturer} ${m.model_name}</h3>
             <span class="badge badge-info">${m.category.toUpperCase()}${m.cab_type ? ' · ' + m.cab_type : m.trailer_type ? ' · ' + m.trailer_type + (m.trailer_subtype ? ' · ' + m.trailer_subtype : '') : ''}</span>
             <span class="badge badge-warn">${m.confidence}</span>
+            <span class="badge badge-ok" style="margin-left:4px;">${isReefer && selectedTru ? '$' + (Number(m.specs?.msrp_usd || 0) + Number(selectedTru.specs?.msrp_usd || 0)).toLocaleString() + ' MSRP (w/ TRU)' : '$' + Number(m.specs?.msrp_usd || 0).toLocaleString() + ' MSRP'}</span>
           </div>
           <div class="row-actions">
             <button class="btn btn-primary btn-sm acquire-btn" data-model="${m.model_code}">Acquire to HQ (${ctx.repo.state.settings.hq_terminal_code})</button>

@@ -2415,7 +2415,7 @@ function testV4100GrainTrailerAndCommodities() {
 testV4100GrainTrailerAndCommodities();
 
 function testV4110CascadiaLineupAnd9100iMpg() {
-  assert.equal(catalog.length, 17, `Expected 17 total vehicle models, got ${catalog.length}`);
+  assert.equal(catalog.length, 18, `Expected 18 total vehicle models, got ${catalog.length}`);
   const i9100 = catalog.find((m) => m.model_code === 'TRAC-INT-9100I-2003-DC');
   assert.equal(i9100?.specs?.mpg, 5.4, '2003 International 9100i MPG must be updated to 5.4');
 
@@ -2436,3 +2436,16 @@ function testV4110CascadiaLineupAnd9100iMpg() {
 }
 
 testV4110CascadiaLineupAnd9100iMpg();
+
+function testV4111PolarTanker7000() {
+  const pol = catalog.find((m) => m.model_code === 'TRL-POL-3A-2021-7000-FG');
+  assert.ok(pol, '2021 Polar 3A Sanitary 7000 gal must exist');
+  assert.equal(pol.trailer_type, 'Tanker');
+  assert.equal(pol.trailer_subtype, 'Food Grade');
+  assert.equal(pol.specs.compartments, 1);
+  assert.equal(pol.specs.volume_gal, 7000);
+  assert.equal(pol.specs.msrp_usd, 99000);
+  console.log('[PASS] testV4111PolarTanker7000');
+}
+
+testV4111PolarTanker7000();
