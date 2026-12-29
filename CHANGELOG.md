@@ -2,6 +2,17 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [5.8.0] - 2026-12-30
+### Fixed
+- **Interchange Bounds Guard for Closures & Traffic (`frontend/js/views/operationsView.js`)**:
+  - Fixed road closures / congestion spilling past edge interchanges (e.g., `I-8` west of `I-5` in San Diego and `SR-57` north of `SR-60` toward `I-210` in SoCal).
+  - Projected each `ca_render.json` polyline midpoint onto its bound logical edge `(from -> to)` and ignored the edge's closure/traffic state whenever `t < -0.03 || t > 1.03`.
+- **Cross-Platform C Test Linker Fix (`package.json`)**:
+  - Added `-lm` to `npm run test:c` so `round`/`llround` link cleanly on Linux as well as macOS (`16/16 PASS`).
+### Docs
+- Thoroughly updated `README.md` to **`V5.8.0`**, removed stale `OSM`/`278/626`/`5.4.0` details, documented the decoupled `ca.json` + `ca_render.json` architecture, and accurately noted C engine sync status (`V4.7.0` core vs JS-only `V4.8–V5.8`).
+- Bumped `frontend/index.html` to `js/app.js?v=5.8.0` (UI badge stays **`V5`**).
+
 ## [5.7.5] - 2026-12-30
 ### Fixed
 - **Automatic Same-Highway Gap Bridging (`frontend/js/views/operationsView.js`)**:

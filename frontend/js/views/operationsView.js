@@ -1204,7 +1204,20 @@ export function refreshTrafficMapLayers(ctx) {
   if (Array.isArray(renderSegs) && renderSegs.length > 0) {
     for (const seg of renderSegs) {
       const e = ctx.roadGraph.edges.get(seg.edge_id);
-      const c = e ? corridors.get(e.from < e.to ? `${e.from}|${e.to}` : `${e.to}|${e.from}`) : null;
+      const uNode = e ? ctx.roadGraph.nodes.get(e.from) : null;
+      const vNode = e ? ctx.roadGraph.nodes.get(e.to) : null;
+      let withinBounds = true;
+      if (e && uNode && vNode && Array.isArray(seg.coords) && seg.coords.length >= 2) {
+        const mid = seg.coords[Math.floor(seg.coords.length / 2)];
+        const dx = vNode.lng - uNode.lng;
+        const dy = vNode.lat - uNode.lat;
+        const denom = dx * dx + dy * dy;
+        if (denom > 0) {
+          const t = ((mid[1] - uNode.lng) * dx + (mid[0] - uNode.lat) * dy) / denom;
+          if (t < -0.03 || t > 1.03) withinBounds = false;
+        }
+      }
+      const c = (e && withinBounds) ? corridors.get(e.from < e.to ? `${e.from}|${e.to}` : `${e.to}|${e.from}`) : null;
       if (!c) {
         window.L.polyline(seg.coords, {
           color: '#0f172a',

@@ -8,7 +8,7 @@
     "start": "node scripts/serve.js",
     "test": "node tests/test_js_suite.mjs",
     "test:db": "python3 tests/test_sqlite_migration.py",
-    "test:c": "gcc -std=c11 -Wall -Wextra -O2 -Icore/include core/src/cost.c core/src/allocation.c core/src/dispatch.c core/tests/test_core.c -o core/tests/test_core && ./core/tests/test_core"
+    "test:c": "gcc -std=c11 -Wall -Wextra -O2 -Icore/include core/src/cost.c core/src/allocation.c core/src/dispatch.c core/tests/test_core.c -lm -o core/tests/test_core && ./core/tests/test_core"
   },
   "engines": {
     "node": ">=18.0.0"
