@@ -2,6 +2,14 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [5.2.2] - 2026-12-29
+### Fixed
+- **Live Avg Speed KPI (`engineService.js`, `operationsView.js`, `test_js_suite.mjs`)**:
+  - Fixed `trip.avg_speed_mph_used` and `plan.avg_speed_mph_used` writing the static fallback `45 mph` instead of the actual live speed computed from total miles / live Dijkstra driving minutes.
+  - Relabeled the dispatch preview KPI card from `Avg Speed` to **`Live Avg Speed`**.
+  - Added an assertion in `testV520LiveRoutingEtaAndFiveOptions` confirming `plan.avg_speed_mph_used` tracks live `roadGraph` travel times.
+- **Docs**: Updated `README.md` (`V5.2.2`) and bumped `frontend/index.html` to `js/app.js?v=5.2.2` (UI badge stays **`V5`**).
+
 ## [5.2.1] - 2026-12-29
 ### Fixed
 - **Physical Corridor Deduplication (`frontend/js/views/operationsView.js`)**: Merged concurrent/overlapping highways between the same node pair (e.g., `I-15`/`I-210` or parallel urban corridors) so the map draws at most **2 clean parallel lanes** instead of 4–6 stacked stripes, while preserving worst-case traffic color and listing all highway labels in click popups.

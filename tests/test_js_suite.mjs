@@ -2602,6 +2602,8 @@ async function testV520LiveRoutingEtaAndFiveOptions() {
   });
   assert.ok(Array.isArray(plan.alternative_plans) && plan.alternative_plans.length >= 1 && plan.alternative_plans.length <= 5);
   assert.ok(plan.alternative_plans[0].option_label.includes('Max Profit'));
+  const expectedLiveSpd = Math.round((120.8 / (liveMap['LA->SD'] / 60)) * 10) / 10;
+  assert.ok(Math.abs(plan.avg_speed_mph_used - expectedLiveSpd) <= 0.5, `Expected Live Avg Speed ~${expectedLiveSpd} mph, got ${plan.avg_speed_mph_used}`);
 
   console.log(`[PASS] testV520LiveRoutingEtaAndFiveOptions (effSpd=${effSpd.toFixed(2)}, pos="${pos.text}", cards=${plan.alternative_plans.length})`);
 }

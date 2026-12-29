@@ -342,5 +342,125 @@
     "lng": -115.56235,
     "method": "motorway_I-8",
     "moved_mi": 0.4
+  },
+  "CA_I5_SR99_WR": {
+    "lat": 35.00864,
+    "lng": -118.95249,
+    "method": "interchange_midpoint",
+    "moved_mi": 0.874
+  },
+  "CA_US101_SB": {
+    "lat": 34.41603,
+    "lng": -119.69225,
+    "method": "motorway_US-101",
+    "moved_mi": 0.473
+  },
+  "CA_US101_I405_SO": {
+    "lat": 34.16003,
+    "lng": -118.46946,
+    "method": "interchange_midpoint",
+    "moved_mi": 0.349
+  },
+  "CA_I5_I405_SFV": {
+    "lat": 34.29521,
+    "lng": -118.47111,
+    "method": "interchange_midpoint",
+    "moved_mi": 1.128
+  },
+  "CA_I5_I210_ELA": {
+    "lat": 34.31661,
+    "lng": -118.49082,
+    "method": "interchange_midpoint",
+    "moved_mi": 1.215
+  },
+  "CA_I5_I710_COM": {
+    "lat": 34.0162,
+    "lng": -118.17241,
+    "method": "interchange_midpoint",
+    "moved_mi": 0.823
+  },
+  "CA_I10_I605_BP": {
+    "lat": 34.06522,
+    "lng": -118.00048,
+    "method": "interchange_midpoint",
+    "moved_mi": 0.509
+  },
+  "CA_I10_I15_ONT": {
+    "lat": 34.06763,
+    "lng": -117.54468,
+    "method": "interchange_midpoint",
+    "moved_mi": 0.934
+  },
+  "CA_I210_I605_IRW": {
+    "lat": 34.1344,
+    "lng": -117.95829,
+    "method": "interchange_midpoint",
+    "moved_mi": 0.171
+  },
+  "CA_I210_I15_RAN": {
+    "lat": 34.11316,
+    "lng": -117.5242,
+    "method": "motorway_I-15",
+    "moved_mi": 2.2
+  },
+  "CA_I215_I15_DEV": {
+    "lat": 34.20723,
+    "lng": -117.38227,
+    "method": "motorway_I-15",
+    "moved_mi": 0.263
+  },
+  "CA_SR60_I15_MIR": {
+    "lat": 34.02192,
+    "lng": -117.5498,
+    "method": "interchange_midpoint",
+    "moved_mi": 0.751
+  },
+  "CA_I710_LB_PORT": {
+    "lat": 33.76715,
+    "lng": -118.21463,
+    "method": "motorway_I-710",
+    "moved_mi": 0.198
+  },
+  "CA_I405_I105_LAX": {
+    "lat": 33.92984,
+    "lng": -118.3683,
+    "method": "interchange_midpoint",
+    "moved_mi": 0.126
+  },
+  "CA_I405_I710_LB": {
+    "lat": 33.82631,
+    "lng": -118.2074,
+    "method": "interchange_midpoint",
+    "moved_mi": 0.713
+  },
+  "CA_I405_I605_LB": {
+    "lat": 33.78339,
+    "lng": -118.09142,
+    "method": "interchange_midpoint",
+    "moved_mi": 0.678
+  },
+  "CA_I405_I5_IRV": {
+    "lat": 33.64166,
+    "lng": -117.73305,
+    "method": "interchange_midpoint",
+    "moved_mi": 0.556
+  },
+  "CA_SR91_I710_CMP": {
+    "lat": 33.87611,
+    "lng": -118.19278,
+    "method": "interchange_midpoint",
+    "moved_mi": 0.362
+  },
+  "CA_SR91_I605_CER": {
+    "lat": 33.87655,
+    "lng": -118.10238,
+    "method": "interchange_midpoint",
+    "moved_mi": 0.324
+  },
+  "CA_SR91_I15_COR": {
+    "lat": 33.88195,
+    "lng": -117.54764,
+    "method": "interchange_midpoint",
+    "moved_mi": 0.566
   }
 }

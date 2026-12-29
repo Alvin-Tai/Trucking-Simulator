@@ -1910,7 +1910,7 @@ export function annotatePlanWithTiming(plan, orders, tractorsInput = [], setting
     const serviceMin = loadMin + unloadMin + defaultServiceMin;
 
     trip.leg_index = i;
-    trip.avg_speed_mph_used = avgSpeedMph;
+    trip.avg_speed_mph_used = (legMiles > 0 && driveMin > 0) ? round2(legMiles / (driveMin / 60)) : avgSpeedMph;
     trip.drive_min = driveMin;
     trip.load_min = loadMin;
     trip.load_dock_base_min = loadDockBaseMin;
@@ -2112,7 +2112,11 @@ export function annotatePlanWithTiming(plan, orders, tractorsInput = [], setting
   plan.late_penalty_usd = latePenaltyUsd;
   plan.total_estimated_profit_usd = round2(plan.base_profit_usd - latePenaltyUsd - totalReeferFuelCostUsd);
 
-  plan.avg_speed_mph_used = avgSpeedMph;
+  const _totMiles = (plan.trips || []).reduce((s, tr) => s + (Number(tr.empty_miles) || 0) + (Number(tr.loaded_miles) || 0), 0);
+  const _totDriveMin = (plan.trips || []).reduce((s, tr) => s + (Number(tr.drive_min) || 0), 0);
+  plan.avg_speed_mph_used = (_totMiles > 0 && _totDriveMin > 0)
+    ? Math.round((_totMiles / (_totDriveMin / 60)) * 10) / 10
+    : avgSpeedMph;
   plan.base_dock_minutes_used = baseDockMin;
   plan.minutes_per_pallet_used = minPerPallet;
   plan.drop_hook_minutes_used = dropHookMin;

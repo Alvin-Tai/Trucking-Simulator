@@ -8,8 +8,8 @@
       "highway": "I-5",
       "direction": "NB/SB",
       "type": "Commercial Truck Stop",
-      "lat": 34.97882,
-      "lng": -118.94317,
+      "lat": 34.97883,
+      "lng": -118.94308,
       "parking_spaces": 300,
       "amenities": [
         "Restrooms",
@@ -20,7 +20,7 @@
       "raw_lat": 34.978,
       "raw_lng": -118.947,
       "snapped_edge_id": "CA_I5_10_0_SB",
-      "distance_off_road_mi": 0.22
+      "distance_off_road_mi": 0.23
     },
     {
       "id": "RA_CA_I5_BUTTONWILLOW",
@@ -229,8 +229,8 @@
       "highway": "I-10",
       "direction": "EB/WB",
       "type": "Commercial Truck Stop",
-      "lat": 34.06644,
-      "lng": -117.56197,
+      "lat": 34.06775,
+      "lng": -117.56198,
       "parking_spaces": 450,
       "amenities": [
         "Restrooms",
@@ -242,7 +242,7 @@
       "raw_lat": 34.066,
       "raw_lng": -117.562,
       "snapped_edge_id": "CA_I10_46_1_EB",
-      "distance_off_road_mi": 0.03
+      "distance_off_road_mi": 0.12
     },
     {
       "id": "RA_CA_I10_WHITEWATER",

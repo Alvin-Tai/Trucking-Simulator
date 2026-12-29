@@ -972,7 +972,7 @@ function renderPlanPanel(plan, options = [], activeIdx = 0) {
       <div class="kpi"><div class="label">Solver Status</div><div class="val" style="color:${lateCount > 0 ? 'var(--danger)' : 'inherit'};">${plan.solver_status}</div></div>
       <div class="kpi"><div class="label">Late Orders</div><div class="val" style="color:${lateCount > 0 ? 'var(--danger)' : 'var(--success)'};">${lateCount}${lateCount > 0 ? ` (${formatMinutes(plan.total_late_min || 0)})` : ''}</div></div>
       <div class="kpi"><div class="label">Makespan</div><div class="val">${formatMinutes(plan.makespan_min || 0)}</div></div>
-      <div class="kpi"><div class="label">Avg Speed</div><div class="val">${plan.avg_speed_mph_used || 45} mph</div></div>
+      <div class="kpi"><div class="label">Live Avg Speed</div><div class="val">${plan.avg_speed_mph_used ?? 45} mph</div></div>
       <div class="kpi"><div class="label">Estimated Profit</div><div class="val" style="color:${plan.total_estimated_profit_usd < 0 ? 'var(--danger)' : 'var(--success)'};">${formatUsd(plan.total_estimated_profit_usd)}</div></div>
     </div>
     ${lateBanner}
