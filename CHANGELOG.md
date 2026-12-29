@@ -2,6 +2,17 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [5.4.0] - 2026-12-29
+### Added
+- **Official Caltrans SHN_Lines GIS Highway Builder (`scripts/build_roads_from_gis.py`)**:
+  - Replaces the legacy "anchor + OSRM navigation" pipeline with official **Caltrans `SHN_Lines` FeatureServer** vector centerlines (`outSR=4326`, GeoJSON) — eliminating OSRM city-block detours, ramp U-turn triangles, and Overpass `HTTP 429` rate limits.
+  - Preserves all existing node IDs, edge IDs, terminal connectors, border nodes, and rest-area links cleanly so live traffic, roadwork cones, one-way closures, Dijkstra ETA, and all 51 tests remain 100% compatible.
+  - Stamps `geometry_source = "caltrans_shn_gis_v1"` so future `start.command` launches skip in `0s` (offline-safe).
+### Changed
+- **Dual-Line Split Zoom Threshold (`frontend/js/views/operationsView.js`)**: Changed `splitDual` from `zoom >= 9` to **`zoom >= 12`** (zoom `<= 11` displays clean single worst-case lines; zoom `>= 12` automatically splits into parallel dual-direction lanes).
+- **`start.command`**: Switched highway geometry auto-step to `scripts/build_roads_from_gis.py` (with offline fallback).
+- **Docs**: Updated `README.md` (`V5.4.0`) and bumped `frontend/index.html` to `js/app.js?v=5.4.0` (UI badge stays **`V5`**).
+
 ## [5.3.0] - 2026-12-29
 ### Added
 - **Road Work & One-Way Full Closures (`frontend/js/services/roadworkService.js`)**:

@@ -1064,8 +1064,8 @@ export function refreshTrafficMapLayers(ctx) {
   if (!leafletMap || !trafficLayerGroup || !ctx?.roadGraph || typeof window.L === 'undefined') return;
   trafficLayerGroup.clearLayers();
   const zoom = leafletMap.getZoom();
-  const splitDual = zoom >= 9;
-  const offsetDeg = splitDual ? Math.max(0.00022, 0.0020 / Math.pow(1.65, zoom - 9)) : 0;
+  const splitDual = zoom >= 12;
+  const offsetDeg = splitDual ? Math.max(0.00018, 0.00052 / Math.pow(1.45, zoom - 12)) : 0;
 
   // Group directed edges by physical node pair (merging concurrent highways like I-15/I-210 so max 2 lines draw)
   const corridors = new Map();

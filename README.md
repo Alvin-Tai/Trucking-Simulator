@@ -1,6 +1,6 @@
 # Trucking Simulator
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V5.3.0**（界面徽章显示大版本 **`V5`**）。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V5.4.0**（界面徽章显示大版本 **`V5`**）。
 
 ## 1. 项目介绍
 
@@ -40,7 +40,7 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 * **多线程调度**：`frontend/js/workers/dispatch-worker.js`（防缓存 `?v=5.2.0`，支持实时进度上报与随时 **Stop Optimization** 保留最佳方案）
 
-* **时钟与实时状态**：`frontend/js/services/clockService.js` 提供纯锚点时间推导、周一至周日循环格式化、车头/挂车/订单实时阶段推导与发车前取消判定；主页面采用轻量级 1 秒局部刷新（`js/app.js?v=5.3.0`），不打断表单输入或地图交互
+* **时钟与实时状态**：`frontend/js/services/clockService.js` 提供纯锚点时间推导、周一至周日循环格式化、车头/挂车/订单实时阶段推导与发车前取消判定；主页面采用轻量级 1 秒局部刷新（`js/app.js?v=5.4.0`），不打断表单输入或地图交互
 
 * **数据与持久化**：
 
@@ -73,7 +73,7 @@ python3 scripts/fetch_osm_ca_highways.py --force         # 强制重新拉取 OS
 python3 scripts/fetch_osm_ca_highways.py --timeout 20    # 自定义单次 OSRM 走廊请求超时（秒，默认 20）
 python3 scripts/fetch_osm_ca_highways.py --skip-snap     # 仅更新高速几何与里程，跳过休息站吸附对齐
 python3 scripts/fetch_us_boundaries.py [--force]           # 拉取官方 US Census 5m/20m 州界与国界（首次自动执行）
-python3 scripts/verify_and_snap_anchors.py [--force]       # 按 4 大区域批量校准全部 78 个立交锚点（避免 429 限流，首次自动执行）
+python3 scripts/build_roads_from_gis.py [--force]          # 直接拉取 Caltrans 官方 SHN_Lines 矢量高速主线（零 OSRM 绕圈 / 零 429，首次自动执行）
 ```
 
 * **说明**：脚本按加州 30 条高速走廊分段请求 OSRM（主节点 `router.project-osrm.org`，备用 `routing.openstreetmap.de/routed-car`，内置 3 次退避重试、断点续传缓存 `.ca_osrm_cache.json`、失败单段回退与限速保护，实时打印每条高速进度），仅使用 **78 个真实枢纽交叉口锚点**（剔除旧版直线插值 `MP+` 节点，杜绝荒漠土路绕行与掉头三角形），拉取精确单中心线后**重新按 ~`15 mi` 切分双向路段**、重算真实公路 `length_mi`、将 20 个休息站吸附至最近匹配高速边（记录 `snapped_edge_id` 与 `distance_off_road_mi`），并通过原子替换（`.tmp -> os.replace`）写入；若遇断网/超时/SSL 错误则保留本地路网且不错误标记已完成。
@@ -215,7 +215,7 @@ npm start
 
 ### Operations（三板块调度中心）
 
-顶部为 **Lower 48 / 加州 8 城物流中心地图**（含 **278** 节点 / **626** 条高速有向路段与 **20** 个可点击查看详情的真实休息站/卡车站；后台预留车辆沿路网定位接口，暂不在地图绘制车标；采用轻度去饱和 OSM 底图（保留高速与普通道路层级区分） + 深色细描边突出 **15 分钟实时路况**（绿 `clear 1.0x` / 黄 `slow 0.65x` / 红 `congested 0.35x`，`zoom >= 9` 自动双线并排显示双向独立路况，地图缩放限定 `maxZoom: 15` 保证全州与城市级调度视角整洁，合并共线重合高速最多仅绘 2 条并行线、弹窗保留全部高速编号，右下角附实时图例）+ 固定 3 按钮模式切换：**`Freight Dispatch`** / **`Equipment Repositioning`** / **`Active Dispatches (N)`**。
+顶部为 **Lower 48 / 加州 8 城物流中心地图**（含 **278** 节点 / **626** 条高速有向路段与 **20** 个可点击查看详情的真实休息站/卡车站；后台预留车辆沿路网定位接口，暂不在地图绘制车标；采用轻度去饱和 OSM 底图（保留高速与普通道路层级区分） + 深色细描边突出 **15 分钟实时路况**（绿 `clear 1.0x` / 黄 `slow 0.65x` / 红 `congested 0.35x`，`zoom >= 12` 自动分解为双线并排显示双向独立路况，`zoom <= 11` 合并为单线显示最差路况，地图缩放限定 `maxZoom: 15` 保证全州与城市级调度视角整洁，合并共线重合高速最多仅绘 2 条并行线、弹窗保留全部高速编号，右下角附实时图例）+ 固定 3 按钮模式切换：**`Freight Dispatch`** / **`Equipment Repositioning`** / **`Active Dispatches (N)`**。
 
 #### 模式一：Freight Dispatch（订单池与货运优化调度）
 
