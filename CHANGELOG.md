@@ -2,6 +2,13 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [5.2.1] - 2026-12-29
+### Fixed
+- **Physical Corridor Deduplication (`frontend/js/views/operationsView.js`)**: Merged concurrent/overlapping highways between the same node pair (e.g., `I-15`/`I-210` or parallel urban corridors) so the map draws at most **2 clean parallel lanes** instead of 4–6 stacked stripes, while preserving worst-case traffic color and listing all highway labels in click popups.
+- **Map Zoom Limit (`frontend/js/views/operationsView.js`)**: Raised Leaflet `maxZoom` from `12` to **`15`** for clearer metro/port inspection.
+- **Advisory Anchors & U-Turn Spur Pruning (`scripts/fetch_osm_ca_highways.py`)**: Added `&continue_straight=true` to OSRM requests so intermediate anchors guide corridors instead of forcing ramp U-turns, plus `prune_uturn_spurs()` to automatically strip sharp out-and-back ramp loops (e.g., SF Bayview / `434A/434B`).
+- **Docs**: Updated `README.md` (`V5.2.1`) and bumped `frontend/index.html` to `js/app.js?v=5.2.1` (UI badge stays **`V5`**).
+
 ## [5.2.0] - 2026-12-29
 ### Added
 - **Live Highway Routing & Dynamic ETA (`roadGraphService.js`, `engineService.js`, `operationsView.js`)**:

@@ -1050,20 +1050,41 @@ export function refreshTrafficMapLayers(ctx) {
   const splitDual = zoom >= 9;
   const offsetDeg = splitDual ? Math.max(0.00022, 0.0020 / Math.pow(1.65, zoom - 9)) : 0;
 
-  // Group directed edges into bidirectional pairs
-  const pairs = new Map();
+  // Group directed edges by physical node pair (merging concurrent highways like I-15/I-210 so max 2 lines draw)
+  const corridors = new Map();
   for (const e of ctx.roadGraph.edges.values()) {
-    const pairKey = e.from < e.to ? `${e.from}|${e.to}|${e.highway}` : `${e.to}|${e.from}|${e.highway}`;
-    if (!pairs.has(pairKey)) pairs.set(pairKey, []);
-    pairs.get(pairKey).push(e);
+    const lo = e.from < e.to ? e.from : e.to;
+    const hi = e.from < e.to ? e.to : e.from;
+    const key = `${lo}|${hi}`;
+    if (!corridors.has(key)) corridors.set(key, { fwd: [], rev: [] });
+    if (e.from === lo) corridors.get(key).fwd.push(e);
+    else corridors.get(key).rev.push(e);
   }
+
+  const mergeDirEdges = (list) => {
+    const rep = list[0];
+    const anyClosed = list.some((x) => x.is_closed);
+    let worst = rep.traffic_state || 'clear';
+    const hwSet = new Set();
+    for (const x of list) {
+      worst = worseTrafficState(worst, x.traffic_state);
+      hwSet.add(x.highway);
+    }
+    const hws = Array.from(hwSet).join(' / ');
+    return { rep, anyClosed, worst, hws, list };
+  };
 
   // Pass 1: Draw all outer dark casings first (butt lineCap eliminates 15-mi segment seams)
   const coloredItems = [];
-  for (const pair of pairs.values()) {
-    if (splitDual && pair.length >= 2) {
-      for (const e of pair) {
-        const col = e.is_closed ? TRAFFIC_COLORS.closed : (TRAFFIC_COLORS[e.traffic_state] || TRAFFIC_COLORS.clear);
+  for (const c of corridors.values()) {
+    const dirs = [];
+    if (c.fwd.length > 0) dirs.push(mergeDirEdges(c.fwd));
+    if (c.rev.length > 0) dirs.push(mergeDirEdges(c.rev));
+
+    if (splitDual && dirs.length >= 2) {
+      for (const d of dirs) {
+        const e = d.rep;
+        const col = d.anyClosed ? TRAFFIC_COLORS.closed : (TRAFFIC_COLORS[d.worst] || TRAFFIC_COLORS.clear);
         const offCoords = offsetPolyline(e.coords, offsetDeg);
         const w = e.area_type === 'urban' ? 3.2 : 2.6;
         window.L.polyline(offCoords, {
@@ -1076,16 +1097,15 @@ export function refreshTrafficMapLayers(ctx) {
         }).addTo(trafficLayerGroup);
         coloredItems.push({
           coords: offCoords,
-          style: { color: col, weight: w, opacity: 0.96, lineCap: 'butt', lineJoin: 'round', dashArray: e.is_closed ? '4, 6' : null },
-          popup: `<strong>${e.highway} (${e.direction})</strong><br/>Segment: ${e.length_mi} mi · ${e.area_type}<br/>Traffic: ${formatTrafficBadge(e)}`
+          style: { color: col, weight: w, opacity: 0.96, lineCap: 'butt', lineJoin: 'round', dashArray: d.anyClosed ? '4, 6' : null },
+          popup: `<strong>${d.hws} (${e.direction})</strong><br/>Segment: ${e.length_mi} mi · ${e.area_type}<br/>Traffic: ${formatTrafficBadge({ ...e, is_closed: d.anyClosed, traffic_state: d.worst })}`
         });
       }
     } else {
-      const e0 = pair[0];
-      const e1 = pair[1] || null;
-      const anyClosed = e0.is_closed || (e1 && e1.is_closed);
-      const mergedState = e1 ? worseTrafficState(e0.traffic_state, e1.traffic_state) : (e0.traffic_state || 'clear');
-      const col = anyClosed ? TRAFFIC_COLORS.closed : (TRAFFIC_COLORS[mergedState] || TRAFFIC_COLORS.clear);
+      const allEdges = [...c.fwd, ...c.rev];
+      const merged = mergeDirEdges(allEdges);
+      const e0 = merged.rep;
+      const col = merged.anyClosed ? TRAFFIC_COLORS.closed : (TRAFFIC_COLORS[merged.worst] || TRAFFIC_COLORS.clear);
       const w = e0.area_type === 'urban' ? 3.2 : 2.4;
       window.L.polyline(e0.coords, {
         color: '#0f172a',
@@ -1095,11 +1115,11 @@ export function refreshTrafficMapLayers(ctx) {
         lineJoin: 'round',
         interactive: false
       }).addTo(trafficLayerGroup);
-      const popupLines = pair.map((e) => `${e.direction}: ${formatTrafficBadge(e)}`).join('<br/>');
+      const popupLines = dirs.map((d) => `${d.rep.direction}: ${formatTrafficBadge({ ...d.rep, is_closed: d.anyClosed, traffic_state: d.worst })}`).join('<br/>');
       coloredItems.push({
         coords: e0.coords,
-        style: { color: col, weight: w, opacity: 0.96, lineCap: 'butt', lineJoin: 'round', dashArray: anyClosed ? '4, 6' : null },
-        popup: `<strong>${e0.highway}</strong> · ${e0.length_mi} mi (${e0.area_type})<br/>${popupLines}`
+        style: { color: col, weight: w, opacity: 0.96, lineCap: 'butt', lineJoin: 'round', dashArray: merged.anyClosed ? '4, 6' : null },
+        popup: `<strong>${merged.hws}</strong> · ${e0.length_mi} mi (${e0.area_type})<br/>${popupLines}`
       });
     }
   }
@@ -1128,7 +1148,7 @@ function initMap(mapEl, ctx) {
       // OSM Standard with subtle desaturation CSS (keeps hwy vs local roads distinguishable)
       window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap contributors',
-        maxZoom: 12
+        maxZoom: 15
       }).addTo(leafletMap);
       // Dedicated top pane so Rest Areas, Truck Stops, and Terminals are never covered by traffic lines
       const markerPane = leafletMap.createPane('markersTopPane');

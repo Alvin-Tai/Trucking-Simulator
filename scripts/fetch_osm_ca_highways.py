@@ -262,7 +262,7 @@ def fetch_osrm_chunk(coords_latlng, timeout_sec):
     last_err = None
     for attempt in range(MAX_RETRIES):
         for base in OSRM_BASE_URLS:
-            url = f"{base}/route/v1/driving/{coord_str}?overview=false&steps=true&geometries=geojson"
+            url = f"{base}/route/v1/driving/{coord_str}?overview=false&steps=true&geometries=geojson&continue_straight=true"
             try:
                 req = urllib.request.Request(url, headers={"User-Agent": "TruckingSimulator/5.0.4"})
                 with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
@@ -279,6 +279,43 @@ def fetch_osrm_chunk(coords_latlng, timeout_sec):
     raise RuntimeError(f"All OSRM endpoints failed after {MAX_RETRIES} retries: {last_err}")
 
 
+def prune_uturn_spurs(coords, max_spur_mi=2.5, close_dist_mi=0.22):
+    """Remove sharp out-and-back ramp loops / U-turn spurs caused by off-mainline anchors."""
+    if not coords or len(coords) < 4:
+        return coords
+    pts = [list(c) for c in coords]
+    changed = True
+    passes = 0
+    while changed and passes < 4:
+        changed = False
+        passes += 1
+        out = []
+        i = 0
+        n = len(pts)
+        while i < n:
+            a = pts[i]
+            jumped = False
+            cum_mi = 0.0
+            # Look ahead up to 24 vertices for a short out-and-back loop returning near a
+            for j in range(i + 1, min(n, i + 25)):
+                cum_mi += haversine_mi(pts[j - 1][0], pts[j - 1][1], pts[j][0], pts[j][1])
+                if cum_mi > max_spur_mi:
+                    break
+                if j >= i + 2:
+                    direct = haversine_mi(a[0], a[1], pts[j][0], pts[j][1])
+                    if direct <= close_dist_mi and cum_mi >= max(0.30, direct * 3.0):
+                        out.append(a)
+                        i = j
+                        changed = True
+                        jumped = True
+                        break
+            if not jumped:
+                out.append(a)
+                i += 1
+        pts = out
+    return pts
+
+
 def extract_leg_latlng(leg):
     pts = []
     for step in leg.get("steps", []):
@@ -287,7 +324,7 @@ def extract_leg_latlng(leg):
             pt = [round(lat, 5), round(lon, 5)]
             if not pts or pts[-1] != pt:
                 pts.append(pt)
-    return pts
+    return prune_uturn_spurs(pts)
 
 
 def atomic_write_json(path, obj):
