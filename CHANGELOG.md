@@ -2,6 +2,16 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [5.1.3] - 2026-12-29
+### Fixed
+- **Automated Statewide Interchange Anchor Calibration (`scripts/verify_and_snap_anchors.py`)**:
+  - Automatically queries a tiny `±0.025°` (~1.7 mi) Overpass bounding box around each of the **78** real highway anchors, snapping multi-highway junctions onto the exact midpoint between matching motorways and single-highway anchors onto their mainline.
+  - Fixes tangled interchange detours across the entire map (`SR-91/I-710`, `I-405/I-710`, `I-405/I-605` Seal Beach, `I-710` Port of LB, etc.) without manual coordinate hunting.
+  - Saves progress incrementally to `.ca_anchor_snap_cache.json`, writes a summary report to `.ca_anchor_snap_report.json`, and evicts **only affected spans** from `.ca_osrm_cache.json` so `fetch_osm_ca_highways.py` re-routes just those updated junctions.
+- **Tighter Dual-Direction Lane Spacing (`frontend/js/views/operationsView.js`)**: Reduced zoomed-in parallel offset (`0.0042 → 0.0020`, min `0.00022`) so opposing traffic lanes hug each other cleanly at high zoom.
+- **Unified `start.command` Auto-Orchestration**: Runs `fetch_us_boundaries.py` → `verify_and_snap_anchors.py` → `fetch_osm_ca_highways.py` automatically in exact dependency order (0s skip once each step is complete; offline-safe; honors `--refresh-roads` and `--offline`).
+- **Docs**: Updated `README.md` (`V5.1.3`) and bumped `frontend/index.html` cache buster to `js/app.js?v=5.1.3` (UI badge stays **`V5`**).
+
 ## [5.1.2] - 2026-12-29
 ### Changed
 - **Caltrans PeMS / D7 Calibrated Traffic Model (`frontend/js/services/trafficService.js`)**:

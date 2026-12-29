@@ -1043,7 +1043,7 @@ export function refreshTrafficMapLayers(ctx) {
   trafficLayerGroup.clearLayers();
   const zoom = leafletMap.getZoom();
   const splitDual = zoom >= 9;
-  const offsetDeg = splitDual ? Math.max(0.0005, 0.0042 / Math.pow(1.45, zoom - 9)) : 0;
+  const offsetDeg = splitDual ? Math.max(0.00022, 0.0020 / Math.pow(1.65, zoom - 9)) : 0;
 
   // Group directed edges into bidirectional pairs
   const pairs = new Map();
