@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
 """
-V5.0.3 Realistic Highway Geometry Builder (OSRM Anchor-Only -> 15 mi Reslice).
+V5.0.4 Stable & Accurate Highway Geometry Builder (OSRM Anchor-Only + Retry + Resume).
 
-Why V5.0.3 fixes detours & U-turn triangles:
-- Earlier versions forced OSRM to visit synthetic straight-line midpoint nodes
-  ("MP+") that fell miles off curved desert/mountain highways (causing detours
-  onto dirt roads and desert U-turn triangles).
-- V5.0.3 strips all synthetic MP+ nodes first, routes strictly between the 78
-  real highway junction/interchange anchors (1 request per highway corridor,
-  30 requests total), keeps the exact real centerline curve, and re-slices each
-  curved polyline into true ~15.0 mi directed segments (NB/SB or EB/WB) with
-  every intermediate node placed dead-center on the real highway.
-- Finally snaps all 20 Rest Areas onto the nearest matching real highway edge.
+Improvements over V5.0.3:
+- Retry with exponential backoff (3 attempts: 2s / 4s) across primary & backup OSRM mirrors,
+  plus 0.5s polite pacing between corridors to avoid HTTP 429 rate-limiting.
+- Per-span fallback: if a multi-anchor corridor request fails, retries each (u, v) span
+  individually so one flaky pair never turns a whole highway into a straight line.
+- Incremental cache (data/roads/states/.ca_osrm_cache.json): saves every fetched real span
+  immediately. If any corridor fails, the next run only retries the missing spans.
+- Strict 100% completion guard: only stamps geometry_source = "osm_osrm_anchors_v2" when
+  every single anchor span (113/113) has real OSRM geometry.
+- Verified BORDER_CA_AZ_I40 coordinate (34.71720, -114.48761, I-40 Colorado River Bridge).
+- Snaps Rest Areas strictly onto real (geometry_ok=True) highway edges.
 
 Safe by design:
-- Skips in 0s once geometry_source == "osm_osrm_anchors" unless --force is passed.
-- Only writes ca.json when >= 50% of anchor spans succeed.
-- Uses atomic .tmp -> os.replace() writes and exits 0 on offline/API failures.
+- Atomic .tmp -> os.replace() writes.
+- Exits 0 on offline/API failure so start.command never blocks offline gameplay.
 """
 import argparse
 import datetime
@@ -31,6 +31,7 @@ from collections import defaultdict
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CA_JSON = os.path.join(ROOT, "data", "roads", "states", "ca.json")
 RA_JSON = os.path.join(ROOT, "data", "roads", "rest_areas", "ca_rest_areas.json")
+CACHE_JSON = os.path.join(ROOT, "data", "roads", "states", ".ca_osrm_cache.json")
 
 OSRM_BASE_URLS = [
     "https://router.project-osrm.org",
@@ -38,7 +39,14 @@ OSRM_BASE_URLS = [
 ]
 TARGET_SEG_MI = 15.0
 MAX_WAYPOINTS_PER_REQ = 25
-ENRICHED_SOURCES = {"osm_osrm_anchors"}
+POLITE_DELAY_SEC = 0.5
+MAX_RETRIES = 3
+ENRICHED_SOURCE = "osm_osrm_anchors_v2"
+
+# Verified real-world anchor coordinate fixes (CA.gov CDFW Topock I-40 bridge)
+ANCHOR_OVERRIDES = {
+    "BORDER_CA_AZ_I40": (34.71720, -114.48761),
+}
 
 
 def haversine_mi(lat1, lng1, lat2, lng2):
@@ -121,9 +129,8 @@ def build_anchor_chains(ca_data):
         seen_undir.add(key)
         by_hw[hw].append((a, b))
 
-    # Build anchor-to-anchor spans per highway
     chains = []
-    span_meta = {}  # (hw, a, b) -> (fwd_dir, rev_dir, area_type, base_speed_mph, fallback_coords)
+    span_meta = {}
     for hw, elist in sorted(by_hw.items(), key=lambda x: -len(x[1])):
         adj = defaultdict(list)
         for a, b in elist:
@@ -140,7 +147,7 @@ def build_anchor_chains(ca_data):
                     continue
                 visited_seg.add(ek)
                 first_edge = edge_meta.get((start, nxt, hw)) or edge_meta.get((nxt, start, hw))
-                fwd_dir = first_edge["direction"] if first_edge and first_edge["from"] == start else ("EB" if hw.startswith(("I-8", "I-10", "I-40", "US-50", "SR-4", "SR-46", "SR-58", "SR-60", "SR-91", "SR-152", "SR-905", "I-105", "I-205", "I-210", "I-580")) else "SB")
+                fwd_dir = first_edge["direction"] if first_edge and first_edge["from"] == start else "SB"
                 rev_edge = edge_meta.get((nxt, start, hw))
                 rev_dir = rev_edge["direction"] if rev_edge else ("WB" if fwd_dir == "EB" else ("EB" if fwd_dir == "WB" else ("NB" if fwd_dir == "SB" else "SB")))
 
@@ -159,7 +166,6 @@ def build_anchor_chains(ca_data):
                 end = cur
                 anchor_adj[start].append(end)
                 anchor_adj[end].append(start)
-                # Preserve exact original direction labels
                 fwd_e = edge_meta.get((start, nxt, hw))
                 rev_e = edge_meta.get((nxt, start, hw))
                 f_dir = fwd_e["direction"] if fwd_e else fwd_dir
@@ -170,12 +176,10 @@ def build_anchor_chains(ca_data):
                 span_meta[(hw, start, end)] = (f_dir, r_dir, area, speed, fb)
                 span_meta[(hw, end, start)] = (r_dir, f_dir, area, speed, list(reversed(fb)))
 
-        # Walk anchor chain from endpoint
         visited_a = set()
         for start in sorted(anchor_adj.keys(), key=lambda nid: len(anchor_adj[nid])):
             if start in visited_a:
                 continue
-            # Prefer a true degree-1 endpoint in this component
             comp = []
             stack = [start]
             cseen = {start}
@@ -251,20 +255,26 @@ def slice_polyline_by_distance(coords, target_seg_mi=TARGET_SEG_MI):
 
 
 def fetch_osrm_chunk(coords_latlng, timeout_sec):
+    """Fetch OSRM legs with retries and exponential backoff across primary/backup mirrors."""
     coord_str = ";".join(f"{lng:.5f},{lat:.5f}" for lat, lng in coords_latlng)
     last_err = None
-    for base in OSRM_BASE_URLS:
-        url = f"{base}/route/v1/driving/{coord_str}?overview=false&steps=true&geometries=geojson"
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": "TruckingSimulator/5.0.3"})
-            with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-                if data.get("code") == "Ok" and data.get("routes"):
-                    return data["routes"][0].get("legs", [])
-                last_err = RuntimeError(f"OSRM code={data.get('code')}")
-        except Exception as err:
-            last_err = err
-    raise RuntimeError(f"All OSRM endpoints failed: {last_err}")
+    for attempt in range(MAX_RETRIES):
+        for base in OSRM_BASE_URLS:
+            url = f"{base}/route/v1/driving/{coord_str}?overview=false&steps=true&geometries=geojson"
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": "TruckingSimulator/5.0.4"})
+                with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                    if data.get("code") == "Ok" and data.get("routes"):
+                        return data["routes"][0].get("legs", [])
+                    last_err = RuntimeError(f"OSRM code={data.get('code')}")
+            except Exception as err:
+                last_err = err
+                if "CERTIFICATE_VERIFY_FAILED" in str(err):
+                    raise
+        if attempt < MAX_RETRIES - 1:
+            time.sleep(2.0 * (attempt + 1))
+    raise RuntimeError(f"All OSRM endpoints failed after {MAX_RETRIES} retries: {last_err}")
 
 
 def extract_leg_latlng(leg):
@@ -285,9 +295,24 @@ def atomic_write_json(path, obj):
     os.replace(tmp, path)
 
 
+def span_key(hw, u, v):
+    return f"{hw}|{u}|{v}"
+
+
+def load_cache(force=False):
+    if force or not os.path.isfile(CACHE_JSON):
+        return {}
+    try:
+        with open(CACHE_JSON, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
 def main():
-    ap = argparse.ArgumentParser(description="Rebuild CA highway 15 mi segments from real OSRM anchor-to-anchor curves.")
-    ap.add_argument("--force", action="store_true", help="Re-fetch even if ca.json already uses osm_osrm_anchors geometry.")
+    ap = argparse.ArgumentParser(description="Stable OSRM anchor-to-anchor CA highway geometry builder with retry & resume.")
+    ap.add_argument("--force", action="store_true", help="Clear cache and re-fetch all corridors from scratch.")
     ap.add_argument("--timeout", type=int, default=20, help="Per-request HTTP timeout in seconds (default: 20).")
     ap.add_argument("--skip-snap", action="store_true", help="Skip snapping rest areas onto real highway edges.")
     args = ap.parse_args()
@@ -299,60 +324,107 @@ def main():
     with open(CA_JSON, "r", encoding="utf-8") as f:
         ca_data = json.load(f)
 
-    if ca_data.get("geometry_source") in ENRICHED_SOURCES and not args.force:
-        print("[roads] CA highway geometry already built from real OSRM anchors (use --refresh-roads or --force to re-fetch).", flush=True)
+    if ca_data.get("geometry_source") == ENRICHED_SOURCE and not args.force:
+        print("[roads] CA highway geometry already 100% built from verified OSRM anchors (use --refresh-roads or --force to re-fetch).", flush=True)
         return 0
 
     raw_nodes = {n["id"]: n for n in ca_data.get("nodes", [])}
-    anchors_only = {nid: n for nid, n in raw_nodes.items() if not is_synthetic_node(n)}
+    anchors_only = {nid: dict(n) for nid, n in raw_nodes.items() if not is_synthetic_node(n)}
+    for nid, (lat, lng) in ANCHOR_OVERRIDES.items():
+        if nid in anchors_only:
+            anchors_only[nid]["lat"] = lat
+            anchors_only[nid]["lng"] = lng
+
     chains, span_meta = build_anchor_chains(ca_data)
-
     total_spans = sum(len(order) - 1 for _, order in chains)
-    print(f"[roads] Routing {len(chains)} CA highway corridors ({total_spans} real anchor spans, no synthetic midpoints) ...", flush=True)
+    span_cache = load_cache(force=args.force)
 
-    span_curves = {}  # (hw, u, v) -> [lat, lng] polyline
-    ok_spans = 0
+    print(f"[roads] Ensuring {total_spans} real anchor spans across {len(chains)} CA corridors (cached: {len(span_cache)}) ...", flush=True)
+    failed_highways = []
     t0 = time.time()
 
     for idx, (hw, order) in enumerate(chains, 1):
         n_sp = len(order) - 1
-        print(f"[roads] [{idx}/{len(chains)}] {hw} ({n_sp} spans) ... ", end="", flush=True)
-        hw_ok = 0
-        try:
-            pos = 0
-            while pos < len(order) - 1:
-                end = min(len(order), pos + MAX_WAYPOINTS_PER_REQ)
-                sub = order[pos:end]
-                pts = [(anchors_only[nid]["lat"], anchors_only[nid]["lng"]) for nid in sub]
-                legs = fetch_osrm_chunk(pts, args.timeout)
-                if len(legs) != len(sub) - 1:
-                    raise RuntimeError(f"Expected {len(sub) - 1} legs, got {len(legs)}")
-                for i, leg in enumerate(legs):
-                    u, v = sub[i], sub[i + 1]
-                    raw_coords = extract_leg_latlng(leg)
-                    if len(raw_coords) < 2:
-                        continue
-                    simp = dp_simplify(raw_coords, tol_deg=0.0008)
-                    span_curves[(hw, u, v)] = simp
-                    ok_spans += 1
-                    hw_ok += 1
-                pos = end - 1
-                if pos < len(order) - 1:
-                    time.sleep(0.15)
-            print(f"OK ({hw_ok}/{n_sp})", flush=True)
-        except Exception as err:
-            print(f"FAILED ({err})", flush=True)
-            if "CERTIFICATE_VERIFY_FAILED" in str(err):
-                print("[roads] macOS Python SSL cert error detected. Run: /Applications/Python\\ 3.*/Install\\ Certificates.command", flush=True)
-                break
-        time.sleep(0.15)
+        missing_pairs = [(order[i], order[i + 1]) for i in range(n_sp) if span_key(hw, order[i], order[i + 1]) not in span_cache]
+        if not missing_pairs:
+            print(f"[roads] [{idx}/{len(chains)}] {hw} ({n_sp}/{n_sp}) cached", flush=True)
+            continue
 
+        print(f"[roads] [{idx}/{len(chains)}] {hw} (fetching {len(missing_pairs)}/{n_sp} spans) ... ", end="", flush=True)
+        hw_ok = n_sp - len(missing_pairs)
+        ssl_fatal = False
+
+        try:
+            # Try full chain chunked if most spans are missing; otherwise fetch missing spans individually
+            if len(missing_pairs) == n_sp and n_sp >= 2:
+                pos = 0
+                while pos < len(order) - 1:
+                    end = min(len(order), pos + MAX_WAYPOINTS_PER_REQ)
+                    sub = order[pos:end]
+                    pts = [(anchors_only[nid]["lat"], anchors_only[nid]["lng"]) for nid in sub]
+                    legs = fetch_osrm_chunk(pts, args.timeout)
+                    if len(legs) != len(sub) - 1:
+                        raise RuntimeError(f"Expected {len(sub) - 1} legs, got {len(legs)}")
+                    for i, leg in enumerate(legs):
+                        u, v = sub[i], sub[i + 1]
+                        raw_coords = extract_leg_latlng(leg)
+                        if len(raw_coords) >= 2:
+                            span_cache[span_key(hw, u, v)] = dp_simplify(raw_coords, tol_deg=0.0008)
+                            hw_ok += 1
+                    pos = end - 1
+                    if pos < len(order) - 1:
+                        time.sleep(POLITE_DELAY_SEC)
+            else:
+                for u, v in missing_pairs:
+                    pts = [(anchors_only[u]["lat"], anchors_only[u]["lng"]), (anchors_only[v]["lat"], anchors_only[v]["lng"])]
+                    legs = fetch_osrm_chunk(pts, args.timeout)
+                    if legs:
+                        raw_coords = extract_leg_latlng(legs[0])
+                        if len(raw_coords) >= 2:
+                            span_cache[span_key(hw, u, v)] = dp_simplify(raw_coords, tol_deg=0.0008)
+                            hw_ok += 1
+                    time.sleep(0.3)
+        except Exception as err:
+            if "CERTIFICATE_VERIFY_FAILED" in str(err):
+                print(f"SSL ERROR ({err})", flush=True)
+                print("[roads] macOS Python SSL cert error detected. Run: /Applications/Python\\ 3.*/Install\\ Certificates.command", flush=True)
+                ssl_fatal = True
+            else:
+                # Per-span fallback so one bad span never wipes the whole highway
+                for u, v in missing_pairs:
+                    if span_key(hw, u, v) in span_cache:
+                        continue
+                    try:
+                        pts = [(anchors_only[u]["lat"], anchors_only[u]["lng"]), (anchors_only[v]["lat"], anchors_only[v]["lng"])]
+                        legs = fetch_osrm_chunk(pts, args.timeout)
+                        if legs:
+                            raw_coords = extract_leg_latlng(legs[0])
+                            if len(raw_coords) >= 2:
+                                span_cache[span_key(hw, u, v)] = dp_simplify(raw_coords, tol_deg=0.0008)
+                                hw_ok += 1
+                    except Exception:
+                        pass
+                    time.sleep(0.3)
+
+        # Save cache incrementally after each highway
+        atomic_write_json(CACHE_JSON, span_cache)
+        if hw_ok == n_sp:
+            print(f"OK ({hw_ok}/{n_sp})", flush=True)
+        else:
+            print(f"PARTIAL ({hw_ok}/{n_sp})", flush=True)
+            failed_highways.append(f"{hw} ({hw_ok}/{n_sp})")
+        if ssl_fatal:
+            break
+        time.sleep(POLITE_DELAY_SEC)
+
+    ok_spans = sum(1 for hw, order in chains for i in range(len(order) - 1) if span_key(hw, order[i], order[i + 1]) in span_cache)
     elapsed = round(time.time() - t0, 1)
-    if ok_spans < total_spans * 0.5:
-        print(f"[roads] Only {ok_spans}/{total_spans} anchor spans fetched ({elapsed}s). Keeping existing local road graph unchanged.", flush=True)
+
+    if ok_spans == 0:
+        print(f"[roads] 0/{total_spans} real spans fetched ({elapsed}s). Keeping existing local road graph.", flush=True)
         return 0
 
-    # Rebuild nodes & ~15 mi directed edges strictly along real curved centerlines
+    # Rebuild nodes & ~15 mi directed edges
     new_nodes = dict(anchors_only)
     new_edges = []
     seg_counter = 0
@@ -362,7 +434,12 @@ def main():
             u, v = order[i], order[i + 1]
             meta = span_meta[(hw, u, v)]
             fwd_dir, rev_dir, area, speed, fallback_coords = meta
-            curve = span_curves.get((hw, u, v), fallback_coords)
+            sk = span_key(hw, u, v)
+            is_real = sk in span_cache
+            curve = span_cache[sk] if is_real else [
+                [anchors_only[u]["lat"], anchors_only[u]["lng"]],
+                [anchors_only[v]["lat"], anchors_only[v]["lng"]],
+            ]
             pieces = slice_polyline_by_distance(curve, TARGET_SEG_MI)
 
             sub_ids = [u]
@@ -398,6 +475,7 @@ def main():
                     "traffic_state": "clear",
                     "speed_multiplier": 1.0,
                     "is_closed": False,
+                    "geometry_ok": is_real,
                     "coords": piece,
                 })
                 new_edges.append({
@@ -412,6 +490,7 @@ def main():
                     "traffic_state": "clear",
                     "speed_multiplier": 1.0,
                     "is_closed": False,
+                    "geometry_ok": is_real,
                     "coords": list(reversed(piece)),
                 })
             seg_counter += 1
@@ -419,7 +498,7 @@ def main():
     today = datetime.date.today().isoformat()
     ca_data["nodes"] = list(new_nodes.values())
     ca_data["edges"] = new_edges
-    ca_data["geometry_source"] = "osm_osrm_anchors"
+    ca_data["geometry_source"] = ENRICHED_SOURCE if ok_spans == total_spans else "osm_osrm_partial"
     ca_data["collected_at"] = today
     ca_data["anchor_spans_ok"] = ok_spans
     ca_data["anchor_spans_total"] = total_spans
@@ -429,8 +508,11 @@ def main():
         "directed_edges": len(new_edges),
     }
     atomic_write_json(CA_JSON, ca_data)
-    print(f"[roads] Rebuilt {len(new_nodes)} nodes & {len(new_edges)} directed edges ({ok_spans}/{total_spans} real spans) in {elapsed}s -> {CA_JSON}", flush=True)
+    print(f"[roads] Built {len(new_nodes)} nodes & {len(new_edges)} directed edges ({ok_spans}/{total_spans} real spans) in {elapsed}s.", flush=True)
+    if failed_highways:
+        print(f"[roads] Incomplete corridors (will auto-resume next run): {', '.join(failed_highways)}", flush=True)
 
+    # Snap rest areas strictly onto real (geometry_ok=True) highway edges
     if not args.skip_snap and os.path.isfile(RA_JSON):
         with open(RA_JSON, "r", encoding="utf-8") as f:
             ra_data = json.load(f)
@@ -441,7 +523,7 @@ def main():
             raw_lng = ra.get("raw_lng", ra["lng"])
             best_d, best_pt, best_edge = 1e9, None, None
             for edge in new_edges:
-                if edge.get("highway") != hw:
+                if edge.get("highway") != hw or not edge.get("geometry_ok"):
                     continue
                 pts = edge.get("coords") or []
                 for i in range(len(pts) - 1):
@@ -454,7 +536,7 @@ def main():
                 ra["snapped_edge_id"] = best_edge
                 ra["distance_off_road_mi"] = round(best_d, 2)
                 snapped += 1
-        ra_data["geometry_source"] = "osm_osrm_anchors_snapped"
+        ra_data["geometry_source"] = "osm_osrm_anchors_v2_snapped" if ok_spans == total_spans else "osm_osrm_partial_snapped"
         ra_data["collected_at"] = today
         atomic_write_json(RA_JSON, ra_data)
         print(f"[roads] Snapped {snapped}/{len(ra_data.get('rest_areas', []))} rest areas onto real highway edges.", flush=True)

@@ -33,7 +33,7 @@ NODES = {
     "BORDER_CA_OR_I5":  (41.9990, -122.5820, "OR Border (I-5 / Hilt)"),
     "BORDER_CA_NV_I80": (39.5000, -120.0040, "NV Border (I-80 / Floriston)"),
     "BORDER_CA_NV_I15": (35.6110, -115.3880, "NV Border (I-15 / Primm)"),
-    "BORDER_CA_AZ_I40": (34.7230, -114.5970, "AZ Border (I-40 / Topock)"),
+    "BORDER_CA_AZ_I40": (34.71720, -114.48761, "AZ Border (I-40 / Topock)"),
     "BORDER_CA_AZ_I10": (33.6060, -114.5270, "AZ Border (I-10 / Blythe)"),
     "BORDER_CA_AZ_I8":  (32.7280, -114.6140, "AZ Border (I-8 / Yuma)"),
 

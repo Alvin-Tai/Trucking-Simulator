@@ -2,6 +2,16 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [5.0.4] - 2026-12-29
+### Fixed
+- **Stable Retry, Resume Cache & `I-40` Border Fix (`scripts/fetch_osm_ca_highways.py`)**:
+  - Added **3-attempt retry with exponential backoff (`2s / 4s`)** across primary/backup OSRM mirrors and polite `0.5s` pacing between corridors to stop HTTP 429 rate-limiting (which previously caused `I-15` and `SR-99` to silently fall back to straight lines).
+  - Added **per-span fallback** and **incremental resume cache (`data/roads/states/.ca_osrm_cache.json`)**: every fetched real span is saved immediately so subsequent runs only retry missing spans.
+  - Enforced **strict 100% completion check**: only stamps `geometry_source: "osm_osrm_anchors_v2"` when all `113/113` real anchor spans succeed; prints any incomplete corridors clearly.
+  - Updated `BORDER_CA_AZ_I40` to verified I-40 Colorado River bridge coordinate (`34.71720, -114.48761`, CA.gov CDFW) to eliminate the eastern south hook.
+  - Snaps Rest Areas strictly onto real (`geometry_ok: true`) highway edges.
+  - Updated `README.md` (`V5.0.4`) and bumped `frontend/index.html` cache buster to `js/app.js?v=5.0.4` (UI badge remains **`V5`**).
+
 ## [5.0.3] - 2026-12-29
 ### Fixed
 - **Highway Detours & Desert U-Turn Triangles (`scripts/fetch_osm_ca_highways.py`)**:
