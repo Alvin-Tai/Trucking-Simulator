@@ -39,7 +39,7 @@ REQUEST_HEADERS = {
     ),
     "Accept": "application/json",
 }
-RENDER_SOURCE_TAG = "usdot_nhs_render_v57"
+RENDER_SOURCE_TAG = "usdot_nhs_render_v574"
 
 
 def haversine_mi(lat1, lng1, lat2, lng2):
@@ -125,13 +125,19 @@ def match_feature_highway(props, label_lookup):
         p, n = parse_hw_key(sign1)
         if n is not None:
             cands.append((p if p else (signt[:1] if signt in ("I", "U", "S") else None), n))
-    if lname:
+    route_id = str(props.get("ROUTEID") or "").strip().upper()
+    if route_id:
+        for m in re.finditer(r"SHS_(\d+)", route_id):
+            cands.append((signt[:1] if signt in ("I", "U", "S") else None, int(m.group(1))))
+    for text in (lname, route_id):
+        if not text:
+            continue
         for pat, p_code in (
-            (r"\bI[-\s]?(\d+)\b", "I"),
-            (r"\bUS[-\s]?(\d+)\b", "U"),
-            (r"\b(?:SR|CA)[-\s]?(\d+)\b", "S"),
+            (r"\bI[-\s_]?(\d+)\b", "I"),
+            (r"\bUS[-\s_]?(\d+)\b", "U"),
+            (r"\b(?:SR|CA|SH)[-\s_]?(\d+)\b", "S"),
         ):
-            for m in re.finditer(pat, lname):
+            for m in re.finditer(pat, text):
                 cands.append((p_code, int(m.group(1))))
 
     for p, n in cands:
@@ -146,13 +152,13 @@ def match_feature_highway(props, label_lookup):
 def fetch_nhs_state_features(stfips, timeout_sec, page_size=2000):
     all_features = []
     offset = 0
-    where_clause = f"STFIPS={stfips} AND (SIGNT1 IN ('I','U','S') OR SIGN1 IS NOT NULL)"
+    where_clause = f"STFIPS={stfips} AND (SIGNT1 IN ('I','U','S') OR SIGN1 IS NOT NULL OR ROUTEID LIKE 'SHS_%')"
     page_num = 0
     while True:
         page_num += 1
         params = urllib.parse.urlencode({
             "where": where_clause,
-            "outFields": "SIGN1,SIGNT1,SIGNN1,LNAME",
+            "outFields": "SIGN1,SIGNT1,SIGNN1,LNAME,ROUTEID",
             "outSR": "4326",
             "returnGeometry": "true",
             "orderByFields": "OBJECTID ASC",

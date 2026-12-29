@@ -2,6 +2,27 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [5.7.4] - 2026-12-30
+### Fixed
+- **Matched `SHS_<num>` in `ROUTEID` (`scripts/build_roads_from_gis.py`)**:
+  - Live diagnostic on Folsom `US-50` revealed USDOT BTS marks California State Highway segments with `SIGN1=' '`, `SIGNT1=' '`, `SIGNN1=' '` and `ROUTEID='SHS_050._P'`.
+  - Added `SHS_(\d+)` parsing in `match_feature_highway()` so every blank-signed `SHS_*` segment (`US-50`, `CA-58`, `SR-47`, `I-710`, `US-101`, etc.) is captured accurately.
+  - Restored fast filtered ArcGIS query `where="STFIPS={stfips} AND (SIGNT1 IN ('I','U','S') OR SIGN1 IS NOT NULL OR ROUTEID LIKE 'SHS_%')"` — cuts fetch back down from ~40 pages to ~14–16 pages while keeping 100% of SHS segments.
+  - Bumped `RENDER_SOURCE_TAG` to `usdot_nhs_render_v574`.
+- **Seamless Segment Joints (`frontend/js/views/operationsView.js`)**:
+  - Switched `lineCap: 'butt'` → `lineCap: 'round'` in the `ca_render.json` branch to eliminate tiny triangular notches between adjacent curved NHS segments.
+- **Docs**: Updated `README.md` (`V5.7.4`) and bumped `frontend/index.html` to `js/app.js?v=5.7.4` (UI badge stays **`V5`**).
+
+## [5.7.3] - 2026-12-29
+### Fixed
+- **Fixed Unclickable Road Popups (`frontend/js/views/operationsView.js`)**:
+  - Identified root cause: with `preferCanvas: true`, rendering Rest Area / Terminal `L.circleMarker` layers on custom pane `markersTopPane` (`z-index: 650`) created a second full-viewport `<canvas>` above `overlayPane` (`z-index: 400`), intercepting every click meant for road polylines below.
+  - Switched `markersTopPane` circle markers to a dedicated `L.svg({ pane: 'markersTopPane' })` renderer and marked `geoJSON` state boundary polygons `interactive: false`, while keeping `L.canvas({ tolerance: 8 })` on road polylines for fast rendering + generous click targets.
+- **Recovered Missing NHS Segments (`scripts/build_roads_from_gis.py`)**:
+  - Removed the `SIGNT1 IN ('I','U','S') OR SIGN1 IS NOT NULL` query filter (now `where="STFIPS={stfips}"`) and added `ROUTEID` alongside `LNAME` matching so segments missing `SIGNT1` (such as stretches of `CA-58` in Bakersfield, `SR-47` / `I-710` around Port of LA/LB) are preserved.
+  - Bumped `RENDER_SOURCE_TAG` to `usdot_nhs_render_v573` so the next launch (or `--force`) refreshes `ca_render.json` once automatically.
+- **Docs**: Updated `README.md` (`V5.7.3`) and bumped `frontend/index.html` to `js/app.js?v=5.7.3` (UI badge stays **`V5`**).
+
 ## [5.7.2] - 2026-12-29
 ### Fixed
 - **Dual-direction & Popup Parity on `ca_render.json` (`frontend/js/views/operationsView.js`)**:

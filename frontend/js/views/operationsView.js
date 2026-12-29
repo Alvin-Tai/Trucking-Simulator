@@ -1106,13 +1106,13 @@ export function refreshTrafficMapLayers(ctx) {
           color: '#0f172a',
           weight: 2.4 + 1.8,
           opacity: 0.48,
-          lineCap: 'butt',
+          lineCap: 'round',
           lineJoin: 'round',
           interactive: false
         }).addTo(trafficLayerGroup);
         coloredItems.push({
           coords: seg.coords,
-          style: { color: TRAFFIC_COLORS.clear, weight: 2.4, opacity: 0.96, lineCap: 'butt', lineJoin: 'round' },
+          style: { color: TRAFFIC_COLORS.clear, weight: 2.4, opacity: 0.96, lineCap: 'round', lineJoin: 'round' },
           popup: `<strong>${seg.hw}</strong>`
         });
         continue;
@@ -1132,13 +1132,13 @@ export function refreshTrafficMapLayers(ctx) {
             color: '#0f172a',
             weight: w + 1.8,
             opacity: 0.48,
-            lineCap: 'butt',
+            lineCap: 'round',
             lineJoin: 'round',
             interactive: false
           }).addTo(trafficLayerGroup);
           coloredItems.push({
             coords: offCoords,
-            style: { color: col, weight: w, opacity: 0.96, lineCap: 'butt', lineJoin: 'round', dashArray: d.anyClosed ? '4, 6' : null },
+            style: { color: col, weight: w, opacity: 0.96, lineCap: 'round', lineJoin: 'round', dashArray: d.anyClosed ? '4, 6' : null },
             popup: `<strong>${d.hws} (${ed.direction})</strong><br/>Segment: ${ed.length_mi} mi · ${ed.area_type}<br/>Traffic: ${formatTrafficBadge({ ...ed, is_closed: d.anyClosed, traffic_state: d.worst })}`
           });
         }
@@ -1152,14 +1152,14 @@ export function refreshTrafficMapLayers(ctx) {
           color: '#0f172a',
           weight: w + 1.8,
           opacity: 0.48,
-          lineCap: 'butt',
+          lineCap: 'round',
           lineJoin: 'round',
           interactive: false
         }).addTo(trafficLayerGroup);
         const popupLines = dirs.map((d) => `${d.rep.direction}: ${formatTrafficBadge({ ...d.rep, is_closed: d.anyClosed, traffic_state: d.worst })}`).join('<br/>');
         coloredItems.push({
           coords: seg.coords,
-          style: { color: col, weight: w, opacity: 0.96, lineCap: 'butt', lineJoin: 'round', dashArray: merged.anyClosed ? '4, 6' : null },
+          style: { color: col, weight: w, opacity: 0.96, lineCap: 'round', lineJoin: 'round', dashArray: merged.anyClosed ? '4, 6' : null },
           popup: `<strong>${merged.hws}</strong> · ${e0.length_mi} mi (${e0.area_type})<br/>${popupLines}`
         });
       }
@@ -1268,8 +1268,12 @@ function initMap(mapEl, ctx) {
       // Dedicated top pane so Rest Areas, Truck Stops, and Terminals are never covered by traffic lines
       const markerPane = leafletMap.createPane('markersTopPane');
       markerPane.style.zIndex = '650';
+      // V5.7.3: Dedicated SVG renderer for top markers so preferCanvas does NOT
+      // create a full-viewport <canvas> on z-index 650 that blocks road clicks below.
+      const topMarkerRenderer = window.L.svg({ pane: 'markersTopPane' });
       if (ctx.geoJson) {
         window.L.geoJSON(ctx.geoJson, {
+          interactive: false,
           style: (f) => (f.properties?.kind === 'active_state'
             ? { color: '#0284c7', weight: 1.6, dashArray: '5, 4', opacity: 0.75, fillOpacity: 0.04 }
             : { color: '#64748b', weight: 0.9, opacity: 0.50, fillOpacity: 0.01 })
@@ -1295,6 +1299,7 @@ function initMap(mapEl, ctx) {
           const isTruckStop = ra.type === 'Commercial Truck Stop';
           window.L.circleMarker([ra.lat, ra.lng], {
             pane: 'markersTopPane',
+            renderer: topMarkerRenderer,
             radius: isTruckStop ? 4.5 : 3.5,
             color: '#0f172a',
             fillColor: isTruckStop ? '#f97316' : '#a855f7',
@@ -1310,6 +1315,7 @@ function initMap(mapEl, ctx) {
         const count = ctx.repo.state.equipment_units.filter((u) => u.current_terminal === t.code && u.status !== 'Archived').length;
         window.L.circleMarker([t.lat, t.lng], {
           pane: 'markersTopPane',
+          renderer: topMarkerRenderer,
           radius: t.is_hq ? 6 : 5.2,
           color: '#0f172a',
           fillColor: t.is_hq ? '#fbbf24' : '#38bdf8',
