@@ -52,7 +52,7 @@ REQUEST_HEADERS = {
     ),
     "Accept": "application/json, application/geo+json;q=0.9, */*;q=0.8",
 }
-GIS_SOURCE_TAG = "usdot_nhs_gis_v1"
+GIS_SOURCE_TAG = "usdot_nhs_gis_v2"
 
 
 def haversine_mi(lat1, lng1, lat2, lng2):
@@ -281,7 +281,7 @@ def fetch_nhs_state_features(stfips, timeout_sec, page_size=2000):
     return all_features
 
 
-def find_nearest_vertex(segs, lat, lng, max_mi=3.0):
+def find_nearest_vertex(segs, lat, lng, max_mi=4.5):
     best_d = 1e9
     best_info = None
     for si, seg in enumerate(segs):
@@ -342,21 +342,18 @@ def stitch_shortest_chain(segs, start_lat, start_lng, end_lat, end_lng):
         tail = path[-1]
         if cur_si == e_si:
             return path
-        if haversine_mi(tail[0], tail[1], end_lat, end_lng) <= 0.4:
-            return path
-
         for nxt_si, seg in enumerate(segs):
             if nxt_si == cur_si:
                 continue
             d_head = haversine_mi(tail[0], tail[1], seg[0][0], seg[0][1])
             d_tail = haversine_mi(tail[0], tail[1], seg[-1][0], seg[-1][1])
-            if d_head <= 0.35:
+            if d_head <= 0.55:
                 if nxt_si == e_si:
                     return path + seg[: e_vi + 1]
                 n_cost = cost + polyline_length_mi(seg)
                 if n_cost <= max_chain_mi and visited.get((nxt_si, True), 1e9) > n_cost:
                     heapq.heappush(pq, (n_cost, nxt_si, True, path + seg[1:]))
-            if d_tail <= 0.35:
+            if d_tail <= 0.55:
                 rev = list(reversed(seg))
                 if nxt_si == e_si:
                     end_idx = len(seg) - 1 - e_vi
@@ -368,19 +365,29 @@ def stitch_shortest_chain(segs, start_lat, start_lng, end_lat, end_lng):
     return None
 
 
-def update_edges_from_segments(edges, segs):
+def update_edges_from_segments(edges, segs, nodes_by_id=None):
     hw_ok = 0
     for e in edges:
         old_coords = e.get("coords") or []
         if len(old_coords) < 2:
             continue
-        s_pt, e_pt = old_coords[0], old_coords[-1]
+        if nodes_by_id and e.get("from") in nodes_by_id and e.get("to") in nodes_by_id:
+            s_node, e_node = nodes_by_id[e["from"]], nodes_by_id[e["to"]]
+            s_pt, e_pt = [s_node["lat"], s_node["lng"]], [e_node["lat"], e_node["lng"]]
+        else:
+            s_pt, e_pt = old_coords[0], old_coords[-1]
         chain = stitch_shortest_chain(segs, s_pt[0], s_pt[1], e_pt[0], e_pt[1])
         if chain and len(chain) >= 2:
-            simp = dp_simplify(chain, tol_deg=0.0005)
+            # Always weld first/last points to exact graph node coords to prevent interchange gaps/stubs
+            start_exact = [round(s_pt[0], 5), round(s_pt[1], 5)]
+            end_exact = [round(e_pt[0], 5), round(e_pt[1], 5)]
+            welded = [start_exact] + chain + [end_exact]
+            simp = dp_simplify(welded, tol_deg=0.0005)
+            simp[0] = start_exact
+            simp[-1] = end_exact
             new_len = polyline_length_mi(simp)
             old_len = float(e.get("length_mi") or new_len)
-            if old_len <= 0 or (0.6 <= new_len / old_len <= 1.45):
+            if old_len <= 0 or (0.55 <= new_len / old_len <= 1.55):
                 e["coords"] = simp
                 e["length_mi"] = round(new_len, 2)
                 hw_ok += 1
@@ -471,6 +478,7 @@ def main():
         print("[gis] No features returned; kept existing local road graph intact.", flush=True)
         return 0
 
+    nodes_by_id = {n['id']: n for n in ca.get('nodes', [])}
     segs_by_hw = group_segments_by_highway(features, sorted(by_hw_edges.keys()))
     updated_edges = 0
     total_edges = len(ca.get("edges", []))
@@ -483,7 +491,7 @@ def main():
             missing_hws.append(hw)
             print(f"[gis]   {hw} ({len(edges)} edges) ... NO MATCHING NHS SEGMENTS (kept existing)", flush=True)
             continue
-        hw_ok = update_edges_from_segments(edges, segs)
+        hw_ok = update_edges_from_segments(edges, segs, nodes_by_id=nodes_by_id)
         updated_edges += hw_ok
         print(f"[gis]   {hw} ({len(edges)} edges, {len(segs)} segs) ... OK ({hw_ok}/{len(edges)} updated)", flush=True)
 

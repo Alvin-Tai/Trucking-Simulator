@@ -2,6 +2,18 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [5.4.3] - 2026-12-29
+### Added
+- **Expanded Long Beach / LA Harbor / OC Freight Corridors (`data/roads/states/ca.json`)**:
+  - Added **`I-110`** (Harbor Freeway: Port of LA / San Pedro → `I-405` → `SR-91` → `I-105` → Downtown LA `I-10`), **`SR-47`** (Vincent Thomas Bridge / Port of LA ↔ Port of LB), **`SR-22`** (Garden Grove Freeway: Seal Beach `I-405/I-605` ↔ Orange `I-5`), and **`SR-57`** (Orange Freeway: Orange `I-5` ↔ Anaheim `SR-91` ↔ Diamond Bar `SR-60`).
+  - Road graph grew cleanly to **`285` nodes / `642` directed edges** with all 8 terminals and 6 border crossings preserved.
+### Fixed
+- **Zero Interchange Gaps & Paramount `SR-91` Anchor Fix (`scripts/build_roads_from_gis.py`, `data/roads/states/ca.json`)**:
+  - Fixed `SR-91` west endpoint (`CA_I110_I105_LAX` → new **`CA_I110_SR91_GAR`**), eliminating the vertical non-highway line through Paramount.
+  - Welded every updated edge's start/end coordinates directly to its exact graph node coordinates and removed the premature `<= 0.4 mi` early return in `stitch_shortest_chain()`, eliminating interchange gaps and protruding stubs.
+  - Slightly widened snap tolerances (`max_mi=4.5`, endpoint snap `0.55`, length ratio `0.55–1.55`) and bumped tag to `usdot_nhs_gis_v2` so `start.command` refreshes once automatically.
+- **Docs**: Updated `README.md` (`V5.4.3`) and bumped `frontend/index.html` to `js/app.js?v=5.4.3` (UI badge stays **`V5`**).
+
 ## [5.4.2] - 2026-12-29
 ### Changed
 - **Switched GIS Source to Official USDOT BTS National Highway System (NHS) (`scripts/build_roads_from_gis.py`)**:
