@@ -2,6 +2,15 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [5.1.2] - 2026-12-29
+### Changed
+- **Caltrans PeMS / D7 Calibrated Traffic Model (`frontend/js/services/trafficService.js`)**:
+  - Updated peak windows to official **Caltrans D7** hours: AM **`07:00–09:00`**, PM **`15:00–18:00`**, weekend **`13:00–17:00`**, with **Friday (`1.15x`)** and **Thursday (`1.07x`)** day-of-week weighting.
+  - Added hotspot weighting on real LA bottleneck corridors (`I-405`, `I-10`, `I-710`, `SR-91`, `I-5` urban) while trimming baseline urban `congested` probability (`22% AM / 28% PM`, higher inertia `0.78 / 0.60 / 0.64`).
+  - Dropped **`rural` interstate** baseline congestion to **`0.1%–0.5%`** (`95.5%–99.5%` clear) so `I-40`, `I-15` desert, and `I-5` Central Valley stay authentically green absent future weather/incident events.
+  - Added gentle **spatial corridor correlation** across adjacent same-highway/direction edges so urban congestion clusters naturally instead of scattering random isolated red segments.
+- **Map Caption & Docs (`operationsView.js`, `README.md`, `index.html`)**: Fixed stale `California 7-terminal matrix` caption → `California 8-terminal highway network`; bumped to **`V5.1.2`** (`?v=5.1.2`, UI badge stays **`V5`**).
+
 ## [5.1.1] - 2026-12-29
 ### Changed
 - **Seamless Highway Casing & Topmost Markers (`frontend/js/views/operationsView.js`)**:

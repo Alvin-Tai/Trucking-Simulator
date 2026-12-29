@@ -1,11 +1,18 @@
 /**
- * V5.1.0 Real-Time 15-Minute Traffic State Machine (Markov Chain).
+ * V5.1.2 Real-Time 15-Minute Traffic State Machine (Caltrans PeMS / D7 Calibrated).
  *
- * - Updates every directed highway edge independently every 15 sim minutes.
- * - States: clear (1.0x), slow (0.65x), congested (0.35x).
- * - Diurnal + weekday/weekend + area_type (urban/suburban/rural) profiles.
- * - Fast steady-state jump for large clock skips (+1d / +1w / +1mo) so UI stays instant.
- * - Compact persistence snapshot stores only non-clear edges.
+ * Calibrated against:
+ * - Caltrans District 07 Mobility Performance Report:
+ *     AM peak: 07:00–09:00 (peak 08:00), PM peak: 15:00–18:00 (peak 17:00),
+ *     Fridays are most congested (followed by Thursdays),
+ *     Weekend peak: 13:00–17:00 (peak 15:00),
+ *     LA County severe delay concentrates on I-405 (21%), I-5 (15%), I-10 (11%).
+ * - PeMS / INRIX benchmarks:
+ *     LA peak severe congestion ~25–33% overall; SD/Sac/Riverside roughly half of LA;
+ *     Rural Interstates (I-40, I-15 desert, I-5 Central Valley) are >96% free-flowing
+ *     absent incidents/weather.
+ * - Adds gentle spatial correlation along adjacent same-highway/direction segments so
+ *   congestion clusters into realistic corridors rather than isolated checkerboard dots.
  */
 
 export const TRAFFIC_TICK_MINUTES = 15;
@@ -25,6 +32,9 @@ export const TRAFFIC_COLORS = {
 
 const STATE_RANK = { clear: 0, slow: 1, congested: 2 };
 
+// Real Caltrans D7 top bottleneck corridors receive a mild congestion weight multiplier
+const HOTSPOT_HIGHWAYS = new Set(['I-405', 'I-10', 'I-710', 'SR-91', 'I-5']);
+
 export function worseTrafficState(a, b) {
   const sa = a || 'clear';
   const sb = b || 'clear';
@@ -32,54 +42,62 @@ export function worseTrafficState(a, b) {
 }
 
 /**
- * Determine traffic period from simulation time (minutes since Mon Jan 1 00:00).
- * Matches clockService.js calendar: 0=Mon .. 5=Sat, 6=Sun.
+ * Determine traffic period & day-of-week factor from simulation time.
+ * Calendar: 0=Mon .. 3=Thu, 4=Fri, 5=Sat, 6=Sun.
  */
 export function getTrafficPeriod(simTimeMin) {
   const totalMin = Math.max(0, Math.floor(Number(simTimeMin) || 0));
   const absDay = Math.floor(totalMin / 1440);
-  const weekday = absDay % 7; // 0=Mon..6=Sun
+  const weekday = absDay % 7;
   const isWeekend = weekday >= 5;
   const minOfDay = totalMin % 1440;
   const hour = minOfDay / 60;
 
   if (hour >= 22 || hour < 7) return 'night';
-  if (isWeekend) return hour >= 11 && hour < 19 ? 'weekend_mid' : 'offpeak';
-  if (hour >= 7 && hour < 9.5) return 'am_peak';
-  if (hour >= 16 && hour < 19) return 'pm_peak';
+  if (isWeekend) return hour >= 13 && hour < 17 ? 'weekend_mid' : 'offpeak';
+  if (hour >= 7 && hour < 9) return 'am_peak';
+  if (hour >= 15 && hour < 18) return 'pm_peak';
   return 'offpeak';
 }
 
-// Target steady-state probabilities [P(clear), P(slow), P(congested)]
+function getDayFactor(simTimeMin) {
+  const weekday = Math.floor(Math.max(0, Math.floor(Number(simTimeMin) || 0)) / 1440) % 7;
+  if (weekday === 4) return 1.15; // Friday: Caltrans D7 most congested day
+  if (weekday === 3) return 1.07; // Thursday: second highest
+  if (weekday >= 5) return 0.90;  // Weekend softer baseline
+  return 1.0;
+}
+
+// Calibrated steady-state probabilities [P(clear), P(slow), P(congested)]
 const STEADY_TABLE = {
   urban: {
-    night:       [0.94, 0.05, 0.01],
-    offpeak:     [0.64, 0.27, 0.09],
-    weekend_mid: [0.58, 0.30, 0.12],
-    am_peak:     [0.28, 0.42, 0.30],
-    pm_peak:     [0.22, 0.40, 0.38]
+    night:       [0.96,  0.035, 0.005],
+    offpeak:     [0.72,  0.22,  0.06],
+    weekend_mid: [0.66,  0.24,  0.10],
+    am_peak:     [0.42,  0.36,  0.22],
+    pm_peak:     [0.34,  0.38,  0.28]
   },
   suburban: {
-    night:       [0.96, 0.035, 0.005],
-    offpeak:     [0.78, 0.18, 0.04],
-    weekend_mid: [0.72, 0.22, 0.06],
-    am_peak:     [0.52, 0.34, 0.14],
-    pm_peak:     [0.46, 0.36, 0.18]
+    night:       [0.975, 0.022, 0.003],
+    offpeak:     [0.84,  0.135, 0.025],
+    weekend_mid: [0.80,  0.16,  0.04],
+    am_peak:     [0.64,  0.26,  0.10],
+    pm_peak:     [0.58,  0.29,  0.13]
   },
   rural: {
-    night:       [0.985, 0.012, 0.003],
-    offpeak:     [0.94, 0.05, 0.01],
-    weekend_mid: [0.91, 0.075, 0.015],
-    am_peak:     [0.90, 0.08, 0.02],
-    pm_peak:     [0.88, 0.095, 0.025]
+    night:       [0.995, 0.004, 0.001],
+    offpeak:     [0.975, 0.023, 0.002],
+    weekend_mid: [0.955, 0.040, 0.005],
+    am_peak:     [0.965, 0.032, 0.003],
+    pm_peak:     [0.960, 0.036, 0.004]
   }
 };
 
-// Markov inertia: higher values keep traffic smoother across 15-min ticks
+// Higher inertia keeps traffic smooth across 15-min ticks
 const INERTIA_BY_STATE = {
-  clear: 0.72,
-  slow: 0.56,
-  congested: 0.62
+  clear: 0.78,
+  slow: 0.60,
+  congested: 0.64
 };
 
 function sampleSteady(probs, rng) {
@@ -89,25 +107,52 @@ function sampleSteady(probs, rng) {
   return 'congested';
 }
 
-function getTargetProbs(areaType, period, direction) {
-  const area = STEADY_TABLE[areaType] ? areaType : 'rural';
+function getTargetProbs(edge, period, dayFactor, neighborCongestedCount = 0) {
+  const area = STEADY_TABLE[edge.area_type] ? edge.area_type : 'rural';
   const base = STEADY_TABLE[area][period] || STEADY_TABLE.rural.offpeak;
-  // Subtle directional asymmetry during weekday peaks so NB/SB or EB/WB diverge naturally
-  if (area === 'rural' || (period !== 'am_peak' && period !== 'pm_peak')) return base;
-  const shift = direction === 'SB' || direction === 'WB' ? 0.05 : -0.05;
-  const signed = period === 'am_peak' ? shift : -shift;
-  const pClear = Math.max(0.08, Math.min(0.95, base[0] - signed));
-  const pCong = Math.max(0.02, Math.min(0.65, base[2] + signed * 0.7));
-  const pSlow = Math.max(0.05, 1 - pClear - pCong);
-  return [pClear, pSlow, pCong];
+
+  let pSlow = base[1];
+  let pCong = base[2];
+
+  // Apply day-of-week + urban hotspot multiplier
+  let mult = area === 'rural' ? 1.0 : dayFactor;
+  if (area === 'urban' && (period === 'am_peak' || period === 'pm_peak') && HOTSPOT_HIGHWAYS.has(edge.highway)) {
+    mult *= 1.18;
+  }
+
+  // Mild directional asymmetry during weekday peaks
+  let dirBias = 0;
+  if (area !== 'rural' && (period === 'am_peak' || period === 'pm_peak')) {
+    const inbound = edge.direction === 'SB' || edge.direction === 'WB';
+    dirBias = period === 'am_peak' ? (inbound ? 0.04 : -0.04) : (inbound ? -0.04 : 0.04);
+  }
+
+  pSlow = Math.max(0.002, Math.min(0.50, pSlow * mult + dirBias * 0.5));
+  pCong = Math.max(0.001, Math.min(0.45, pCong * mult + dirBias));
+
+  // Gentle spatial clustering: adjacent congested segment on same highway/direction pulls neighbor slightly
+  if (neighborCongestedCount > 0 && area !== 'rural') {
+    const pull = Math.min(0.14, neighborCongestedCount * 0.08);
+    pCong = Math.min(0.52, pCong + pull * 0.65);
+    pSlow = Math.min(0.45, pSlow + pull * 0.35);
+  }
+
+  const pClear = Math.max(0.08, 1.0 - pSlow - pCong);
+  const norm = pClear + pSlow + pCong;
+  return [pClear / norm, pSlow / norm, pCong / norm];
 }
 
-function stepEdgeState(currentState, areaType, period, direction, rng) {
-  const cur = TRAFFIC_SPEED_MULT[currentState] ? currentState : 'clear';
-  const stayProb = INERTIA_BY_STATE[cur] ?? 0.65;
-  if (rng() < stayProb) return cur;
-  const target = getTargetProbs(areaType, period, direction);
-  return sampleSteady(target, rng);
+function buildPrevCongestedLookup(roadGraph) {
+  // Count congested upstream/downstream edges sharing (highway, direction, node)
+  const congestedAtNode = new Map();
+  for (const e of roadGraph.edges.values()) {
+    if (e.traffic_state !== 'congested') continue;
+    const kFrom = `${e.highway}|${e.direction}|${e.from}`;
+    const kTo = `${e.highway}|${e.direction}|${e.to}`;
+    congestedAtNode.set(kFrom, (congestedAtNode.get(kFrom) || 0) + 1);
+    congestedAtNode.set(kTo, (congestedAtNode.get(kTo) || 0) + 1);
+  }
+  return congestedAtNode;
 }
 
 function applyEdgeState(edge, state) {
@@ -142,19 +187,26 @@ export function jumpTrafficToSteadyState(roadGraph, simTimeMin, rng = Math.rando
   if (!roadGraph?.edges) return { changed: false, tickMin: 0 };
   const tickMin = Math.floor(Math.max(0, Number(simTimeMin) || 0) / TRAFFIC_TICK_MINUTES) * TRAFFIC_TICK_MINUTES;
   const period = getTrafficPeriod(tickMin);
+  const dayFactor = getDayFactor(tickMin);
+
+  // Pass 1: independent baseline sample
   for (const e of roadGraph.edges.values()) {
-    const probs = getTargetProbs(e.area_type, period, e.direction);
+    const probs = getTargetProbs(e, period, dayFactor, 0);
     applyEdgeState(e, sampleSteady(probs, rng));
+  }
+  // Pass 2: 1 smoothing pass so urban congestion clusters naturally into corridors
+  const lookup = buildPrevCongestedLookup(roadGraph);
+  for (const e of roadGraph.edges.values()) {
+    if (e.area_type === 'rural' || e.traffic_state === 'congested') continue;
+    const nbr = (lookup.get(`${e.highway}|${e.direction}|${e.from}`) || 0)
+              + (lookup.get(`${e.highway}|${e.direction}|${e.to}`) || 0);
+    if (nbr > 0 && rng() < 0.28) {
+      applyEdgeState(e, e.traffic_state === 'clear' ? 'slow' : 'congested');
+    }
   }
   return { changed: true, tickMin, period, mode: 'steady_jump' };
 }
 
-/**
- * Advance roadGraph traffic from saved lastTickMin to current simTimeMin.
- * - 0 ticks elapsed: no-op.
- * - 1..4 ticks elapsed: step Markov chain smoothly tick-by-tick.
- * - >4 ticks elapsed (e.g. Skip +1d/+1w/+1mo): jump directly to target steady state.
- */
 export function advanceTrafficTo(roadGraph, prevTickMin, simTimeMin, rng = Math.random) {
   if (!roadGraph?.edges) return { changed: false, tickMin: 0 };
   const targetTick = Math.floor(Math.max(0, Number(simTimeMin) || 0) / TRAFFIC_TICK_MINUTES) * TRAFFIC_TICK_MINUTES;
@@ -169,12 +221,30 @@ export function advanceTrafficTo(roadGraph, prevTickMin, simTimeMin, rng = Math.
   if (deltaTicks > 4) {
     return jumpTrafficToSteadyState(roadGraph, targetTick, rng);
   }
+
   let period = getTrafficPeriod(targetTick);
   for (let t = 1; t <= deltaTicks; t++) {
-    period = getTrafficPeriod(prevTick + t * TRAFFIC_TICK_MINUTES);
-    for (const e of roadGraph.edges.values()) {
-      const nextState = stepEdgeState(e.traffic_state, e.area_type, period, e.direction, rng);
-      applyEdgeState(e, nextState);
+    const curMin = prevTick + t * TRAFFIC_TICK_MINUTES;
+    period = getTrafficPeriod(curMin);
+    const dayFactor = getDayFactor(curMin);
+    const lookup = buildPrevCongestedLookup(roadGraph);
+    const nextStates = new Map();
+
+    for (const [id, e] of roadGraph.edges.entries()) {
+      const cur = TRAFFIC_SPEED_MULT[e.traffic_state] ? e.traffic_state : 'clear';
+      const stayProb = INERTIA_BY_STATE[cur] ?? 0.65;
+      if (rng() < stayProb) {
+        nextStates.set(id, cur);
+        continue;
+      }
+      const nbr = (lookup.get(`${e.highway}|${e.direction}|${e.from}`) || 0)
+                + (lookup.get(`${e.highway}|${e.direction}|${e.to}`) || 0)
+                - (cur === 'congested' ? 2 : 0);
+      const probs = getTargetProbs(e, period, dayFactor, Math.max(0, nbr));
+      nextStates.set(id, sampleSteady(probs, rng));
+    }
+    for (const [id, e] of roadGraph.edges.entries()) {
+      applyEdgeState(e, nextStates.get(id));
     }
   }
   return { changed: true, tickMin: targetTick, period, mode: 'markov_step', ticks: deltaTicks };

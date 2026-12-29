@@ -295,7 +295,7 @@ export function renderOperationsView(container, ctx) {
       <div class="card" style="margin:0;">
         <h2 style="margin-top:0;">Lower 48 Map &amp; California Terminals</h2>
         <div id="opsMap" class="map-box"></div>
-        <p class="muted" style="margin-top:8px;">Highway distances use the verified offline California 7-terminal matrix (straight-line fallback is strictly disabled). Effective speed: <strong>${s.avg_speed_mph || 45} mph</strong>.</p>
+        <p class="muted" style="margin-top:8px;">Highway distances use the verified offline California 8-terminal highway network (straight-line fallback is strictly disabled). Effective speed: <strong>${s.avg_speed_mph || 45} mph</strong>.</p>
       </div>
       <div class="card ops-mode-panel" style="margin:0;">
         <span class="muted" style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Operations Mode</span>
