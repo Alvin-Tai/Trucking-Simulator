@@ -1181,7 +1181,7 @@ function initMap(mapEl, ctx) {
   if (typeof window.L !== 'undefined') {
     try {
       if (leafletMap) { leafletMap.remove(); leafletMap = null; trafficLayerGroup = null; trafficLegendEl = null; }
-      leafletMap = window.L.map(mapEl).setView([36.2, -119.5], 6);
+      leafletMap = window.L.map(mapEl, { preferCanvas: true }).setView([36.2, -119.5], 6);
       // OSM Standard with subtle desaturation CSS (keeps hwy vs local roads distinguishable)
       window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap contributors',

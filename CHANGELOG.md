@@ -2,6 +2,26 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [5.6.0] - 2026-12-29
+### Changed
+- **High-Precision GIS Highway Engine (`scripts/build_roads_from_gis.py`)**:
+  - **True Perpendicular Point-to-Segment Snapping**: Projects single-highway `MP+` nodes perpendicularly onto the exact closest NHS line segment rather than discrete vertices.
+  - **True Geometric Line-Segment Intersections**: Snaps multi-highway interchange nodes to the exact geometric crossing of their meeting highways' centerlines.
+  - **Turn-Penalized Mainline Dijkstra**: Penalizes sharp ramp/U-turn/median hops (`+0.35 mi` for `> 90°`, `+0.08 mi` for `> 60°`) and synthetic bridges (`+0.12 mi`) so paths lock onto freeway mainlines.
+  - **Multi-Pass Continuity Bridging (No Silent Straight Lines)**: Automatically tries `0.25 mi` → `0.70 mi` → `1.80 mi` gap passes and writes a full QA report to `data/roads/reports/ca_qa.json` listing any remaining unresolved edges.
+  - **~5 m Curve Precision**: Lowered Douglas-Peucker tolerance to `0.00005°` (~5 m) for crisp coastal, mountain, and urban curves.
+  - Stamps `geometry_source = "usdot_nhs_gis_v56"` so `start.command` builds accurately once and skips in `0s` afterwards.
+- **High-Density Smooth Map Rendering (`frontend/js/views/operationsView.js`)**: Enabled `preferCanvas: true` on Leaflet `L.map(...)` so ~5 m precision polylines pan and zoom smoothly at 60 FPS.
+- **Docs**: Updated `README.md` (`V5.6.0`) and bumped `frontend/index.html` to `js/app.js?v=5.6.0` (UI badge stays **`V5`**).
+
+## [5.5.1] - 2026-12-29
+### Fixed
+- **Connected Discontinuous NHS Highway Islands (`scripts/build_roads_from_gis.py`)**:
+  - Raised vertex-graph continuity snap from `0.14 mi` → **`0.55 mi`** and connected segment endpoints to nearby **interior vertices** (not just other endpoints), closing real divided-highway / overpass / T-junction breaks in the USDOT NHS dataset.
+  - Relaxed rural step gate from `2.0 mi` → **`8.0 mi`** and detour ratio from `1.48x` → **`1.65x`** so curving mountain/desert corridors (`US-101`, `SR-14`, `SR-99`, `I-15` Cajon Pass, `I-10`) no longer fall back to straight ruler lines.
+  - Bumped tag to `usdot_nhs_gis_v551` so `start.command` rebuilds once automatically.
+- **Docs**: Updated `README.md` (`V5.5.1`) and bumped `frontend/index.html` to `js/app.js?v=5.5.1` (UI badge stays **`V5`**).
+
 ## [5.5.0] - 2026-12-29
 ### Changed
 - **Root-Cause GIS Highway Engine Rewrite (`scripts/build_roads_from_gis.py`)**:

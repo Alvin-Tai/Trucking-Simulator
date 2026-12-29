@@ -1,35 +1,33 @@
 #!/usr/bin/env python3
 """
-V5.5.0 Official USDOT BTS NHS GIS Highway Graph Rebuilder (Python 3 stdlib).
+V5.6.0 High-Precision USDOT BTS NHS Highway Graph Builder (Python 3 stdlib).
 
-ROOT-CAUSE ARCHITECTURAL REWRITE:
-Why V5.4.x still had sideways spikes & straight-line jumps:
-  Hand-typed MP+ waypoint nodes sat 0.5–2.5 mi OFF the real freeway centerline,
-  so welding edges back to those fake coords produced sideways "stubs" poking
-  out at Burbank, Pasadena, West Hollywood, Costa Mesa, Santa Clarita, etc.
-  And greedy segment-level stitching could jump across gaps (e.g. Ventura -> Simi Valley).
+Design priorities: ACCURACY & COMPLETENESS FIRST (build once accurately, then
+start.command skips in 0s forever). Zero silent ruler-straight line fallbacks.
 
-How V5.5.0 fixes this PERMANENTLY from the root:
-  1. NODE-FIRST SNAPPING:
-     - Single-highway MP+ / waypoint nodes snap directly onto the closest real
-       USDOT NHS vertex of their own highway (moves them off city streets onto the freeway!).
-     - Multi-highway interchange nodes snap to the closest real intersection / midpoint
-       between their meeting highways' NHS centerlines (within 2.5 mi).
-     - Border & port/terminus nodes keep their verified geographic anchor if far from NHS.
-  2. TRUE VERTEX-GRAPH DIJKSTRA:
-     - Builds a proper per-highway undirected vertex graph from real NHS polylines
-       using a lightweight 0.005° spatial hash (connects adjacent segment endpoints
-       within 0.12 mi — strictly real road continuity, zero wrong-way jumps).
-     - Traces the exact shortest on-highway polyline between each snapped (from, to) pair.
-  3. STRICT GEOMETRY QUALITY GATE:
-     - Rejects any path containing an implausible gap jump (> 2.0 mi straight step)
-       or extreme detour ratio (> 1.48x direct distance), never drawing fake lines
-       across mountains or cities.
-  4. 100% BACKWARD COMPATIBLE:
-     - Preserves every node ID, edge ID, highway, direction, area_type, lanes,
-       speed_limit_mph, terminal_connectors, border nodes, live traffic Markov chain,
-       roadwork cones, one-way closures, and Dijkstra ETA.
-     - Stamps geometry_source = "usdot_nhs_gis_v55" so future start.command launches skip in 0s.
+Key algorithms:
+1. TRUE PERPENDICULAR POINT-TO-SEGMENT SNAPPING:
+   Single-highway MP+ / waypoint nodes project perpendicularly onto the exact
+   closest NHS polyline segment (not just the nearest discrete vertex).
+2. TRUE GEOMETRIC INTERSECTION SNAPPING:
+   Multi-highway interchange nodes snap to the real crossing/closest approach
+   between their meeting highways' NHS segments.
+3. TURN-PENALIZED MAINLINE DIJKSTRA:
+   Strongly penalizes sharp ramp/U-turn/median hops so paths stay locked onto
+   the true freeway mainline instead of jumping onto parallel frontage roads.
+4. MULTI-PASS CONTINUITY BRIDGING (NO SILENT STRAIGHT LINES):
+   Pass 1: 0.25 mi real road continuity snap.
+   Pass 2 (only if disconnected): 0.70 mi overpass/divided-highway bridge snap.
+   Pass 3 (only if disconnected): 1.80 mi county/GIS-gap bridge snap.
+   Logs every single edge that still cannot be traced in a QA report
+   (`data/roads/reports/<state>_qa.json`) + terminal summary.
+5. HIGH-PRECISION CURVES:
+   Douglas-Peucker tol_deg = 0.00005 (~5 m) preserves coastal, mountain, and
+   urban freeway curves tightly against the OSM basemap.
+6. 100% BACKWARD COMPATIBLE:
+   Preserves every node ID, edge ID, highway, direction, area_type, lanes,
+   speed_limit_mph, border node, terminal connector, live traffic Markov chain,
+   roadwork cones, one-way closures, and Dijkstra ETA.
 """
 import argparse
 import datetime
@@ -46,6 +44,7 @@ from collections import defaultdict
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CA_JSON = os.path.join(ROOT, "data", "roads", "states", "ca.json")
+QA_REPORT_PATH = os.path.join(ROOT, "data", "roads", "reports", "ca_qa.json")
 LOCAL_SOURCE_CANDIDATES = [
     os.path.join(ROOT, "data", "roads", "sources", "NHS.geojson"),
     os.path.join(ROOT, "data", "roads", "sources", "SHN_Lines.geojson"),
@@ -64,7 +63,7 @@ REQUEST_HEADERS = {
     ),
     "Accept": "application/json, application/geo+json;q=0.9, */*;q=0.8",
 }
-GIS_SOURCE_TAG = "usdot_nhs_gis_v55"
+GIS_SOURCE_TAG = "usdot_nhs_gis_v56"
 
 
 def haversine_mi(lat1, lng1, lat2, lng2):
@@ -91,7 +90,37 @@ def max_step_mi(coords):
     )
 
 
-def dp_simplify(coords, tol_deg=0.00035):
+def project_point_to_segment(plat, plng, alat, alng, blat, blng):
+    """Return (proj_lat, proj_lng, dist_mi) of perpendicular projection onto segment a-b."""
+    dx = blng - alng
+    dy = blat - alat
+    denom = dx * dx + dy * dy
+    if denom == 0.0:
+        return alat, alng, haversine_mi(plat, plng, alat, alng)
+    t = max(0.0, min(1.0, ((plng - alng) * dx + (plat - alat) * dy) / denom))
+    qlat = alat + t * dy
+    qlng = alng + t * dx
+    return qlat, qlng, haversine_mi(plat, plng, qlat, qlng)
+
+
+def segment_intersection(a1, a2, b1, b2):
+    """Return (lat, lng) if 2D segments a1-a2 and b1-b2 properly intersect, else None."""
+    x1, y1 = a1[1], a1[0]
+    x2, y2 = a2[1], a2[0]
+    x3, y3 = b1[1], b1[0]
+    x4, y4 = b2[1], b2[0]
+    denom = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4)
+    if abs(denom) < 1e-12:
+        return None
+    t = ((x1 - x3) * (y3 - y4) - (y1 - y3) * (x3 - x4)) / denom
+    u = -((x1 - x2) * (y1 - y3) - (y1 - y2) * (x1 - x3)) / denom
+    if 0.0 <= t <= 1.0 and 0.0 <= u <= 1.0:
+        return (y1 + t * (y2 - y1), x1 + t * (x2 - x1))
+    return None
+
+
+def dp_simplify(coords, tol_deg=0.00005):
+    """High-precision Douglas-Peucker (~5 m tolerance at tol_deg=0.00005)."""
     if len(coords) <= 2:
         return coords
     stack = [(0, len(coords) - 1)]
@@ -320,8 +349,6 @@ def fetch_nhs_state_features(stfips, timeout_sec, page_size=2000):
 
 
 class SpatialIndex:
-    """Simple 0.01° grid index over a list of (lat, lng) points."""
-
     def __init__(self, cell_deg=0.01):
         self.cell_deg = cell_deg
         self.cells = defaultdict(list)
@@ -329,35 +356,83 @@ class SpatialIndex:
     def _key(self, lat, lng):
         return (int(math.floor(lat / self.cell_deg)), int(math.floor(lng / self.cell_deg)))
 
-    def add(self, idx, lat, lng):
-        self.cells[self._key(lat, lng)].append((idx, lat, lng))
+    def add(self, item, lat, lng):
+        self.cells[self._key(lat, lng)].append((item, lat, lng))
 
     def query_radius_cells(self, lat, lng, radius_deg):
         r = max(1, int(math.ceil(radius_deg / self.cell_deg)))
         cx, cy = self._key(lat, lng)
         for dx in range(-r, r + 1):
             for dy in range(-r, r + 1):
-                for item in self.cells.get((cx + dx, cy + dy), ()):
-                    yield item
-
-    def nearest(self, lat, lng, max_mi=3.5):
-        rad_deg = max_mi / 52.0
-        best = None
-        best_d = max_mi + 1e-9
-        for idx, plat, plng in self.query_radius_cells(lat, lng, rad_deg):
-            d = haversine_mi(lat, lng, plat, plng)
-            if d < best_d:
-                best_d = d
-                best = (idx, plat, plng, d)
-        return best
+                for entry in self.cells.get((cx + dx, cy + dy), ()):
+                    yield entry
 
 
-def build_highway_graph(segs, snap_mi=0.14):
-    """
-    Build an undirected vertex graph from all real NHS polylines of ONE highway.
-    Merges identical vertices (rounded 4 decimals ~11 m) and stitches adjacent
-    segment endpoints within snap_mi (default 0.14 mi — real freeway continuity).
-    """
+def build_seg_index(segs, cell_deg=0.02):
+    """Spatial index over individual line sub-segments (a, b) for exact perpendicular projection."""
+    idx = defaultdict(list)
+    for si, seg in enumerate(segs):
+        for i in range(len(seg) - 1):
+            a, b = seg[i], seg[i + 1]
+            cmin_x = int(math.floor(min(a[0], b[0]) / cell_deg))
+            cmax_x = int(math.floor(max(a[0], b[0]) / cell_deg))
+            cmin_y = int(math.floor(min(a[1], b[1]) / cell_deg))
+            cmax_y = int(math.floor(max(a[1], b[1]) / cell_deg))
+            for cx in range(cmin_x, cmax_x + 1):
+                for cy in range(cmin_y, cmax_y + 1):
+                    idx[(cx, cy)].append((a, b))
+    return idx, cell_deg
+
+
+def nearest_projection(seg_idx, cell_deg, lat, lng, max_mi=4.0):
+    rad_deg = max_mi / 52.0
+    r = max(1, int(math.ceil(rad_deg / cell_deg)))
+    cx = int(math.floor(lat / cell_deg))
+    cy = int(math.floor(lng / cell_deg))
+    best = None
+    best_d = max_mi + 1e-9
+    for dx in range(-r, r + 1):
+        for dy in range(-r, r + 1):
+            for a, b in seg_idx.get((cx + dx, cy + dy), ()):
+                qlat, qlng, d = project_point_to_segment(lat, lng, a[0], a[1], b[0], b[1])
+                if d < best_d:
+                    best_d = d
+                    best = (qlat, qlng, d)
+    return best
+
+
+def nearest_crossing(seg_idx_a, cell_a, seg_idx_b, cell_b, lat, lng, search_mi=3.0):
+    """Find true geometric line-segment intersection of two highways closest to (lat, lng)."""
+    rad_deg = search_mi / 52.0
+    def collect(sidx, cdeg):
+        r = max(1, int(math.ceil(rad_deg / cdeg)))
+        cx, cy = int(math.floor(lat / cdeg)), int(math.floor(lng / cdeg))
+        seen = set()
+        out = []
+        for dx in range(-r, r + 1):
+            for dy in range(-r, r + 1):
+                for pair in sidx.get((cx + dx, cy + dy), ()):
+                    if pair not in seen:
+                        seen.add(pair)
+                        out.append(pair)
+        return out
+
+    segs_a = collect(seg_idx_a, cell_a)
+    segs_b = collect(seg_idx_b, cell_b)
+    best = None
+    best_d = search_mi + 1e-9
+    for a1, a2 in segs_a:
+        for b1, b2 in segs_b:
+            pt = segment_intersection(a1, a2, b1, b2)
+            if pt:
+                d = haversine_mi(lat, lng, pt[0], pt[1])
+                if d < best_d:
+                    best_d = d
+                    best = (pt[0], pt[1], d)
+    return best
+
+
+def build_highway_graph(segs, snap_mi=0.25):
     coords = []
     coord_to_id = {}
     adj = defaultdict(list)
@@ -371,12 +446,12 @@ def build_highway_graph(segs, snap_mi=0.14):
             coords.append((lat, lng))
         return vid
 
-    def add_link(u, v):
+    def add_link(u, v, is_bridge=False):
         if u == v:
             return
         d = haversine_mi(coords[u][0], coords[u][1], coords[v][0], coords[v][1])
-        adj[u].append((v, d))
-        adj[v].append((u, d))
+        adj[u].append((v, d, is_bridge))
+        adj[v].append((u, d, is_bridge))
 
     endpoints = set()
     for seg in segs:
@@ -386,178 +461,171 @@ def build_highway_graph(segs, snap_mi=0.14):
             if i == 0 or i == len(seg) - 1:
                 endpoints.add(v)
             if prev_v is not None:
-                add_link(prev_v, v)
+                add_link(prev_v, v, is_bridge=False)
             prev_v = v
-
-    # Stitch tiny GIS breaks between segment endpoints ONLY within snap_mi
-    grid = SpatialIndex(cell_deg=0.005)
-    for vid in endpoints:
-        grid.add(vid, coords[vid][0], coords[vid][1])
-    rad_deg = snap_mi / 52.0
-    for u in endpoints:
-        ulat, ulng = coords[u]
-        for v, vlat, vlng in grid.query_radius_cells(ulat, ulng, rad_deg):
-            if v <= u:
-                continue
-            d = haversine_mi(ulat, ulng, vlat, vlng)
-            if d <= snap_mi:
-                adj[u].append((v, d))
-                adj[v].append((u, d))
 
     v_grid = SpatialIndex(cell_deg=0.01)
     for vid, (lat, lng) in enumerate(coords):
         v_grid.add(vid, lat, lng)
+
+    rad_deg = snap_mi / 52.0
+    for u in endpoints:
+        ulat, ulng = coords[u]
+        for v, vlat, vlng in v_grid.query_radius_cells(ulat, ulng, rad_deg):
+            if v == u:
+                continue
+            d = haversine_mi(ulat, ulng, vlat, vlng)
+            if d <= snap_mi:
+                add_link(u, v, is_bridge=True)
+
     return coords, adj, v_grid
 
 
-def dijkstra_path(coords, adj, start_vid, end_vid, max_dist_mi):
+def turn_penalized_dijkstra(coords, adj, start_vid, end_vid, max_dist_mi):
+    """
+    Mainline-preferring Dijkstra: adds a gentle penalty for sharp turns (> ~60°)
+    and a small cost on synthetic gap bridges so paths lock onto real freeways.
+    """
     if start_vid == end_vid:
         return [list(coords[start_vid])]
-    pq = [(0.0, start_vid)]
-    dist = {start_vid: 0.0}
-    prev = {}
+    # Heap items: (score, true_dist_mi, cur_vid, prev_vid_or_None)
+    pq = [(0.0, 0.0, start_vid, -1)]
+    best_score = {(start_vid, -1): 0.0}
+    parent = {}
+
     while pq:
-        d, u = heapq.heappop(pq)
-        if d > max_dist_mi:
-            break
-        if d > dist.get(u, 1e18):
+        score, true_d, u, prev_u = heapq.heappop(pq)
+        if true_d > max_dist_mi:
+            continue
+        state = (u, prev_u)
+        if score > best_score.get(state, 1e18):
             continue
         if u == end_vid:
             path = []
-            cur = u
-            while cur is not None:
-                path.append([round(coords[cur][0], 5), round(coords[cur][1], 5)])
-                cur = prev.get(cur)
+            cur_state = state
+            while cur_state is not None:
+                vid = cur_state[0]
+                path.append([round(coords[vid][0], 5), round(coords[vid][1], 5)])
+                cur_state = parent.get(cur_state)
             path.reverse()
             return path
-        for v, w in adj.get(u, ()):
-            nd = d + w
-            if nd < dist.get(v, 1e18) and nd <= max_dist_mi:
-                dist[v] = nd
-                prev[v] = u
-                heapq.heappush(pq, (nd, v))
+        for v, w, is_bridge in adj.get(u, ()):
+            if v == prev_u:
+                continue
+            nd = true_d + w
+            if nd > max_dist_mi:
+                continue
+            turn_pen = 0.0
+            if prev_u >= 0:
+                cos_ang = _vec_dot_cos(coords[prev_u], coords[u], coords[v])
+                if cos_ang < 0.0:
+                    turn_pen = 0.35  # strong penalty against U-turns / ramp reversals
+                elif cos_ang < 0.5:
+                    turn_pen = 0.08  # mild penalty against sharp turns
+            bridge_pen = 0.12 if is_bridge else 0.0
+            nscore = score + w + turn_pen + bridge_pen
+            nstate = (v, u)
+            if nscore < best_score.get(nstate, 1e18):
+                best_score[nstate] = nscore
+                parent[nstate] = state
+                heapq.heappush(pq, (nscore, nd, v, u))
     return None
 
 
-def snap_nodes_onto_nhs(ca, hw_graphs):
-    """
-    Root-cause fix: move hand-typed MP+ nodes & interchange nodes directly onto
-    the real USDOT NHS centerline BEFORE tracing edges.
-    - Single-highway nodes snap to the nearest real vertex of their highway (up to 3.5 mi).
-    - Multi-highway interchange nodes snap to the closest mutual crossing point
-      between their highways (within 2.5 mi).
-    """
+def snap_nodes_precisely(ca, hw_seg_indices):
+    """Snap single-highway nodes via perpendicular projection & interchanges via true intersection."""
     node_hws = defaultdict(set)
     for e in ca.get("edges", []):
         hw = e["highway"]
-        if hw in hw_graphs:
+        if hw in hw_seg_indices:
             node_hws[e["from"]].add(hw)
             node_hws[e["to"]].add(hw)
 
-    snapped = 0
+    snapped_proj = 0
+    snapped_cross = 0
     for n in ca.get("nodes", []):
-        nid = n["id"]
         if n.get("is_border"):
             continue
-        hws = sorted(node_hws.get(nid, ()))
+        hws = sorted(node_hws.get(n["id"], ()))
         if not hws:
             continue
         lat, lng = float(n["lat"]), float(n["lng"])
 
         if len(hws) == 1:
-            _, _, v_grid = hw_graphs[hws[0]]
-            hit = v_grid.nearest(lat, lng, max_mi=3.5)
+            sidx, cdeg = hw_seg_indices[hws[0]]
+            hit = nearest_projection(sidx, cdeg, lat, lng, max_mi=4.0)
             if hit:
-                _, nlat, nlng, _ = hit
-                n["lat"], n["lng"] = round(nlat, 5), round(nlng, 5)
-                snapped += 1
+                n["lat"], n["lng"] = round(hit[0], 5), round(hit[1], 5)
+                snapped_proj += 1
         else:
-            # Multi-highway interchange: pick the point minimizing sum of distances to meeting highways
-            candidates = []
-            for hw in hws:
-                _, _, v_grid = hw_graphs[hw]
-                hit = v_grid.nearest(lat, lng, max_mi=2.5)
-                if hit:
-                    candidates.append(hit)
-            if len(candidates) >= 2:
-                avg_lat = sum(c[1] for c in candidates) / len(candidates)
-                avg_lng = sum(c[2] for c in candidates) / len(candidates)
-                # Ensure all meeting highways stay close to this true interchange coordinate
-                if all(haversine_mi(avg_lat, avg_lng, c[1], c[2]) <= 0.6 for c in candidates):
+            # Try true geometric line-segment crossing between first pair of meeting highways
+            found_cross = None
+            for i in range(len(hws)):
+                for j in range(i + 1, len(hws)):
+                    si_a, ca_d = hw_seg_indices[hws[i]]
+                    si_b, cb_d = hw_seg_indices[hws[j]]
+                    cross = nearest_crossing(si_a, ca_d, si_b, cb_d, lat, lng, search_mi=3.0)
+                    if cross and (found_cross is None or cross[2] < found_cross[2]):
+                        found_cross = cross
+            if found_cross:
+                n["lat"], n["lng"] = round(found_cross[0], 5), round(found_cross[1], 5)
+                snapped_cross += 1
+            else:
+                projs = []
+                for hw in hws:
+                    sidx, cdeg = hw_seg_indices[hw]
+                    hit = nearest_projection(sidx, cdeg, lat, lng, max_mi=3.0)
+                    if hit:
+                        projs.append(hit)
+                if projs:
+                    avg_lat = sum(p[0] for p in projs) / len(projs)
+                    avg_lng = sum(p[1] for p in projs) / len(projs)
                     n["lat"], n["lng"] = round(avg_lat, 5), round(avg_lng, 5)
-                    snapped += 1
-                else:
-                    best = min(candidates, key=lambda c: c[3])
-                    n["lat"], n["lng"] = round(best[1], 5), round(best[2], 5)
-                    snapped += 1
-            elif candidates:
-                best = candidates[0]
-                n["lat"], n["lng"] = round(best[1], 5), round(best[2], 5)
-                snapped += 1
-    return snapped
+                    snapped_proj += 1
+    return snapped_proj, snapped_cross
 
 
-def rebuild_edges_from_graphs(ca, hw_graphs):
-    nodes = {n["id"]: n for n in ca.get("nodes", [])}
-    updated = 0
-    kept = 0
-    by_hw_stats = defaultdict(lambda: [0, 0])
+def nearest_vertex(v_grid, lat, lng, max_mi=4.0):
+    rad_deg = max_mi / 52.0
+    best = None
+    best_d = max_mi + 1e-9
+    for vid, plat, plng in v_grid.query_radius_cells(lat, lng, rad_deg):
+        d = haversine_mi(lat, lng, plat, plng)
+        if d < best_d:
+            best_d = d
+            best = (vid, plat, plng, d)
+    return best
 
-    for e in ca.get("edges", []):
-        hw = e["highway"]
-        by_hw_stats[hw][1] += 1
-        u = nodes.get(e["from"])
-        v = nodes.get(e["to"])
-        if not u or not v:
-            kept += 1
+
+def trace_edge_multipass(hw, segs, graphs_cache, start_exact, end_exact, direct_mi):
+    """Try progressively wider continuity bridge passes: 0.25 -> 0.70 -> 1.80 mi."""
+    max_allowed = max(5.0, direct_mi * 1.65)
+    for snap_mi in (0.25, 0.70, 1.80):
+        key = (hw, snap_mi)
+        if key not in graphs_cache:
+            graphs_cache[key] = build_highway_graph(segs, snap_mi=snap_mi)
+        coords, adj, v_grid = graphs_cache[key]
+        s_hit = nearest_vertex(v_grid, start_exact[0], start_exact[1], max_mi=4.0)
+        e_hit = nearest_vertex(v_grid, end_exact[0], end_exact[1], max_mi=4.0)
+        if not s_hit or not e_hit:
             continue
-        start_exact = [round(float(u["lat"]), 5), round(float(u["lng"]), 5)]
-        end_exact = [round(float(v["lat"]), 5), round(float(v["lng"]), 5)]
-        direct_mi = haversine_mi(start_exact[0], start_exact[1], end_exact[0], end_exact[1])
-
-        if hw not in hw_graphs:
-            e["coords"] = [start_exact, end_exact]
-            kept += 1
-            continue
-
-        coords, adj, v_grid = hw_graphs[hw]
-        s_hit = v_grid.nearest(start_exact[0], start_exact[1], max_mi=2.5)
-        e_hit = v_grid.nearest(end_exact[0], end_exact[1], max_mi=2.5)
-        path = None
-        if s_hit and e_hit:
-            max_allowed = max(3.5, direct_mi * 1.48)
-            raw_path = dijkstra_path(coords, adj, s_hit[0], e_hit[0], max_allowed)
-            if raw_path and len(raw_path) >= 2:
-                # Quality gate: reject paths with giant cross-mountain/gap jumps (> 2.0 mi step)
-                if max_step_mi(raw_path) <= 2.0:
-                    cleaned = prune_sharp_spikes(dp_simplify(raw_path, tol_deg=0.00035))
-                    # Weld exact snapped node endpoints cleanly (only short gap <= 0.6 mi)
-                    if haversine_mi(start_exact[0], start_exact[1], cleaned[0][0], cleaned[0][1]) <= 0.6:
-                        cleaned[0] = start_exact
-                    else:
-                        cleaned = [start_exact] + cleaned
-                    if haversine_mi(end_exact[0], end_exact[1], cleaned[-1][0], cleaned[-1][1]) <= 0.6:
-                        cleaned[-1] = end_exact
-                    else:
-                        cleaned = cleaned + [end_exact]
-                    if max_step_mi(cleaned) <= 2.0:
-                        path = cleaned
-
-        if path:
-            e["coords"] = path
-            e["length_mi"] = round(max(0.5, polyline_length_mi(path)), 2)
-            updated += 1
-            by_hw_stats[hw][0] += 1
-        else:
-            # Clean fallback: straight segment between snapped nodes (NO wild cross-city detour!)
-            e["coords"] = [start_exact, end_exact]
-            e["length_mi"] = round(max(0.5, direct_mi * 1.08), 2)
-            kept += 1
-
-    return updated, kept, by_hw_stats
+        raw_path = turn_penalized_dijkstra(coords, adj, s_hit[0], e_hit[0], max_allowed)
+        if raw_path and len(raw_path) >= 2:
+            cleaned = prune_sharp_spikes(dp_simplify(raw_path, tol_deg=0.00005))
+            if haversine_mi(start_exact[0], start_exact[1], cleaned[0][0], cleaned[0][1]) <= 0.7:
+                cleaned[0] = start_exact
+            else:
+                cleaned = [start_exact] + cleaned
+            if haversine_mi(end_exact[0], end_exact[1], cleaned[-1][0], cleaned[-1][1]) <= 0.7:
+                cleaned[-1] = end_exact
+            else:
+                cleaned = cleaned + [end_exact]
+            return cleaned, snap_mi
+    return None, None
 
 
 def atomic_write_json(path, obj):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(obj, f, indent=2)
@@ -575,10 +643,10 @@ def find_local_source(explicit_path):
 
 def main():
     ap = argparse.ArgumentParser(
-        description="V5.5.0 Node-first USDOT BTS NHS highway graph rebuilder."
+        description="V5.6.0 High-precision USDOT BTS NHS highway graph builder (accuracy first)."
     )
     ap.add_argument("--force", action="store_true", help="Rebuild even if already tagged.")
-    ap.add_argument("--timeout", type=int, default=30, help="Per-page timeout in seconds.")
+    ap.add_argument("--timeout", type=int, default=45, help="Per-page timeout in seconds.")
     ap.add_argument("--state-fips", type=int, default=6, help="State FIPS code (6 = California).")
     ap.add_argument("--input", default=None, help="Optional local GeoJSON/JSON file.")
     args = ap.parse_args()
@@ -589,7 +657,7 @@ def main():
 
     ca = json.load(open(CA_JSON, "r", encoding="utf-8"))
     if ca.get("geometry_source") == GIS_SOURCE_TAG and not args.force:
-        print("[gis] V5.5.0 clean USDOT NHS highway graph already built (skipping).", flush=True)
+        print("[gis] V5.6.0 high-precision USDOT NHS highway graph already built (skipping).", flush=True)
         return 0
 
     target_hws = sorted({e["highway"] for e in ca.get("edges", [])})
@@ -615,27 +683,78 @@ def main():
         return 0
 
     segs_by_hw = group_segments_by_highway(features, target_hws)
-    print(f"[gis] Building per-highway NHS vertex graphs ({len(segs_by_hw)}/{len(target_hws)} matched) ...", flush=True)
-    hw_graphs = {}
-    for hw in sorted(segs_by_hw.keys()):
-        segs = segs_by_hw[hw]
-        if segs:
-            hw_graphs[hw] = build_highway_graph(segs, snap_mi=0.14)
+    print(f"[gis] Indexing segments for {len(segs_by_hw)}/{len(target_hws)} highways ...", flush=True)
+    hw_seg_indices = {hw: build_seg_index(segs) for hw, segs in segs_by_hw.items() if segs}
 
-    snapped = snap_nodes_onto_nhs(ca, hw_graphs)
-    print(f"[gis] Snapped {snapped}/{len(ca.get('nodes', []))} nodes directly onto real NHS centerlines.", flush=True)
+    snapped_proj, snapped_cross = snap_nodes_precisely(ca, hw_seg_indices)
+    print(
+        f"[gis] Node snapping complete: {snapped_cross} true intersections, "
+        f"{snapped_proj} perpendicular projections.",
+        flush=True,
+    )
 
-    updated, kept, stats = rebuild_edges_from_graphs(ca, hw_graphs)
-    for hw in sorted(stats.keys()):
-        ok, tot = stats[hw]
-        print(f"[gis]   {hw:7s}: {ok:3d}/{tot:<3d} pure NHS paths", flush=True)
+    nodes = {n["id"]: n for n in ca.get("nodes", [])}
+    graphs_cache = {}
+    pass_counts = defaultdict(int)
+    unresolved = []
+    by_hw_stats = defaultdict(lambda: [0, 0])
+
+    print(f"[gis] Tracing {len(ca.get('edges', []))} high-precision edges (tol~5m, turn-penalized Dijkstra) ...", flush=True)
+    for e in ca.get("edges", []):
+        hw = e["highway"]
+        by_hw_stats[hw][1] += 1
+        u, v = nodes.get(e["from"]), nodes.get(e["to"])
+        if not u or not v:
+            continue
+        start_exact = [round(float(u["lat"]), 5), round(float(u["lng"]), 5)]
+        end_exact = [round(float(v["lat"]), 5), round(float(v["lng"]), 5)]
+        direct_mi = haversine_mi(start_exact[0], start_exact[1], end_exact[0], end_exact[1])
+
+        segs = segs_by_hw.get(hw) or []
+        if not segs:
+            unresolved.append({"id": e["id"], "highway": hw, "from": e["from"], "to": e["to"], "reason": "no_nhs_segments"})
+            continue
+
+        path, used_pass = trace_edge_multipass(hw, segs, graphs_cache, start_exact, end_exact, direct_mi)
+        if path:
+            e["coords"] = path
+            e["length_mi"] = round(max(0.5, polyline_length_mi(path)), 2)
+            pass_counts[used_pass] += 1
+            by_hw_stats[hw][0] += 1
+        else:
+            unresolved.append({
+                "id": e["id"],
+                "highway": hw,
+                "from": e["from"],
+                "to": e["to"],
+                "direct_mi": round(direct_mi, 2),
+                "reason": "disconnected_even_at_1.8mi",
+            })
+
+    total_ok = sum(pass_counts.values())
+    total_edges = len(ca.get("edges", []))
+    print(f"[gis] Pass breakdown: 0.25mi={pass_counts[0.25]}, 0.70mi={pass_counts[0.7]}, 1.80mi={pass_counts[1.8]}, unresolved={len(unresolved)}", flush=True)
+    for hw in sorted(by_hw_stats.keys()):
+        ok, tot = by_hw_stats[hw]
+        if ok < tot:
+            print(f"[gis]   {hw:7s}: {ok:3d}/{tot:<3d} traced", flush=True)
+
+    qa = {
+        "generated_at": datetime.date.today().isoformat(),
+        "source": GIS_SOURCE_TAG,
+        "total_edges": total_edges,
+        "traced_edges": total_ok,
+        "pass_breakdown": {str(k): v for k, v in sorted(pass_counts.items())},
+        "unresolved_edges": unresolved,
+    }
+    atomic_write_json(QA_REPORT_PATH, qa)
 
     ca["geometry_source"] = GIS_SOURCE_TAG
     ca["geometry_updated_at"] = datetime.date.today().isoformat()
     atomic_write_json(CA_JSON, ca)
     print(
-        f"[gis] Done! {updated}/{updated + kept} edges rebuilt as pure NHS centerlines "
-        f"({kept} clean fallback connectors). Zero spikes / zero fake cross-city jumps.",
+        f"[gis] Done! {total_ok}/{total_edges} edges built at ~5m precision "
+        f"(QA report -> data/roads/reports/ca_qa.json).",
         flush=True,
     )
     return 0
