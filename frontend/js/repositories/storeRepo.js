@@ -149,6 +149,7 @@ export class StoreRepository {
       freight_orders: [],
       load_board: { loads: [], next_refill_min: 0, target_size: 15, next_id: 1 },
       traffic: { last_tick_min: null, states: {} },
+      roadwork: { last_tick_min: null, events: [] },
       dispatch_history: [],
       maintenance_records: [],
       wash_records: [],
@@ -303,6 +304,10 @@ export class StoreRepository {
       copy.traffic = { last_tick_min: null, states: {} };
     }
     if (!copy.traffic.states || typeof copy.traffic.states !== 'object') copy.traffic.states = {};
+    if (!copy.roadwork || typeof copy.roadwork !== 'object') {
+      copy.roadwork = { last_tick_min: null, events: [] };
+    }
+    if (!Array.isArray(copy.roadwork.events)) copy.roadwork.events = [];
     if (Array.isArray(copy.freight_orders)) {
       for (const ord of copy.freight_orders) {
         if (!Number.isFinite(Number(ord.declared_value_usd))) ord.declared_value_usd = 1000;

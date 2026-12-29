@@ -1019,23 +1019,40 @@ function offsetPolyline(coords, offsetDeg) {
   return out;
 }
 
+const CONE_ICON_SVG = (closed = false) => closed
+  ? `<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="#475569" stroke="#f8fafc" stroke-width="1.5"/><rect x="4.5" y="8.4" width="11" height="3.2" rx="1" fill="#f8fafc"/></svg>`
+  : `<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 2 L14.5 15.5 H5.5 Z" fill="#f97316" stroke="#0f172a" stroke-width="1.1" stroke-linejoin="round"/><path d="M7.6 8.8 H12.4 L13.1 11 H6.9 Z" fill="#ffffff"/><rect x="3.5" y="15" width="13" height="2.6" rx="1" fill="#f97316" stroke="#0f172a" stroke-width="1"/></svg>`;
+
 function formatTrafficBadge(e) {
-  if (e.is_closed) return 'Closed';
+  if (e.is_closed) {
+    const endTxt = e.roadwork_end_min != null ? ` · Ends ${formatSimClock(e.roadwork_end_min, false)}` : '';
+    return `Closed${endTxt}`;
+  }
   const st = e.traffic_state || 'clear';
   const label = st === 'congested' ? 'Congested' : (st === 'slow' ? 'Slow' : 'Clear');
-  const mph = Math.round((Number(e.base_speed_mph || 55)) * Number(e.speed_multiplier || 1));
-  return `${label} · ~${mph} mph`;
+  const base = Number(e.base_speed_mph || 55) * Number(e.speed_multiplier || 1);
+  const workMult = Number(e.work_zone_multiplier ?? 1);
+  const mph = Math.round(workMult < 1 ? Math.max(10, base * workMult) : base);
+  const rwSuffix = e.roadwork_type === 'lane_closure'
+    ? ` (Construction${e.roadwork_end_min != null ? ` · Ends ${formatSimClock(e.roadwork_end_min, false)}` : ''})`
+    : '';
+  return `${label} · ~${mph} mph${rwSuffix}`;
 }
 
 function buildTrafficLegendHtml(ctx) {
   const counts = getTrafficSummary(ctx.roadGraph);
+  const rwEvents = Array.isArray(ctx.repo?.state?.roadwork?.events) ? ctx.repo.state.roadwork.events : [];
+  const laneCnt = rwEvents.filter((ev) => ev.type === 'lane_closure').length;
+  const closedCnt = counts.closed;
   const tickMin = ctx.repo?.state?.traffic?.last_tick_min;
   const tsTxt = tickMin != null ? formatSimClock(tickMin, false) : '—';
   return `
     <div style="font-weight:700;margin-bottom:4px;font-size:11px;color:#0f172a;">Live Traffic · ${tsTxt}</div>
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:14px;height:3px;background:#22c55e;border-radius:2px;"></span>Clear (${counts.clear})</div>
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:14px;height:3px;background:#eab308;border-radius:2px;"></span>Slow (${counts.slow})</div>
-    <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><span style="display:inline-block;width:14px;height:3px;background:#ef4444;border-radius:2px;"></span>Congested (${counts.congested})</div>
+    <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:14px;height:3px;background:#ef4444;border-radius:2px;"></span>Congested (${counts.congested})</div>
+    <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><span style="display:inline-block;width:14px;height:0;border-top:3px dashed #64748b;"></span>Closed (${closedCnt})</div>
+    <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;">${CONE_ICON_SVG(false)}<span>Road Work (${laneCnt})</span></div>
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#a855f7;"></span>Rest Area</div>
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#f97316;border:1px solid #0f172a;"></span>Truck Stop</div>
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#38bdf8;border:1.5px solid #0f172a;"></span>Terminal</div>
@@ -1128,6 +1145,26 @@ export function refreshTrafficMapLayers(ctx) {
     window.L.polyline(item.coords, item.style)
       .addTo(trafficLayerGroup)
       .bindPopup(item.popup);
+  }
+
+  // V5.3.0: Render traffic cone markers for active lane closures and closure badges for one-way full closures
+  for (const e of ctx.roadGraph.edges.values()) {
+    if (!e.roadwork_type || !Array.isArray(e.coords) || e.coords.length === 0) continue;
+    const mid = e.coords[Math.floor(e.coords.length / 2)];
+    const isClosed = e.roadwork_type === 'full_closure';
+    const icon = window.L.divIcon({
+      className: 'roadwork-cone-icon',
+      html: CONE_ICON_SVG(isClosed),
+      iconSize: [16, 16],
+      iconAnchor: [8, 8]
+    });
+    const endTxt = e.roadwork_end_min != null ? `<br/>Ends: ${formatSimClock(e.roadwork_end_min, false)}` : '';
+    const detailTxt = isClosed
+      ? `Full Closure (${e.direction}) · Detour active`
+      : formatTrafficBadge(e);
+    window.L.marker(mid, { pane: 'markersTopPane', icon })
+      .addTo(trafficLayerGroup)
+      .bindPopup(`<strong>${e.highway} (${e.direction})</strong><br/>${detailTxt}${endTxt}`);
   }
 
   for (const c of ctx.roadGraph.connectors.values()) {

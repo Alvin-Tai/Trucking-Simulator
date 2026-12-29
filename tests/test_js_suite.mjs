@@ -12,6 +12,7 @@ import { calculateTripCost,
 import { StoreRepository } from '../frontend/js/repositories/storeRepo.js';
 import { formatSimClock, getLiveUnitActivity, findNextEventMin, canCancelActiveDispatch, buildSimDayOptions, simAbsMinFromDayHour } from '../frontend/js/services/clockService.js';
 import { RoadGraphService } from '../frontend/js/services/roadGraphService.js';
+import { advanceRoadworkTo, applyRoadworkToGraph, collectProtectedEdgeIds, exportRoadworkSnapshot, getRoadworkSummary, getUpstreamSpillbackSet } from '../frontend/js/services/roadworkService.js';
 import { getTrafficPeriod, advanceTrafficTo, exportTrafficSnapshot, applyTrafficSnapshot, getTrafficSummary, worseTrafficState } from '../frontend/js/services/trafficService.js';
 import { DEDICATED_TRAILER_TYPES, isDedicatedOrder } from '../frontend/js/services/engineService.js';
 import { getRateForTrailerType, generateLoadOffer } from '../frontend/js/services/loadBoardService.js';
@@ -2610,4 +2611,54 @@ async function testV520LiveRoutingEtaAndFiveOptions() {
 
 testV500RoadGraphAndLogisticsTerminals();
 testV510LiveTrafficAndMapPolish();
+async function testV530RoadworkAndClosures() {
+  const dataDir = path.join(ROOT, 'data');
+  const roadIndex = JSON.parse(fs.readFileSync(path.join(dataDir, 'roads', 'index.json'), 'utf8'));
+  const roadStates = roadIndex.states.map((st) => JSON.parse(fs.readFileSync(path.join(dataDir, 'roads', 'states', `${st}.json`), 'utf8')));
+  const restAreaFiles = roadIndex.rest_areas_files.map((rf) => JSON.parse(fs.readFileSync(path.join(dataDir, 'roads', rf), 'utf8')));
+  const graph = new RoadGraphService().loadFromStates(roadIndex, roadStates, restAreaFiles);
+
+  let seed = 123;
+  const rng = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+
+  // 1. Advance at nighttime (23:00) generates 3-8 lane closures & 0-2 full closures
+  const rw = advanceRoadworkTo(graph, null, 23 * 60, [], rng);
+  const sum = getRoadworkSummary(rw.events);
+  assert.ok(sum.laneClosures >= 3 && sum.laneClosures <= 8, `Expected 3-8 lane closures, got ${sum.laneClosures}`);
+  assert.ok(sum.fullClosures >= 0 && sum.fullClosures <= 2, `Expected 0-2 full closures, got ${sum.fullClosures}`);
+
+  // 2. Lane closure speed stacks with live traffic and enforces 10 mph safety floor
+  const e = Array.from(graph.edges.values()).find((x) => !x.is_closed);
+  e.traffic_state = 'congested';
+  e.speed_multiplier = 0.35;
+  e.work_zone_multiplier = 0.75;
+  e.roadwork_type = 'lane_closure';
+  const spd = graph.getEdgeEffectiveSpeedMph(e);
+  assert.ok(spd >= 10, `Expected >= 10 mph floor on congested work zone, got ${spd}`);
+  const desc = graph.describeEdgePosition({ origin: 'LA', destination: 'SD', distance_miles: e.length_mi, edges: [e] }, 0);
+  assert.ok(desc.text.includes('Construction'), `Expected Construction in road status text, got ${desc.text}`);
+
+  // 3. Upstream spillback set detects feeding edges
+  const spill = getUpstreamSpillbackSet(graph, rw.events, 2);
+  assert.ok(spill instanceof Set && spill.size >= 1, 'Expected upstream spillback edges for active lane closures');
+
+  // 4. 50-mile ahead protection guard covers driving tractor's current & upcoming edges
+  const mockActive = [{
+    trips: [{ origin_terminal: 'LA', destination_terminal: 'SAC', start_min: 100, arrive_min: 600 }]
+  }];
+  const protectedIds = collectProtectedEdgeIds(graph, mockActive, 200, 50);
+  assert.ok(protectedIds.size >= 2, `Expected >=2 protected edges ahead within 50 mi, got ${protectedIds.size}`);
+
+  // 5. Snapshot round-trip preserves events cleanly
+  const snap = exportRoadworkSnapshot(rw.events, rw.tickMin);
+  const g2 = new RoadGraphService().loadFromStates(roadIndex, roadStates, restAreaFiles);
+  applyRoadworkToGraph(g2, snap.events);
+  const closed1 = Array.from(graph.edges.values()).filter((x) => x.is_closed).length;
+  const closed2 = Array.from(g2.edges.values()).filter((x) => x.is_closed).length;
+  assert.strictEqual(closed1, closed2, 'Roadwork snapshot round-trip mismatch');
+
+  console.log(`[PASS] testV530RoadworkAndClosures (lane=${sum.laneClosures}, full=${sum.fullClosures}, spill=${spill.size}, protected=${protectedIds.size})`);
+}
+
 testV520LiveRoutingEtaAndFiveOptions();
+testV530RoadworkAndClosures();

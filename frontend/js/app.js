@@ -7,6 +7,7 @@ import { renderDealerView } from './views/dealerView.js';
 import { renderFleetView, updateFleetLiveCells } from './views/fleetView.js';
 import { renderOperationsView, clearOpsPreviews, refreshActiveDispatchesPanel, refreshLoadBoardPanel, refreshTrafficMapLayers } from './views/operationsView.js';
 import { applyTrafficSnapshot, advanceTrafficTo, exportTrafficSnapshot } from './services/trafficService.js';
+import { advanceRoadworkTo, applyRoadworkToGraph, exportRoadworkSnapshot, getUpstreamSpillbackSet } from './services/roadworkService.js';
 import { formatSimClock, computeNextMonthDeltaMinutes } from './services/clockService.js';
 import { renderMaintenanceView, refreshMaintenanceLivePanel } from './views/maintenanceView.js';
 import { renderWashView, refreshWashLivePanel } from './views/washView.js';
@@ -75,17 +76,25 @@ async function bootstrap() {
 
     statusEl.textContent = `Engine: ${wasmInfo.mode} · Storage: ${opfsLabel} · DB v${repo.state.schema_version}`;
 
-    // V5.1.0: Restore & advance 15-min live traffic state machine
+    // V5.1.0 / V5.3.0: Restore & advance 15-min live roadwork + traffic state machines
     const syncTrafficNow = (persist = true) => {
       const nowSim = Number(repo.ensureClockState().sim_time_min || 0);
+      const rwRes = advanceRoadworkTo(roadGraph, repo.state.roadwork, nowSim, repo.state.active_dispatches || []);
+      if (rwRes.changed) {
+        repo.state.roadwork = exportRoadworkSnapshot(rwRes.events, rwRes.tickMin);
+      }
+      const spillbackIds = getUpstreamSpillbackSet(roadGraph, rwRes.events);
       const saved = repo.state.traffic;
-      const res = advanceTrafficTo(roadGraph, saved?.last_tick_min ?? null, nowSim);
+      const res = advanceTrafficTo(roadGraph, saved?.last_tick_min ?? null, nowSim, Math.random, spillbackIds);
       if (res.changed) {
         repo.state.traffic = exportTrafficSnapshot(roadGraph, res.tickMin);
-        if (persist) repo.save();
       }
+      if ((rwRes.changed || res.changed) && persist) repo.save();
       return res;
     };
+    if (repo.state.roadwork && Array.isArray(repo.state.roadwork.events)) {
+      applyRoadworkToGraph(roadGraph, repo.state.roadwork.events);
+    }
     if (repo.state.traffic && repo.state.traffic.last_tick_min != null) {
       applyTrafficSnapshot(roadGraph, repo.state.traffic);
     }
@@ -316,6 +325,7 @@ async function bootstrap() {
       try {
         const text = await file.text();
         repo.importBackupJson(text);
+        if (repo.state.roadwork && Array.isArray(repo.state.roadwork.events)) applyRoadworkToGraph(roadGraph, repo.state.roadwork.events);
         if (repo.state.traffic && repo.state.traffic.last_tick_min != null) applyTrafficSnapshot(roadGraph, repo.state.traffic);
         syncTrafficNow(false);
         showBanner('Backup imported and migrated successfully.', 'success');

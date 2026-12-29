@@ -2,6 +2,20 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [5.3.0] - 2026-12-29
+### Added
+- **Road Work & One-Way Full Closures (`frontend/js/services/roadworkService.js`)**:
+  - **Lane Closures (`3–8` active statewide)**: Independent `0.75x` speed factor (with **`10 mph`** safety floor) stacked on live traffic; duration `4h–12h` (daytime maintenance) or `2d–7d` (multi-day project).
+  - **One-Way Full Closures (`0–2` active statewide)**: Strictly between two real highway nodes (no `MP+` midpoints), prefers **nighttime (`22:00–05:00`, `4h–7h`)**, rare daytime (`6h–18h`).
+  - **50-Mile Ahead Protection Guard**: Never closes any edge currently occupied by a driving tractor **or within `50 mi` ahead** along its route.
+  - **8-Terminal Connectivity Guard**: Verifies all logistics-hub terminals remain pairwise reachable via BFS before activating any closure.
+  - **Upstream Spillback (`trafficService.js`)**: Automatically boosts congestion probability on the `1–2` upstream same-highway, same-direction segments feeding every active lane closure.
+- **Traffic Cone Markers & Clean Popups (`operationsView.js`)**:
+  - Renders inline SVG **orange/white traffic cone** icons on `lane_closure` midpoints and gray/white **closure badges** on `full_closure` midpoints (`markersTopPane`), plus `Road Work` and `Closed` entries in the Live Traffic legend.
+  - Popups show **only final effective speed** and end time (no raw multiplier/percentage).
+- **Persistence & Tests**: Stored compactly in `storeRepo.state.roadwork` (`localStorage`, backward-compatible); added **`testV530RoadworkAndClosures`** (`51/51 PASS`).
+- **Docs**: Updated `README.md` (`V5.3.0`) and bumped `frontend/index.html` to `js/app.js?v=5.3.0` (UI badge stays **`V5`**).
+
 ## [5.2.4] - 2026-12-29
 ### Fixed
 - **Active Dispatches Render Crash (`frontend/js/views/operationsView.js`)**: Added missing local `escapeHtml()` helper (previously threw `ReferenceError: escapeHtml is not defined` as soon as a driving tractor displayed live road status in `V5.2.3`).

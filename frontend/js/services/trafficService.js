@@ -183,7 +183,7 @@ export function applyTrafficSnapshot(roadGraph, snapshot) {
   }
 }
 
-export function jumpTrafficToSteadyState(roadGraph, simTimeMin, rng = Math.random) {
+export function jumpTrafficToSteadyState(roadGraph, simTimeMin, rng = Math.random, spillbackEdgeIds = null) {
   if (!roadGraph?.edges) return { changed: false, tickMin: 0 };
   const tickMin = Math.floor(Math.max(0, Number(simTimeMin) || 0) / TRAFFIC_TICK_MINUTES) * TRAFFIC_TICK_MINUTES;
   const period = getTrafficPeriod(tickMin);
@@ -191,7 +191,8 @@ export function jumpTrafficToSteadyState(roadGraph, simTimeMin, rng = Math.rando
 
   // Pass 1: independent baseline sample
   for (const e of roadGraph.edges.values()) {
-    const probs = getTargetProbs(e, period, dayFactor, 0);
+    const spillBoost = spillbackEdgeIds?.has?.(e.id) ? 2 : 0;
+    const probs = getTargetProbs(e, period, dayFactor, spillBoost);
     applyEdgeState(e, sampleSteady(probs, rng));
   }
   // Pass 2: 1 smoothing pass so urban congestion clusters naturally into corridors
@@ -207,11 +208,11 @@ export function jumpTrafficToSteadyState(roadGraph, simTimeMin, rng = Math.rando
   return { changed: true, tickMin, period, mode: 'steady_jump' };
 }
 
-export function advanceTrafficTo(roadGraph, prevTickMin, simTimeMin, rng = Math.random) {
+export function advanceTrafficTo(roadGraph, prevTickMin, simTimeMin, rng = Math.random, spillbackEdgeIds = null) {
   if (!roadGraph?.edges) return { changed: false, tickMin: 0 };
   const targetTick = Math.floor(Math.max(0, Number(simTimeMin) || 0) / TRAFFIC_TICK_MINUTES) * TRAFFIC_TICK_MINUTES;
   if (prevTickMin == null || !Number.isFinite(Number(prevTickMin))) {
-    return jumpTrafficToSteadyState(roadGraph, targetTick, rng);
+    return jumpTrafficToSteadyState(roadGraph, targetTick, rng, spillbackEdgeIds);
   }
   const prevTick = Math.floor(Math.max(0, Number(prevTickMin)) / TRAFFIC_TICK_MINUTES) * TRAFFIC_TICK_MINUTES;
   const deltaTicks = Math.floor((targetTick - prevTick) / TRAFFIC_TICK_MINUTES);
@@ -219,7 +220,7 @@ export function advanceTrafficTo(roadGraph, prevTickMin, simTimeMin, rng = Math.
     return { changed: false, tickMin: prevTick };
   }
   if (deltaTicks > 4) {
-    return jumpTrafficToSteadyState(roadGraph, targetTick, rng);
+    return jumpTrafficToSteadyState(roadGraph, targetTick, rng, spillbackEdgeIds);
   }
 
   let period = getTrafficPeriod(targetTick);
@@ -240,7 +241,8 @@ export function advanceTrafficTo(roadGraph, prevTickMin, simTimeMin, rng = Math.
       const nbr = (lookup.get(`${e.highway}|${e.direction}|${e.from}`) || 0)
                 + (lookup.get(`${e.highway}|${e.direction}|${e.to}`) || 0)
                 - (cur === 'congested' ? 2 : 0);
-      const probs = getTargetProbs(e, period, dayFactor, Math.max(0, nbr));
+      const spillBoost = spillbackEdgeIds?.has?.(id) ? 2 : 0;
+      const probs = getTargetProbs(e, period, dayFactor, Math.max(0, nbr) + spillBoost);
       nextStates.set(id, sampleSteady(probs, rng));
     }
     for (const [id, e] of roadGraph.edges.entries()) {

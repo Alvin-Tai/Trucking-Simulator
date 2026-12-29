@@ -76,6 +76,10 @@ export class RoadGraphService {
     const mult = explicitMult != null && Number.isFinite(Number(explicitMult))
       ? Math.max(0.05, Number(explicitMult))
       : (TRAFFIC_SPEED_MULTIPLIERS[state] ?? 1.0);
+    const workMult = Number(ov?.work_zone_multiplier ?? edge.work_zone_multiplier ?? 1.0);
+    if (Number.isFinite(workMult) && workMult > 0 && workMult < 1.0) {
+      return Math.max(10, base * mult * workMult);
+    }
     return base * mult;
   }
 
@@ -319,7 +323,7 @@ export class RoadGraphService {
       speed_mph: spd,
       text: isClosed
         ? `${pos.highway}${dir} · Closed`
-        : `${pos.highway}${dir} · ${stateLabel} · ~${spd} mph`
+        : `${pos.highway}${dir} · ${stateLabel} · ~${spd} mph${liveEdge?.roadwork_type === 'lane_closure' ? ' · Construction' : ''}`
     };
   }
 

@@ -1,6 +1,6 @@
 # Trucking Simulator
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V5.2.4**（界面徽章显示大版本 **`V5`**）。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V5.3.0**（界面徽章显示大版本 **`V5`**）。
 
 ## 1. 项目介绍
 
@@ -24,7 +24,7 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 * **真实里程表、定时保养与冷机工时**：每次派单结算自动累计牵引车/挂车真实里程（`odometer_miles`）与冷柜 **`TRU` 引擎小时数**（`Chilled`/`Frozen` 100%，`Ambient` 25%）；**Maintenance** 接入全局时钟（牵引车 PM **`180 min / $450`**、挂车 PM **`120 min / $250`**、冷柜独立 **`TRU Service` `120 min / $350`**，均可在 **Settings** 自定义），仅做状态提醒，暂不含故障抛锚或强制锁车；空闲时仍支持 **Side Skirt** 侧裙安装/拆卸
 
-* **Caltrans 校准实时路况与动态调度（V5.0–V5.2）**：内置加州真实曲线有向高速路网（278 节点 / 626 路段 / 20 真实休息站）与每 **15 分钟** 演进的 **Caltrans D7 / PeMS** 校准路况（早晚高峰、周末与路段拥堵聚集）；调度算法直接读取实时路网速度计算时间与 **最多 5 组去重方案卡**（`Max Profit` / `Min Lateness` / `Min Deadhead` / `Fastest Time` / `Shortest Distance`），`Active Dispatches` 实时重算剩余 **ETA** 并在 **`By Tractor`** 展示车辆当前路段与路况（暂不在地图绘制车标）
+* **Caltrans 校准实时路况与动态调度（V5.0–V5.2）**：内置加州真实曲线有向高速路网（278 节点 / 626 路段 / 20 真实休息站）与每 **15 分钟** 演进的 **Caltrans D7 / PeMS** 校准路况（早晚高峰、周末与路段拥堵聚集）；调度算法直接读取实时路网速度计算时间与 **最多 5 组去重方案卡**（`Max Profit` / `Min Lateness` / `Min Deadhead` / `Fastest Time` / `Shortest Distance`），`Active Dispatches` 实时重算剩余 **ETA** 并在 **`By Tractor`** 展示车辆当前路段与路况（暂不在地图绘制车标）；**V5.3.0** 新增真实 **施工占道（`3–8` 处，锥筒图标、降速保底 `10 mph`、上游拥堵回溢）** 与 **单向封路（`0–2` 处、优先夜间、两真实节点间、前方 `50 mi` 有车保护与 8 城连通性校验，弹窗只显示最终时速与结束时间）**
 
 * **不可变成本利润快照**：历史调度记录、设备位置历史（默认折叠）、洗罐/洗车/保养日志与 JSON 一键导入/导出备份
 
@@ -40,7 +40,7 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 * **多线程调度**：`frontend/js/workers/dispatch-worker.js`（防缓存 `?v=5.2.0`，支持实时进度上报与随时 **Stop Optimization** 保留最佳方案）
 
-* **时钟与实时状态**：`frontend/js/services/clockService.js` 提供纯锚点时间推导、周一至周日循环格式化、车头/挂车/订单实时阶段推导与发车前取消判定；主页面采用轻量级 1 秒局部刷新（`js/app.js?v=5.2.4`），不打断表单输入或地图交互
+* **时钟与实时状态**：`frontend/js/services/clockService.js` 提供纯锚点时间推导、周一至周日循环格式化、车头/挂车/订单实时阶段推导与发车前取消判定；主页面采用轻量级 1 秒局部刷新（`js/app.js?v=5.3.0`），不打断表单输入或地图交互
 
 * **数据与持久化**：
 
@@ -259,7 +259,7 @@ npm start
 
 ```
 npm run test:c    # 编译并运行纯 C11 核心单元测试（当前 16/16 通过，gcc -std=c11 -O2 -Wall -Wextra -Werror 0 警告）
-npm test          # 运行 JS 集成测试套件（当前 50/50 通过，覆盖 V1–V4.11 全部核心流程、订单池、日历时钟、保养工时、散粮斗车、Dealer 筛选、PDP 链式调配与双检洗车/洗罐）
+npm test          # 运行 JS 集成测试套件（当前 51/51 通过，覆盖 V1–V4.11 全部核心流程、订单池、日历时钟、保养工时、散粮斗车、Dealer 筛选、PDP 链式调配与双检洗车/洗罐）
 npm run test:db   # 运行 SQLite Migration 001/002 UP/DOWN 与约束测试
 
 
