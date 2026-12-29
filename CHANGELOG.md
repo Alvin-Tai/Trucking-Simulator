@@ -2,6 +2,18 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [5.1.1] - 2026-12-29
+### Changed
+- **Seamless Highway Casing & Topmost Markers (`frontend/js/views/operationsView.js`)**:
+  - Split polyline rendering into two passes (all outer dark casings first with `lineCap: 'butt'`, all colored traffic segments second) to eliminate dark seam dots between 15-mile segments.
+  - Added a dedicated Leaflet pane (`markersTopPane`, `zIndex: 650`) so Rest Areas, Truck Stops, Terminals, and HQ always render cleanly above highway lines (never covered on traffic refresh).
+  - Added **`Terminal`** (`#38bdf8`) and **`HQ Terminal`** (`#fbbf24`) entries to the bottom-right Live Traffic legend.
+  - Simplified traffic click popups to show effective speed directly (e.g., `Clear · ~55 mph`, `Slow · ~36 mph`, `Congested · ~19 mph`) without the multiplier.
+  - Softened state/country borders (dashed blue for active CA, muted thin gray for neighbors).
+- **High-Accuracy Offline-First State Boundaries (`scripts/fetch_us_boundaries.py`, `start.command`)**:
+  - Fetches official **US Census 5m** (fallback `20m`) Lower-48 state polygons once on first launch (`0s` skip afterward; offline-safe; honors `--refresh-roads` and `--offline`) so California's coastline, Lake Tahoe, Colorado River, and US-Mexico border align cleanly with OSM tiles.
+- **Docs**: Updated `README.md` (`V5.1.1`) and bumped `frontend/index.html` cache buster to `js/app.js?v=5.1.1` (UI badge remains **`V5`**).
+
 ## [5.1.0] - 2026-12-29
 ### Added
 - **15-Minute Live Traffic State Machine (`frontend/js/services/trafficService.js`)**:

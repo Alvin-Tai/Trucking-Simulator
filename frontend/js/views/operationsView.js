@@ -1018,9 +1018,8 @@ function formatTrafficBadge(e) {
   if (e.is_closed) return 'Closed';
   const st = e.traffic_state || 'clear';
   const label = st === 'congested' ? 'Congested' : (st === 'slow' ? 'Slow' : 'Clear');
-  const mult = Number(e.speed_multiplier || 1).toFixed(2);
   const mph = Math.round((Number(e.base_speed_mph || 55)) * Number(e.speed_multiplier || 1));
-  return `${label} (${mult}x · ~${mph} mph)`;
+  return `${label} · ~${mph} mph`;
 }
 
 function buildTrafficLegendHtml(ctx) {
@@ -1033,7 +1032,9 @@ function buildTrafficLegendHtml(ctx) {
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:14px;height:3px;background:#eab308;border-radius:2px;"></span>Slow (${counts.slow})</div>
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><span style="display:inline-block;width:14px;height:3px;background:#ef4444;border-radius:2px;"></span>Congested (${counts.congested})</div>
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#a855f7;"></span>Rest Area</div>
-    <div style="display:flex;align-items:center;gap:6px;"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#f97316;"></span>Truck Stop</div>
+    <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#f97316;border:1px solid #0f172a;"></span>Truck Stop</div>
+    <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#38bdf8;border:1.5px solid #0f172a;"></span>Terminal</div>
+    <div style="display:flex;align-items:center;gap:6px;"><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#fbbf24;border:1.5px solid #0f172a;"></span>HQ Terminal</div>
   `;
 }
 
@@ -1052,30 +1053,27 @@ export function refreshTrafficMapLayers(ctx) {
     pairs.get(pairKey).push(e);
   }
 
-  const drawCasing = (coords, weight) => {
-    window.L.polyline(coords, {
-      color: '#0f172a',
-      weight: weight + 1.8,
-      opacity: 0.42,
-      interactive: false
-    }).addTo(trafficLayerGroup);
-  };
-
+  // Pass 1: Draw all outer dark casings first (butt lineCap eliminates 15-mi segment seams)
+  const coloredItems = [];
   for (const pair of pairs.values()) {
     if (splitDual && pair.length >= 2) {
       for (const e of pair) {
         const col = e.is_closed ? TRAFFIC_COLORS.closed : (TRAFFIC_COLORS[e.traffic_state] || TRAFFIC_COLORS.clear);
         const offCoords = offsetPolyline(e.coords, offsetDeg);
         const w = e.area_type === 'urban' ? 3.2 : 2.6;
-        drawCasing(offCoords, w);
         window.L.polyline(offCoords, {
-          color: col,
-          weight: w,
-          opacity: 0.95,
-          dashArray: e.is_closed ? '4, 6' : null
-        })
-          .addTo(trafficLayerGroup)
-          .bindPopup(`<strong>${e.highway} (${e.direction})</strong><br/>Segment: ${e.length_mi} mi · ${e.area_type}<br/>Traffic: ${formatTrafficBadge(e)}`);
+          color: '#0f172a',
+          weight: w + 1.8,
+          opacity: 0.48,
+          lineCap: 'butt',
+          lineJoin: 'round',
+          interactive: false
+        }).addTo(trafficLayerGroup);
+        coloredItems.push({
+          coords: offCoords,
+          style: { color: col, weight: w, opacity: 0.96, lineCap: 'butt', lineJoin: 'round', dashArray: e.is_closed ? '4, 6' : null },
+          popup: `<strong>${e.highway} (${e.direction})</strong><br/>Segment: ${e.length_mi} mi · ${e.area_type}<br/>Traffic: ${formatTrafficBadge(e)}`
+        });
       }
     } else {
       const e0 = pair[0];
@@ -1084,17 +1082,27 @@ export function refreshTrafficMapLayers(ctx) {
       const mergedState = e1 ? worseTrafficState(e0.traffic_state, e1.traffic_state) : (e0.traffic_state || 'clear');
       const col = anyClosed ? TRAFFIC_COLORS.closed : (TRAFFIC_COLORS[mergedState] || TRAFFIC_COLORS.clear);
       const w = e0.area_type === 'urban' ? 3.2 : 2.4;
-      drawCasing(e0.coords, w);
-      const popupLines = pair.map((e) => `${e.direction}: ${formatTrafficBadge(e)}`).join('<br/>');
       window.L.polyline(e0.coords, {
-        color: col,
-        weight: w,
-        opacity: 0.95,
-        dashArray: anyClosed ? '4, 6' : null
-      })
-        .addTo(trafficLayerGroup)
-        .bindPopup(`<strong>${e0.highway}</strong> · ${e0.length_mi} mi (${e0.area_type})<br/>${popupLines}`);
+        color: '#0f172a',
+        weight: w + 1.8,
+        opacity: 0.48,
+        lineCap: 'butt',
+        lineJoin: 'round',
+        interactive: false
+      }).addTo(trafficLayerGroup);
+      const popupLines = pair.map((e) => `${e.direction}: ${formatTrafficBadge(e)}`).join('<br/>');
+      coloredItems.push({
+        coords: e0.coords,
+        style: { color: col, weight: w, opacity: 0.96, lineCap: 'butt', lineJoin: 'round', dashArray: anyClosed ? '4, 6' : null },
+        popup: `<strong>${e0.highway}</strong> · ${e0.length_mi} mi (${e0.area_type})<br/>${popupLines}`
+      });
     }
+  }
+  // Pass 2: Draw all colored traffic segments cleanly on top of the casing layer
+  for (const item of coloredItems) {
+    window.L.polyline(item.coords, item.style)
+      .addTo(trafficLayerGroup)
+      .bindPopup(item.popup);
   }
 
   for (const c of ctx.roadGraph.connectors.values()) {
@@ -1117,13 +1125,14 @@ function initMap(mapEl, ctx) {
         attribution: '&copy; OpenStreetMap contributors',
         maxZoom: 19
       }).addTo(leafletMap);
+      // Dedicated top pane so Rest Areas, Truck Stops, and Terminals are never covered by traffic lines
+      const markerPane = leafletMap.createPane('markersTopPane');
+      markerPane.style.zIndex = '650';
       if (ctx.geoJson) {
         window.L.geoJSON(ctx.geoJson, {
-          style: (f) => ({
-            color: f.properties?.kind === 'active_state' ? '#0284c7' : '#94a3b8',
-            weight: f.properties?.kind === 'active_state' ? 1.8 : 1,
-            fillOpacity: f.properties?.kind === 'active_state' ? 0.06 : 0.02
-          })
+          style: (f) => (f.properties?.kind === 'active_state'
+            ? { color: '#0284c7', weight: 1.6, dashArray: '5, 4', opacity: 0.75, fillOpacity: 0.04 }
+            : { color: '#64748b', weight: 0.9, opacity: 0.50, fillOpacity: 0.01 })
         }).addTo(leafletMap);
       }
       // V5.1.0: Live traffic highway layer (auto-splits dual directions at zoom >= 9)
@@ -1145,6 +1154,7 @@ function initMap(mapEl, ctx) {
         for (const ra of ctx.roadGraph.restAreas || []) {
           const isTruckStop = ra.type === 'Commercial Truck Stop';
           window.L.circleMarker([ra.lat, ra.lng], {
+            pane: 'markersTopPane',
             radius: isTruckStop ? 4.5 : 3.5,
             color: '#0f172a',
             fillColor: isTruckStop ? '#f97316' : '#a855f7',
@@ -1159,10 +1169,11 @@ function initMap(mapEl, ctx) {
       for (const t of ctx.terminals) {
         const count = ctx.repo.state.equipment_units.filter((u) => u.current_terminal === t.code && u.status !== 'Archived').length;
         window.L.circleMarker([t.lat, t.lng], {
+          pane: 'markersTopPane',
           radius: t.is_hq ? 6 : 5.2,
-          color: t.is_hq ? '#fbbf24' : '#38bdf8',
+          color: '#0f172a',
           fillColor: t.is_hq ? '#fbbf24' : '#38bdf8',
-          fillOpacity: 0.95,
+          fillOpacity: 1.0,
           weight: 1.5
         })
           .addTo(leafletMap)

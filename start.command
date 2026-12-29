@@ -29,6 +29,14 @@ for arg in "$@"; do
 done
 
 # V5.0.1: 首次启动自动获取真实 OSM 高速公路曲线并对齐休息站；已完成时 0 秒跳过；离线/超时绝不阻塞启动
+if [ "$SKIP_ROADS" -eq 0 ] && command -v python3 >/dev/null 2>&1 && [ -f "scripts/fetch_us_boundaries.py" ]; then
+  if [ "$FORCE_ROADS" -eq 1 ]; then
+    python3 scripts/fetch_us_boundaries.py --force || echo "[boundaries] Refresh skipped (keeping local boundaries)."
+  else
+    python3 scripts/fetch_us_boundaries.py || echo "[boundaries] Offline fallback (keeping local boundaries)."
+  fi
+fi
+
 if [ "$SKIP_ROADS" -eq 0 ] && command -v python3 >/dev/null 2>&1 && [ -f "scripts/fetch_osm_ca_highways.py" ]; then
   if [ "$FORCE_ROADS" -eq 1 ]; then
     python3 scripts/fetch_osm_ca_highways.py --force || echo "[roads] Refresh skipped (keeping local road data)."

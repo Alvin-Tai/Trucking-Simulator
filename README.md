@@ -1,6 +1,6 @@
 # Trucking Simulator
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V5.1.0**（界面徽章显示大版本 **`V5`**）。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V5.1.1**（界面徽章显示大版本 **`V5`**）。
 
 ## 1. 项目介绍
 
@@ -38,7 +38,7 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 * **多线程调度**：`frontend/js/workers/dispatch-worker.js`（防缓存 `?v=4.4.0`，支持实时进度上报与随时 **Stop Optimization** 保留最佳方案）
 
-* **时钟与实时状态**：`frontend/js/services/clockService.js` 提供纯锚点时间推导、周一至周日循环格式化、车头/挂车/订单实时阶段推导与发车前取消判定；主页面采用轻量级 1 秒局部刷新（`js/app.js?v=5.1.0`），不打断表单输入或地图交互
+* **时钟与实时状态**：`frontend/js/services/clockService.js` 提供纯锚点时间推导、周一至周日循环格式化、车头/挂车/订单实时阶段推导与发车前取消判定；主页面采用轻量级 1 秒局部刷新（`js/app.js?v=5.1.1`），不打断表单输入或地图交互
 
 * **数据与持久化**：
 
@@ -70,6 +70,7 @@ python3 scripts/fetch_osm_ca_highways.py                 # 仅在未精修时执
 python3 scripts/fetch_osm_ca_highways.py --force         # 强制重新拉取 OSM 高速曲线并覆盖本地几何
 python3 scripts/fetch_osm_ca_highways.py --timeout 20    # 自定义单次 OSRM 走廊请求超时（秒，默认 20）
 python3 scripts/fetch_osm_ca_highways.py --skip-snap     # 仅更新高速几何与里程，跳过休息站吸附对齐
+python3 scripts/fetch_us_boundaries.py [--force]           # 拉取官方 US Census 5m/20m 州界与国界（首次自动执行）
 ```
 
 * **说明**：脚本按加州 30 条高速走廊分段请求 OSRM（主节点 `router.project-osrm.org`，备用 `routing.openstreetmap.de/routed-car`，内置 3 次退避重试、断点续传缓存 `.ca_osrm_cache.json`、失败单段回退与限速保护，实时打印每条高速进度），仅使用 **78 个真实枢纽交叉口锚点**（剔除旧版直线插值 `MP+` 节点，杜绝荒漠土路绕行与掉头三角形），拉取精确单中心线后**重新按 ~`15 mi` 切分双向路段**、重算真实公路 `length_mi`、将 20 个休息站吸附至最近匹配高速边（记录 `snapped_edge_id` 与 `distance_off_road_mi`），并通过原子替换（`.tmp -> os.replace`）写入；若遇断网/超时/SSL 错误则保留本地路网且不错误标记已完成。
