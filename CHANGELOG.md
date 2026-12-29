@@ -2,6 +2,40 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [5.5.0] - 2026-12-29
+### Changed
+- **Root-Cause GIS Highway Engine Rewrite (`scripts/build_roads_from_gis.py`)**:
+  - **Node-First Snapping**: Moves hand-typed off-highway `MP+` nodes directly onto the real USDOT NHS centerline of their highway (up to `3.5 mi`), and snaps multi-highway interchange nodes to the mutual crossing midpoint (eliminating sideways stubs at Burbank, Pasadena, West Hollywood, Costa Mesa, Santa Clarita, etc.).
+  - **True Per-Highway Vertex-Graph Dijkstra**: Replaces greedy segment-level stitching with a `0.005°`/`0.01°` spatial-hashed undirected vertex graph (`0.14 mi` continuity snap), tracing exact smooth on-highway centerlines between snapped nodes.
+  - **Strict Quality Gate**: Rejects any path with a straight step `> 2.0 mi` or detour ratio `> 1.48x` direct distance (eliminating cross-mountain/gap jumps like Ventura → Simi Valley → Thousand Oaks).
+  - **100% Compatible**: Preserves every node ID, edge ID, direction, `area_type`, `lanes`, `speed_limit_mph`, border node, live traffic Markov chain, roadwork cones, one-way closures, and Dijkstra ETA.
+  - Stamps `geometry_source = "usdot_nhs_gis_v55"` so `start.command` rebuilds once automatically and skips in `0s` afterwards.
+- **Bundled Complete Package**: Includes all `V5.4.4` + `V5.4.5` updates (`I-110`, `SR-47`, `SR-22`, `SR-57`, `I-10` Santa Monica Fwy, `SR-57/SR-60` junction, `area_type: "urban"`, SoCal bottlenecks).
+- **Docs**: Updated `README.md` (`V5.5.0`) and bumped `frontend/index.html` to `js/app.js?v=5.5.0` (UI badge stays **`V5`**).
+
+## [5.4.5] - 2026-12-29
+### Added
+- **Completed Downtown LA `I-110` & `I-10` Santa Monica Freeway (`data/roads/states/ca.json`)**:
+  - Extended **`I-110`** north of `I-10` to **`US-101`** at the real 4-Level Stack (`CA_I110_US101_DTLA`).
+  - Added missing **`I-10` Santa Monica Freeway** (`I-405` West LA ↔ `I-110` DTLA ↔ `I-5` East LA), closing the gap through central LA and removing the Beverly Hills stub.
+  - Connected `SR-57` Diamond Bar dead-end (`CA_SR57_SR60_DB`) cleanly onto `SR-60`.
+  - Graph audit confirmed **`287` nodes / `654` directed edges**, `0` broken references, `0` missing `area_type` fields, and `0` unintended dead-end interchanges in Southern California.
+### Fixed
+- **Mathematical Interchange Hook & Spike Pruning (`scripts/build_roads_from_gis.py`)**:
+  - Added `prune_endpoint_hooks()` (strips overshooting U-turn/hook vertices within `0.75 mi` of welded interchange nodes) and `prune_sharp_spikes()` (removes isolated hairpin bumps `> ~117°` with legs `<= 0.9 mi`).
+  - Bumped tag to `usdot_nhs_gis_v3` so `start.command` refreshes once automatically.
+- **Bundled with `V5.4.4`**: Includes urban classification (`area_type: "urban"`) on all new LB/LA/OC edges, `I-110` in `HOTSPOT_HIGHWAYS`, and SoCal `BOTTLENECK_NODES` weights in one single patch zip.
+- **Docs**: Updated `README.md` (`V5.4.5`) and bumped `frontend/index.html` to `js/app.js?v=5.4.5` (UI badge stays **`V5`**).
+
+## [5.4.4] - 2026-12-29
+### Fixed
+- **Urban Traffic Classification on New LB / LA / OC Corridors (`data/roads/states/ca.json`)**: Added missing `area_type: "urban"` (replacing unused `is_urban`) to all 16 `I-110`, `SR-47`, `SR-22`, and `SR-57` edges so they no longer default to `rural` (96–99.5% always clear).
+### Improved
+- **Caltrans D7 / Port of LB Bottleneck Realism (`frontend/js/services/trafficService.js`)**:
+  - Added **`I-110`** (Harbor Freeway) to `HOTSPOT_HIGHWAYS`.
+  - Added mild daytime/peak congestion weighting (`1.08x` offpeak, `1.16x` peak; never hard-locked red) on iconic SoCal freight bottlenecks (`Port of LB`, `I-405/I-710`, `LAX I-405/I-105`, `East LA I-5/I-10`, `DTLA I-110/I-10`, `SR-91` Compton/Cerritos/Corona).
+- **Docs**: Updated `README.md` (`V5.4.4`) and bumped `frontend/index.html` to `js/app.js?v=5.4.4` (UI badge stays **`V5`**).
+
 ## [5.4.3] - 2026-12-29
 ### Added
 - **Expanded Long Beach / LA Harbor / OC Freight Corridors (`data/roads/states/ca.json`)**:

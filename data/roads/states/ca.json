@@ -2282,6 +2282,22 @@
       "name": "SR-57 / SR-60 Jct (Diamond Bar)",
       "state": "CA",
       "is_border": false
+    },
+    {
+      "id": "CA_I405_I10_WLA",
+      "lat": 34.034,
+      "lng": -118.431,
+      "name": "I-405 / I-10 Jct (West LA)",
+      "state": "CA",
+      "is_border": false
+    },
+    {
+      "id": "CA_I110_US101_DTLA",
+      "lat": 34.059,
+      "lng": -118.248,
+      "name": "I-110 / US-101 Jct (DTLA 4-Level Stack)",
+      "state": "CA",
+      "is_border": false
     }
   ],
   "edges": [
@@ -9370,52 +9386,6 @@
       ]
     },
     {
-      "id": "CA_US101_44_1_SB",
-      "highway": "US-101",
-      "direction": "SB",
-      "from": "CA_US101_44_1",
-      "to": "CA_I5_I10_DTLA",
-      "length_mi": 9.08,
-      "base_speed_mph": 55,
-      "area_type": "urban",
-      "traffic_state": "clear",
-      "speed_multiplier": 1.0,
-      "is_closed": false,
-      "coords": [
-        [
-          34.103,
-          -118.342
-        ],
-        [
-          34.051,
-          -118.215
-        ]
-      ]
-    },
-    {
-      "id": "CA_US101_44_1_NB",
-      "highway": "US-101",
-      "direction": "NB",
-      "from": "CA_I5_I10_DTLA",
-      "to": "CA_US101_44_1",
-      "length_mi": 9.08,
-      "base_speed_mph": 55,
-      "area_type": "urban",
-      "traffic_state": "clear",
-      "speed_multiplier": 1.0,
-      "is_closed": false,
-      "coords": [
-        [
-          34.051,
-          -118.215
-        ],
-        [
-          34.103,
-          -118.342
-        ]
-      ]
-    },
-    {
       "id": "CA_I280_45_0_SB",
       "highway": "I-280",
       "direction": "SB",
@@ -12820,52 +12790,6 @@
       ]
     },
     {
-      "id": "CA_SR60_73_0_EB",
-      "highway": "SR-60",
-      "direction": "EB",
-      "from": "CA_SR60_I605_COI",
-      "to": "CA_SR60_73_1",
-      "length_mi": 14.22,
-      "base_speed_mph": 55,
-      "area_type": "urban",
-      "traffic_state": "clear",
-      "speed_multiplier": 1.0,
-      "is_closed": false,
-      "coords": [
-        [
-          34.001,
-          -117.999
-        ],
-        [
-          34.016,
-          -117.778
-        ]
-      ]
-    },
-    {
-      "id": "CA_SR60_73_0_WB",
-      "highway": "SR-60",
-      "direction": "WB",
-      "from": "CA_SR60_73_1",
-      "to": "CA_SR60_I605_COI",
-      "length_mi": 14.22,
-      "base_speed_mph": 55,
-      "area_type": "urban",
-      "traffic_state": "clear",
-      "speed_multiplier": 1.0,
-      "is_closed": false,
-      "coords": [
-        [
-          34.016,
-          -117.778
-        ],
-        [
-          34.001,
-          -117.999
-        ]
-      ]
-    },
-    {
       "id": "CA_SR60_73_1_EB",
       "highway": "SR-60",
       "direction": "EB",
@@ -13414,52 +13338,6 @@
         [
           34.155,
           -118.469
-        ]
-      ]
-    },
-    {
-      "id": "CA_I405_81_1_SB",
-      "highway": "I-405",
-      "direction": "SB",
-      "from": "CA_I405_81_1",
-      "to": "CA_I405_I105_LAX",
-      "length_mi": 9.23,
-      "base_speed_mph": 55,
-      "area_type": "urban",
-      "traffic_state": "clear",
-      "speed_multiplier": 1.0,
-      "is_closed": false,
-      "coords": [
-        [
-          34.043,
-          -118.4195
-        ],
-        [
-          33.931,
-          -118.37
-        ]
-      ]
-    },
-    {
-      "id": "CA_I405_81_1_NB",
-      "highway": "I-405",
-      "direction": "NB",
-      "from": "CA_I405_I105_LAX",
-      "to": "CA_I405_81_1",
-      "length_mi": 9.23,
-      "base_speed_mph": 55,
-      "area_type": "urban",
-      "traffic_state": "clear",
-      "speed_multiplier": 1.0,
-      "is_closed": false,
-      "coords": [
-        [
-          33.931,
-          -118.37
-        ],
-        [
-          34.043,
-          -118.4195
         ]
       ]
     },
@@ -16692,7 +16570,6 @@
       "length_mi": 7.2,
       "speed_limit_mph": 65,
       "lanes": 4,
-      "is_urban": true,
       "state": "CA",
       "coords": [
         [
@@ -16703,7 +16580,8 @@
           33.841,
           -118.286
         ]
-      ]
+      ],
+      "area_type": "urban"
     },
     {
       "id": "CA_I110_101_SB",
@@ -16714,7 +16592,6 @@
       "length_mi": 7.2,
       "speed_limit_mph": 65,
       "lanes": 4,
-      "is_urban": true,
       "state": "CA",
       "coords": [
         [
@@ -16725,7 +16602,8 @@
           33.748,
           -118.285
         ]
-      ]
+      ],
+      "area_type": "urban"
     },
     {
       "id": "CA_I110_102_NB",
@@ -16736,7 +16614,6 @@
       "length_mi": 2.57,
       "speed_limit_mph": 65,
       "lanes": 4,
-      "is_urban": true,
       "state": "CA",
       "coords": [
         [
@@ -16747,7 +16624,8 @@
           33.874,
           -118.282
         ]
-      ]
+      ],
+      "area_type": "urban"
     },
     {
       "id": "CA_I110_102_SB",
@@ -16758,7 +16636,6 @@
       "length_mi": 2.57,
       "speed_limit_mph": 65,
       "lanes": 4,
-      "is_urban": true,
       "state": "CA",
       "coords": [
         [
@@ -16769,7 +16646,8 @@
           33.841,
           -118.286
         ]
-      ]
+      ],
+      "area_type": "urban"
     },
     {
       "id": "CA_I110_103_NB",
@@ -16780,7 +16658,6 @@
       "length_mi": 4.18,
       "speed_limit_mph": 65,
       "lanes": 4,
-      "is_urban": true,
       "state": "CA",
       "coords": [
         [
@@ -16791,7 +16668,8 @@
           33.928,
           -118.282
         ]
-      ]
+      ],
+      "area_type": "urban"
     },
     {
       "id": "CA_I110_103_SB",
@@ -16802,7 +16680,6 @@
       "length_mi": 4.18,
       "speed_limit_mph": 65,
       "lanes": 4,
-      "is_urban": true,
       "state": "CA",
       "coords": [
         [
@@ -16813,7 +16690,8 @@
           33.874,
           -118.282
         ]
-      ]
+      ],
+      "area_type": "urban"
     },
     {
       "id": "CA_I110_104_NB",
@@ -16824,7 +16702,6 @@
       "length_mi": 8.61,
       "speed_limit_mph": 60,
       "lanes": 4,
-      "is_urban": true,
       "state": "CA",
       "coords": [
         [
@@ -16835,7 +16712,8 @@
           34.039,
           -118.273
         ]
-      ]
+      ],
+      "area_type": "urban"
     },
     {
       "id": "CA_I110_104_SB",
@@ -16846,7 +16724,6 @@
       "length_mi": 8.61,
       "speed_limit_mph": 60,
       "lanes": 4,
-      "is_urban": true,
       "state": "CA",
       "coords": [
         [
@@ -16857,7 +16734,8 @@
           33.928,
           -118.282
         ]
-      ]
+      ],
+      "area_type": "urban"
     },
     {
       "id": "CA_SR47_101_EB",
@@ -16868,7 +16746,6 @@
       "length_mi": 4.81,
       "speed_limit_mph": 55,
       "lanes": 2,
-      "is_urban": true,
       "state": "CA",
       "coords": [
         [
@@ -16879,7 +16756,8 @@
           33.77,
           -118.215
         ]
-      ]
+      ],
+      "area_type": "urban"
     },
     {
       "id": "CA_SR47_101_WB",
@@ -16890,7 +16768,6 @@
       "length_mi": 4.81,
       "speed_limit_mph": 55,
       "lanes": 2,
-      "is_urban": true,
       "state": "CA",
       "coords": [
         [
@@ -16901,7 +16778,8 @@
           33.748,
           -118.285
         ]
-      ]
+      ],
+      "area_type": "urban"
     },
     {
       "id": "CA_SR22_101_EB",
@@ -16912,7 +16790,6 @@
       "length_mi": 13.07,
       "speed_limit_mph": 65,
       "lanes": 4,
-      "is_urban": true,
       "state": "CA",
       "coords": [
         [
@@ -16923,7 +16800,8 @@
           33.781,
           -117.878
         ]
-      ]
+      ],
+      "area_type": "urban"
     },
     {
       "id": "CA_SR22_101_WB",
@@ -16934,7 +16812,6 @@
       "length_mi": 13.07,
       "speed_limit_mph": 65,
       "lanes": 4,
-      "is_urban": true,
       "state": "CA",
       "coords": [
         [
@@ -16945,7 +16822,8 @@
           33.788,
           -118.081
         ]
-      ]
+      ],
+      "area_type": "urban"
     },
     {
       "id": "CA_SR57_101_NB",
@@ -16956,7 +16834,6 @@
       "length_mi": 6.29,
       "speed_limit_mph": 65,
       "lanes": 4,
-      "is_urban": true,
       "state": "CA",
       "coords": [
         [
@@ -16967,7 +16844,8 @@
           33.86,
           -117.855
         ]
-      ]
+      ],
+      "area_type": "urban"
     },
     {
       "id": "CA_SR57_101_SB",
@@ -16978,7 +16856,6 @@
       "length_mi": 6.29,
       "speed_limit_mph": 65,
       "lanes": 4,
-      "is_urban": true,
       "state": "CA",
       "coords": [
         [
@@ -16989,7 +16866,8 @@
           33.781,
           -117.878
         ]
-      ]
+      ],
+      "area_type": "urban"
     },
     {
       "id": "CA_SR57_102_NB",
@@ -17000,7 +16878,6 @@
       "length_mi": 10.94,
       "speed_limit_mph": 65,
       "lanes": 4,
-      "is_urban": true,
       "state": "CA",
       "coords": [
         [
@@ -17011,7 +16888,8 @@
           33.997,
           -117.813
         ]
-      ]
+      ],
+      "area_type": "urban"
     },
     {
       "id": "CA_SR57_102_SB",
@@ -17022,7 +16900,6 @@
       "length_mi": 10.94,
       "speed_limit_mph": 65,
       "lanes": 4,
-      "is_urban": true,
       "state": "CA",
       "coords": [
         [
@@ -17032,6 +16909,403 @@
         [
           33.86,
           -117.855
+        ]
+      ],
+      "area_type": "urban"
+    },
+    {
+      "id": "CA_I405_81_1A_NB",
+      "highway": "I-405",
+      "direction": "NB",
+      "from": "CA_I405_I105_LAX",
+      "to": "CA_I405_I10_WLA",
+      "length_mi": 8.72,
+      "speed_limit_mph": 65,
+      "lanes": 4,
+      "area_type": "urban",
+      "state": "CA",
+      "coords": [
+        [
+          33.931,
+          -118.37
+        ],
+        [
+          34.034,
+          -118.431
+        ]
+      ]
+    },
+    {
+      "id": "CA_I405_81_1A_SB",
+      "highway": "I-405",
+      "direction": "SB",
+      "from": "CA_I405_I10_WLA",
+      "to": "CA_I405_I105_LAX",
+      "length_mi": 8.72,
+      "speed_limit_mph": 65,
+      "lanes": 4,
+      "area_type": "urban",
+      "state": "CA",
+      "coords": [
+        [
+          34.034,
+          -118.431
+        ],
+        [
+          33.931,
+          -118.37
+        ]
+      ]
+    },
+    {
+      "id": "CA_I405_81_1B_NB",
+      "highway": "I-405",
+      "direction": "NB",
+      "from": "CA_I405_I10_WLA",
+      "to": "CA_I405_81_1",
+      "length_mi": 1.0,
+      "speed_limit_mph": 65,
+      "lanes": 4,
+      "area_type": "urban",
+      "state": "CA",
+      "coords": [
+        [
+          34.034,
+          -118.431
+        ],
+        [
+          34.043,
+          -118.4195
+        ]
+      ]
+    },
+    {
+      "id": "CA_I405_81_1B_SB",
+      "highway": "I-405",
+      "direction": "SB",
+      "from": "CA_I405_81_1",
+      "to": "CA_I405_I10_WLA",
+      "length_mi": 1.0,
+      "speed_limit_mph": 65,
+      "lanes": 4,
+      "area_type": "urban",
+      "state": "CA",
+      "coords": [
+        [
+          34.043,
+          -118.4195
+        ],
+        [
+          34.034,
+          -118.431
+        ]
+      ]
+    },
+    {
+      "id": "CA_I10_101_EB",
+      "highway": "I-10",
+      "direction": "EB",
+      "from": "CA_I405_I10_WLA",
+      "to": "CA_I110_I10_DTLA",
+      "length_mi": 9.96,
+      "speed_limit_mph": 65,
+      "lanes": 4,
+      "area_type": "urban",
+      "state": "CA",
+      "coords": [
+        [
+          34.034,
+          -118.431
+        ],
+        [
+          34.039,
+          -118.273
+        ]
+      ]
+    },
+    {
+      "id": "CA_I10_101_WB",
+      "highway": "I-10",
+      "direction": "WB",
+      "from": "CA_I110_I10_DTLA",
+      "to": "CA_I405_I10_WLA",
+      "length_mi": 9.96,
+      "speed_limit_mph": 65,
+      "lanes": 4,
+      "area_type": "urban",
+      "state": "CA",
+      "coords": [
+        [
+          34.039,
+          -118.273
+        ],
+        [
+          34.034,
+          -118.431
+        ]
+      ]
+    },
+    {
+      "id": "CA_I10_102_EB",
+      "highway": "I-10",
+      "direction": "EB",
+      "from": "CA_I110_I10_DTLA",
+      "to": "CA_I5_I10_DTLA",
+      "length_mi": 3.76,
+      "speed_limit_mph": 65,
+      "lanes": 4,
+      "area_type": "urban",
+      "state": "CA",
+      "coords": [
+        [
+          34.039,
+          -118.273
+        ],
+        [
+          34.051,
+          -118.215
+        ]
+      ]
+    },
+    {
+      "id": "CA_I10_102_WB",
+      "highway": "I-10",
+      "direction": "WB",
+      "from": "CA_I5_I10_DTLA",
+      "to": "CA_I110_I10_DTLA",
+      "length_mi": 3.76,
+      "speed_limit_mph": 65,
+      "lanes": 4,
+      "area_type": "urban",
+      "state": "CA",
+      "coords": [
+        [
+          34.051,
+          -118.215
+        ],
+        [
+          34.039,
+          -118.273
+        ]
+      ]
+    },
+    {
+      "id": "CA_I110_105_NB",
+      "highway": "I-110",
+      "direction": "NB",
+      "from": "CA_I110_I10_DTLA",
+      "to": "CA_I110_US101_DTLA",
+      "length_mi": 2.19,
+      "speed_limit_mph": 55,
+      "lanes": 4,
+      "area_type": "urban",
+      "state": "CA",
+      "coords": [
+        [
+          34.039,
+          -118.273
+        ],
+        [
+          34.059,
+          -118.248
+        ]
+      ]
+    },
+    {
+      "id": "CA_I110_105_SB",
+      "highway": "I-110",
+      "direction": "SB",
+      "from": "CA_I110_US101_DTLA",
+      "to": "CA_I110_I10_DTLA",
+      "length_mi": 2.19,
+      "speed_limit_mph": 55,
+      "lanes": 4,
+      "area_type": "urban",
+      "state": "CA",
+      "coords": [
+        [
+          34.059,
+          -118.248
+        ],
+        [
+          34.039,
+          -118.273
+        ]
+      ]
+    },
+    {
+      "id": "CA_US101_44_1A_NB",
+      "highway": "US-101",
+      "direction": "NB",
+      "from": "CA_I5_I10_DTLA",
+      "to": "CA_I110_US101_DTLA",
+      "length_mi": 2.17,
+      "speed_limit_mph": 55,
+      "lanes": 4,
+      "area_type": "urban",
+      "state": "CA",
+      "coords": [
+        [
+          34.051,
+          -118.215
+        ],
+        [
+          34.059,
+          -118.248
+        ]
+      ]
+    },
+    {
+      "id": "CA_US101_44_1A_SB",
+      "highway": "US-101",
+      "direction": "SB",
+      "from": "CA_I110_US101_DTLA",
+      "to": "CA_I5_I10_DTLA",
+      "length_mi": 2.17,
+      "speed_limit_mph": 55,
+      "lanes": 4,
+      "area_type": "urban",
+      "state": "CA",
+      "coords": [
+        [
+          34.059,
+          -118.248
+        ],
+        [
+          34.051,
+          -118.215
+        ]
+      ]
+    },
+    {
+      "id": "CA_US101_44_1B_NB",
+      "highway": "US-101",
+      "direction": "NB",
+      "from": "CA_I110_US101_DTLA",
+      "to": "CA_US101_44_1",
+      "length_mi": 6.8,
+      "speed_limit_mph": 60,
+      "lanes": 4,
+      "area_type": "urban",
+      "state": "CA",
+      "coords": [
+        [
+          34.059,
+          -118.248
+        ],
+        [
+          34.103,
+          -118.342
+        ]
+      ]
+    },
+    {
+      "id": "CA_US101_44_1B_SB",
+      "highway": "US-101",
+      "direction": "SB",
+      "from": "CA_US101_44_1",
+      "to": "CA_I110_US101_DTLA",
+      "length_mi": 6.8,
+      "speed_limit_mph": 60,
+      "lanes": 4,
+      "area_type": "urban",
+      "state": "CA",
+      "coords": [
+        [
+          34.103,
+          -118.342
+        ],
+        [
+          34.059,
+          -118.248
+        ]
+      ]
+    },
+    {
+      "id": "CA_SR60_73_0A_EB",
+      "highway": "SR-60",
+      "direction": "EB",
+      "from": "CA_SR60_I605_COI",
+      "to": "CA_SR57_SR60_DB",
+      "length_mi": 11.72,
+      "speed_limit_mph": 65,
+      "lanes": 4,
+      "area_type": "urban",
+      "state": "CA",
+      "coords": [
+        [
+          34.001,
+          -117.999
+        ],
+        [
+          33.997,
+          -117.813
+        ]
+      ]
+    },
+    {
+      "id": "CA_SR60_73_0A_WB",
+      "highway": "SR-60",
+      "direction": "WB",
+      "from": "CA_SR57_SR60_DB",
+      "to": "CA_SR60_I605_COI",
+      "length_mi": 11.72,
+      "speed_limit_mph": 65,
+      "lanes": 4,
+      "area_type": "urban",
+      "state": "CA",
+      "coords": [
+        [
+          33.997,
+          -117.813
+        ],
+        [
+          34.001,
+          -117.999
+        ]
+      ]
+    },
+    {
+      "id": "CA_SR60_73_0B_EB",
+      "highway": "SR-60",
+      "direction": "EB",
+      "from": "CA_SR57_SR60_DB",
+      "to": "CA_SR60_73_1",
+      "length_mi": 2.64,
+      "speed_limit_mph": 65,
+      "lanes": 4,
+      "area_type": "urban",
+      "state": "CA",
+      "coords": [
+        [
+          33.997,
+          -117.813
+        ],
+        [
+          34.016,
+          -117.778
+        ]
+      ]
+    },
+    {
+      "id": "CA_SR60_73_0B_WB",
+      "highway": "SR-60",
+      "direction": "WB",
+      "from": "CA_SR60_73_1",
+      "to": "CA_SR57_SR60_DB",
+      "length_mi": 2.64,
+      "speed_limit_mph": 65,
+      "lanes": 4,
+      "area_type": "urban",
+      "state": "CA",
+      "coords": [
+        [
+          34.016,
+          -117.778
+        ],
+        [
+          33.997,
+          -117.813
         ]
       ]
     }

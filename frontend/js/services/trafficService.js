@@ -33,7 +33,19 @@ export const TRAFFIC_COLORS = {
 const STATE_RANK = { clear: 0, slow: 1, congested: 2 };
 
 // Real Caltrans D7 top bottleneck corridors receive a mild congestion weight multiplier
-const HOTSPOT_HIGHWAYS = new Set(['I-405', 'I-10', 'I-710', 'SR-91', 'I-5']);
+const HOTSPOT_HIGHWAYS = new Set(['I-405', 'I-10', 'I-710', 'SR-91', 'I-5', 'I-110']);
+
+// Iconic Southern California freight bottlenecks (mild daytime/peak bump; never hard-locked red)
+const BOTTLENECK_NODES = new Set([
+  'CA_I710_LB_PORT',   // Port of Long Beach drayage surge
+  'CA_I405_I710_LB',   // I-405 / I-710 Long Beach
+  'CA_I405_I105_LAX',  // LAX / I-405
+  'CA_I5_I10_DTLA',    // East LA interchange
+  'CA_I110_I10_DTLA',  // DTLA I-110 / I-10
+  'CA_SR91_I710_CMP',  // SR-91 / I-710 Compton
+  'CA_SR91_I605_CER',  // SR-91 / I-605 Cerritos
+  'CA_SR91_I15_COR'    // SR-91 / I-15 Corona crawl
+]);
 
 export function worseTrafficState(a, b) {
   const sa = a || 'clear';
@@ -118,6 +130,10 @@ function getTargetProbs(edge, period, dayFactor, neighborCongestedCount = 0) {
   let mult = area === 'rural' ? 1.0 : dayFactor;
   if (area === 'urban' && (period === 'am_peak' || period === 'pm_peak') && HOTSPOT_HIGHWAYS.has(edge.highway)) {
     mult *= 1.18;
+  }
+  const touchesBottleneck = BOTTLENECK_NODES.has(edge.from) || BOTTLENECK_NODES.has(edge.to);
+  if (touchesBottleneck && period !== 'night') {
+    mult *= (period === 'am_peak' || period === 'pm_peak') ? 1.16 : 1.08;
   }
 
   // Mild directional asymmetry during weekday peaks
