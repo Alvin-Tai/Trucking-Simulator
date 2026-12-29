@@ -1,0 +1,301 @@
+{
+  "moved_count": 21,
+  "evicted_osrm_spans": 45,
+  "failed": 20,
+  "moved": [
+    {
+      "id": "CA_US101_SSF",
+      "name": "US-101 / South San Francisco",
+      "old": [
+        37.654,
+        -122.401
+      ],
+      "new": [
+        37.65446,
+        -122.40686
+      ],
+      "moved_m": 518,
+      "method": "motorway_US-101"
+    },
+    {
+      "id": "CA_I280_SF",
+      "name": "I-280 / US-101 (San Francisco)",
+      "old": [
+        37.734,
+        -122.406
+      ],
+      "new": [
+        37.73544,
+        -122.40601
+      ],
+      "moved_m": 160,
+      "method": "motorway_I-280"
+    },
+    {
+      "id": "CA_I680_I580_DUB",
+      "name": "I-680 / I-580 Jct (Dublin)",
+      "old": [
+        37.701,
+        -121.924
+      ],
+      "new": [
+        37.70076,
+        -121.9222
+      ],
+      "moved_m": 161,
+      "method": "interchange_midpoint"
+    },
+    {
+      "id": "CA_I880_I580_SL",
+      "name": "I-880 / I-580 / SR-238 (San Leandro)",
+      "old": [
+        37.711,
+        -122.138
+      ],
+      "new": [
+        37.71416,
+        -122.13111
+      ],
+      "moved_m": 701,
+      "method": "motorway_I-580"
+    },
+    {
+      "id": "CA_I580_I205_TRC",
+      "name": "I-580 / I-205 Jct (Tracy)",
+      "old": [
+        37.742,
+        -121.562
+      ],
+      "new": [
+        37.74172,
+        -121.57455
+      ],
+      "moved_m": 1104,
+      "method": "interchange_midpoint"
+    },
+    {
+      "id": "CA_SR99_MOD",
+      "name": "SR-99 / Modesto",
+      "old": [
+        37.639,
+        -120.996
+      ],
+      "new": [
+        37.6338,
+        -121.00024
+      ],
+      "moved_m": 688,
+      "method": "motorway_SR-99"
+    },
+    {
+      "id": "CA_SR99_SR152_CH",
+      "name": "SR-99 / SR-152 Jct (Chowchilla)",
+      "old": [
+        37.119,
+        -120.233
+      ],
+      "new": [
+        37.11735,
+        -120.24006
+      ],
+      "moved_m": 652,
+      "method": "motorway_SR-152"
+    },
+    {
+      "id": "CA_I5_SR152_LB",
+      "name": "I-5 / SR-152 Jct (Santa Nella)",
+      "old": [
+        37.058,
+        -120.985
+      ],
+      "new": [
+        37.05679,
+        -120.97029
+      ],
+      "moved_m": 1312,
+      "method": "interchange_midpoint"
+    },
+    {
+      "id": "CA_I5_SR46_LH",
+      "name": "I-5 / SR-46 Jct (Lost Hills)",
+      "old": [
+        35.616,
+        -119.698
+      ],
+      "new": [
+        35.61604,
+        -119.69811
+      ],
+      "moved_m": 11,
+      "method": "motorway_SR-46"
+    },
+    {
+      "id": "CA_SR99_SR58_BFL",
+      "name": "SR-99 / SR-58 Jct (Bakersfield)",
+      "old": [
+        35.354,
+        -119.044
+      ],
+      "new": [
+        35.3524,
+        -119.03977
+      ],
+      "moved_m": 423,
+      "method": "interchange_midpoint"
+    },
+    {
+      "id": "CA_SR58_SR14_MOJ",
+      "name": "SR-58 / SR-14 Jct (Mojave)",
+      "old": [
+        35.0525,
+        -118.1739
+      ],
+      "new": [
+        35.06118,
+        -118.17648
+      ],
+      "moved_m": 993,
+      "method": "interchange_midpoint"
+    },
+    {
+      "id": "CA_I15_I40_BST",
+      "name": "I-15 / I-40 / SR-58 Jct (Barstow)",
+      "old": [
+        34.892,
+        -117.018
+      ],
+      "new": [
+        34.88607,
+        -117.01524
+      ],
+      "moved_m": 706,
+      "method": "interchange_midpoint"
+    },
+    {
+      "id": "CA_I10_I215_SBD",
+      "name": "I-10 / I-215 Jct (San Bernardino)",
+      "old": [
+        34.065,
+        -117.302
+      ],
+      "new": [
+        34.06454,
+        -117.29701
+      ],
+      "moved_m": 462,
+      "method": "interchange_midpoint"
+    },
+    {
+      "id": "CA_I15_I215_MUR",
+      "name": "I-15 / I-215 Jct (Murrieta)",
+      "old": [
+        33.541,
+        -117.163
+      ],
+      "new": [
+        33.54851,
+        -117.18142
+      ],
+      "moved_m": 1900,
+      "method": "interchange_midpoint"
+    },
+    {
+      "id": "CA_I5_I805_LJ",
+      "name": "I-5 / I-805 Merge (Sorrento Valley)",
+      "old": [
+        32.905,
+        -117.224
+      ],
+      "new": [
+        32.90119,
+        -117.22201
+      ],
+      "moved_m": 463,
+      "method": "interchange_midpoint"
+    },
+    {
+      "id": "CA_I5_I8_SD",
+      "name": "I-5 / I-8 Jct (San Diego)",
+      "old": [
+        32.756,
+        -117.202
+      ],
+      "new": [
+        32.75983,
+        -117.20421
+      ],
+      "moved_m": 473,
+      "method": "interchange_midpoint"
+    },
+    {
+      "id": "CA_I8_I805_SD",
+      "name": "I-8 / I-805 Jct (Mission Valley)",
+      "old": [
+        32.771,
+        -117.129
+      ],
+      "new": [
+        32.77139,
+        -117.13208
+      ],
+      "moved_m": 291,
+      "method": "interchange_midpoint"
+    },
+    {
+      "id": "CA_I8_I15_SD",
+      "name": "I-8 / I-15 Jct (San Diego)",
+      "old": [
+        32.779,
+        -117.107
+      ],
+      "new": [
+        32.78076,
+        -117.11364
+      ],
+      "moved_m": 651,
+      "method": "interchange_midpoint"
+    },
+    {
+      "id": "CA_I805_SR905_OT",
+      "name": "I-805 / SR-905 Jct (Otay Mesa)",
+      "old": [
+        32.567,
+        -117.018
+      ],
+      "new": [
+        32.56827,
+        -117.04088
+      ],
+      "moved_m": 2149,
+      "method": "interchange_midpoint"
+    },
+    {
+      "id": "CA_SR905_OTAY",
+      "name": "SR-905 / Otay Mesa Port of Entry",
+      "old": [
+        32.558,
+        -116.956
+      ],
+      "new": [
+        32.56404,
+        -116.95673
+      ],
+      "moved_m": 675,
+      "method": "motorway_SR-905"
+    },
+    {
+      "id": "CA_I8_ELCENTRO",
+      "name": "I-8 / El Centro",
+      "old": [
+        32.768,
+        -115.563
+      ],
+      "new": [
+        32.77376,
+        -115.56235
+      ],
+      "moved_m": 643,
+      "method": "motorway_I-8"
+    }
+  ]
+}

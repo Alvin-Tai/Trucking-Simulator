@@ -605,7 +605,7 @@ export function renderOperationsView(container, ctx) {
     }
   });
 
-  // V4.8.0 Load Board filter & accept handlers
+  // Load Board filter & accept handlers
   const bindLbFilter = (selId, setter) => {
     container.querySelector(selId)?.addEventListener('change', (e) => {
       setter(e.target.value);
@@ -703,7 +703,7 @@ export function renderOperationsView(container, ctx) {
     const relOrders = prepareRelativeOrdersForPlanner(openOrders, plannedAtMin);
 
     if (dispatchWorker) dispatchWorker.terminate();
-    dispatchWorker = new Worker('js/workers/dispatch-worker.js?v=4.4.0', { type: 'module' });
+    dispatchWorker = new Worker('js/workers/dispatch-worker.js?v=5.2.0', { type: 'module' });
     const jobId = ++activeJobId;
     stopBtn.disabled = false;
 
@@ -743,7 +743,12 @@ export function renderOperationsView(container, ctx) {
       tractors,
       trailers,
       routeMap,
-      settings: ctx.repo.state.settings,
+      settings: {
+        ...ctx.repo.state.settings,
+        live_travel_minutes_map: ctx.roadGraph
+          ? ctx.roadGraph.buildLiveTravelMinutesMap((ctx.terminals || []).map((t) => t.code))
+          : null
+      },
       maxIterations: 80
     });
   });
@@ -1123,7 +1128,7 @@ function initMap(mapEl, ctx) {
       // OSM Standard with subtle desaturation CSS (keeps hwy vs local roads distinguishable)
       window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap contributors',
-        maxZoom: 19
+        maxZoom: 12
       }).addTo(leafletMap);
       // Dedicated top pane so Rest Areas, Truck Stops, and Terminals are never covered by traffic lines
       const markerPane = leafletMap.createPane('markersTopPane');
@@ -1449,11 +1454,45 @@ function buildActiveDispatchesInnerHtml(ctx) {
     const viewMode = isFreight ? (activeCardViewMode[plan.plan_code] || 'tractor') : 'tractor';
 
     const tractorIds = Array.from(new Set((plan.trips || []).map((t) => t.tractor_unit_id).filter((id) => id != null)));
+    const roadGraph = ctx.roadGraph || null;
+    const pathCache = new Map();
+    const getCachedPath = (orig, dest) => {
+      if (!roadGraph || !orig || !dest || orig === dest) return null;
+      const key = `${orig}->${dest}`;
+      if (!pathCache.has(key)) {
+        try { pathCache.set(key, roadGraph.findShortestPath(orig, dest, { mode: 'time' })); }
+        catch { pathCache.set(key, null); }
+      }
+      return pathCache.get(key);
+    };
+    const getLiveLegInfo = (tid) => {
+      if (!roadGraph) return null;
+      const sched = (plan.tractor_schedules || []).find((s) => s.tractor_unit_id === tid);
+      const legs = sched?.legs || (plan.trips || []).filter((t) => t.tractor_unit_id === tid);
+      const startOffset = Number(plan.started_at_min || 0);
+      for (const leg of legs) {
+        const dep = leg.depart_min != null ? Number(leg.depart_min) + (leg.depart_min < startOffset ? startOffset : 0) : null;
+        const arr = leg.arrive_min != null ? Number(leg.arrive_min) + (leg.arrive_min < startOffset ? startOffset : 0) : null;
+        if (dep == null || arr == null || arr <= dep) continue;
+        if (simTime >= dep && simTime < arr) {
+          const p = getCachedPath(leg.origin_terminal, leg.destination_terminal);
+          if (!p) return null;
+          const frac = Math.min(1, Math.max(0, (simTime - dep) / (arr - dep)));
+          const distMi = p.distance_miles * frac;
+          const pos = roadGraph.describeEdgePosition(p, distMi);
+          const remMin = roadGraph.estimateRemainingMinutes(p, distMi);
+          return { pos, remMin, origin: leg.origin_terminal, dest: leg.destination_terminal };
+        }
+      }
+      return null;
+    };
+
     const tractorRows = tractorIds.map((tid) => {
       const unit = ctx.repo.state.equipment_units.find((u) => u.id === tid);
       const tNum = unit?.unit_number || (plan.trips || []).find((t) => t.tractor_unit_id === tid)?.tractor_unit_number || `Tractor #${tid}`;
       const st = getTractorLiveState(plan, tid, simTime);
-      return { tNum, st };
+      const liveRoad = st.phase === 'Driving' ? getLiveLegInfo(tid) : null;
+      return { tNum, st, liveRoad };
     });
 
     const phaseCounts = {};
@@ -1469,7 +1508,18 @@ function buildActiveDispatchesInnerHtml(ctx) {
             <tbody>
               ${(plan.order_schedules || []).map((os) => {
                 const st = getOrderLiveState(plan, os, simTime);
-                const isLate = os.deadline_min != null && st.eta_min > os.deadline_min + 1e-3;
+                let liveEtaMin = st.eta_min;
+                if (roadGraph && st.phase === 'Driving' && os.origin_terminal && os.destination_terminal) {
+                  const p = getCachedPath(os.origin_terminal, os.destination_terminal);
+                  if (p) {
+                    const frac = Math.min(1, Math.max(0, (Number(st.pct) || 0) / 100));
+                    const dynRem = roadGraph.estimateRemainingMinutes(p, p.distance_miles * frac);
+                    if (Number.isFinite(dynRem) && dynRem >= 0) {
+                      liveEtaMin = Math.round(simTime + dynRem);
+                    }
+                  }
+                }
+                const isLate = os.deadline_min != null && liveEtaMin > os.deadline_min + 1e-3;
                 const ordObj = (ctx.repo.state.freight_orders || []).find((o) => o.load_id === os.load_id || o.id === os.order_id);
                 const commodity = ordObj?.commodity || os.commodity || '—';
                 const cargoTxt = !ordObj
@@ -1486,7 +1536,7 @@ function buildActiveDispatchesInnerHtml(ctx) {
                   <td>${os.origin_terminal} → ${os.destination_terminal}</td>
                   <td><span class="badge ${st.badgeCls}">${st.label}</span></td>
                   <td>${st.pct}%</td>
-                  <td style="${isLate ? 'color:var(--danger);font-weight:600;' : ''}">${formatSimClock(st.eta_min)} / ${formatSimClock(os.deadline_min)}</td>
+                  <td style="${isLate ? 'color:var(--danger);font-weight:600;' : ''}">${formatSimClock(liveEtaMin)} / ${formatSimClock(os.deadline_min)}</td>
                 </tr>`;
               }).join('')}
             </tbody>
@@ -1496,13 +1546,13 @@ function buildActiveDispatchesInnerHtml(ctx) {
           <table>
             <thead><tr><th>Tractor</th><th>Live Phase</th><th>Trailer</th>${isFreight ? '<th>Orders</th>' : ''}<th>Progress</th><th>Next Milestone</th></tr></thead>
             <tbody>
-              ${tractorRows.map(({ tNum, st }) => `<tr>
+              ${tractorRows.map(({ tNum, st, liveRoad }) => `<tr>
                 <td><strong>${tNum}</strong></td>
-                <td><span class="badge ${st.badgeCls}">${st.label}</span></td>
+                <td><span class="badge ${st.badgeCls}">${st.label}</span>${liveRoad?.pos?.text ? `<div class="muted" style="font-size:11px;margin-top:3px;">${escapeHtml(liveRoad.pos.text)}</div>` : ''}</td>
                 <td>${st.trailer || '<span class="muted">None</span>'}</td>
                 ${isFreight ? `<td>${st.orders && st.orders.length > 0 ? st.orders.join(', ') : '<span class="muted">—</span>'}</td>` : ''}
                 <td>${st.pct}%</td>
-                <td class="muted">${st.phase === 'Done' ? 'Completed' : formatDurationShort(st.remaining_min)}</td>
+                <td class="muted">${st.phase === 'Done' ? 'Completed' : formatDurationShort(liveRoad?.remMin ?? st.remaining_min)}</td>
               </tr>`).join('')}
             </tbody>
           </table>

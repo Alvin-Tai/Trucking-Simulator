@@ -2,6 +2,23 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [5.2.0] - 2026-12-29
+### Added
+- **Live Highway Routing & Dynamic ETA (`roadGraphService.js`, `engineService.js`, `operationsView.js`)**:
+  - Wired live `roadGraph` Dijkstra (`mode: 'time'`) travel times into dispatch planning via a lightweight `live_travel_minutes_map` sent to the Web Worker (fuel/driver costs keep actual highway `length_mi`; safe fallback to `avg_speed_mph` when graph is absent).
+  - Added `estimateRemainingMinutes()` and `describeEdgePosition()` helpers in `roadGraphService.js`.
+  - Dynamically recomputes remaining **ETA vs Deadline** in `Active Dispatches → By Order` as 15-min traffic evolves.
+  - Displays current road & live traffic (e.g., `I-5 NB · Clear · ~55 mph`) directly inside `Active Dispatches → By Tractor` (backend only; no truck markers on map yet).
+- **Up to 5 Deduplicated Dispatch Option Cards (`engineService.js`)**: Added **`Fastest Time`** and **`Shortest Distance`** alongside `Max Profit`, `Min Lateness`, and `Min Deadhead`, merging labels automatically when plans are identical.
+- **Batched Regional Anchor Verification (`scripts/verify_and_snap_anchors.py`)**: Upgraded from 78 rapid per-anchor requests to **4 regional batched Overpass queries** (`NorCal/Bay`, `Central Valley`, `LA/SoCal`, `San Diego/Desert`) with `429` retry/backoff to eliminate rate limiting.
+### Fixed
+- **Double Traffic Multiplier Bug (`roadGraphService.js`)**: `getEdgeEffectiveSpeedMph()` previously multiplied both `TRAFFIC_SPEED_MULTIPLIERS[state]` and `edge.speed_multiplier` (turning congested 55 mph into 5.4 mph). Aligned strictly with `trafficService.js` (`clear 1.0x / slow 0.65x / congested 0.35x`).
+- **Map View Limit (`operationsView.js`)**: Set Leaflet `maxZoom: 12` for a clean statewide + metro dispatch view.
+- **Settings & Docs Audit (`settingsView.js`, `default_settings.json`, `storeRepo.js`, `README.md`, `index.html`)**:
+  - Relabeled `avg_speed_mph` as **`Fallback Avg Speed (mph)`** (kept key for backward compatibility; fallback only when offline graph is unavailable).
+  - Aligned `settingsView.js` TRU PM fallback defaults (`500/750 → 1000/1250 hrs`) with `default_settings.json`.
+  - Updated `storeRepo.js` init log (`V2.0.0 → V5`), `operationsView.js` worker cache-buster (`?v=4.4.0 → ?v=5.2.0`), `index.html` (`?v=5.2.0`), and refreshed `README.md` (`V5.2.0`, 109 commodities, V5.0–V5.2 features).
+
 ## [5.1.3] - 2026-12-29
 ### Fixed
 - **Automated Statewide Interchange Anchor Calibration (`scripts/verify_and_snap_anchors.py`)**:

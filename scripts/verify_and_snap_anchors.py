@@ -38,10 +38,20 @@ OVERPASS_URLS = [
     "https://overpass-api.de/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
 ]
-VERIFIED_TAG = "overpass_interchange_snap_v1"
+VERIFIED_TAG = "overpass_interchange_snap_v2_batched"
 BBOX_PAD_DEG = 0.025  # ~1.7 mi half-width around each anchor
 MAX_MOVE_MI = 2.5     # Safety guard against bad matches
-POLITE_DELAY_SEC = 0.35
+REGION_DELAY_SEC = 2.5
+
+# 4 regional buckets eliminate 78 rapid per-anchor HTTP 429 errors
+def get_anchor_region(lat, lng):
+    if lat >= 37.0:
+        return "NorCal / Bay Area"
+    if lat >= 35.0:
+        return "Central Valley / Central Coast"
+    if lng >= -117.35 or lat < 33.4:
+        return "San Diego / Desert"
+    return "LA / SoCal" 
 
 # Keep already-verified border/interchange anchors pinned accurately
 PINNED_ANCHORS = {
@@ -85,19 +95,28 @@ def is_synthetic_node(node):
     return " MP+" in node.get("name", "")
 
 
-def query_local_motorways(lat, lng, timeout_sec):
-    s, w, n, e = lat - BBOX_PAD_DEG, lng - BBOX_PAD_DEG, lat + BBOX_PAD_DEG, lng + BBOX_PAD_DEG
-    q = f'[out:json][timeout:{timeout_sec}];way["highway"~"^(motorway|trunk)$"]["ref"]({s:.5f},{w:.5f},{n:.5f},{e:.5f});out geom;'
+def query_region_motorways(anchors_batch, timeout_sec):
+    """Single batched Overpass union query for all anchors in one region."""
+    clauses = []
+    for n in anchors_batch:
+        lat, lng = n["lat"], n["lng"]
+        s, w, nn, e = lat - BBOX_PAD_DEG, lng - BBOX_PAD_DEG, lat + BBOX_PAD_DEG, lng + BBOX_PAD_DEG
+        clauses.append(f'way["highway"~"^(motorway|trunk)$"]["ref"]({s:.5f},{w:.5f},{nn:.5f},{e:.5f});')
+    q = f'[out:json][timeout:{max(30, timeout_sec)}];({"".join(clauses)});out geom;'
     data = urllib.parse.urlencode({"data": q}).encode("utf-8")
     last_err = None
-    for url in OVERPASS_URLS:
-        try:
-            req = urllib.request.Request(url, data=data, headers={"User-Agent": "TruckingSimulator/5.1.3"})
-            with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
-                return json.loads(resp.read().decode("utf-8"))
-        except Exception as err:
-            last_err = err
-    raise RuntimeError(f"Overpass failed: {last_err}")
+    for attempt in range(3):
+        for url in OVERPASS_URLS:
+            try:
+                req = urllib.request.Request(url, data=data, headers={"User-Agent": "TruckingSimulator/5.2.0"})
+                with urllib.request.urlopen(req, timeout=max(35, timeout_sec + 10)) as resp:
+                    return json.loads(resp.read().decode("utf-8"))
+            except Exception as err:
+                last_err = err
+                if "429" in str(err):
+                    time.sleep(3.0 * (attempt + 1))
+        time.sleep(2.0 * (attempt + 1))
+    raise RuntimeError(f"Overpass batch failed after retries: {last_err}")
 
 
 def extract_pts_by_hw(osm_json):
@@ -194,7 +213,8 @@ def main():
     failed = 0
     t0 = time.time()
 
-    for idx, n in enumerate(anchors, 1):
+    pending = []
+    for n in anchors:
         nid = n["id"]
         if nid in PINNED_ANCHORS:
             plat, plng = PINNED_ANCHORS[nid]
@@ -202,30 +222,42 @@ def main():
             continue
         if nid in cache:
             continue
+        pending.append(n)
 
-        hws = sorted(anchor_hws.get(nid, set()))
-        print(f"[anchors] [{idx}/{len(anchors)}] {nid} ({'/'.join(hws)}) ... ", end="", flush=True)
+    buckets = defaultdict(list)
+    for n in pending:
+        buckets[get_anchor_region(n["lat"], n["lng"])].append(n)
+
+    region_order = ["NorCal / Bay Area", "Central Valley / Central Coast", "LA / SoCal", "San Diego / Desert"]
+    active_regions = [r for r in region_order if buckets.get(r)]
+    for r_idx, r_name in enumerate(active_regions, 1):
+        batch = buckets[r_name]
+        print(f"[anchors] Region {r_idx}/{len(active_regions)}: {r_name} ({len(batch)} anchors) ... ", end="", flush=True)
         try:
-            osm = query_local_motorways(n["lat"], n["lng"], args.timeout)
+            osm = query_region_motorways(batch, args.timeout)
             pts_by_hw = extract_pts_by_hw(osm)
-            snapped = find_best_snap(n["lat"], n["lng"], hws, pts_by_hw)
-            if snapped:
-                slat, slng, method = snapped
-                dist_mi = haversine_mi(n["lat"], n["lng"], slat, slng)
-                if dist_mi <= MAX_MOVE_MI:
-                    cache[nid] = {"lat": slat, "lng": slng, "method": method, "moved_mi": round(dist_mi, 3)}
-                    print(f"OK ({method}, moved {round(dist_mi * 1609.34)}m)", flush=True)
+            snapped_cnt = 0
+            for n in batch:
+                nid = n["id"]
+                hws = sorted(anchor_hws.get(nid, set()))
+                snapped = find_best_snap(n["lat"], n["lng"], hws, pts_by_hw)
+                if snapped:
+                    slat, slng, method = snapped
+                    dist_mi = haversine_mi(n["lat"], n["lng"], slat, slng)
+                    if dist_mi <= MAX_MOVE_MI:
+                        cache[nid] = {"lat": slat, "lng": slng, "method": method, "moved_mi": round(dist_mi, 3)}
+                        snapped_cnt += 1
+                    else:
+                        cache[nid] = {"lat": n["lat"], "lng": n["lng"], "method": "kept_guard"}
                 else:
-                    cache[nid] = {"lat": n["lat"], "lng": n["lng"], "method": "kept_guard"}
-                    print(f"SKIP (too far: {dist_mi:.2f} mi)", flush=True)
-            else:
-                cache[nid] = {"lat": n["lat"], "lng": n["lng"], "method": "kept_nomatch"}
-                print("NO MATCH (kept)", flush=True)
+                    cache[nid] = {"lat": n["lat"], "lng": n["lng"], "method": "kept_nomatch"}
+            print(f"OK (snapped {snapped_cnt}/{len(batch)})", flush=True)
         except Exception as err:
-            failed += 1
+            failed += len(batch)
             print(f"FAIL ({err})", flush=True)
         atomic_write_json(SNAP_CACHE, cache)
-        time.sleep(POLITE_DELAY_SEC)
+        if r_idx < len(active_regions):
+            time.sleep(REGION_DELAY_SEC)
 
     # Apply calibrated coordinates to ca.json
     changed_ids = set()

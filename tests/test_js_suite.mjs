@@ -7,7 +7,8 @@ import { calculateTripCost,
   canLoadOrder,
   allocateOrders,
   effectiveMaxPayloadLbs,
-  evaluateDispatchSequence, formatMinutes, compareDispatchPlans, calcDockMinutes, findPhysicallyInfeasibleOrders, annotatePlanWithTiming, buildTractorTerminalStops, evaluateManualRepositionPlan, calcDayCabHotelFee, calcManualRepositionRecoveryCost } from '../frontend/js/services/engineService.js';
+  evaluateDispatchSequence,
+  resolveLegDriveMinutes, formatMinutes, compareDispatchPlans, calcDockMinutes, findPhysicallyInfeasibleOrders, annotatePlanWithTiming, buildTractorTerminalStops, evaluateManualRepositionPlan, calcDayCabHotelFee, calcManualRepositionRecoveryCost } from '../frontend/js/services/engineService.js';
 import { StoreRepository } from '../frontend/js/repositories/storeRepo.js';
 import { formatSimClock, getLiveUnitActivity, findNextEventMin, canCancelActiveDispatch, buildSimDayOptions, simAbsMinFromDayHour } from '../frontend/js/services/clockService.js';
 import { RoadGraphService } from '../frontend/js/services/roadGraphService.js';
@@ -2546,5 +2547,65 @@ async function testV510LiveTrafficAndMapPolish() {
   console.log(`[PASS] testV510LiveTrafficAndMapPolish (peak slow=${peakSum.slow}, congested=${peakSum.congested}, snapKeys=${Object.keys(snap.states).length})`);
 }
 
+async function testV520LiveRoutingEtaAndFiveOptions() {
+  const dataDir = path.join(ROOT, 'data');
+  const roadIndex = JSON.parse(fs.readFileSync(path.join(dataDir, 'roads', 'index.json'), 'utf8'));
+  const roadStates = roadIndex.states.map((st) => JSON.parse(fs.readFileSync(path.join(dataDir, 'roads', 'states', `${st}.json`), 'utf8')));
+  const restAreaFiles = roadIndex.rest_areas_files.map((rf) => JSON.parse(fs.readFileSync(path.join(dataDir, 'roads', rf), 'utf8')));
+  const graph = new RoadGraphService().loadFromStates(roadIndex, roadStates, restAreaFiles);
+
+  // 1. Verify double-multiplication bug is fixed: congested 55 mph -> ~19.25 mph (not ~5.4 mph!)
+  const sampleEdge = Array.from(graph.edges.values()).find((e) => Number(e.base_speed_mph || 55) === 55);
+  assert.ok(sampleEdge, 'Expected a 55 mph edge');
+  sampleEdge.traffic_state = 'congested';
+  sampleEdge.speed_multiplier = 0.35;
+  const effSpd = graph.getEdgeEffectiveSpeedMph(sampleEdge);
+  assert.ok(Math.abs(effSpd - 55 * 0.35) < 0.01, `Expected 19.25 mph (no double-mult), got ${effSpd}`);
+  sampleEdge.traffic_state = 'clear';
+  sampleEdge.speed_multiplier = 1.0;
+
+  // 2. Verify live remaining ETA & human-readable road status description
+  const pathLaSac = graph.findShortestPath('LA', 'SAC', { mode: 'time' });
+  const remStart = graph.estimateRemainingMinutes(pathLaSac, 0);
+  const remMid = graph.estimateRemainingMinutes(pathLaSac, pathLaSac.distance_miles * 0.5);
+  assert.ok(remStart > remMid && remMid > 0, 'Remaining ETA should decrease along route');
+  const pos = graph.describeEdgePosition(pathLaSac, pathLaSac.distance_miles * 0.5);
+  assert.ok(pos && typeof pos.text === 'string' && pos.text.includes('mph'), `Expected road status text, got ${pos?.text}`);
+
+  // 3. Verify live_travel_minutes_map overrides avg_speed_mph fallback cleanly
+  const liveMap = graph.buildLiveTravelMinutesMap(['LA', 'SD', 'SAC']);
+  assert.ok(liveMap['LA->SD'] > 0 && liveMap['LA->SAC'] > 0, 'Expected live travel minutes for LA->SD & LA->SAC');
+  const liveDriveMin = resolveLegDriveMinutes('LA', 'SD', 120, { avg_speed_mph: 45, live_travel_minutes_map: liveMap });
+  assert.strictEqual(liveDriveMin, Math.round(liveMap['LA->SD']), 'Expected live map override');
+  const fallbackDriveMin = resolveLegDriveMinutes('LA', 'SD', 120, { avg_speed_mph: 45 });
+  assert.strictEqual(fallbackDriveMin, 160, 'Expected 45 mph fallback when live map absent');
+
+  // 4. Verify dispatch option cards include merged/distinct labels up to 5
+  const orders = [{
+    load_id: 'LD-V520',
+    origin_terminal: 'LA',
+    destination_terminal: 'SD',
+    required_trailer_type: 'Dry Van',
+    weight_lbs: 20000,
+    volume_cuft: 1000,
+    pallet_count: 10,
+    revenue_usd: 1500,
+    earliest_pickup_min: 0,
+    delivery_due_min: 1440
+  }];
+  const tractors = [{ id: 1, unit_number: 'T-1', category: 'tractor', cab_type: 'Day Cab', current_terminal: 'LA', home_terminal: 'LA', mpg: 6.5, mpg_loaded: 6.5, mpg_empty: 7.5, empty_weight_lbs: 17000, status: 'Available' }];
+  const trailers = [{ id: 2, unit_number: 'TR-1', category: 'trailer', trailer_type: 'Dry Van', current_terminal: 'LA', empty_weight_lbs: 14000, max_payload_lbs: 45000, max_volume_cuft: 3400, max_pallets: 26, status: 'Available' }];
+  const distanceLookup = (a, b) => a === b ? { distance_miles: 0 } : { distance_miles: 120.8 };
+  const plan = evaluateDispatchSequence({
+    orders, tractorsInput: tractors, trailersInput: trailers, distanceLookup,
+    settings: { avg_speed_mph: 45, live_travel_minutes_map: liveMap }
+  });
+  assert.ok(Array.isArray(plan.alternative_plans) && plan.alternative_plans.length >= 1 && plan.alternative_plans.length <= 5);
+  assert.ok(plan.alternative_plans[0].option_label.includes('Max Profit'));
+
+  console.log(`[PASS] testV520LiveRoutingEtaAndFiveOptions (effSpd=${effSpd.toFixed(2)}, pos="${pos.text}", cards=${plan.alternative_plans.length})`);
+}
+
 testV500RoadGraphAndLogisticsTerminals();
 testV510LiveTrafficAndMapPolish();
+testV520LiveRoutingEtaAndFiveOptions();

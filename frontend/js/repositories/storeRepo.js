@@ -170,7 +170,7 @@ export class StoreRepository {
         plan: 1
       },
       event_logs: [
-        { id: 1, level: 'INFO', module: 'init', message: 'Initialized Trucking Simulator V2.0.0 store', at: now }
+        { id: 1, level: 'INFO', module: 'init', message: 'Initialized Trucking Simulator V5 store', at: now }
       ]
     };
   }

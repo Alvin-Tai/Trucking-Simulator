@@ -7,8 +7,15 @@
 
 export const TRAFFIC_SPEED_MULTIPLIERS = {
   clear: 1.0,      // ~55 mph (green)
-  slow: 0.6,       // ~33 mph (yellow)
-  congested: 0.28  // ~15 mph (red)
+  slow: 0.65,      // ~36 mph (yellow)
+  congested: 0.35  // ~19 mph (red)
+};
+
+const TRAFFIC_STATE_LABELS = {
+  clear: 'Clear',
+  slow: 'Slow',
+  congested: 'Congested',
+  closed: 'Closed'
 };
 
 export class RoadGraphService {
@@ -65,9 +72,11 @@ export class RoadGraphService {
     if (ov?.is_closed ?? edge.is_closed) return 0;
     const base = Math.max(1, Number(edge.base_speed_mph || 55));
     const state = ov?.traffic_state || edge.traffic_state || 'clear';
-    const trafficMult = TRAFFIC_SPEED_MULTIPLIERS[state] ?? 1.0;
-    const eventMult = Math.max(0.05, Number(ov?.speed_multiplier ?? edge.speed_multiplier ?? 1.0));
-    return base * trafficMult * eventMult;
+    const explicitMult = ov?.speed_multiplier ?? edge.speed_multiplier;
+    const mult = explicitMult != null && Number.isFinite(Number(explicitMult))
+      ? Math.max(0.05, Number(explicitMult))
+      : (TRAFFIC_SPEED_MULTIPLIERS[state] ?? 1.0);
+    return base * mult;
   }
 
   /**
@@ -237,5 +246,103 @@ export class RoadGraphService {
       rem -= e.length_mi;
     }
     return null;
+  }
+
+  /**
+   * Recompute remaining driving minutes along a path using live edge speeds.
+   * Falls back to 1.0x speed if an edge is temporarily closed.
+   */
+  estimateRemainingMinutes(path, distanceTraveledMi, edgeOverrides = null) {
+    if (!path || !Array.isArray(path.edges) || path.edges.length === 0) return 0;
+    const total = Number(path.distance_miles || 0);
+    let rem = Math.max(0, Math.min(total, Number(distanceTraveledMi || 0)));
+    let remainingMin = 0;
+
+    const startMi = Number(path.start_connector?.distance_mi || 0);
+    if (startMi > 0) {
+      const startSpd = Math.max(1, Number(path.start_connector.base_speed_mph || 30));
+      if (rem < startMi) {
+        remainingMin += ((startMi - rem) / startSpd) * 60;
+        rem = 0;
+      } else {
+        rem -= startMi;
+      }
+    }
+
+    for (const e of path.edges) {
+      const liveEdge = this.edges.get(e.id) || e;
+      const len = Math.max(0, Number(liveEdge.length_mi || e.length_mi || 0));
+      if (rem >= len) {
+        rem -= len;
+        continue;
+      }
+      const remEdgeMi = len - rem;
+      rem = 0;
+      const spd = this.getEdgeEffectiveSpeedMph(liveEdge, edgeOverrides) || Math.max(1, Number(liveEdge.base_speed_mph || 55) * 0.25);
+      remainingMin += (remEdgeMi / spd) * 60;
+    }
+
+    const endMi = Number(path.end_connector?.distance_mi || 0);
+    if (endMi > 0) {
+      const endSpd = Math.max(1, Number(path.end_connector.base_speed_mph || 30));
+      remainingMin += (endMi / endSpd) * 60;
+    }
+
+    return Math.round(remainingMin);
+  }
+
+  /**
+   * Human-readable live road & traffic status for Active Dispatches -> By Tractor.
+   */
+  describeEdgePosition(path, distanceTraveledMi, edgeOverrides = null) {
+    const pos = this.getPositionAlongPath(path, distanceTraveledMi);
+    if (!pos) return null;
+    if (String(pos.edge_id).startsWith('CONN_')) {
+      return {
+        ...pos,
+        state_label: 'Clear',
+        speed_mph: Math.round(Number(path.start_connector?.base_speed_mph || 30)),
+        text: `${pos.highway} · Local · ~${Math.round(Number(path.start_connector?.base_speed_mph || 30))} mph`
+      };
+    }
+    const liveEdge = this.edges.get(pos.edge_id);
+    const ov = edgeOverrides?.get?.(pos.edge_id) || edgeOverrides?.[pos.edge_id] || null;
+    const isClosed = Boolean(ov?.is_closed ?? liveEdge?.is_closed);
+    const state = isClosed ? 'closed' : (ov?.traffic_state || liveEdge?.traffic_state || pos.traffic_state || 'clear');
+    const stateLabel = TRAFFIC_STATE_LABELS[state] || 'Clear';
+    const spd = liveEdge ? Math.round(this.getEdgeEffectiveSpeedMph(liveEdge, edgeOverrides)) : 55;
+    const dir = pos.direction ? ` ${pos.direction}` : '';
+    return {
+      ...pos,
+      traffic_state: state,
+      state_label: stateLabel,
+      speed_mph: spd,
+      text: isClosed
+        ? `${pos.highway}${dir} · Closed`
+        : `${pos.highway}${dir} · ${stateLabel} · ~${spd} mph`
+    };
+  }
+
+  /**
+   * Build a lightweight { "ORIG->DEST": minutes } map using live Dijkstra (mode='time')
+   * so the dispatch Web Worker can stay decoupled from the full graph geometry.
+   */
+  buildLiveTravelMinutesMap(terminalCodes = null, edgeOverrides = null) {
+    const codes = Array.isArray(terminalCodes) && terminalCodes.length > 0
+      ? terminalCodes
+      : Array.from(this.connectors.keys());
+    const out = {};
+    for (const orig of codes) {
+      for (const dest of codes) {
+        if (orig === dest) { out[`${orig}->${dest}`] = 0; continue; }
+        try {
+          const p = this.findShortestPath(orig, dest, { mode: 'time', edgeOverrides });
+          out[`${orig}->${dest}`] = p.travel_minutes;
+        } catch {
+          // Leave absent; engine falls back to avg_speed_mph
+        }
+      }
+    }
+    return out;
   }
 }

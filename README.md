@@ -1,6 +1,6 @@
 # Trucking Simulator
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V5.1.3**（界面徽章显示大版本 **`V5`**）。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V5.2.1**（界面徽章显示大版本 **`V5`**）。
 
 ## 1. 项目介绍
 
@@ -24,6 +24,8 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 * **真实里程表、定时保养与冷机工时**：每次派单结算自动累计牵引车/挂车真实里程（`odometer_miles`）与冷柜 **`TRU` 引擎小时数**（`Chilled`/`Frozen` 100%，`Ambient` 25%）；**Maintenance** 接入全局时钟（牵引车 PM **`180 min / $450`**、挂车 PM **`120 min / $250`**、冷柜独立 **`TRU Service` `120 min / $350`**，均可在 **Settings** 自定义），仅做状态提醒，暂不含故障抛锚或强制锁车；空闲时仍支持 **Side Skirt** 侧裙安装/拆卸
 
+* **Caltrans 校准实时路况与动态调度（V5.0–V5.2）**：内置加州真实曲线有向高速路网（278 节点 / 626 路段 / 20 真实休息站）与每 **15 分钟** 演进的 **Caltrans D7 / PeMS** 校准路况（早晚高峰、周末与路段拥堵聚集）；调度算法直接读取实时路网速度计算时间与 **最多 5 组去重方案卡**（`Max Profit` / `Min Lateness` / `Min Deadhead` / `Fastest Time` / `Shortest Distance`），`Active Dispatches` 实时重算剩余 **ETA** 并在 **`By Tractor`** 展示车辆当前路段与路况（暂不在地图绘制车标）
+
 * **不可变成本利润快照**：历史调度记录、设备位置历史（默认折叠）、洗罐/洗车/保养日志与 JSON 一键导入/导出备份
 
 ## 2. 技术架构
@@ -36,9 +38,9 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
   * 大规模订单启发式搜索（DFS / 模拟退火 SA / 多方案候选生成）、Reefer 染色柴油独立扣费、订单时间窗、`Pre-Trip / Post-Trip` 检查与全局时钟在 JS 层运行
 
-* **多线程调度**：`frontend/js/workers/dispatch-worker.js`（防缓存 `?v=4.4.0`，支持实时进度上报与随时 **Stop Optimization** 保留最佳方案）
+* **多线程调度**：`frontend/js/workers/dispatch-worker.js`（防缓存 `?v=5.2.0`，支持实时进度上报与随时 **Stop Optimization** 保留最佳方案）
 
-* **时钟与实时状态**：`frontend/js/services/clockService.js` 提供纯锚点时间推导、周一至周日循环格式化、车头/挂车/订单实时阶段推导与发车前取消判定；主页面采用轻量级 1 秒局部刷新（`js/app.js?v=5.1.3`），不打断表单输入或地图交互
+* **时钟与实时状态**：`frontend/js/services/clockService.js` 提供纯锚点时间推导、周一至周日循环格式化、车头/挂车/订单实时阶段推导与发车前取消判定；主页面采用轻量级 1 秒局部刷新（`js/app.js?v=5.2.1`），不打断表单输入或地图交互
 
 * **数据与持久化**：
 
@@ -71,7 +73,7 @@ python3 scripts/fetch_osm_ca_highways.py --force         # 强制重新拉取 OS
 python3 scripts/fetch_osm_ca_highways.py --timeout 20    # 自定义单次 OSRM 走廊请求超时（秒，默认 20）
 python3 scripts/fetch_osm_ca_highways.py --skip-snap     # 仅更新高速几何与里程，跳过休息站吸附对齐
 python3 scripts/fetch_us_boundaries.py [--force]           # 拉取官方 US Census 5m/20m 州界与国界（首次自动执行）
-python3 scripts/verify_and_snap_anchors.py [--force]       # 自动校准全部 78 个立交锚点并仅重拉受影响区间（首次自动执行）
+python3 scripts/verify_and_snap_anchors.py [--force]       # 按 4 大区域批量校准全部 78 个立交锚点（避免 429 限流，首次自动执行）
 ```
 
 * **说明**：脚本按加州 30 条高速走廊分段请求 OSRM（主节点 `router.project-osrm.org`，备用 `routing.openstreetmap.de/routed-car`，内置 3 次退避重试、断点续传缓存 `.ca_osrm_cache.json`、失败单段回退与限速保护，实时打印每条高速进度），仅使用 **78 个真实枢纽交叉口锚点**（剔除旧版直线插值 `MP+` 节点，杜绝荒漠土路绕行与掉头三角形），拉取精确单中心线后**重新按 ~`15 mi` 切分双向路段**、重算真实公路 `length_mi`、将 20 个休息站吸附至最近匹配高速边（记录 `snapped_edge_id` 与 `distance_off_road_mi`），并通过原子替换（`.tmp -> os.replace`）写入；若遇断网/超时/SSL 错误则保留本地路网且不错误标记已完成。
@@ -124,7 +126,7 @@ npm start
 
   * **Reefer Ambient Burn**：默认 **`0.2 gal / hr`**（`Ambient` 间歇启停油耗；`Chilled` / `Frozen` 按冷机额定油耗计算）
 
-  * **Average Effective Speed**：默认 **`45 mph`**（基于加州 `55 mph` 法定卡车限速保守折算匝道、坡道与拥堵）
+  * **Fallback Avg Speed**：默认 **`45 mph`**（**仅作离线备用**：当离线高速路网不可用时兜底；正常调度直接使用各路段限速与实时路况速度，加州法定卡车限速 `55 mph` / CVC 22406）
 
   * **Day Cab 策略**：硬上限 **`450 mi`**、过夜酒店费 **`$150/晚`**、货运返程 Bobtail 阈值 **`150 mi`**、手动调车短途接驳阈值 **`100 mi`**（`$2.00/mi`，封顶 `$150`）；闭环与 `Sleeper` 始终 `$0`
 
@@ -213,11 +215,11 @@ npm start
 
 ### Operations（三板块调度中心）
 
-顶部为 **Lower 48 / 加州 8 城物流中心地图**（含 **278** 节点 / **626** 条高速有向路段与 **20** 个可点击查看详情的真实休息站/卡车站；后台预留车辆沿路网定位接口，暂不在地图绘制车标；采用轻度去饱和 OSM 底图（保留高速与普通道路层级区分） + 深色细描边突出 **15 分钟实时路况**（绿 `clear 1.0x` / 黄 `slow 0.65x` / 红 `congested 0.35x`，`zoom >= 9` 自动双线并排显示双向独立路况，右下角附实时图例）+ 固定 3 按钮模式切换：**`Freight Dispatch`** / **`Equipment Repositioning`** / **`Active Dispatches (N)`**。
+顶部为 **Lower 48 / 加州 8 城物流中心地图**（含 **278** 节点 / **626** 条高速有向路段与 **20** 个可点击查看详情的真实休息站/卡车站；后台预留车辆沿路网定位接口，暂不在地图绘制车标；采用轻度去饱和 OSM 底图（保留高速与普通道路层级区分） + 深色细描边突出 **15 分钟实时路况**（绿 `clear 1.0x` / 黄 `slow 0.65x` / 红 `congested 0.35x`，`zoom >= 9` 自动双线并排显示双向独立路况，地图缩放限定 `maxZoom: 15` 保证全州与城市级调度视角整洁，合并共线重合高速最多仅绘 2 条并行线、弹窗保留全部高速编号，右下角附实时图例）+ 固定 3 按钮模式切换：**`Freight Dispatch`** / **`Equipment Repositioning`** / **`Active Dispatches (N)`**。
 
 #### 模式一：Freight Dispatch（订单池与货运优化调度）
 
-* **动态 Load Board（实时订单池）**：位于手动建单上方，依托 **`data/commodities.json`**（93 种加州真实货物：干厢 50、冷链 31、食品级罐车 12）按站点产业特色动态生成 **`17–21` 单**货源；每 **`15 min`** 补充、**`20–90 min`** 随机失效（固定 `380px` 吸顶滚动窗口查看，前台仅显示距装货时间 **`Pickup In`**，隐藏真实失效时间模拟同行随时抢单，且暂停刷新页面不洗牌）；`Earliest Pickup` 落在未来 **`3h`** 内、`Delivery Due` 至少比物理极限多 **`+1h`**；支持按 `Origin` / `Destination` / `Trailer Type` / `Temp Mode` / `Sort` 筛选，点击 **`Accept Load`** 二次校验后转入 `Open Freight Orders` 并自动分配 `LD-xxxx`。
+* **动态 Load Board（实时订单池）**：位于手动建单上方，依托 **`data/commodities.json`**（109 种加州真实货物：干厢 / 冷链 / 食品级罐车 / 散粮斗车）按站点产业特色动态生成 **`17–21` 单**货源；每 **`15 min`** 补充、**`20–90 min`** 随机失效（固定 `380px` 吸顶滚动窗口查看，前台仅显示距装货时间 **`Pickup In`**，隐藏真实失效时间模拟同行随时抢单，且暂停刷新页面不洗牌）；`Earliest Pickup` 落在未来 **`3h`** 内、`Delivery Due` 至少比物理极限多 **`+1h`**；支持按 `Origin` / `Destination` / `Trailer Type` / `Temp Mode` / `Sort` 筛选，点击 **`Accept Load`** 二次校验后转入 `Open Freight Orders` 并自动分配 `LD-xxxx`。
 
 * **真实 TMS 4 分组手动建单（默认折叠）**：
 
@@ -231,7 +233,7 @@ npm start
 
 * **物理与法规约束**：校验容积、托盘、结构载重、联邦 `80,000 lbs` GCWR、`Day Cab 450 mi` 硬上限与返程/酒店规则；自动标记物理不可行订单（**`Recommended to Reject`**）。
 
-* **多方案对比与绝对时间预览**：最多 3 组方案卡切换；预览摘要栏显示 **`Planned at Mon · HH:MM`** 徽章；三张联动表（**`Order Dispatch Schedule`** 的 **`Load → Delivered`**、**`Tractor Movement Schedule`**、**`Tractor Terminal Stop & Wait Schedule`**）全部以 **`Mon–Sun · HH:MM`** 展示，并完整拆出 **`Pre-Trip`**、**`Wait for Pickup`**、装卸与 **`Post-Trip`** 行。
+* **多方案对比与绝对时间预览**：接入实时路网 `roadGraph`（油费/工资保留真实公路里程，行驶耗时使用实时路况 Dijkstra）并提供最多 **5 组去重方案卡**切换（`Max Profit` / `Min Lateness` / `Min Deadhead` / `Fastest Time` / `Shortest Distance`，重合方案自动合并标签）；预览摘要栏显示 **`Planned at Mon · HH:MM`** 徽章；三张联动表（**`Order Dispatch Schedule`** 的 **`Load → Delivered`**、**`Tractor Movement Schedule`**、**`Tractor Terminal Stop & Wait Schedule`**）全部以 **`Mon–Sun · HH:MM`** 展示，并完整拆出 **`Pre-Trip`**、**`Wait for Pickup`**、装卸与 **`Post-Trip`** 行。
 
 * **实时时钟重校验**：点击 **`Start Dispatch`** 时自动检查时间漂移、已过期订单及 `> 6h` 远期锁车，确认后重锚定至当前 `sim_time_min`，仅锁定分配的车辆/挂车/订单，支持**多轮并发调度**。
 
@@ -245,7 +247,7 @@ npm start
 
 * **`Cancel Dispatch`**：当方案仍处于 **`Pre-Trip Check`** 或 **`Waiting for Pickup`**（尚未开始装货或发车）时，卡片提供整单取消按钮，安全释放车辆并将订单退回 `Open`。
 
-* **`Freight` 卡片**提供 **`By Tractor | By Order`** 切换键（默认 `By Tractor`）：`By Order` 展示 **`Commodity`**、按车型区分的 **`Detail`**（Tanker 不显示托盘数）、路线、实时状态、进度 `%` 与 **ETA vs Deadline**；`Reposition` 卡片不含 `Orders` 列。
+* **`Freight` 卡片**提供 **`By Tractor | By Order`** 切换键（默认 `By Tractor`）：`By Tractor` 行内实时显示当前行驶路段与路况（如 `I-5 NB · Clear · ~55 mph`）；`By Order` 展示 **`Commodity`**、按车型区分的 **`Detail`**（Tanker 不显示托盘数）、路线、实时状态、进度 `%` 与 **每 15 分钟随路况动态重算的 ETA vs Deadline**；`Reposition` 卡片不含 `Orders` 列。
 
 * 任一方案全部航段及收车检查结束后自动幂等结算，历史列表默认折叠（原生 `<details>`）。
 
@@ -257,7 +259,7 @@ npm start
 
 ```
 npm run test:c    # 编译并运行纯 C11 核心单元测试（当前 16/16 通过，gcc -std=c11 -O2 -Wall -Wextra -Werror 0 警告）
-npm test          # 运行 JS 集成测试套件（当前 49/49 通过，覆盖 V1–V4.11 全部核心流程、订单池、日历时钟、保养工时、散粮斗车、Dealer 筛选、PDP 链式调配与双检洗车/洗罐）
+npm test          # 运行 JS 集成测试套件（当前 50/50 通过，覆盖 V1–V4.11 全部核心流程、订单池、日历时钟、保养工时、散粮斗车、Dealer 筛选、PDP 链式调配与双检洗车/洗罐）
 npm run test:db   # 运行 SQLite Migration 001/002 UP/DOWN 与约束测试
 
 

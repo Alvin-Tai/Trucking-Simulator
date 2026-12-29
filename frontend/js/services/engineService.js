@@ -1351,8 +1351,10 @@ export function evaluateDispatchSequence({
   let best = rangeFeasible[0];
   let totalEvaluated = candidates.length;
 
-  // Track best plan per real-world dispatcher objective (Max Profit, Min Lateness, Min Deadhead)
+  // Track best plan per real-world dispatcher objective (up to 5: Max Profit, Min Lateness, Min Deadhead, Fastest Time, Shortest Distance)
   const calcEmptyTotal = (p) => round2((p.trips || []).reduce((s, tr) => s + (Number(tr.empty_miles) || 0), 0));
+  const calcTotalMiles = (p) => round2((p.trips || []).reduce((s, tr) => s + (Number(tr.empty_miles) || 0) + (Number(tr.loaded_miles) || 0), 0));
+  const calcTotalTime = (p) => Number(p.makespan_min ?? p.total_drive_min ?? Infinity);
   const compareMinLateness = (a, b) => {
     const ld = (a.late_order_count || 0) - (b.late_order_count || 0);
     if (ld !== 0) return ld;
@@ -1369,11 +1371,29 @@ export function evaluateDispatchSequence({
     if (Math.abs(pd) > 1e-6) return pd;
     return (a.late_order_count || 0) - (b.late_order_count || 0);
   };
+  const compareFastestTime = (a, b) => {
+    const td = calcTotalTime(a) - calcTotalTime(b);
+    if (td !== 0) return td;
+    const pd = (b.total_estimated_profit_usd || 0) - (a.total_estimated_profit_usd || 0);
+    if (Math.abs(pd) > 1e-6) return pd;
+    return calcTotalMiles(a) - calcTotalMiles(b);
+  };
+  const compareShortestDist = (a, b) => {
+    const md = calcTotalMiles(a) - calcTotalMiles(b);
+    if (Math.abs(md) > 0.1) return md;
+    const pd = (b.total_estimated_profit_usd || 0) - (a.total_estimated_profit_usd || 0);
+    if (Math.abs(pd) > 1e-6) return pd;
+    return calcTotalTime(a) - calcTotalTime(b);
+  };
   let bestMinLate = rangeFeasible[0];
   let bestMinDeadhead = rangeFeasible[0];
+  let bestFastest = rangeFeasible[0];
+  let bestShortest = rangeFeasible[0];
   for (const rf of rangeFeasible) {
     if (compareMinLateness(rf, bestMinLate) < 0) bestMinLate = rf;
     if (compareMinDeadhead(rf, bestMinDeadhead) < 0) bestMinDeadhead = rf;
+    if (compareFastestTime(rf, bestFastest) < 0) bestFastest = rf;
+    if (compareShortestDist(rf, bestShortest) < 0) bestShortest = rf;
   }
 
   // V3.1.0: Time-budgeted Simulated Annealing + Top-K Local Search for > 4 batches
@@ -1498,6 +1518,8 @@ export function evaluateDispatchSequence({
           if (!cand.range_feasible) continue;
           if (compareMinLateness(cand, bestMinLate) < 0) bestMinLate = cand;
           if (compareMinDeadhead(cand, bestMinDeadhead) < 0) bestMinDeadhead = cand;
+          if (compareFastestTime(cand, bestFastest) < 0) bestFastest = cand;
+          if (compareShortestDist(cand, bestShortest) < 0) bestShortest = cand;
 
           if (compareDispatchPlans(cand, best) < 0) {
             best = cand;
@@ -1556,17 +1578,26 @@ export function evaluateDispatchSequence({
   const rawOptions = [
     { key: 'max_profit', label: 'Max Profit', desc: 'Highest net profit after penalties', plan: finalizeMeta({ ...best }) },
     { key: 'min_lateness', label: 'Min Lateness', desc: 'Fewest late orders & delay time', plan: finalizeMeta({ ...bestMinLate }) },
-    { key: 'min_deadhead', label: 'Min Deadhead', desc: 'Shortest empty / bobtail miles', plan: finalizeMeta({ ...bestMinDeadhead }) }
+    { key: 'min_deadhead', label: 'Min Deadhead', desc: 'Shortest empty / bobtail miles', plan: finalizeMeta({ ...bestMinDeadhead }) },
+    { key: 'fastest_time', label: 'Fastest Time', desc: 'Lowest total completion time (live traffic)', plan: finalizeMeta({ ...bestFastest }) },
+    { key: 'shortest_distance', label: 'Shortest Distance', desc: 'Lowest total highway miles', plan: finalizeMeta({ ...bestShortest }) }
   ];
-  const seenSigs = new Set();
+  const sigToOption = new Map();
   const options = [];
   for (const opt of rawOptions) {
     const sig = planSig(opt.plan);
-    if (seenSigs.has(sig)) continue;
-    seenSigs.add(sig);
+    if (sigToOption.has(sig)) {
+      const existing = sigToOption.get(sig);
+      if (!existing.option_label.includes(opt.label)) {
+        existing.option_label = `${existing.option_label} · ${opt.label}`;
+      }
+      continue;
+    }
     opt.plan.option_key = opt.key;
     opt.plan.option_label = opt.label;
     opt.plan.option_desc = opt.desc;
+    opt.plan.total_miles = calcTotalMiles(opt.plan);
+    sigToOption.set(sig, opt.plan);
     options.push(opt.plan);
   }
 
@@ -1579,6 +1610,21 @@ export function evaluateDispatchSequence({
 }
 
 export const DEFAULT_AVG_SPEED_MPH = 45;
+
+export function resolveLegDriveMinutes(origin, dest, miles, settings = {}) {
+  const m = Math.max(0, Number(miles) || 0);
+  if (m <= 0) return 0;
+  const liveMap = settings?.live_travel_minutes_map;
+  if (liveMap && origin && dest) {
+    const key = `${origin}->${dest}`;
+    const liveMin = Number(liveMap[key]);
+    if (Number.isFinite(liveMin) && liveMin > 0) {
+      return Math.round(liveMin);
+    }
+  }
+  const avgSpeedMph = Number(settings?.avg_speed_mph) > 0 ? Number(settings.avg_speed_mph) : DEFAULT_AVG_SPEED_MPH;
+  return Math.round((m / avgSpeedMph) * 60);
+}
 export const DEFAULT_DAY_CAB_MAX_MILES = 300;
 export const DEFAULT_DAY_CAB_HARD_MAX_MILES = 450;
 export const DEFAULT_DAY_CAB_RETURN_HOME_THRESHOLD_MI = 150;
@@ -1747,7 +1793,7 @@ export function annotatePlanWithTiming(plan, orders, tractorsInput = [], setting
     const trkId = trip.tractor_unit_id;
     const trlId = trip.trailer_unit_id;
     const legMiles = (Number(trip.empty_miles) || 0) + (Number(trip.loaded_miles) || 0);
-    const driveMin = Math.round((legMiles / avgSpeedMph) * 60);
+    const driveMin = resolveLegDriveMinutes(trip.origin_terminal, trip.destination_terminal, legMiles, settings);
 
     const rawStartTrk = tractorTimeMin.get(trkId) || 0;
     let preTripStartMin = null;
@@ -2332,7 +2378,7 @@ export function evaluateManualRepositionPlan({ legs, tractorsInput, trailersInpu
       trailer_fuel_bonus_pct: trl && trl.has_side_skirt ? (trl.skirt_fuel_bonus_pct || 0) : 0,
       revenue_override_usd: 0
     });
-    const driveMin = Math.round((miles / avgSpeedMph) * 60);
+    const driveMin = resolveLegDriveMinutes(origin, dest, miles, settings);
     const rawReadyTrk = trkTime.get(trkId) || 0;
     let preTripStartMin = null;
     let preTripEndMin = null;

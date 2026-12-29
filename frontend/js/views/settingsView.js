@@ -62,9 +62,9 @@ export function renderSettingsView(container, ctx) {
               <input name="reefer_ambient_fuel_burn_gph" type="number" step="0.05" min="0" value="${s.reefer_ambient_fuel_burn_gph ?? 0.2}" required />
               <span class="muted" style="font-size:11px;">Intermittent Start-Stop burn for Ambient mode (Chilled/Frozen use TRU rating).</span>
             </label>
-            <label class="field" style="grid-column: 1 / -1;">Average Effective Speed (mph)
+            <label class="field" style="grid-column: 1 / -1;">Fallback Avg Speed (mph)
               <input name="avg_speed_mph" type="number" step="1" min="1" max="80" value="${s.avg_speed_mph || 45}" required />
-              <span class="muted" style="font-size:11px;">CA truck limit: 55 mph (CVC 22406). Default 45 mph accounts for grades, ramps, and traffic.</span>
+              <span class="muted" style="font-size:11px;">Fallback only when the offline highway graph is unavailable. Live dispatches use per-segment highway speeds &amp; real-time traffic (CA truck limit: 55 mph, CVC 22406).</span>
             </label>
           </div>
         </div>
@@ -185,10 +185,10 @@ export function renderSettingsView(container, ctx) {
               <span class="muted" style="font-size:11px;">Estimated chassis/brake/tire PM fee ($250 default).</span>
             </label>
             <label class="field">Reefer TRU Due Soon (hrs)
-              <input name="tru_pm_warn_hours" type="number" step="25" min="0" value="${s.tru_pm_warn_hours ?? 500}" required />
+              <input name="tru_pm_warn_hours" type="number" step="25" min="0" value="${s.tru_pm_warn_hours ?? 1000}" required />
             </label>
             <label class="field">Reefer TRU Overdue (hrs)
-              <input name="tru_pm_overdue_hours" type="number" step="25" min="0" value="${s.tru_pm_overdue_hours ?? 750}" required />
+              <input name="tru_pm_overdue_hours" type="number" step="25" min="0" value="${s.tru_pm_overdue_hours ?? 1250}" required />
             </label>
             <label class="field">Reefer TRU Service Duration (min)
               <input name="tru_pm_minutes" type="number" step="10" min="0" value="${s.tru_pm_minutes ?? 120}" required />
@@ -218,7 +218,7 @@ export function renderSettingsView(container, ctx) {
     const fd = new FormData(e.target);
     const avgSpeed = Number(fd.get('avg_speed_mph'));
     if (!(avgSpeed > 0)) {
-      ctx.showBanner('Average effective speed must be greater than 0 mph.', 'error');
+      ctx.showBanner('Fallback avg speed must be greater than 0 mph.', 'error');
       return;
     }
     ctx.repo.updateSettings({
