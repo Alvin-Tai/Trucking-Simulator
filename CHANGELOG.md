@@ -2,6 +2,14 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [5.4.2] - 2026-12-29
+### Changed
+- **Switched GIS Source to Official USDOT BTS National Highway System (NHS) (`scripts/build_roads_from_gis.py`)**:
+  - Replaced the retired Caltrans `CHhighway/SHN_Lines` MapServer/FeatureServer URL (`Service not found`) with the live federally hosted **`NTAD_National_Highway_System/FeatureServer/0`** on Esri ArcGIS Online (`services.arcgis.com`), covering all 50 US states (California filtered via `STFIPS=6`).
+  - Uses `resultOffset` pagination + exact Python matching across `SIGN1`, `SIGNT1`, `SIGNN1`, and `LNAME` (and stays backward-compatible with Caltrans `Route` in offline `--input` files).
+  - Stamps `geometry_source = "usdot_nhs_gis_v1"` so future `start.command` launches skip in `0s`.
+- **Docs**: Updated `README.md` (`V5.4.2`) and bumped `frontend/index.html` to `js/app.js?v=5.4.2` (UI badge stays **`V5`**).
+
 ## [5.4.1] - 2026-12-29
 ### Fixed
 - **Caltrans `SHN_Lines` GIS Fetch Fallback & Diagnostics (`scripts/build_roads_from_gis.py`)**:

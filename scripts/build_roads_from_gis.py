@@ -1,25 +1,23 @@
 #!/usr/bin/env python3
 """
-V5.4.1 Official Caltrans SHN_Lines GIS Highway Geometry Builder (Python 3 stdlib).
+V5.4.2 Official USDOT BTS National Highway System (NHS) GIS Geometry Builder (Python 3 stdlib).
 
-Replaces the legacy "anchor + OSRM navigation" pipeline with official vector
-centerlines from Caltrans State Highway Network (SHN_Lines):
-  https://caltrans-gis.dot.ca.gov/arcgis/rest/services/CHhighway/SHN_Lines/FeatureServer/0
-Dataset portal (for optional offline local GeoJSON download):
-  https://lab.data.ca.gov/dataset/state-highway-network-lines
+Replaces the legacy "anchor + OSRM navigation" pipeline AND the retired Caltrans
+`CHhighway/SHN_Lines` MapServer endpoint with the live, federally maintained
+USDOT BTS / FHWA National Transportation Atlas Database (NTAD) NHS FeatureServer:
+  https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_National_Highway_System/FeatureServer/0
 
-V5.4.1 improvements:
-- Automatic ordered fallback across verified Caltrans ArcGIS REST endpoints and
-  response formats (`f=geojson` and `f=json` Esri polyline `paths`), caching the
-  first working endpoint for all remaining routes.
-- Detailed HTTP error diagnostics (status code, endpoint label, short body snippet)
-  and fast abort when the server is systematically unreachable (no 30x error spam).
-- Optional offline local file support via `--input <path>` (or auto-detected
-  `data/roads/sources/SHN_Lines.geojson` / `SHN_Lines.json`).
-- Keeps every existing node ID, edge ID, direction, terminal connector, border node,
+Why this permanently fixes both map glitches AND Caltrans 404 errors:
+- Hosted on Esri ArcGIS Online cloud (services.arcgis.com), covering all 50 US states.
+- Zero OSRM city-block detours, zero ramp U-turn triangles, zero Overpass 429 limits.
+- Filters California cleanly via STFIPS=6 (ready for future multi-state expansion).
+- Paginates automatically with resultOffset + exact Python matching of highway labels
+  (I-5, US-101, SR-91, etc.) so formatting variations like "I5" / "I-005" / "I 5" all match.
+- Preserves every existing node ID, edge ID, direction, terminal connector, border node,
   and rest-area link 100% intact for Dijkstra, live traffic, and roadwork closures.
-- Stamps geometry_source = "caltrans_shn_gis_v1" so future start.command launches
-  skip in 0s unless --force is passed.
+- Supports offline local GeoJSON/JSON files via `--input <path>` (or auto-detected
+  `data/roads/sources/SHN_Lines.geojson` / `NHS.geojson`) for both NHS and Caltrans schemas.
+- Stamps geometry_source = "usdot_nhs_gis_v1" so future start.command launches skip in 0s.
 """
 import argparse
 import datetime
@@ -27,6 +25,7 @@ import heapq
 import json
 import math
 import os
+import re
 import sys
 import urllib.error
 import urllib.parse
@@ -36,42 +35,16 @@ from collections import defaultdict
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CA_JSON = os.path.join(ROOT, "data", "roads", "states", "ca.json")
 LOCAL_SOURCE_CANDIDATES = [
+    os.path.join(ROOT, "data", "roads", "sources", "NHS.geojson"),
     os.path.join(ROOT, "data", "roads", "sources", "SHN_Lines.geojson"),
     os.path.join(ROOT, "data", "roads", "sources", "SHN_Lines.json"),
+    os.path.join(ROOT, "data", "roads", "NHS.geojson"),
     os.path.join(ROOT, "data", "roads", "SHN_Lines.geojson"),
 ]
-SHN_ENDPOINTS = [
-    (
-        "CHhighway/FeatureServer/geojson",
-        "https://caltrans-gis.dot.ca.gov/arcgis/rest/services/CHhighway/SHN_Lines/FeatureServer/0/query",
-        "geojson",
-    ),
-    (
-        "CHhighway/FeatureServer/json",
-        "https://caltrans-gis.dot.ca.gov/arcgis/rest/services/CHhighway/SHN_Lines/FeatureServer/0/query",
-        "json",
-    ),
-    (
-        "CHhighway/MapServer/geojson",
-        "https://caltrans-gis.dot.ca.gov/arcgis/rest/services/CHhighway/SHN_Lines/MapServer/0/query",
-        "geojson",
-    ),
-    (
-        "CHhighway/MapServer/json",
-        "https://caltrans-gis.dot.ca.gov/arcgis/rest/services/CHhighway/SHN_Lines/MapServer/0/query",
-        "json",
-    ),
-    (
-        "CHHighway/FeatureServer/json",
-        "https://caltrans-gis.dot.ca.gov/arcgis/rest/services/CHHighway/SHN_Lines/FeatureServer/0/query",
-        "json",
-    ),
-    (
-        "CHHighway/MapServer/json",
-        "https://caltrans-gis.dot.ca.gov/arcgis/rest/services/CHHighway/SHN_Lines/MapServer/0/query",
-        "json",
-    ),
-]
+NHS_QUERY_URL = (
+    "https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/"
+    "NTAD_National_Highway_System/FeatureServer/0/query"
+)
 REQUEST_HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
@@ -79,7 +52,7 @@ REQUEST_HEADERS = {
     ),
     "Accept": "application/json, application/geo+json;q=0.9, */*;q=0.8",
 }
-GIS_SOURCE_TAG = "caltrans_shn_gis_v1"
+GIS_SOURCE_TAG = "usdot_nhs_gis_v1"
 
 
 def haversine_mi(lat1, lng1, lat2, lng2):
@@ -129,66 +102,25 @@ def dp_simplify(coords, tol_deg=0.0005):
     return [coords[i] for i in sorted(keep)]
 
 
-def parse_route_num(hw_label):
-    """'I-5' -> 5, 'SR-91' -> 91, 'US-101' -> 101."""
-    digits = "".join(ch for ch in str(hw_label) if ch.isdigit())
-    return int(digits) if digits else None
+def parse_hw_key(hw_label):
+    """'I-5' -> ('I', 5), 'US-101' -> ('U', 101), 'SR-91' -> ('S', 91)."""
+    s = str(hw_label or "").strip().upper()
+    m = re.search(r"(\d+)", s)
+    if not m:
+        return None, None
+    rnum = int(m.group(1))
+    if s.startswith("I"):
+        return "I", rnum
+    if s.startswith("US") or s.startswith("U-") or s.startswith("U "):
+        return "U", rnum
+    if s.startswith("SR") or s.startswith("CA") or s.startswith("SH") or s.startswith("S-") or s.startswith("S "):
+        return "S", rnum
+    return None, rnum
 
 
-def _short_snippet(text, limit=140):
+def _short_snippet(text, limit=160):
     clean = " ".join(str(text or "").split())
     return clean[:limit] + ("..." if len(clean) > limit else "")
-
-
-def _request_endpoint(endpoint_tuple, route_num, timeout_sec):
-    label, base_url, fmt = endpoint_tuple
-    params = urllib.parse.urlencode({
-        "where": f"Route={route_num}",
-        "outFields": "Route,Direction,AlignCode,County",
-        "outSR": "4326",
-        "returnGeometry": "true",
-        "f": fmt,
-        "resultRecordCount": "2000",
-    })
-    url = f"{base_url}?{params}"
-    req = urllib.request.Request(url, headers=REQUEST_HEADERS)
-    try:
-        with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
-            raw = resp.read().decode("utf-8", errors="replace")
-        payload = json.loads(raw)
-        if isinstance(payload, dict) and payload.get("error"):
-            err_obj = payload["error"]
-            msg = err_obj.get("message") or str(err_obj)
-            raise RuntimeError(f"ArcGIS error from {label}: {_short_snippet(msg)}")
-        return payload, label
-    except urllib.error.HTTPError as err:
-        body = ""
-        try:
-            body = _short_snippet(err.read().decode("utf-8", errors="replace"))
-        except Exception:
-            pass
-        detail = f"HTTP {err.code} {err.reason}"
-        if body:
-            detail += f" [{body}]"
-        raise RuntimeError(f"{label}: {detail}") from err
-    except urllib.error.URLError as err:
-        raise RuntimeError(f"{label}: URL error ({err.reason})") from err
-
-
-def fetch_caltrans_route(route_num, timeout_sec, preferred_endpoint=None):
-    """
-    Query Caltrans SHN_Lines using the cached working endpoint if available,
-    otherwise probe verified endpoints in order and return (payload, working_endpoint).
-    """
-    candidates = [preferred_endpoint] if preferred_endpoint else list(SHN_ENDPOINTS)
-    errors = []
-    for ep in candidates:
-        try:
-            payload, _ = _request_endpoint(ep, route_num, timeout_sec)
-            return payload, ep
-        except Exception as err:
-            errors.append(str(err))
-    raise RuntimeError(" | ".join(errors))
 
 
 def _normalize_ring(coords):
@@ -201,41 +133,152 @@ def _normalize_ring(coords):
     return out
 
 
-def extract_segments(payload, route_num=None):
-    """
-    Extract clean [lat, lng] line segments from either:
-    - GeoJSON FeatureCollection (features[].geometry.type in LineString/MultiLineString)
-    - Esri ArcGIS JSON response (features[].geometry.paths)
-    Optionally filters features by integer Route when loading a statewide file.
-    """
+def _feature_segments(feat):
     segs = []
-    for feat in payload.get("features", []) or []:
-        if route_num is not None:
-            props = feat.get("properties") or feat.get("attributes") or {}
-            raw_r = props.get("Route") if "Route" in props else props.get("ROUTE")
-            if raw_r is not None:
-                try:
-                    if int(raw_r) != int(route_num):
-                        continue
-                except (TypeError, ValueError):
-                    continue
-        geom = feat.get("geometry") or {}
-        gtype = geom.get("type")
-        if gtype == "LineString":
-            norm = _normalize_ring(geom.get("coordinates") or [])
+    geom = feat.get("geometry") or {}
+    gtype = geom.get("type")
+    if gtype == "LineString":
+        norm = _normalize_ring(geom.get("coordinates") or [])
+        if len(norm) >= 2:
+            segs.append(norm)
+    elif gtype == "MultiLineString":
+        for part in geom.get("coordinates") or []:
+            norm = _normalize_ring(part)
             if len(norm) >= 2:
                 segs.append(norm)
-        elif gtype == "MultiLineString":
-            for part in geom.get("coordinates") or []:
-                norm = _normalize_ring(part)
-                if len(norm) >= 2:
-                    segs.append(norm)
-        elif "paths" in geom:
-            for part in geom.get("paths") or []:
-                norm = _normalize_ring(part)
-                if len(norm) >= 2:
-                    segs.append(norm)
+    elif "paths" in geom:
+        for part in geom.get("paths") or []:
+            norm = _normalize_ring(part)
+            if len(norm) >= 2:
+                segs.append(norm)
     return segs
+
+
+def _feature_route_keys(props):
+    """
+    Extract canonical (prefix, route_num) keys from either:
+    - USDOT NHS features (SIGN1, SIGNT1, SIGNN1, LNAME)
+    - Caltrans SHN features (Route)
+    Returns a set of (prefix_or_None, int_route_num).
+    """
+    keys = set()
+    # Caltrans SHN schema
+    raw_r = props.get("Route") if "Route" in props else props.get("ROUTE")
+    if raw_r is not None:
+        try:
+            keys.add((None, int(raw_r)))
+        except (TypeError, ValueError):
+            pass
+
+    # USDOT NHS schema
+    signt = str(props.get("SIGNT1") or "").strip().upper()
+    sign1 = str(props.get("SIGN1") or "").strip().upper()
+    signn1 = props.get("SIGNN1")
+    lname = str(props.get("LNAME") or "").strip().upper()
+
+    if signn1 is not None and str(signn1).strip() != "":
+        m = re.search(r"(\d+)", str(signn1))
+        if m:
+            p = signt[:1] if signt in ("I", "U", "S") else None
+            keys.add((p, int(m.group(1))))
+
+    if sign1:
+        p, n = parse_hw_key(sign1)
+        if n is not None:
+            if p is None and signt in ("I", "U", "S"):
+                p = signt
+            keys.add((p, n))
+
+    # Fallback: match common labels like "I-5", "US-101", "SR-91", "CA-99" inside LNAME
+    if lname:
+        for prefix_pat, p_code in ((r"\bI[-\s]?(\d+)\b", "I"), (r"\bUS[-\s]?(\d+)\b", "U"), (r"\b(?:SR|CA)[-\s]?(\d+)\b", "S")):
+            for m in re.finditer(prefix_pat, lname):
+                keys.add((p_code, int(m.group(1))))
+    return keys
+
+
+def group_segments_by_highway(features, target_hw_labels):
+    """Bucket geometry segments by exact target highway labels from ca.json."""
+    by_hw = defaultdict(list)
+    label_lookup = defaultdict(list)
+    for hw in target_hw_labels:
+        p, n = parse_hw_key(hw)
+        if n is not None:
+            label_lookup[(p, n)].append(hw)
+            label_lookup[(None, n)].append(hw)
+
+    for feat in features:
+        props = feat.get("properties") or feat.get("attributes") or {}
+        rkeys = _feature_route_keys(props)
+        if not rkeys:
+            continue
+        matched_hws = set()
+        for p, n in rkeys:
+            if p is not None and (p, n) in label_lookup:
+                matched_hws.update(label_lookup[(p, n)])
+            elif p is None and (None, n) in label_lookup:
+                matched_hws.update(label_lookup[(None, n)])
+        if not matched_hws:
+            continue
+        segs = _feature_segments(feat)
+        if not segs:
+            continue
+        for hw in matched_hws:
+            by_hw[hw].extend(segs)
+    return by_hw
+
+
+def fetch_nhs_state_features(stfips, timeout_sec, page_size=2000):
+    """
+    Download all Interstate/US/State highway NHS segments for a state (CA=6)
+    from the official USDOT BTS ArcGIS Online FeatureServer with pagination.
+    """
+    all_features = []
+    offset = 0
+    where_clause = f"STFIPS={stfips} AND SIGNT1 IN ('I','U','S')"
+    page_num = 0
+    while True:
+        page_num += 1
+        params = urllib.parse.urlencode({
+            "where": where_clause,
+            "outFields": "STFIPS,SIGN1,SIGNT1,SIGNN1,LNAME",
+            "outSR": "4326",
+            "returnGeometry": "true",
+            "resultRecordCount": str(page_size),
+            "resultOffset": str(offset),
+            "f": "json",
+        })
+        url = f"{NHS_QUERY_URL}?{params}"
+        req = urllib.request.Request(url, headers=REQUEST_HEADERS)
+        try:
+            with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
+                raw = resp.read().decode("utf-8", errors="replace")
+            payload = json.loads(raw)
+        except urllib.error.HTTPError as err:
+            body = ""
+            try:
+                body = _short_snippet(err.read().decode("utf-8", errors="replace"))
+            except Exception:
+                pass
+            raise RuntimeError(f"HTTP {err.code} {err.reason}" + (f" [{body}]" if body else "")) from err
+        except urllib.error.URLError as err:
+            raise RuntimeError(f"URL error ({err.reason})") from err
+
+        if isinstance(payload, dict) and payload.get("error"):
+            err_obj = payload["error"]
+            raise RuntimeError(f"ArcGIS error: {_short_snippet(err_obj.get('message') or err_obj)}")
+
+        feats = payload.get("features") or []
+        all_features.extend(feats)
+        print(f"[gis]   page {page_num}: +{len(feats)} features (total {len(all_features)})", flush=True)
+
+        exceeded = bool(payload.get("exceededTransferLimit"))
+        if not feats or (not exceeded and len(feats) < page_size):
+            break
+        offset += len(feats)
+        if page_num >= 40:
+            break
+    return all_features
 
 
 def find_nearest_vertex(segs, lat, lng, max_mi=3.0):
@@ -254,7 +297,7 @@ def find_nearest_vertex(segs, lat, lng, max_mi=3.0):
 
 def stitch_shortest_chain(segs, start_lat, start_lng, end_lat, end_lng):
     """
-    Build a smooth path along official Caltrans SHN segments between two anchors
+    Build a smooth path along official GIS segments between two anchors
     using Dijkstra over segment endpoints (0.35 mi snap tolerance).
     Returns None if no clean chain exists so caller safely preserves existing coords.
     """
@@ -362,23 +405,29 @@ def find_local_source(explicit_path):
 
 def main():
     ap = argparse.ArgumentParser(
-        description="Build CA highway geometry directly from official Caltrans SHN_Lines GIS."
+        description="Build CA highway geometry directly from official USDOT BTS NHS GIS."
     )
     ap.add_argument(
         "--force",
         action="store_true",
-        help="Re-fetch official Caltrans GIS geometry even if already built.",
+        help="Re-fetch official GIS geometry even if already built.",
     )
     ap.add_argument(
         "--timeout",
         type=int,
-        default=25,
-        help="Per-route request timeout in seconds (default: 25).",
+        default=30,
+        help="Per-page request timeout in seconds (default: 30).",
+    )
+    ap.add_argument(
+        "--state-fips",
+        type=int,
+        default=6,
+        help="State FIPS code for NHS query (default: 6 = California).",
     )
     ap.add_argument(
         "--input",
         default=None,
-        help="Optional local Caltrans SHN_Lines GeoJSON/JSON file (offline build).",
+        help="Optional local NHS or Caltrans GeoJSON/JSON file (offline build).",
     )
     args = ap.parse_args()
 
@@ -388,83 +437,62 @@ def main():
 
     ca = json.load(open(CA_JSON, "r", encoding="utf-8"))
     if ca.get("geometry_source") == GIS_SOURCE_TAG and not args.force:
-        print("[gis] Official Caltrans SHN_Lines geometry already loaded (skipping).", flush=True)
+        print("[gis] Official USDOT NHS GIS geometry already loaded (skipping).", flush=True)
         return 0
 
-    by_hw = defaultdict(list)
+    by_hw_edges = defaultdict(list)
     for e in ca.get("edges", []):
-        by_hw[e["highway"]].append(e)
+        by_hw_edges[e["highway"]].append(e)
 
-    updated_edges = 0
-    total_edges = len(ca.get("edges", []))
-    failed_routes = []
     local_file = find_local_source(args.input)
+    features = []
 
     if local_file:
         if not os.path.isfile(local_file):
             print(f"[gis] Local source file not found: {local_file}", flush=True)
             return 1
-        print(f"[gis] Loading local Caltrans SHN_Lines file: {local_file} ...", flush=True)
-        local_payload = json.load(open(local_file, "r", encoding="utf-8"))
-        for hw in sorted(by_hw.keys()):
-            rnum = parse_route_num(hw)
-            if rnum is None:
-                continue
-            edges = by_hw[hw]
-            segs = extract_segments(local_payload, route_num=rnum)
-            if not segs:
-                print(f"[gis]   {hw} (Route={rnum}, {len(edges)} edges) ... NO FEATURES (kept existing)", flush=True)
-                continue
-            hw_ok = update_edges_from_segments(edges, segs)
-            updated_edges += hw_ok
-            print(f"[gis]   {hw} (Route={rnum}, {len(edges)} edges) ... OK ({hw_ok}/{len(edges)} updated)", flush=True)
+        print(f"[gis] Loading local GIS file: {local_file} ...", flush=True)
+        payload = json.load(open(local_file, "r", encoding="utf-8"))
+        features = payload.get("features") or []
+        print(f"[gis] Loaded {len(features)} features from local file.", flush=True)
     else:
         print(
-            f"[gis] Fetching official Caltrans SHN_Lines centerlines for {len(by_hw)} highways "
-            f"(with automatic endpoint/format fallback) ...",
+            f"[gis] Fetching official USDOT BTS National Highway System (STFIPS={args.state_fips}) ...",
             flush=True,
         )
-        working_ep = None
-        for idx, hw in enumerate(sorted(by_hw.keys())):
-            rnum = parse_route_num(hw)
-            if rnum is None:
-                continue
-            edges = by_hw[hw]
-            print(f"[gis]   {hw} (Route={rnum}, {len(edges)} edges) ... ", end="", flush=True)
-            try:
-                payload, ep = fetch_caltrans_route(rnum, args.timeout, preferred_endpoint=working_ep)
-                if working_ep is None:
-                    working_ep = ep
-                    print(f"[using {ep[0]}] ", end="", flush=True)
-                segs = extract_segments(payload)
-                if not segs:
-                    print("NO FEATURES (kept existing)", flush=True)
-                    continue
-                hw_ok = update_edges_from_segments(edges, segs)
-                updated_edges += hw_ok
-                print(f"OK ({hw_ok}/{len(edges)} edges updated from Caltrans GIS)", flush=True)
-            except Exception as err:
-                failed_routes.append((hw, str(err)))
-                print(f"FAIL ({err}) — kept existing", flush=True)
-                if idx == 0 and working_ep is None:
-                    print(
-                        "[gis] All Caltrans REST endpoints failed on the first route; aborting early to avoid repeated failures.",
-                        flush=True,
-                    )
-                    print(
-                        "[gis] Tip: Download the official GeoJSON from "
-                        "https://lab.data.ca.gov/dataset/state-highway-network-lines "
-                        "and save it to data/roads/sources/SHN_Lines.geojson (or pass --input <file>).",
-                        flush=True,
-                    )
-                    break
+        try:
+            features = fetch_nhs_state_features(args.state_fips, args.timeout)
+        except Exception as err:
+            print(f"[gis] FAIL ({err})", flush=True)
+            print("[gis] Offline or USDOT NHS unreachable; kept existing local road graph intact.", flush=True)
+            return 0
 
-    if updated_edges > 0 and not failed_routes:
+    if not features:
+        print("[gis] No features returned; kept existing local road graph intact.", flush=True)
+        return 0
+
+    segs_by_hw = group_segments_by_highway(features, sorted(by_hw_edges.keys()))
+    updated_edges = 0
+    total_edges = len(ca.get("edges", []))
+    missing_hws = []
+
+    for hw in sorted(by_hw_edges.keys()):
+        edges = by_hw_edges[hw]
+        segs = segs_by_hw.get(hw) or []
+        if not segs:
+            missing_hws.append(hw)
+            print(f"[gis]   {hw} ({len(edges)} edges) ... NO MATCHING NHS SEGMENTS (kept existing)", flush=True)
+            continue
+        hw_ok = update_edges_from_segments(edges, segs)
+        updated_edges += hw_ok
+        print(f"[gis]   {hw} ({len(edges)} edges, {len(segs)} segs) ... OK ({hw_ok}/{len(edges)} updated)", flush=True)
+
+    if updated_edges > 0 and not missing_hws:
         ca["geometry_source"] = GIS_SOURCE_TAG
         ca["geometry_updated_at"] = datetime.date.today().isoformat()
         atomic_write_json(CA_JSON, ca)
         print(
-            f"[gis] Done! Updated {updated_edges}/{total_edges} edges cleanly from official Caltrans SHN_Lines.",
+            f"[gis] Done! Updated {updated_edges}/{total_edges} edges cleanly from official USDOT BTS NHS.",
             flush=True,
         )
     elif updated_edges > 0:
@@ -473,11 +501,11 @@ def main():
         atomic_write_json(CA_JSON, ca)
         print(
             f"[gis] Partial update: {updated_edges}/{total_edges} edges updated "
-            f"({len(failed_routes)} routes kept existing).",
+            f"({len(missing_hws)} highways kept existing: {', '.join(missing_hws)}).",
             flush=True,
         )
     else:
-        print("[gis] Offline or Caltrans GIS unreachable; kept existing local road graph intact.", flush=True)
+        print("[gis] No edges matched; kept existing local road graph intact.", flush=True)
     return 0
 
 
