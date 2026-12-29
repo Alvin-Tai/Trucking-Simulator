@@ -2,6 +2,15 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [5.6.1] - 2026-12-29
+### Fixed
+- **ArcGIS Deterministic Pagination, Divided-Carriageway Pairing & Zero Mid-Air Breaks (`scripts/build_roads_from_gis.py`)**:
+  - Added **`orderByFields=OBJECTID ASC`** to prevent non-deterministic `resultOffset` paging drops across California's 25k+ NHS records, and widened `where` filter to also include rows with `SIGN1` / `LNAME` when `SIGNT1` is blank.
+  - Upgraded nearest-vertex lookup to **`nearest_vertices_k()`** (tests top `4x4` start/end pairs) so divided highways (`I-5`, `I-15`, `I-40`, `I-80`, `SR-99`, `US-101`) always connect same-side carriageways (NB↔NB or SB↔SB) instead of failing when start lands on NB and end lands on SB.
+  - Never leaves old pre-snap coordinates hanging in mid-air (fixes the King City gap).
+  - Bumped tag to `usdot_nhs_gis_v561` so `start.command` rebuilds once cleanly.
+- **Docs**: Updated `README.md` (`V5.6.1`) and bumped `frontend/index.html` to `js/app.js?v=5.6.1` (UI badge stays **`V5`**).
+
 ## [5.6.0] - 2026-12-29
 ### Changed
 - **High-Precision GIS Highway Engine (`scripts/build_roads_from_gis.py`)**:

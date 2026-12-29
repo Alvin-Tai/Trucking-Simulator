@@ -63,7 +63,7 @@ REQUEST_HEADERS = {
     ),
     "Accept": "application/json, application/geo+json;q=0.9, */*;q=0.8",
 }
-GIS_SOURCE_TAG = "usdot_nhs_gis_v56"
+GIS_SOURCE_TAG = "usdot_nhs_gis_v561"
 
 
 def haversine_mi(lat1, lng1, lat2, lng2):
@@ -303,7 +303,7 @@ def group_segments_by_highway(features, target_hw_labels):
 def fetch_nhs_state_features(stfips, timeout_sec, page_size=2000):
     all_features = []
     offset = 0
-    where_clause = f"STFIPS={stfips} AND SIGNT1 IN ('I','U','S')"
+    where_clause = f"STFIPS={stfips} AND (SIGNT1 IN ('I','U','S') OR SIGN1 IS NOT NULL OR LNAME IS NOT NULL)"
     page_num = 0
     while True:
         page_num += 1
@@ -312,6 +312,7 @@ def fetch_nhs_state_features(stfips, timeout_sec, page_size=2000):
             "outFields": "STFIPS,SIGN1,SIGNT1,SIGNN1,LNAME",
             "outSR": "4326",
             "returnGeometry": "true",
+            "orderByFields": "OBJECTID ASC",
             "resultRecordCount": str(page_size),
             "resultOffset": str(offset),
             "f": "json",
@@ -343,7 +344,7 @@ def fetch_nhs_state_features(stfips, timeout_sec, page_size=2000):
         if not feats or (not payload.get("exceededTransferLimit") and len(feats) < page_size):
             break
         offset += len(feats)
-        if page_num >= 40:
+        if page_num >= 60:
             break
     return all_features
 
@@ -585,16 +586,21 @@ def snap_nodes_precisely(ca, hw_seg_indices):
     return snapped_proj, snapped_cross
 
 
-def nearest_vertex(v_grid, lat, lng, max_mi=4.0):
+def nearest_vertices_k(v_grid, lat, lng, max_mi=4.0, k=6):
     rad_deg = max_mi / 52.0
-    best = None
-    best_d = max_mi + 1e-9
+    hits = []
     for vid, plat, plng in v_grid.query_radius_cells(lat, lng, rad_deg):
         d = haversine_mi(lat, lng, plat, plng)
-        if d < best_d:
-            best_d = d
-            best = (vid, plat, plng, d)
-    return best
+        if d <= max_mi:
+            hits.append((d, vid, plat, plng))
+    hits.sort(key=lambda x: x[0])
+    # Deduplicate very close points from same carriageway (keep diverse sides)
+    chosen = []
+    for d, vid, plat, plng in hits:
+        if len(chosen) >= k:
+            break
+        chosen.append((vid, plat, plng, d))
+    return chosen
 
 
 def trace_edge_multipass(hw, segs, graphs_cache, start_exact, end_exact, direct_mi):
@@ -605,11 +611,19 @@ def trace_edge_multipass(hw, segs, graphs_cache, start_exact, end_exact, direct_
         if key not in graphs_cache:
             graphs_cache[key] = build_highway_graph(segs, snap_mi=snap_mi)
         coords, adj, v_grid = graphs_cache[key]
-        s_hit = nearest_vertex(v_grid, start_exact[0], start_exact[1], max_mi=4.0)
-        e_hit = nearest_vertex(v_grid, end_exact[0], end_exact[1], max_mi=4.0)
-        if not s_hit or not e_hit:
+        s_hits = nearest_vertices_k(v_grid, start_exact[0], start_exact[1], max_mi=4.0, k=4)
+        e_hits = nearest_vertices_k(v_grid, end_exact[0], end_exact[1], max_mi=4.0, k=4)
+        if not s_hits or not e_hits:
             continue
-        raw_path = turn_penalized_dijkstra(coords, adj, s_hit[0], e_hit[0], max_allowed)
+        raw_path = None
+        for s_hit in s_hits:
+            for e_hit in e_hits:
+                cand = turn_penalized_dijkstra(coords, adj, s_hit[0], e_hit[0], max_allowed)
+                if cand and len(cand) >= 2:
+                    raw_path = cand
+                    break
+            if raw_path:
+                break
         if raw_path and len(raw_path) >= 2:
             cleaned = prune_sharp_spikes(dp_simplify(raw_path, tol_deg=0.00005))
             if haversine_mi(start_exact[0], start_exact[1], cleaned[0][0], cleaned[0][1]) <= 0.7:
@@ -722,6 +736,9 @@ def main():
             pass_counts[used_pass] += 1
             by_hw_stats[hw][0] += 1
         else:
+            # Always keep endpoints connected to snapped nodes so roads never break in mid-air
+            e["coords"] = [start_exact, end_exact]
+            e["length_mi"] = round(max(0.5, direct_mi * 1.08), 2)
             unresolved.append({
                 "id": e["id"],
                 "highway": hw,

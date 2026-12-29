@@ -1,0 +1,1293 @@
+{
+  "generated_at": "2026-12-29",
+  "source": "usdot_nhs_gis_v56",
+  "total_edges": 654,
+  "traced_edges": 494,
+  "pass_breakdown": {
+    "0.25": 480,
+    "0.7": 8,
+    "1.8": 6
+  },
+  "unresolved_edges": [
+    {
+      "id": "CA_I5_0_3_SB",
+      "highway": "I-5",
+      "from": "CA_I5_0_3",
+      "to": "CA_I5_0_4",
+      "direct_mi": 13.03,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I5_0_3_NB",
+      "highway": "I-5",
+      "from": "CA_I5_0_4",
+      "to": "CA_I5_0_3",
+      "direct_mi": 13.03,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I5_0_4_SB",
+      "highway": "I-5",
+      "from": "CA_I5_0_4",
+      "to": "CA_I5_0_5",
+      "direct_mi": 12.29,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I5_0_4_NB",
+      "highway": "I-5",
+      "from": "CA_I5_0_5",
+      "to": "CA_I5_0_4",
+      "direct_mi": 12.29,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I5_0_5_SB",
+      "highway": "I-5",
+      "from": "CA_I5_0_5",
+      "to": "CA_I5_0_6",
+      "direct_mi": 12.5,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I5_0_5_NB",
+      "highway": "I-5",
+      "from": "CA_I5_0_6",
+      "to": "CA_I5_0_5",
+      "direct_mi": 12.5,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I5_2_2_SB",
+      "highway": "I-5",
+      "from": "CA_I5_2_2",
+      "to": "CA_I5_2_3",
+      "direct_mi": 13.28,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I5_2_2_NB",
+      "highway": "I-5",
+      "from": "CA_I5_2_3",
+      "to": "CA_I5_2_2",
+      "direct_mi": 13.28,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I5_2_3_SB",
+      "highway": "I-5",
+      "from": "CA_I5_2_3",
+      "to": "CA_I5_2_4",
+      "direct_mi": 12.88,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I5_2_3_NB",
+      "highway": "I-5",
+      "from": "CA_I5_2_4",
+      "to": "CA_I5_2_3",
+      "direct_mi": 12.88,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I5_2_4_SB",
+      "highway": "I-5",
+      "from": "CA_I5_2_4",
+      "to": "CA_I5_2_5",
+      "direct_mi": 12.88,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I5_2_4_NB",
+      "highway": "I-5",
+      "from": "CA_I5_2_5",
+      "to": "CA_I5_2_4",
+      "direct_mi": 12.88,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I5_2_5_SB",
+      "highway": "I-5",
+      "from": "CA_I5_2_5",
+      "to": "CA_I5_2_6",
+      "direct_mi": 12.88,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I5_2_5_NB",
+      "highway": "I-5",
+      "from": "CA_I5_2_6",
+      "to": "CA_I5_2_5",
+      "direct_mi": 12.88,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I5_2_6_SB",
+      "highway": "I-5",
+      "from": "CA_I5_2_6",
+      "to": "CA_I5_DUNNIGAN",
+      "direct_mi": 12.96,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I5_2_6_NB",
+      "highway": "I-5",
+      "from": "CA_I5_DUNNIGAN",
+      "to": "CA_I5_2_6",
+      "direct_mi": 12.96,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR99_18_1_SB",
+      "highway": "SR-99",
+      "from": "CA_SR99_18_1",
+      "to": "CA_SR99_18_2",
+      "direct_mi": 13.37,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR99_18_1_NB",
+      "highway": "SR-99",
+      "from": "CA_SR99_18_2",
+      "to": "CA_SR99_18_1",
+      "direct_mi": 13.37,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR99_18_2_SB",
+      "highway": "SR-99",
+      "from": "CA_SR99_18_2",
+      "to": "CA_SR99_18_3",
+      "direct_mi": 13.07,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR99_18_2_NB",
+      "highway": "SR-99",
+      "from": "CA_SR99_18_3",
+      "to": "CA_SR99_18_2",
+      "direct_mi": 13.07,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR99_18_3_SB",
+      "highway": "SR-99",
+      "from": "CA_SR99_18_3",
+      "to": "CA_SR99_18_4",
+      "direct_mi": 13.08,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR99_18_3_NB",
+      "highway": "SR-99",
+      "from": "CA_SR99_18_4",
+      "to": "CA_SR99_18_3",
+      "direct_mi": 13.08,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR99_18_4_SB",
+      "highway": "SR-99",
+      "from": "CA_SR99_18_4",
+      "to": "CA_SR99_18_5",
+      "direct_mi": 13.08,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR99_18_4_NB",
+      "highway": "SR-99",
+      "from": "CA_SR99_18_5",
+      "to": "CA_SR99_18_4",
+      "direct_mi": 13.08,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR99_18_5_SB",
+      "highway": "SR-99",
+      "from": "CA_SR99_18_5",
+      "to": "CA_SR99_18_6",
+      "direct_mi": 13.08,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR99_18_5_NB",
+      "highway": "SR-99",
+      "from": "CA_SR99_18_6",
+      "to": "CA_SR99_18_5",
+      "direct_mi": 13.08,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR99_18_6_SB",
+      "highway": "SR-99",
+      "from": "CA_SR99_18_6",
+      "to": "CA_SR99_18_7",
+      "direct_mi": 14.28,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR99_18_6_NB",
+      "highway": "SR-99",
+      "from": "CA_SR99_18_7",
+      "to": "CA_SR99_18_6",
+      "direct_mi": 14.28,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR99_18_8_SB",
+      "highway": "SR-99",
+      "from": "CA_SR99_18_8",
+      "to": "CA_US50_SAC",
+      "direct_mi": 14.2,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR99_18_8_NB",
+      "highway": "SR-99",
+      "from": "CA_US50_SAC",
+      "to": "CA_SR99_18_8",
+      "direct_mi": 14.2,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR99_19_1_SB",
+      "highway": "SR-99",
+      "from": "CA_SR99_19_1",
+      "to": "CA_SR99_19_2",
+      "direct_mi": 11.72,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR99_19_1_NB",
+      "highway": "SR-99",
+      "from": "CA_SR99_19_2",
+      "to": "CA_SR99_19_1",
+      "direct_mi": 11.72,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR99_19_2_SB",
+      "highway": "SR-99",
+      "from": "CA_SR99_19_2",
+      "to": "CA_SR99_19_3",
+      "direct_mi": 12.42,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR99_19_2_NB",
+      "highway": "SR-99",
+      "from": "CA_SR99_19_3",
+      "to": "CA_SR99_19_2",
+      "direct_mi": 12.42,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR99_24_0_SB",
+      "highway": "SR-99",
+      "from": "CA_SR99_SFRS",
+      "to": "CA_SR99_24_1",
+      "direct_mi": 13.59,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR99_24_0_NB",
+      "highway": "SR-99",
+      "from": "CA_SR99_24_1",
+      "to": "CA_SR99_SFRS",
+      "direct_mi": 13.59,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR99_24_1_SB",
+      "highway": "SR-99",
+      "from": "CA_SR99_24_1",
+      "to": "CA_SR99_24_2",
+      "direct_mi": 13.21,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR99_24_1_NB",
+      "highway": "SR-99",
+      "from": "CA_SR99_24_2",
+      "to": "CA_SR99_24_1",
+      "direct_mi": 13.21,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR99_24_2_SB",
+      "highway": "SR-99",
+      "from": "CA_SR99_24_2",
+      "to": "CA_SR99_24_3",
+      "direct_mi": 13.22,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR99_24_2_NB",
+      "highway": "SR-99",
+      "from": "CA_SR99_24_3",
+      "to": "CA_SR99_24_2",
+      "direct_mi": 13.22,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR99_24_3_SB",
+      "highway": "SR-99",
+      "from": "CA_SR99_24_3",
+      "to": "CA_SR99_24_4",
+      "direct_mi": 13.22,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR99_24_3_NB",
+      "highway": "SR-99",
+      "from": "CA_SR99_24_4",
+      "to": "CA_SR99_24_3",
+      "direct_mi": 13.22,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR99_24_4_SB",
+      "highway": "SR-99",
+      "from": "CA_SR99_24_4",
+      "to": "CA_SR99_24_5",
+      "direct_mi": 13.22,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR99_24_4_NB",
+      "highway": "SR-99",
+      "from": "CA_SR99_24_5",
+      "to": "CA_SR99_24_4",
+      "direct_mi": 13.22,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR99_24_5_SB",
+      "highway": "SR-99",
+      "from": "CA_SR99_24_5",
+      "to": "CA_SR99_SR46_FAM",
+      "direct_mi": 12.79,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR99_24_5_NB",
+      "highway": "SR-99",
+      "from": "CA_SR99_SR46_FAM",
+      "to": "CA_SR99_24_5",
+      "direct_mi": 12.79,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR99_25_0_SB",
+      "highway": "SR-99",
+      "from": "CA_SR99_SR46_FAM",
+      "to": "CA_SR99_25_1",
+      "direct_mi": 12.01,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR99_25_0_NB",
+      "highway": "SR-99",
+      "from": "CA_SR99_25_1",
+      "to": "CA_SR99_SR46_FAM",
+      "direct_mi": 12.01,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I80_32_2_EB",
+      "highway": "I-80",
+      "from": "CA_I80_32_2",
+      "to": "CA_I80_32_3",
+      "direct_mi": 13.22,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I80_32_2_WB",
+      "highway": "I-80",
+      "from": "CA_I80_32_3",
+      "to": "CA_I80_32_2",
+      "direct_mi": 13.22,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I80_32_3_EB",
+      "highway": "I-80",
+      "from": "CA_I80_32_3",
+      "to": "CA_I80_32_4",
+      "direct_mi": 12.59,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I80_32_3_WB",
+      "highway": "I-80",
+      "from": "CA_I80_32_4",
+      "to": "CA_I80_32_3",
+      "direct_mi": 12.59,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I80_32_4_EB",
+      "highway": "I-80",
+      "from": "CA_I80_32_4",
+      "to": "CA_I80_32_5",
+      "direct_mi": 12.58,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I80_32_4_WB",
+      "highway": "I-80",
+      "from": "CA_I80_32_5",
+      "to": "CA_I80_32_4",
+      "direct_mi": 12.58,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I80_32_5_EB",
+      "highway": "I-80",
+      "from": "CA_I80_32_5",
+      "to": "CA_I80_32_6",
+      "direct_mi": 12.57,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I80_32_5_WB",
+      "highway": "I-80",
+      "from": "CA_I80_32_6",
+      "to": "CA_I80_32_5",
+      "direct_mi": 12.57,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I80_32_6_EB",
+      "highway": "I-80",
+      "from": "CA_I80_32_6",
+      "to": "CA_I80_TRUCKEE",
+      "direct_mi": 12.61,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I80_32_6_WB",
+      "highway": "I-80",
+      "from": "CA_I80_TRUCKEE",
+      "to": "CA_I80_32_6",
+      "direct_mi": 12.61,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_US50_35_0_EB",
+      "highway": "US-50",
+      "from": "CA_I80_WSAC",
+      "to": "CA_US50_SAC",
+      "direct_mi": 4.86,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_US50_35_0_WB",
+      "highway": "US-50",
+      "from": "CA_US50_SAC",
+      "to": "CA_I80_WSAC",
+      "direct_mi": 4.86,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_US101_39_1_SB",
+      "highway": "US-101",
+      "from": "CA_US101_39_1",
+      "to": "CA_US101_SAL",
+      "direct_mi": 12.27,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_US101_39_1_NB",
+      "highway": "US-101",
+      "from": "CA_US101_SAL",
+      "to": "CA_US101_39_1",
+      "direct_mi": 12.27,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_US101_40_3_SB",
+      "highway": "US-101",
+      "from": "CA_US101_40_3",
+      "to": "CA_US101_40_4",
+      "direct_mi": 11.4,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_US101_40_3_NB",
+      "highway": "US-101",
+      "from": "CA_US101_40_4",
+      "to": "CA_US101_40_3",
+      "direct_mi": 11.4,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_US101_40_4_SB",
+      "highway": "US-101",
+      "from": "CA_US101_40_4",
+      "to": "CA_US101_40_5",
+      "direct_mi": 12.79,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_US101_40_4_NB",
+      "highway": "US-101",
+      "from": "CA_US101_40_5",
+      "to": "CA_US101_40_4",
+      "direct_mi": 12.79,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_US101_40_5_SB",
+      "highway": "US-101",
+      "from": "CA_US101_40_5",
+      "to": "CA_US101_40_6",
+      "direct_mi": 12.8,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_US101_40_5_NB",
+      "highway": "US-101",
+      "from": "CA_US101_40_6",
+      "to": "CA_US101_40_5",
+      "direct_mi": 12.8,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_US101_40_6_SB",
+      "highway": "US-101",
+      "from": "CA_US101_40_6",
+      "to": "CA_US101_SR46_PR",
+      "direct_mi": 13.05,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_US101_40_6_NB",
+      "highway": "US-101",
+      "from": "CA_US101_SR46_PR",
+      "to": "CA_US101_40_6",
+      "direct_mi": 13.05,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_US101_42_0_SB",
+      "highway": "US-101",
+      "from": "CA_US101_SLO",
+      "to": "CA_US101_42_1",
+      "direct_mi": 11.85,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_US101_42_0_NB",
+      "highway": "US-101",
+      "from": "CA_US101_42_1",
+      "to": "CA_US101_SLO",
+      "direct_mi": 11.85,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_US101_42_1_SB",
+      "highway": "US-101",
+      "from": "CA_US101_42_1",
+      "to": "CA_US101_42_2",
+      "direct_mi": 11.78,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_US101_42_1_NB",
+      "highway": "US-101",
+      "from": "CA_US101_42_2",
+      "to": "CA_US101_42_1",
+      "direct_mi": 11.78,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_US101_42_2_SB",
+      "highway": "US-101",
+      "from": "CA_US101_42_2",
+      "to": "CA_US101_42_3",
+      "direct_mi": 12.51,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_US101_42_2_NB",
+      "highway": "US-101",
+      "from": "CA_US101_42_3",
+      "to": "CA_US101_42_2",
+      "direct_mi": 12.51,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_US101_42_3_SB",
+      "highway": "US-101",
+      "from": "CA_US101_42_3",
+      "to": "CA_US101_42_4",
+      "direct_mi": 11.53,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_US101_42_3_NB",
+      "highway": "US-101",
+      "from": "CA_US101_42_4",
+      "to": "CA_US101_42_3",
+      "direct_mi": 11.53,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_US101_42_4_SB",
+      "highway": "US-101",
+      "from": "CA_US101_42_4",
+      "to": "CA_US101_42_5",
+      "direct_mi": 11.54,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_US101_42_4_NB",
+      "highway": "US-101",
+      "from": "CA_US101_42_5",
+      "to": "CA_US101_42_4",
+      "direct_mi": 11.54,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_US101_42_5_SB",
+      "highway": "US-101",
+      "from": "CA_US101_42_5",
+      "to": "CA_US101_42_6",
+      "direct_mi": 11.55,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_US101_42_5_NB",
+      "highway": "US-101",
+      "from": "CA_US101_42_6",
+      "to": "CA_US101_42_5",
+      "direct_mi": 11.55,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_US101_42_6_SB",
+      "highway": "US-101",
+      "from": "CA_US101_42_6",
+      "to": "CA_US101_SB",
+      "direct_mi": 12.02,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_US101_42_6_NB",
+      "highway": "US-101",
+      "from": "CA_US101_SB",
+      "to": "CA_US101_42_6",
+      "direct_mi": 12.02,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_US101_43_2_SB",
+      "highway": "US-101",
+      "from": "CA_US101_43_2",
+      "to": "CA_US101_43_3",
+      "direct_mi": 13.59,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_US101_43_2_NB",
+      "highway": "US-101",
+      "from": "CA_US101_43_3",
+      "to": "CA_US101_43_2",
+      "direct_mi": 13.59,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_US101_43_3_SB",
+      "highway": "US-101",
+      "from": "CA_US101_43_3",
+      "to": "CA_US101_43_4",
+      "direct_mi": 12.09,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_US101_43_3_NB",
+      "highway": "US-101",
+      "from": "CA_US101_43_4",
+      "to": "CA_US101_43_3",
+      "direct_mi": 12.09,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_US101_43_4_SB",
+      "highway": "US-101",
+      "from": "CA_US101_43_4",
+      "to": "CA_US101_43_5",
+      "direct_mi": 13.06,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_US101_43_4_NB",
+      "highway": "US-101",
+      "from": "CA_US101_43_5",
+      "to": "CA_US101_43_4",
+      "direct_mi": 13.06,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I280_45_0_SB",
+      "highway": "I-280",
+      "from": "CA_I280_SF",
+      "to": "CA_I280_45_1",
+      "direct_mi": 12.8,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I280_45_0_NB",
+      "highway": "I-280",
+      "from": "CA_I280_45_1",
+      "to": "CA_I280_SF",
+      "direct_mi": 12.8,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I280_45_1_SB",
+      "highway": "I-280",
+      "from": "CA_I280_45_1",
+      "to": "CA_I280_45_2",
+      "direct_mi": 12.73,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I280_45_1_NB",
+      "highway": "I-280",
+      "from": "CA_I280_45_2",
+      "to": "CA_I280_45_1",
+      "direct_mi": 12.73,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I280_45_2_SB",
+      "highway": "I-280",
+      "from": "CA_I280_45_2",
+      "to": "CA_I280_I880_SJ",
+      "direct_mi": 13.03,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I280_45_2_NB",
+      "highway": "I-280",
+      "from": "CA_I280_I880_SJ",
+      "to": "CA_I280_45_2",
+      "direct_mi": 13.03,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I580_53_1_EB",
+      "highway": "I-580",
+      "from": "CA_I580_53_1",
+      "to": "CA_I580_I5_PAT",
+      "direct_mi": 9.93,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I580_53_1_WB",
+      "highway": "I-580",
+      "from": "CA_I580_I5_PAT",
+      "to": "CA_I580_53_1",
+      "direct_mi": 9.93,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR46_58_1_EB",
+      "highway": "SR-46",
+      "from": "CA_SR46_58_1",
+      "to": "CA_SR46_58_2",
+      "direct_mi": 11.37,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR46_58_1_WB",
+      "highway": "SR-46",
+      "from": "CA_SR46_58_2",
+      "to": "CA_SR46_58_1",
+      "direct_mi": 11.37,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR46_58_2_EB",
+      "highway": "SR-46",
+      "from": "CA_SR46_58_2",
+      "to": "CA_SR46_58_3",
+      "direct_mi": 12.76,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR46_58_2_WB",
+      "highway": "SR-46",
+      "from": "CA_SR46_58_3",
+      "to": "CA_SR46_58_2",
+      "direct_mi": 12.76,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR14_62_1_SB",
+      "highway": "SR-14",
+      "from": "CA_SR14_62_1",
+      "to": "CA_SR14_62_2",
+      "direct_mi": 12.4,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR14_62_1_NB",
+      "highway": "SR-14",
+      "from": "CA_SR14_62_2",
+      "to": "CA_SR14_62_1",
+      "direct_mi": 12.4,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR14_62_2_SB",
+      "highway": "SR-14",
+      "from": "CA_SR14_62_2",
+      "to": "CA_SR14_62_3",
+      "direct_mi": 11.11,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR14_62_2_NB",
+      "highway": "SR-14",
+      "from": "CA_SR14_62_3",
+      "to": "CA_SR14_62_2",
+      "direct_mi": 11.11,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR14_62_3_SB",
+      "highway": "SR-14",
+      "from": "CA_SR14_62_3",
+      "to": "CA_SR14_62_4",
+      "direct_mi": 11.3,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR14_62_3_NB",
+      "highway": "SR-14",
+      "from": "CA_SR14_62_4",
+      "to": "CA_SR14_62_3",
+      "direct_mi": 11.3,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR14_62_4_SB",
+      "highway": "SR-14",
+      "from": "CA_SR14_62_4",
+      "to": "CA_I5_I405_SFV",
+      "direct_mi": 10.92,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR14_62_4_NB",
+      "highway": "SR-14",
+      "from": "CA_I5_I405_SFV",
+      "to": "CA_SR14_62_4",
+      "direct_mi": 10.92,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I210_70_0_EB",
+      "highway": "I-210",
+      "from": "CA_I210_I605_IRW",
+      "to": "CA_I210_70_1",
+      "direct_mi": 11.56,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I210_70_0_WB",
+      "highway": "I-210",
+      "from": "CA_I210_70_1",
+      "to": "CA_I210_I605_IRW",
+      "direct_mi": 11.56,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I210_70_1_EB",
+      "highway": "I-210",
+      "from": "CA_I210_70_1",
+      "to": "CA_I210_I15_RAN",
+      "direct_mi": 13.3,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I210_70_1_WB",
+      "highway": "I-210",
+      "from": "CA_I210_I15_RAN",
+      "to": "CA_I210_70_1",
+      "direct_mi": 13.3,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I210_71_0_EB",
+      "highway": "I-210",
+      "from": "CA_I210_I15_RAN",
+      "to": "CA_I215_I15_DEV",
+      "direct_mi": 9.84,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I210_71_0_WB",
+      "highway": "I-210",
+      "from": "CA_I215_I15_DEV",
+      "to": "CA_I210_I15_RAN",
+      "direct_mi": 9.84,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR60_74_1_EB",
+      "highway": "SR-60",
+      "from": "CA_SR60_74_1",
+      "to": "CA_I215_SR60_MOR",
+      "direct_mi": 7.94,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR60_74_1_WB",
+      "highway": "SR-60",
+      "from": "CA_I215_SR60_MOR",
+      "to": "CA_SR60_74_1",
+      "direct_mi": 7.94,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I15_94_3_SB",
+      "highway": "I-15",
+      "from": "CA_I15_94_3",
+      "to": "CA_I15_94_4",
+      "direct_mi": 14.28,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I15_94_3_NB",
+      "highway": "I-15",
+      "from": "CA_I15_94_4",
+      "to": "CA_I15_94_3",
+      "direct_mi": 14.28,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I15_94_4_SB",
+      "highway": "I-15",
+      "from": "CA_I15_94_4",
+      "to": "CA_I15_94_5",
+      "direct_mi": 13.07,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I15_94_4_NB",
+      "highway": "I-15",
+      "from": "CA_I15_94_5",
+      "to": "CA_I15_94_4",
+      "direct_mi": 13.07,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I15_94_5_SB",
+      "highway": "I-15",
+      "from": "CA_I15_94_5",
+      "to": "CA_I15_94_6",
+      "direct_mi": 13.08,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I15_94_5_NB",
+      "highway": "I-15",
+      "from": "CA_I15_94_6",
+      "to": "CA_I15_94_5",
+      "direct_mi": 13.08,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I15_94_6_SB",
+      "highway": "I-15",
+      "from": "CA_I15_94_6",
+      "to": "CA_I15_94_7",
+      "direct_mi": 13.09,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I15_94_6_NB",
+      "highway": "I-15",
+      "from": "CA_I15_94_7",
+      "to": "CA_I15_94_6",
+      "direct_mi": 13.09,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I15_94_7_SB",
+      "highway": "I-15",
+      "from": "CA_I15_94_7",
+      "to": "CA_I15_I40_BST",
+      "direct_mi": 12.96,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I15_94_7_NB",
+      "highway": "I-15",
+      "from": "CA_I15_I40_BST",
+      "to": "CA_I15_94_7",
+      "direct_mi": 12.96,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I15_95_1_SB",
+      "highway": "I-15",
+      "from": "CA_I15_95_1",
+      "to": "CA_I15_95_2",
+      "direct_mi": 14.49,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I15_95_1_NB",
+      "highway": "I-15",
+      "from": "CA_I15_95_2",
+      "to": "CA_I15_95_1",
+      "direct_mi": 14.49,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I15_95_2_SB",
+      "highway": "I-15",
+      "from": "CA_I15_95_2",
+      "to": "CA_I15_95_3",
+      "direct_mi": 12.97,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I15_95_2_NB",
+      "highway": "I-15",
+      "from": "CA_I15_95_3",
+      "to": "CA_I15_95_2",
+      "direct_mi": 12.97,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I15_95_3_SB",
+      "highway": "I-15",
+      "from": "CA_I15_95_3",
+      "to": "CA_I215_I15_DEV",
+      "direct_mi": 12.96,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I15_95_3_NB",
+      "highway": "I-15",
+      "from": "CA_I215_I15_DEV",
+      "to": "CA_I15_95_3",
+      "direct_mi": 12.96,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I40_105_2_EB",
+      "highway": "I-40",
+      "from": "CA_I40_105_2",
+      "to": "CA_I40_105_3",
+      "direct_mi": 13.29,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I40_105_2_WB",
+      "highway": "I-40",
+      "from": "CA_I40_105_3",
+      "to": "CA_I40_105_2",
+      "direct_mi": 13.29,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I40_105_3_EB",
+      "highway": "I-40",
+      "from": "CA_I40_105_3",
+      "to": "CA_I40_105_4",
+      "direct_mi": 12.53,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I40_105_3_WB",
+      "highway": "I-40",
+      "from": "CA_I40_105_4",
+      "to": "CA_I40_105_3",
+      "direct_mi": 12.53,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I40_105_4_EB",
+      "highway": "I-40",
+      "from": "CA_I40_105_4",
+      "to": "CA_I40_105_5",
+      "direct_mi": 12.53,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I40_105_4_WB",
+      "highway": "I-40",
+      "from": "CA_I40_105_5",
+      "to": "CA_I40_105_4",
+      "direct_mi": 12.53,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I40_105_5_EB",
+      "highway": "I-40",
+      "from": "CA_I40_105_5",
+      "to": "CA_I40_105_6",
+      "direct_mi": 12.53,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I40_105_5_WB",
+      "highway": "I-40",
+      "from": "CA_I40_105_6",
+      "to": "CA_I40_105_5",
+      "direct_mi": 12.53,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I40_105_6_EB",
+      "highway": "I-40",
+      "from": "CA_I40_105_6",
+      "to": "CA_I40_105_7",
+      "direct_mi": 13.26,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I40_105_6_WB",
+      "highway": "I-40",
+      "from": "CA_I40_105_7",
+      "to": "CA_I40_105_6",
+      "direct_mi": 13.26,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I40_105_8_EB",
+      "highway": "I-40",
+      "from": "CA_I40_105_8",
+      "to": "CA_I40_105_9",
+      "direct_mi": 13.28,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I40_105_8_WB",
+      "highway": "I-40",
+      "from": "CA_I40_105_9",
+      "to": "CA_I40_105_8",
+      "direct_mi": 13.28,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I40_105_9_EB",
+      "highway": "I-40",
+      "from": "CA_I40_105_9",
+      "to": "CA_I40_105_10",
+      "direct_mi": 12.54,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I40_105_9_WB",
+      "highway": "I-40",
+      "from": "CA_I40_105_10",
+      "to": "CA_I40_105_9",
+      "direct_mi": 12.54,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I40_105_10_EB",
+      "highway": "I-40",
+      "from": "CA_I40_105_10",
+      "to": "BORDER_CA_AZ_I40",
+      "direct_mi": 12.54,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I40_105_10_WB",
+      "highway": "I-40",
+      "from": "BORDER_CA_AZ_I40",
+      "to": "CA_I40_105_10",
+      "direct_mi": 12.54,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I8_111_1_EB",
+      "highway": "I-8",
+      "from": "CA_I8_111_1",
+      "to": "CA_I8_111_2",
+      "direct_mi": 14.99,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I8_111_1_WB",
+      "highway": "I-8",
+      "from": "CA_I8_111_2",
+      "to": "CA_I8_111_1",
+      "direct_mi": 14.99,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I8_111_2_EB",
+      "highway": "I-8",
+      "from": "CA_I8_111_2",
+      "to": "CA_I8_111_3",
+      "direct_mi": 10.42,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I8_111_2_WB",
+      "highway": "I-8",
+      "from": "CA_I8_111_3",
+      "to": "CA_I8_111_2",
+      "direct_mi": 10.42,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I8_111_3_EB",
+      "highway": "I-8",
+      "from": "CA_I8_111_3",
+      "to": "CA_I8_111_4",
+      "direct_mi": 15.25,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I8_111_3_WB",
+      "highway": "I-8",
+      "from": "CA_I8_111_4",
+      "to": "CA_I8_111_3",
+      "direct_mi": 15.25,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I8_111_4_EB",
+      "highway": "I-8",
+      "from": "CA_I8_111_4",
+      "to": "CA_I8_111_5",
+      "direct_mi": 13.77,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_I8_111_4_WB",
+      "highway": "I-8",
+      "from": "CA_I8_111_5",
+      "to": "CA_I8_111_4",
+      "direct_mi": 13.77,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR22_101_EB",
+      "highway": "SR-22",
+      "from": "CA_I405_I605_LB",
+      "to": "CA_SR22_I5_ORG",
+      "direct_mi": 12.27,
+      "reason": "disconnected_even_at_1.8mi"
+    },
+    {
+      "id": "CA_SR22_101_WB",
+      "highway": "SR-22",
+      "from": "CA_SR22_I5_ORG",
+      "to": "CA_I405_I605_LB",
+      "direct_mi": 12.27,
+      "reason": "disconnected_even_at_1.8mi"
+    }
+  ]
+}
