@@ -2,6 +2,15 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [5.7.0] - 2026-12-29
+### Changed
+- **Decoupled Pure Official NHS Render Layer (`scripts/build_roads_from_gis.py`, `frontend/js/app.js`, `frontend/js/views/operationsView.js`)**:
+  - Mirrors the proven `fetch_us_boundaries.py` design: fetches official **USDOT BTS NHS** California polylines **AS-IS** into `data/roads/states/ca_render.json` — **zero node snapping, zero Dijkstra stitching, zero straight-line fallbacks, zero spikes, zero gaps**.
+  - Each pure NHS polyline binds to its nearest logical `edge_id` on the same highway in `ca.json`, keeping live traffic colors, roadwork cones, one-way closures, popups, Dijkstra ETA, and all 51 tests 100% compatible.
+  - Graceful fallback: if `ca_render.json` is absent offline, `operationsView.js` automatically falls back to `ca.json` polylines.
+  - Skips in `0s` once `ca_render.json` carries `source = "usdot_nhs_render_v57"`.
+- **Docs**: Updated `README.md` (`V5.7.0`) and bumped `frontend/index.html` to `js/app.js?v=5.7.0` (UI badge stays **`V5`**).
+
 ## [5.6.1] - 2026-12-29
 ### Fixed
 - **ArcGIS Deterministic Pagination, Divided-Carriageway Pairing & Zero Mid-Air Breaks (`scripts/build_roads_from_gis.py`)**:

@@ -1,10 +1,10 @@
 {
   "generated_at": "2026-12-29",
-  "source": "usdot_nhs_gis_v56",
+  "source": "usdot_nhs_gis_v561",
   "total_edges": 654,
-  "traced_edges": 494,
+  "traced_edges": 496,
   "pass_breakdown": {
-    "0.25": 480,
+    "0.25": 482,
     "0.7": 8,
     "1.8": 6
   },
@@ -558,7 +558,7 @@
       "highway": "US-101",
       "from": "CA_US101_40_6",
       "to": "CA_US101_SR46_PR",
-      "direct_mi": 13.05,
+      "direct_mi": 13.06,
       "reason": "disconnected_even_at_1.8mi"
     },
     {
@@ -566,7 +566,7 @@
       "highway": "US-101",
       "from": "CA_US101_SR46_PR",
       "to": "CA_US101_40_6",
-      "direct_mi": 13.05,
+      "direct_mi": 13.06,
       "reason": "disconnected_even_at_1.8mi"
     },
     {
@@ -874,22 +874,6 @@
       "reason": "disconnected_even_at_1.8mi"
     },
     {
-      "id": "CA_SR14_62_4_SB",
-      "highway": "SR-14",
-      "from": "CA_SR14_62_4",
-      "to": "CA_I5_I405_SFV",
-      "direct_mi": 10.92,
-      "reason": "disconnected_even_at_1.8mi"
-    },
-    {
-      "id": "CA_SR14_62_4_NB",
-      "highway": "SR-14",
-      "from": "CA_I5_I405_SFV",
-      "to": "CA_SR14_62_4",
-      "direct_mi": 10.92,
-      "reason": "disconnected_even_at_1.8mi"
-    },
-    {
       "id": "CA_I210_70_0_EB",
       "highway": "I-210",
       "from": "CA_I210_I605_IRW",
@@ -926,7 +910,7 @@
       "highway": "I-210",
       "from": "CA_I210_I15_RAN",
       "to": "CA_I215_I15_DEV",
-      "direct_mi": 9.84,
+      "direct_mi": 9.82,
       "reason": "disconnected_even_at_1.8mi"
     },
     {
@@ -934,7 +918,7 @@
       "highway": "I-210",
       "from": "CA_I215_I15_DEV",
       "to": "CA_I210_I15_RAN",
-      "direct_mi": 9.84,
+      "direct_mi": 9.82,
       "reason": "disconnected_even_at_1.8mi"
     },
     {
@@ -1022,7 +1006,7 @@
       "highway": "I-15",
       "from": "CA_I15_94_7",
       "to": "CA_I15_I40_BST",
-      "direct_mi": 12.96,
+      "direct_mi": 12.93,
       "reason": "disconnected_even_at_1.8mi"
     },
     {
@@ -1030,7 +1014,7 @@
       "highway": "I-15",
       "from": "CA_I15_I40_BST",
       "to": "CA_I15_94_7",
-      "direct_mi": 12.96,
+      "direct_mi": 12.93,
       "reason": "disconnected_even_at_1.8mi"
     },
     {
@@ -1070,7 +1054,7 @@
       "highway": "I-15",
       "from": "CA_I15_95_3",
       "to": "CA_I215_I15_DEV",
-      "direct_mi": 12.96,
+      "direct_mi": 12.87,
       "reason": "disconnected_even_at_1.8mi"
     },
     {
@@ -1078,7 +1062,7 @@
       "highway": "I-15",
       "from": "CA_I215_I15_DEV",
       "to": "CA_I15_95_3",
-      "direct_mi": 12.96,
+      "direct_mi": 12.87,
       "reason": "disconnected_even_at_1.8mi"
     },
     {

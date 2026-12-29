@@ -1093,6 +1093,46 @@ export function refreshTrafficMapLayers(ctx) {
 
   // Pass 1: Draw all outer dark casings first (butt lineCap eliminates 15-mi segment seams)
   const coloredItems = [];
+  // V5.7.0: If pure official USDOT NHS render layer (ca_render.json) is present,
+  // draw it AS-IS (zero stitching, zero spikes, zero gaps) colored by bound edge_id.
+  const renderSegs = ctx?.roadRender?.segments;
+  if (Array.isArray(renderSegs) && renderSegs.length > 0) {
+    const casingW = zoom >= 12 ? 4.4 : (zoom >= 9 ? 3.8 : 3.2);
+    const fillW = zoom >= 12 ? 2.8 : (zoom >= 9 ? 2.3 : 1.9);
+    for (const seg of renderSegs) {
+      const e = ctx.roadGraph.edges.get(seg.edge_id);
+      const col = e?.is_closed ? TRAFFIC_COLORS.closed : (TRAFFIC_COLORS[e?.traffic_state] || TRAFFIC_COLORS.clear);
+      const isUrban = e?.area_type === 'urban';
+      const w = fillW + (isUrban ? 0.5 : 0);
+      window.L.polyline(seg.coords, {
+        color: '#0f172a',
+        weight: casingW + (isUrban ? 0.5 : 0),
+        opacity: 0.45,
+        lineCap: 'round',
+        lineJoin: 'round',
+        interactive: false
+      }).addTo(trafficLayerGroup);
+      coloredItems.push({
+        coords: seg.coords,
+        style: {
+          color: col,
+          weight: w,
+          opacity: 0.96,
+          lineCap: 'round',
+          lineJoin: 'round',
+          dashArray: e?.is_closed ? '4, 6' : null
+        },
+        popup: e
+          ? `<strong>${seg.hw} (${e.direction})</strong><br/>Traffic: ${formatTrafficBadge(e)}`
+          : `<strong>${seg.hw}</strong>`
+      });
+    }
+    for (const item of coloredItems) {
+      window.L.polyline(item.coords, item.style)
+        .addTo(trafficLayerGroup)
+        .bindPopup(item.popup);
+    }
+  } else {
   for (const c of corridors.values()) {
     const dirs = [];
     if (c.fwd.length > 0) dirs.push(mergeDirEdges(c.fwd));
@@ -1145,6 +1185,7 @@ export function refreshTrafficMapLayers(ctx) {
     window.L.polyline(item.coords, item.style)
       .addTo(trafficLayerGroup)
       .bindPopup(item.popup);
+  }
   }
 
   // V5.3.0: Render traffic cone markers for active lane closures and closure badges for one-way full closures

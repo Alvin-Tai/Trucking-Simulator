@@ -39,12 +39,13 @@ async function bootstrap() {
       fetchJson('../data/roads/index.json')
     ]);
     const commodities = commoditiesData?.commodities || [];
-    const [catalog, partsCatalog, reeferUnits, roadStates, restAreaFiles] = await Promise.all([
+    const [catalog, partsCatalog, reeferUnits, roadStates, restAreaFiles, roadRender] = await Promise.all([
       Promise.all(vehicleIndex.models.map((rel) => fetchJson(`../data/vehicles/${rel}`))),
       Promise.all(partsIndex.parts.map((rel) => fetchJson(`../data/parts/${rel}`))),
       Promise.all(reeferUnitsIndex.units.map((rel) => fetchJson(`../data/reefer_units/${rel}`))),
       Promise.all((roadIndex.states || []).map((st) => fetchJson(`../data/roads/states/${st}.json`))),
-      Promise.all((roadIndex.rest_areas_files || []).map((rf) => fetchJson(`../data/roads/${rf}`)))
+      Promise.all((roadIndex.rest_areas_files || []).map((rf) => fetchJson(`../data/roads/${rf}`))),
+      fetchJson('../data/roads/states/ca_render.json').catch(() => null)
     ]);
 
     const routing = new RoutingService(matrix);
@@ -79,7 +80,8 @@ async function bootstrap() {
     // V5.1.0 / V5.3.0: Restore & advance 15-min live roadwork + traffic state machines
     const syncTrafficNow = (persist = true) => {
       const nowSim = Number(repo.ensureClockState().sim_time_min || 0);
-      const rwRes = advanceRoadworkTo(roadGraph, repo.state.roadwork, nowSim, repo.state.active_dispatches || []);
+      const rwRes = advanceRoadworkTo(roadGraph,
+    roadRender, repo.state.roadwork, nowSim, repo.state.active_dispatches || []);
       if (rwRes.changed) {
         repo.state.roadwork = exportRoadworkSnapshot(rwRes.events, rwRes.tickMin);
       }
