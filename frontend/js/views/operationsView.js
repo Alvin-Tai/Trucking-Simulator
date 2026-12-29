@@ -1214,23 +1214,27 @@ export function refreshTrafficMapLayers(ctx) {
         const denom = dx * dx + dy * dy;
         if (denom > 0) {
           const t = ((mid[1] - uNode.lng) * dx + (mid[0] - uNode.lat) * dy) / denom;
-          if (t < -0.03 || t > 1.03) withinBounds = false;
+          if (t < -0.08 || t > 1.08) withinBounds = false;
         }
       }
       const c = (e && withinBounds) ? corridors.get(e.from < e.to ? `${e.from}|${e.to}` : `${e.to}|${e.from}`) : null;
       if (!c) {
+        const wOut = e?.area_type === 'urban' ? 3.2 : 2.4;
         window.L.polyline(seg.coords, {
           color: '#0f172a',
-          weight: 2.4 + 1.8,
+          weight: wOut + 1.8,
           opacity: 0.48,
           lineCap: 'round',
           lineJoin: 'round',
           interactive: false
         }).addTo(trafficLayerGroup);
+        const clearPopup = e
+          ? `<strong>${seg.hw}</strong><br/>Traffic: ${formatTrafficBadge({ ...e, is_closed: false, traffic_state: 'clear' })}`
+          : `<strong>${seg.hw}</strong>`;
         coloredItems.push({
           coords: seg.coords,
-          style: { color: TRAFFIC_COLORS.clear, weight: 2.4, opacity: 0.96, lineCap: 'round', lineJoin: 'round' },
-          popup: `<strong>${seg.hw}</strong>`
+          style: { color: TRAFFIC_COLORS.clear, weight: wOut, opacity: 0.96, lineCap: 'round', lineJoin: 'round' },
+          popup: clearPopup
         });
         continue;
       }

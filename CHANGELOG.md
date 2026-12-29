@@ -2,6 +2,13 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [5.8.1] - 2026-12-30
+### Fixed
+- **Popups on Outer/Curved Render Segments (`frontend/js/views/operationsView.js`)**:
+  - Widened the interchange projection guard slightly (`[-0.08, 1.08]`) for sharply curved segments (such as Downtown San Diego `I-5`).
+  - Updated the `!c` fallback popup so outer segments display `Traffic: Clear` (with speed badge) instead of only the bare highway name.
+- **Docs**: Updated `README.md` (`V5.8.1`) and bumped `frontend/index.html` to `js/app.js?v=5.8.1` (UI badge stays **`V5`**).
+
 ## [5.8.0] - 2026-12-30
 ### Fixed
 - **Interchange Bounds Guard for Closures & Traffic (`frontend/js/views/operationsView.js`)**:
