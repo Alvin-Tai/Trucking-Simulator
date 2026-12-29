@@ -2,6 +2,14 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [5.4.1] - 2026-12-29
+### Fixed
+- **Caltrans `SHN_Lines` GIS Fetch Fallback & Diagnostics (`scripts/build_roads_from_gis.py`)**:
+  - Added automatic ordered fallback across verified Caltrans ArcGIS REST endpoints (`CHhighway` / `CHHighway`, `FeatureServer` / `MapServer`) and formats (`f=geojson` + `f=json` Esri polyline `paths`), caching the first working endpoint for all remaining routes.
+  - Added browser-like request headers (`User-Agent`, `Accept`), detailed HTTP error diagnostics (status code, endpoint label, response snippet), and early abort on the first route when every REST endpoint fails (no 30x error spam).
+  - Added offline local file support via `--input <path>` (or auto-detected `data/roads/sources/SHN_Lines.geojson` / `SHN_Lines.json`).
+- **Docs**: Updated `README.md` (`V5.4.1`) and bumped `frontend/index.html` to `js/app.js?v=5.4.1` (UI badge stays **`V5`**).
+
 ## [5.4.0] - 2026-12-29
 ### Added
 - **Official Caltrans SHN_Lines GIS Highway Builder (`scripts/build_roads_from_gis.py`)**:
