@@ -2,6 +2,13 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [5.2.3] - 2026-12-29
+### Fixed
+- **Active Dispatches → By Tractor Live Road Status (`frontend/js/views/operationsView.js`)**:
+  - Fixed `getLiveLegInfo()` reading `leg.depart_min` from `plan.tractor_schedules` instead of `leg.start_min` / `leg.arrive_min` from `plan.trips` (already anchored to absolute `sim_time_min` by `storeRepo.startDispatch()`).
+  - Driving tractors now reliably display their current highway, direction, traffic state, and effective speed (e.g., `I-5 SB · Clear · ~55 mph`) directly below the Live Phase badge.
+- **Docs**: Updated `README.md` (`V5.2.3`) and bumped `frontend/index.html` to `js/app.js?v=5.2.3` (UI badge stays **`V5`**).
+
 ## [5.2.2] - 2026-12-29
 ### Fixed
 - **Live Avg Speed KPI (`engineService.js`, `operationsView.js`, `test_js_suite.mjs`)**:

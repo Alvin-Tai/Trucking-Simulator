@@ -1487,12 +1487,12 @@ function buildActiveDispatchesInnerHtml(ctx) {
     };
     const getLiveLegInfo = (tid) => {
       if (!roadGraph) return null;
-      const sched = (plan.tractor_schedules || []).find((s) => s.tractor_unit_id === tid);
-      const legs = sched?.legs || (plan.trips || []).filter((t) => t.tractor_unit_id === tid);
-      const startOffset = Number(plan.started_at_min || 0);
+      const legs = (plan.trips || [])
+        .filter((t) => t.tractor_unit_id === tid)
+        .sort((a, b) => (a.start_min ?? 0) - (b.start_min ?? 0));
       for (const leg of legs) {
-        const dep = leg.depart_min != null ? Number(leg.depart_min) + (leg.depart_min < startOffset ? startOffset : 0) : null;
-        const arr = leg.arrive_min != null ? Number(leg.arrive_min) + (leg.arrive_min < startOffset ? startOffset : 0) : null;
+        const dep = leg.start_min != null ? Number(leg.start_min) : null;
+        const arr = leg.arrive_min != null ? Number(leg.arrive_min) : null;
         if (dep == null || arr == null || arr <= dep) continue;
         if (simTime >= dep && simTime < arr) {
           const p = getCachedPath(leg.origin_terminal, leg.destination_terminal);

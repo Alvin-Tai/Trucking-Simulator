@@ -9,7 +9,7 @@
       "direction": "NB/SB",
       "type": "Commercial Truck Stop",
       "lat": 34.97883,
-      "lng": -118.94308,
+      "lng": -118.94311,
       "parking_spaces": 300,
       "amenities": [
         "Restrooms",
@@ -102,8 +102,8 @@
       "highway": "I-5",
       "direction": "NB/SB",
       "type": "Caltrans Rest Area",
-      "lat": 38.89225,
-      "lng": -121.97846,
+      "lat": 38.89158,
+      "lng": -121.97832,
       "parking_spaces": 50,
       "amenities": [
         "Restrooms",
@@ -112,7 +112,7 @@
       "raw_lat": 38.894,
       "raw_lng": -121.972,
       "snapped_edge_id": "CA_I5_3_0_SB",
-      "distance_off_road_mi": 0.37
+      "distance_off_road_mi": 0.38
     },
     {
       "id": "RA_CA_I5_MAXWELL",
@@ -121,7 +121,7 @@
       "direction": "NB/SB",
       "type": "Caltrans Rest Area",
       "lat": 39.27717,
-      "lng": -122.18279,
+      "lng": -122.18278,
       "parking_spaces": 60,
       "amenities": [
         "Restrooms",
@@ -229,8 +229,8 @@
       "highway": "I-10",
       "direction": "EB/WB",
       "type": "Commercial Truck Stop",
-      "lat": 34.06775,
-      "lng": -117.56198,
+      "lat": 34.06741,
+      "lng": -117.56197,
       "parking_spaces": 450,
       "amenities": [
         "Restrooms",
@@ -242,7 +242,7 @@
       "raw_lat": 34.066,
       "raw_lng": -117.562,
       "snapped_edge_id": "CA_I10_46_1_EB",
-      "distance_off_road_mi": 0.12
+      "distance_off_road_mi": 0.1
     },
     {
       "id": "RA_CA_I10_WHITEWATER",

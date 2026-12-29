@@ -1,6 +1,6 @@
 # Trucking Simulator
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V5.2.2**（界面徽章显示大版本 **`V5`**）。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V5.2.3**（界面徽章显示大版本 **`V5`**）。
 
 ## 1. 项目介绍
 
@@ -40,7 +40,7 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 * **多线程调度**：`frontend/js/workers/dispatch-worker.js`（防缓存 `?v=5.2.0`，支持实时进度上报与随时 **Stop Optimization** 保留最佳方案）
 
-* **时钟与实时状态**：`frontend/js/services/clockService.js` 提供纯锚点时间推导、周一至周日循环格式化、车头/挂车/订单实时阶段推导与发车前取消判定；主页面采用轻量级 1 秒局部刷新（`js/app.js?v=5.2.2`），不打断表单输入或地图交互
+* **时钟与实时状态**：`frontend/js/services/clockService.js` 提供纯锚点时间推导、周一至周日循环格式化、车头/挂车/订单实时阶段推导与发车前取消判定；主页面采用轻量级 1 秒局部刷新（`js/app.js?v=5.2.3`），不打断表单输入或地图交互
 
 * **数据与持久化**：
 

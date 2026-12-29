@@ -1,286 +1,356 @@
 {
-  "moved_count": 20,
-  "evicted_osrm_spans": 46,
+  "moved_count": 25,
+  "evicted_osrm_spans": 70,
   "failed": 0,
   "moved": [
+    {
+      "id": "CA_I80_WSAC",
+      "name": "I-80 / West Sacramento",
+      "old": [
+        38.57485,
+        -121.57251
+      ],
+      "new": [
+        38.57642,
+        -121.52981
+      ],
+      "moved_m": 3716,
+      "method": "interchange_midpoint"
+    },
+    {
+      "id": "CA_I80_I880_OAK",
+      "name": "I-80 / I-880 Maze (Oakland)",
+      "old": [
+        37.82874,
+        -122.29384
+      ],
+      "new": [
+        37.82892,
+        -122.29384
+      ],
+      "moved_m": 20,
+      "method": "interchange_midpoint"
+    },
+    {
+      "id": "CA_I80_SF_BRIDGE",
+      "name": "I-80 / US-101 Jct (San Francisco)",
+      "old": [
+        37.76841,
+        -122.40577
+      ],
+      "new": [
+        37.76568,
+        -122.40491
+      ],
+      "moved_m": 313,
+      "method": "interchange_midpoint"
+    },
+    {
+      "id": "CA_I280_I880_SJ",
+      "name": "I-280 / I-880 Jct (San Jose)",
+      "old": [
+        37.31748,
+        -121.94031
+      ],
+      "new": [
+        37.3175,
+        -121.94
+      ],
+      "moved_m": 28,
+      "method": "interchange_midpoint"
+    },
+    {
+      "id": "CA_US101_I880_SJ",
+      "name": "US-101 / I-880 Jct (San Jose)",
+      "old": [
+        37.36419,
+        -121.90177
+      ],
+      "new": [
+        37.36426,
+        -121.90176
+      ],
+      "moved_m": 8,
+      "method": "motorway_I-680"
+    },
+    {
+      "id": "CA_I680_I580_DUB",
+      "name": "I-680 / I-580 Jct (Dublin)",
+      "old": [
+        37.70076,
+        -121.9222
+      ],
+      "new": [
+        37.70105,
+        -121.92313
+      ],
+      "moved_m": 88,
+      "method": "interchange_midpoint"
+    },
+    {
+      "id": "CA_I205_I5_LAT",
+      "name": "I-205 / I-5 Jct (Lathrop)",
+      "old": [
+        37.7758,
+        -121.31963
+      ],
+      "new": [
+        37.76984,
+        -121.32844
+      ],
+      "moved_m": 1019,
+      "method": "interchange_midpoint"
+    },
+    {
+      "id": "CA_I5_SR4_STK",
+      "name": "I-5 / SR-4 Jct (Stockton)",
+      "old": [
+        37.94103,
+        -121.29843
+      ],
+      "new": [
+        37.94109,
+        -121.2981
+      ],
+      "moved_m": 30,
+      "method": "interchange_midpoint"
+    },
+    {
+      "id": "CA_I5_SR152_LB",
+      "name": "I-5 / SR-152 Jct (Santa Nella)",
+      "old": [
+        37.05679,
+        -120.97029
+      ],
+      "new": [
+        37.05688,
+        -120.97037
+      ],
+      "moved_m": 12,
+      "method": "interchange_midpoint"
+    },
     {
       "id": "CA_I5_SR99_WR",
       "name": "I-5 / SR-99 Jct (Wheeler Ridge)",
       "old": [
-        34.996,
-        -118.952
-      ],
-      "new": [
         35.00864,
         -118.95249
       ],
-      "moved_m": 1406,
-      "method": "interchange_midpoint"
-    },
-    {
-      "id": "CA_US101_SB",
-      "name": "US-101 / Santa Barbara",
-      "old": [
-        34.4208,
-        -119.6982
-      ],
       "new": [
-        34.41603,
-        -119.69225
+        35.0091,
+        -118.95265
       ],
-      "moved_m": 761,
-      "method": "motorway_US-101"
-    },
-    {
-      "id": "CA_US101_I405_SO",
-      "name": "US-101 / I-405 Jct (Sherman Oaks)",
-      "old": [
-        34.155,
-        -118.469
-      ],
-      "new": [
-        34.16003,
-        -118.46946
-      ],
-      "moved_m": 561,
+      "moved_m": 53,
       "method": "interchange_midpoint"
     },
     {
       "id": "CA_I5_I405_SFV",
       "name": "I-5 / I-405 / SR-14 Jct (Sylmar)",
       "old": [
-        34.283,
-        -118.458
-      ],
-      "new": [
         34.29521,
         -118.47111
       ],
-      "moved_m": 1815,
-      "method": "interchange_midpoint"
-    },
-    {
-      "id": "CA_I5_I210_ELA",
-      "name": "I-5 / I-210 Jct (Sylmar)",
-      "old": [
-        34.307,
-        -118.473
-      ],
       "new": [
-        34.31661,
-        -118.49082
+        34.29596,
+        -118.47204
       ],
-      "moved_m": 1955,
+      "moved_m": 119,
       "method": "interchange_midpoint"
     },
     {
       "id": "CA_I5_I710_COM",
       "name": "I-5 / I-710 Jct (Commerce)",
       "old": [
-        34.006,
-        -118.165
-      ],
-      "new": [
         34.0162,
         -118.17241
       ],
-      "moved_m": 1324,
+      "new": [
+        34.01692,
+        -118.17355
+      ],
+      "moved_m": 132,
+      "method": "interchange_midpoint"
+    },
+    {
+      "id": "CA_I5_I605_DW",
+      "name": "I-5 / I-605 Jct (Downey)",
+      "old": [
+        33.94193,
+        -118.09667
+      ],
+      "new": [
+        33.94193,
+        -118.09637
+      ],
+      "moved_m": 28,
+      "method": "motorway_I-105"
+    },
+    {
+      "id": "CA_I5_I10_DTLA",
+      "name": "I-5 / I-10 / US-101 Jct (East LA)",
+      "old": [
+        34.05093,
+        -118.21412
+      ],
+      "new": [
+        34.0511,
+        -118.2139
+      ],
+      "moved_m": 28,
+      "method": "interchange_midpoint"
+    },
+    {
+      "id": "CA_I10_I710_ELA",
+      "name": "I-10 / I-710 Jct (Monterey Park)",
+      "old": [
+        34.06266,
+        -118.1651
+      ],
+      "new": [
+        34.06102,
+        -118.16527
+      ],
+      "moved_m": 183,
       "method": "interchange_midpoint"
     },
     {
       "id": "CA_I10_I605_BP",
       "name": "I-10 / I-605 Jct (Baldwin Park)",
       "old": [
-        34.072,
-        -117.997
-      ],
-      "new": [
         34.06522,
         -118.00048
       ],
-      "moved_m": 819,
+      "new": [
+        34.06501,
+        -118.00045
+      ],
+      "moved_m": 24,
       "method": "interchange_midpoint"
     },
     {
       "id": "CA_I10_I15_ONT",
       "name": "I-10 / I-15 Jct (Ontario)",
       "old": [
-        34.068,
-        -117.561
-      ],
-      "new": [
         34.06763,
         -117.54468
       ],
-      "moved_m": 1504,
+      "new": [
+        34.06715,
+        -117.5447
+      ],
+      "moved_m": 53,
+      "method": "interchange_midpoint"
+    },
+    {
+      "id": "CA_I10_I215_SBD",
+      "name": "I-10 / I-215 Jct (San Bernardino)",
+      "old": [
+        34.06454,
+        -117.29701
+      ],
+      "new": [
+        34.06457,
+        -117.29726
+      ],
+      "moved_m": 23,
       "method": "interchange_midpoint"
     },
     {
       "id": "CA_I210_I605_IRW",
       "name": "I-210 / I-605 Jct (Irwindale)",
       "old": [
-        34.132,
-        -117.959
-      ],
-      "new": [
         34.1344,
         -117.95829
       ],
-      "moved_m": 275,
+      "new": [
+        34.1344,
+        -117.95771
+      ],
+      "moved_m": 53,
       "method": "interchange_midpoint"
-    },
-    {
-      "id": "CA_I210_I15_RAN",
-      "name": "I-210 / I-15 Jct (Rancho Cucamonga)",
-      "old": [
-        34.136,
-        -117.551
-      ],
-      "new": [
-        34.11316,
-        -117.5242
-      ],
-      "moved_m": 3541,
-      "method": "motorway_I-15"
-    },
-    {
-      "id": "CA_I215_I15_DEV",
-      "name": "I-215 / I-15 Jct (Devore)",
-      "old": [
-        34.205,
-        -117.386
-      ],
-      "new": [
-        34.20723,
-        -117.38227
-      ],
-      "moved_m": 423,
-      "method": "motorway_I-15"
     },
     {
       "id": "CA_SR60_I15_MIR",
       "name": "SR-60 / I-15 Jct (Mira Loma)",
       "old": [
-        34.031,
-        -117.557
-      ],
-      "new": [
         34.02192,
         -117.5498
       ],
-      "moved_m": 1208,
-      "method": "interchange_midpoint"
-    },
-    {
-      "id": "CA_I710_LB_PORT",
-      "name": "I-710 South Terminus (Port of LB)",
-      "old": [
-        33.77,
-        -118.215
-      ],
       "new": [
-        33.76715,
-        -118.21463
+        34.02208,
+        -117.55037
       ],
-      "moved_m": 319,
-      "method": "motorway_I-710"
-    },
-    {
-      "id": "CA_I405_I105_LAX",
-      "name": "I-405 / I-105 Jct (LAX)",
-      "old": [
-        33.931,
-        -118.37
-      ],
-      "new": [
-        33.92984,
-        -118.3683
-      ],
-      "moved_m": 203,
-      "method": "interchange_midpoint"
-    },
-    {
-      "id": "CA_I405_I710_LB",
-      "name": "I-405 / I-710 Jct (Long Beach)",
-      "old": [
-        33.816,
-        -118.208
-      ],
-      "new": [
-        33.82631,
-        -118.2074
-      ],
-      "moved_m": 1148,
+      "moved_m": 55,
       "method": "interchange_midpoint"
     },
     {
       "id": "CA_I405_I605_LB",
       "name": "I-405 / I-605 Jct (Seal Beach)",
       "old": [
-        33.788,
-        -118.081
-      ],
-      "new": [
         33.78339,
         -118.09142
       ],
-      "moved_m": 1091,
+      "new": [
+        33.78346,
+        -118.09145
+      ],
+      "moved_m": 8,
       "method": "interchange_midpoint"
     },
     {
       "id": "CA_I405_I5_IRV",
       "name": "I-405 / I-5 Jct (Irvine)",
       "old": [
-        33.649,
-        -117.737
-      ],
-      "new": [
         33.64166,
         -117.73305
       ],
-      "moved_m": 894,
+      "new": [
+        33.64454,
+        -117.73476
+      ],
+      "moved_m": 357,
       "method": "interchange_midpoint"
     },
     {
       "id": "CA_SR91_I710_CMP",
       "name": "SR-91 / I-710 Jct (Compton)",
       "old": [
-        33.874,
-        -118.187
-      ],
-      "new": [
         33.87611,
         -118.19278
       ],
-      "moved_m": 583,
+      "new": [
+        33.87479,
+        -118.19367
+      ],
+      "moved_m": 168,
       "method": "interchange_midpoint"
     },
     {
-      "id": "CA_SR91_I605_CER",
-      "name": "SR-91 / I-605 Jct (Cerritos)",
+      "id": "CA_I5_I8_SD",
+      "name": "I-5 / I-8 Jct (San Diego)",
       "old": [
-        33.878,
-        -118.097
+        32.75983,
+        -117.20421
       ],
       "new": [
-        33.87655,
-        -118.10238
+        32.75983,
+        -117.20434
       ],
-      "moved_m": 522,
+      "moved_m": 12,
       "method": "interchange_midpoint"
     },
     {
-      "id": "CA_SR91_I15_COR",
-      "name": "SR-91 / I-15 Jct (Corona)",
+      "id": "CA_I8_I15_SD",
+      "name": "I-8 / I-15 Jct (San Diego)",
       "old": [
-        33.878,
-        -117.539
+        32.78076,
+        -117.11364
       ],
       "new": [
-        33.88195,
-        -117.54764
+        32.77998,
+        -117.11244
       ],
-      "moved_m": 911,
+      "moved_m": 142,
       "method": "interchange_midpoint"
     }
   ]
