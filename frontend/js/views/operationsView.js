@@ -1457,6 +1457,15 @@ function renderRepositionMode(container, ctx, modeSwitcher, historyRows) {
   });
 }
 
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function buildActiveDispatchesInnerHtml(ctx) {
   const active = ctx.repo.state.active_dispatches || [];
   const simTime = ctx.repo.state.sim_clock?.sim_time_min || 0;

@@ -2,6 +2,11 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [5.2.4] - 2026-12-29
+### Fixed
+- **Active Dispatches Render Crash (`frontend/js/views/operationsView.js`)**: Added missing local `escapeHtml()` helper (previously threw `ReferenceError: escapeHtml is not defined` as soon as a driving tractor displayed live road status in `V5.2.3`).
+- **Docs**: Updated `README.md` (`V5.2.4`) and bumped `frontend/index.html` to `js/app.js?v=5.2.4` (UI badge stays **`V5`**).
+
 ## [5.2.3] - 2026-12-29
 ### Fixed
 - **Active Dispatches → By Tractor Live Road Status (`frontend/js/views/operationsView.js`)**:
