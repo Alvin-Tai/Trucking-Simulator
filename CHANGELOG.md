@@ -2,6 +2,22 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [5.1.0] - 2026-12-29
+### Added
+- **15-Minute Live Traffic State Machine (`frontend/js/services/trafficService.js`)**:
+  - Every directed highway edge (`NB/SB`, `EB/WB`) independently transitions between **`clear` (`1.0x`)**, **`slow` (`0.65x`)**, and **`congested` (`0.35x`)** every **15 simulation minutes** using a diurnal + weekday/weekend + `area_type` (`urban`/`suburban`/`rural`) Markov chain with directional peak asymmetry.
+  - Large clock skips (`+1d` / `+1w` / `+1mo`) jump straight to the target time's steady-state distribution in O(E) with zero lag.
+  - Compact traffic snapshots (`last_tick_min` + non-`clear` edges only) persist cleanly in `localStorage` via `storeRepo.js` without breaking existing saves.
+- **High-Contrast Map & Dual-Direction Traffic Display (`frontend/js/views/operationsView.js`)**:
+  - Kept **OpenStreetMap Standard** basemap with a subtle CSS desaturation filter (`.leaflet-tile-pane { filter: saturate(0.35) brightness(1.03) contrast(0.95); }`) plus dark polyline casing so green/yellow/red traffic lines stand out sharply against background highways.
+  - Renders **both directions offset in parallel** at `zoom >= 9`, automatically merging to a single "worse direction" centerline at statewide zoom (`zoom < 9`); click popups show both directions, speed multipliers, and effective mph.
+  - Added a compact bottom-right **Live Traffic Legend** (`Clear / Slow / Congested / Rest Area / Truck Stop` + `Traffic @ HH:MM`) updated in-place without rebuilding the map.
+  - Shrunk Terminal markers while keeping original colors (`HQ: 9 → 6`, non-`HQ: 7 → 5.2`; Truck Stop `4.5`, Rest Area `3.5`).
+- **Tests**: Added `testV510LiveTrafficAndMapPolish` (**`49/49 PASS`**).
+
+### Fixed
+- **Wasco & Paso Robles `SR-46` Detours**: Corrected Famoso `SR-99 / SR-46` (`CA_SR99_SR46_FAM` → `35.59801, -119.20816`) and Paso Robles Exit 231 `US-101 / SR-46` (`CA_US101_SR46_PR` → `35.64267, -120.68753`) in `scripts/build_ca_road_graph.py` and `scripts/fetch_osm_ca_highways.py`; selectively evicts only those spans from `.ca_osrm_cache.json`.
+
 ## [5.0.4] - 2026-12-29
 ### Fixed
 - **Stable Retry, Resume Cache & `I-40` Border Fix (`scripts/fetch_osm_ca_highways.py`)**:

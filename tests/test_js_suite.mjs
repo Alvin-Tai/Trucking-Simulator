@@ -11,6 +11,7 @@ import { calculateTripCost,
 import { StoreRepository } from '../frontend/js/repositories/storeRepo.js';
 import { formatSimClock, getLiveUnitActivity, findNextEventMin, canCancelActiveDispatch, buildSimDayOptions, simAbsMinFromDayHour } from '../frontend/js/services/clockService.js';
 import { RoadGraphService } from '../frontend/js/services/roadGraphService.js';
+import { getTrafficPeriod, advanceTrafficTo, exportTrafficSnapshot, applyTrafficSnapshot, getTrafficSummary, worseTrafficState } from '../frontend/js/services/trafficService.js';
 import { DEDICATED_TRAILER_TYPES, isDedicatedOrder } from '../frontend/js/services/engineService.js';
 import { getRateForTrailerType, generateLoadOffer } from '../frontend/js/services/loadBoardService.js';
 
@@ -2493,4 +2494,57 @@ function testV500RoadGraphAndLogisticsTerminals() {
   console.log(`[PASS] testV500RoadGraphAndLogisticsTerminals (nodes=${graph.nodes.size}, edges=${graph.edges.size}, LA->SAC=${basePath.distance_miles}mi/${basePath.travel_minutes}m, alt=${altPath.distance_miles}mi)`);
 }
 
+
+async function testV510LiveTrafficAndMapPolish() {
+  const dataDir = path.join(ROOT, 'data');
+  const roadIndex = JSON.parse(fs.readFileSync(path.join(dataDir, 'roads', 'index.json'), 'utf8'));
+  const roadStates = roadIndex.states.map((st) => JSON.parse(fs.readFileSync(path.join(dataDir, 'roads', 'states', `${st}.json`), 'utf8')));
+  const restAreaFiles = roadIndex.rest_areas_files.map((rf) => JSON.parse(fs.readFileSync(path.join(dataDir, 'roads', rf), 'utf8')));
+  const graph = new RoadGraphService().loadFromStates(roadIndex, roadStates, restAreaFiles);
+
+  // Verify traffic period calendar classification (0=Mon 00:00)
+  assert.strictEqual(getTrafficPeriod(3 * 60), 'night');           // Mon 03:00
+  assert.strictEqual(getTrafficPeriod(8 * 60), 'am_peak');         // Mon 08:00
+  assert.strictEqual(getTrafficPeriod(17 * 60), 'pm_peak');        // Mon 17:00
+  assert.strictEqual(getTrafficPeriod(5 * 1440 + 14 * 60), 'weekend_mid'); // Sat 14:00
+
+  // Deterministic RNG check: initial steady-state jump at Mon 17:00 PM peak
+  let seed = 42;
+  const rng = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const initRes = advanceTrafficTo(graph, null, 17 * 60, rng);
+  assert.strictEqual(initRes.changed, true);
+  assert.strictEqual(initRes.mode, 'steady_jump');
+  const peakSum = getTrafficSummary(graph);
+  assert.ok(peakSum.slow + peakSum.congested > 0, 'Expected some slow/congested edges during weekday PM peak');
+
+  // 0-min delta is a no-op
+  const noopRes = advanceTrafficTo(graph, initRes.tickMin, initRes.tickMin + 10, rng);
+  assert.strictEqual(noopRes.changed, false);
+
+  // 15-min step advances smoothly via Markov chain
+  const stepRes = advanceTrafficTo(graph, initRes.tickMin, initRes.tickMin + 15, rng);
+  assert.strictEqual(stepRes.changed, true);
+  assert.strictEqual(stepRes.mode, 'markov_step');
+
+  // Compact snapshot round-trip preserves exact non-clear states
+  const snap = exportTrafficSnapshot(graph, stepRes.tickMin);
+  assert.ok(Object.values(snap.states).every((s) => s === 'slow' || s === 'congested'), 'Snapshot should omit clear edges');
+  const graph2 = new RoadGraphService().loadFromStates(roadIndex, roadStates, restAreaFiles);
+  applyTrafficSnapshot(graph2, snap);
+  const s1 = getTrafficSummary(graph);
+  const s2 = getTrafficSummary(graph2);
+  assert.deepStrictEqual(s1, s2, 'Traffic snapshot round-trip mismatch');
+
+  // Large jump (+1d) uses steady-state jump, never iterating 96 ticks
+  const jumpRes = advanceTrafficTo(graph, stepRes.tickMin, stepRes.tickMin + 1440, rng);
+  assert.strictEqual(jumpRes.mode, 'steady_jump');
+
+  // Worse-state helper
+  assert.strictEqual(worseTrafficState('clear', 'slow'), 'slow');
+  assert.strictEqual(worseTrafficState('slow', 'congested'), 'congested');
+
+  console.log(`[PASS] testV510LiveTrafficAndMapPolish (peak slow=${peakSum.slow}, congested=${peakSum.congested}, snapKeys=${Object.keys(snap.states).length})`);
+}
+
 testV500RoadGraphAndLogisticsTerminals();
+testV510LiveTrafficAndMapPolish();

@@ -284,3 +284,8 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; }
   padding-top: 8px;
   color: var(--accent);
 }
+
+/* V5.1.0: Mild basemap desaturation so hwy/local contrast stays clear while live traffic pops */
+.leaflet-tile-pane {
+  filter: saturate(0.35) brightness(1.03) contrast(0.95);
+}

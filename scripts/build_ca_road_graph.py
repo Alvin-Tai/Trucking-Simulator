@@ -70,14 +70,14 @@ NODES = {
     "CA_SR99_SR152_CH": (37.1190, -120.2330, "SR-99 / SR-152 Jct (Chowchilla)"),
     "CA_I5_SR152_LB":   (37.0580, -120.9850, "I-5 / SR-152 Jct (Santa Nella)"),
     "CA_SR99_SFRS":     (36.6880, -119.7760, "SR-99 / North Ave (South Fresno)"),
-    "CA_SR99_SR46_FAM": (35.5950, -119.3420, "SR-99 / SR-46 Jct (Famoso)"),
+    "CA_SR99_SR46_FAM": (35.59801, -119.20816, "SR-99 / SR-46 Jct (Famoso)"),
     "CA_I5_SR46_LH":    (35.6160, -119.6980, "I-5 / SR-46 Jct (Lost Hills)"),
     "CA_SR99_SR58_BFL": (35.3540, -119.0440, "SR-99 / SR-58 Jct (Bakersfield)"),
     "CA_I5_SR99_WR":    (34.9960, -118.9520, "I-5 / SR-99 Jct (Wheeler Ridge)"),
 
     # Central Coast
     "CA_US101_SAL":     (36.6777, -121.6555, "US-101 / Salinas"),
-    "CA_US101_SR46_PR": (35.6430, -120.6920, "US-101 / SR-46 Jct (Paso Robles)"),
+    "CA_US101_SR46_PR": (35.64267, -120.68753, "US-101 / SR-46 Jct (Paso Robles)"),
     "CA_US101_SLO":     (35.2828, -120.6596, "US-101 / San Luis Obispo"),
     "CA_US101_SB":      (34.4208, -119.6982, "US-101 / Santa Barbara"),
     "CA_US101_I405_SO": (34.1550, -118.4690, "US-101 / I-405 Jct (Sherman Oaks)"),

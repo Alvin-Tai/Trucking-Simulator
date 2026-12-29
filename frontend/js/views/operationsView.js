@@ -1,3 +1,4 @@
+import { TRAFFIC_COLORS, worseTrafficState, getTrafficSummary } from '../services/trafficService.js';
 import {
   formatMinutes,
   buildTractorTerminalStops,
@@ -15,6 +16,8 @@ import {
 } from '../services/clockService.js';
 
 let leafletMap = null;
+let trafficLayerGroup = null;
+let trafficLegendEl = null;
 let currentPlan = null;
 let planOptions = [];
 let selectedOptionIdx = 0;
@@ -994,65 +997,173 @@ function renderPlanPanel(plan, options = [], activeIdx = 0) {
   `;
 }
 
+function offsetPolyline(coords, offsetDeg) {
+  if (!Array.isArray(coords) || coords.length < 2 || !offsetDeg) return coords;
+  const out = [];
+  for (let i = 0; i < coords.length; i++) {
+    const prev = coords[Math.max(0, i - 1)];
+    const next = coords[Math.min(coords.length - 1, i + 1)];
+    const dy = next[0] - prev[0];
+    const dx = next[1] - prev[1];
+    const len = Math.hypot(dx, dy) || 1;
+    // Perpendicular unit vector rotated 90 deg right of travel direction
+    const nx = dy / len;
+    const ny = -dx / len;
+    out.push([coords[i][0] + ny * offsetDeg, coords[i][1] + nx * offsetDeg]);
+  }
+  return out;
+}
+
+function formatTrafficBadge(e) {
+  if (e.is_closed) return 'Closed';
+  const st = e.traffic_state || 'clear';
+  const label = st === 'congested' ? 'Congested' : (st === 'slow' ? 'Slow' : 'Clear');
+  const mult = Number(e.speed_multiplier || 1).toFixed(2);
+  const mph = Math.round((Number(e.base_speed_mph || 55)) * Number(e.speed_multiplier || 1));
+  return `${label} (${mult}x · ~${mph} mph)`;
+}
+
+function buildTrafficLegendHtml(ctx) {
+  const counts = getTrafficSummary(ctx.roadGraph);
+  const tickMin = ctx.repo?.state?.traffic?.last_tick_min;
+  const tsTxt = tickMin != null ? formatSimClock(tickMin, false) : '—';
+  return `
+    <div style="font-weight:700;margin-bottom:4px;font-size:11px;color:#0f172a;">Live Traffic · ${tsTxt}</div>
+    <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:14px;height:3px;background:#22c55e;border-radius:2px;"></span>Clear (${counts.clear})</div>
+    <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:14px;height:3px;background:#eab308;border-radius:2px;"></span>Slow (${counts.slow})</div>
+    <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><span style="display:inline-block;width:14px;height:3px;background:#ef4444;border-radius:2px;"></span>Congested (${counts.congested})</div>
+    <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#a855f7;"></span>Rest Area</div>
+    <div style="display:flex;align-items:center;gap:6px;"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#f97316;"></span>Truck Stop</div>
+  `;
+}
+
+export function refreshTrafficMapLayers(ctx) {
+  if (!leafletMap || !trafficLayerGroup || !ctx?.roadGraph || typeof window.L === 'undefined') return;
+  trafficLayerGroup.clearLayers();
+  const zoom = leafletMap.getZoom();
+  const splitDual = zoom >= 9;
+  const offsetDeg = splitDual ? Math.max(0.0005, 0.0042 / Math.pow(1.45, zoom - 9)) : 0;
+
+  // Group directed edges into bidirectional pairs
+  const pairs = new Map();
+  for (const e of ctx.roadGraph.edges.values()) {
+    const pairKey = e.from < e.to ? `${e.from}|${e.to}|${e.highway}` : `${e.to}|${e.from}|${e.highway}`;
+    if (!pairs.has(pairKey)) pairs.set(pairKey, []);
+    pairs.get(pairKey).push(e);
+  }
+
+  const drawCasing = (coords, weight) => {
+    window.L.polyline(coords, {
+      color: '#0f172a',
+      weight: weight + 1.8,
+      opacity: 0.42,
+      interactive: false
+    }).addTo(trafficLayerGroup);
+  };
+
+  for (const pair of pairs.values()) {
+    if (splitDual && pair.length >= 2) {
+      for (const e of pair) {
+        const col = e.is_closed ? TRAFFIC_COLORS.closed : (TRAFFIC_COLORS[e.traffic_state] || TRAFFIC_COLORS.clear);
+        const offCoords = offsetPolyline(e.coords, offsetDeg);
+        const w = e.area_type === 'urban' ? 3.2 : 2.6;
+        drawCasing(offCoords, w);
+        window.L.polyline(offCoords, {
+          color: col,
+          weight: w,
+          opacity: 0.95,
+          dashArray: e.is_closed ? '4, 6' : null
+        })
+          .addTo(trafficLayerGroup)
+          .bindPopup(`<strong>${e.highway} (${e.direction})</strong><br/>Segment: ${e.length_mi} mi · ${e.area_type}<br/>Traffic: ${formatTrafficBadge(e)}`);
+      }
+    } else {
+      const e0 = pair[0];
+      const e1 = pair[1] || null;
+      const anyClosed = e0.is_closed || (e1 && e1.is_closed);
+      const mergedState = e1 ? worseTrafficState(e0.traffic_state, e1.traffic_state) : (e0.traffic_state || 'clear');
+      const col = anyClosed ? TRAFFIC_COLORS.closed : (TRAFFIC_COLORS[mergedState] || TRAFFIC_COLORS.clear);
+      const w = e0.area_type === 'urban' ? 3.2 : 2.4;
+      drawCasing(e0.coords, w);
+      const popupLines = pair.map((e) => `${e.direction}: ${formatTrafficBadge(e)}`).join('<br/>');
+      window.L.polyline(e0.coords, {
+        color: col,
+        weight: w,
+        opacity: 0.95,
+        dashArray: anyClosed ? '4, 6' : null
+      })
+        .addTo(trafficLayerGroup)
+        .bindPopup(`<strong>${e0.highway}</strong> · ${e0.length_mi} mi (${e0.area_type})<br/>${popupLines}`);
+    }
+  }
+
+  for (const c of ctx.roadGraph.connectors.values()) {
+    window.L.polyline(c.coords, { color: '#475569', weight: 1.5, dashArray: '3, 4', opacity: 0.8 }).addTo(trafficLayerGroup);
+  }
+
+  if (trafficLegendEl) {
+    trafficLegendEl.innerHTML = buildTrafficLegendHtml(ctx);
+  }
+}
+
 function initMap(mapEl, ctx) {
   if (!mapEl) return;
   if (typeof window.L !== 'undefined') {
     try {
-      if (leafletMap) { leafletMap.remove(); leafletMap = null; }
+      if (leafletMap) { leafletMap.remove(); leafletMap = null; trafficLayerGroup = null; trafficLegendEl = null; }
       leafletMap = window.L.map(mapEl).setView([36.2, -119.5], 6);
+      // OSM Standard with subtle desaturation CSS (keeps hwy vs local roads distinguishable)
       window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors'
+        attribution: '&copy; OpenStreetMap contributors',
+        maxZoom: 19
       }).addTo(leafletMap);
       if (ctx.geoJson) {
         window.L.geoJSON(ctx.geoJson, {
           style: (f) => ({
-            color: f.properties?.kind === 'active_state' ? '#38bdf8' : '#475569',
-            weight: f.properties?.kind === 'active_state' ? 2 : 1,
-            fillOpacity: f.properties?.kind === 'active_state' ? 0.14 : 0.04
+            color: f.properties?.kind === 'active_state' ? '#0284c7' : '#94a3b8',
+            weight: f.properties?.kind === 'active_state' ? 1.8 : 1,
+            fillOpacity: f.properties?.kind === 'active_state' ? 0.06 : 0.02
           })
         }).addTo(leafletMap);
       }
-      // V5.0.0: Render offline CA highway network (green/yellow/red by traffic_state)
+      // V5.1.0: Live traffic highway layer (auto-splits dual directions at zoom >= 9)
       if (ctx.roadGraph) {
-        const stateColor = { clear: '#22c55e', slow: '#eab308', congested: '#ef4444' };
-        const drawnPairs = new Set();
-        for (const e of ctx.roadGraph.edges.values()) {
-          const pairKey = e.from < e.to ? `${e.from}|${e.to}` : `${e.to}|${e.from}`;
-          if (drawnPairs.has(pairKey)) continue;
-          drawnPairs.add(pairKey);
-          const col = e.is_closed ? '#64748b' : (stateColor[e.traffic_state] || '#22c55e');
-          window.L.polyline(e.coords, {
-            color: col,
-            weight: e.area_type === 'urban' ? 3 : 2.2,
-            opacity: 0.85,
-            dashArray: e.is_closed ? '4, 6' : null
-          })
-            .addTo(leafletMap)
-            .bindPopup(`<strong>${e.highway} (${e.direction})</strong><br/>Segment: ${e.length_mi} mi · ${e.area_type}<br/>Status: ${e.is_closed ? 'Closed' : (e.traffic_state || 'clear')}`);
-        }
-        for (const c of ctx.roadGraph.connectors.values()) {
-          window.L.polyline(c.coords, { color: '#94a3b8', weight: 1.5, dashArray: '3, 4', opacity: 0.7 }).addTo(leafletMap);
-        }
+        trafficLayerGroup = window.L.layerGroup().addTo(leafletMap);
+        const legend = window.L.control({ position: 'bottomright' });
+        legend.onAdd = () => {
+          const div = window.L.DomUtil.create('div', 'traffic-legend');
+          div.style.cssText = 'background:rgba(255,255,255,0.90);padding:7px 10px;border-radius:8px;font-size:11px;line-height:1.35;color:#1e293b;box-shadow:0 2px 8px rgba(15,23,42,0.18);border:1px solid rgba(15,23,42,0.12);';
+          trafficLegendEl = div;
+          div.innerHTML = buildTrafficLegendHtml(ctx);
+          return div;
+        };
+        legend.addTo(leafletMap);
+        refreshTrafficMapLayers(ctx);
+        leafletMap.on('zoomend', () => refreshTrafficMapLayers(ctx));
+
         // Rest Areas layer (clickable popups, no truck icons rendered)
         for (const ra of ctx.roadGraph.restAreas || []) {
           const isTruckStop = ra.type === 'Commercial Truck Stop';
           window.L.circleMarker([ra.lat, ra.lng], {
             radius: isTruckStop ? 4.5 : 3.5,
-            color: isTruckStop ? '#f97316' : '#a855f7',
+            color: '#0f172a',
             fillColor: isTruckStop ? '#f97316' : '#a855f7',
-            fillOpacity: 0.9,
-            weight: 1
+            fillOpacity: 0.95,
+            weight: 0.8
           })
             .addTo(leafletMap)
             .bindPopup(`<strong>${ra.name}</strong><br/>${ra.highway} (${ra.direction}) · ${ra.type}<br/>Parking: ${ra.parking_spaces} spaces<br/>Amenities: ${(ra.amenities || []).join(', ')}`);
         }
       }
+      // Terminals: same colors, smaller size (just slightly larger than rest areas)
       for (const t of ctx.terminals) {
         const count = ctx.repo.state.equipment_units.filter((u) => u.current_terminal === t.code && u.status !== 'Archived').length;
         window.L.circleMarker([t.lat, t.lng], {
-          radius: t.is_hq ? 9 : 7,
+          radius: t.is_hq ? 6 : 5.2,
           color: t.is_hq ? '#fbbf24' : '#38bdf8',
-          fillOpacity: 0.9
+          fillColor: t.is_hq ? '#fbbf24' : '#38bdf8',
+          fillOpacity: 0.95,
+          weight: 1.5
         })
           .addTo(leafletMap)
           .bindPopup(`<strong>${t.code} — ${t.name}</strong>${t.logistics_zone ? `<br/>${t.logistics_zone}` : ''}<br/>Active Units: ${count}`);

@@ -5,7 +5,8 @@ import { StoreRepository } from './repositories/storeRepo.js';
 import { renderSettingsView } from './views/settingsView.js';
 import { renderDealerView } from './views/dealerView.js';
 import { renderFleetView, updateFleetLiveCells } from './views/fleetView.js';
-import { renderOperationsView, clearOpsPreviews, refreshActiveDispatchesPanel, refreshLoadBoardPanel } from './views/operationsView.js';
+import { renderOperationsView, clearOpsPreviews, refreshActiveDispatchesPanel, refreshLoadBoardPanel, refreshTrafficMapLayers } from './views/operationsView.js';
+import { applyTrafficSnapshot, advanceTrafficTo, exportTrafficSnapshot } from './services/trafficService.js';
 import { formatSimClock, computeNextMonthDeltaMinutes } from './services/clockService.js';
 import { renderMaintenanceView, refreshMaintenanceLivePanel } from './views/maintenanceView.js';
 import { renderWashView, refreshWashLivePanel } from './views/washView.js';
@@ -73,6 +74,22 @@ async function bootstrap() {
     }
 
     statusEl.textContent = `Engine: ${wasmInfo.mode} · Storage: ${opfsLabel} · DB v${repo.state.schema_version}`;
+
+    // V5.1.0: Restore & advance 15-min live traffic state machine
+    const syncTrafficNow = (persist = true) => {
+      const nowSim = Number(repo.ensureClockState().sim_time_min || 0);
+      const saved = repo.state.traffic;
+      const res = advanceTrafficTo(roadGraph, saved?.last_tick_min ?? null, nowSim);
+      if (res.changed) {
+        repo.state.traffic = exportTrafficSnapshot(roadGraph, res.tickMin);
+        if (persist) repo.save();
+      }
+      return res;
+    };
+    if (repo.state.traffic && repo.state.traffic.last_tick_min != null) {
+      applyTrafficSnapshot(roadGraph, repo.state.traffic);
+    }
+    syncTrafficNow(true);
 
     const ctx = { terminals, routing, roadGraph, catalog, partsCatalog, reeferUnits, commodities, geoJson, repo, wasm, showBanner, clearOpsPreviews, renderAll: () => {} };
     repo.syncLoadBoardNow({ commodities, routing, terminals });
@@ -183,6 +200,7 @@ async function bootstrap() {
     const runSkipAdvance = (deltaMinutes) => {
       closeSkipMenu();
       const res = repo.advanceClock(deltaMinutes);
+      const tfSkip = syncTrafficNow(true);
       syncClockUi();
       if (res.settledPlans.length > 0 || (res.settledWashes || []).length > 0 || (res.settledMaintenances || []).length > 0) {
         handleSettled(res.settledPlans, res.settledWashes, res.settledMaintenances);
@@ -190,6 +208,7 @@ async function bootstrap() {
         repo.syncLoadBoardNow({ commodities, routing, terminals });
         refreshActiveDispatchesPanel(document.getElementById('tab-operations'), ctx);
         refreshLoadBoardPanel(document.getElementById('tab-operations'), ctx);
+        if (tfSkip.changed) refreshTrafficMapLayers(ctx);
         updateFleetLiveCells(document.getElementById('tab-fleet'), ctx);
         refreshWashLivePanel(document.getElementById('tab-wash'), ctx);
         refreshMaintenanceLivePanel(document.getElementById('tab-maintenance'), ctx);
@@ -238,10 +257,12 @@ async function bootstrap() {
           handleSettled(res.settledPlans, res.settledWashes, res.settledMaintenances);
         } else {
           const lbRes = repo.syncLoadBoardNow({ commodities, routing, terminals });
+          const tfRes = syncTrafficNow(true);
           const opsPanel = document.getElementById('tab-operations');
           if (opsPanel?.classList.contains('active')) {
             refreshActiveDispatchesPanel(opsPanel, ctx);
             refreshLoadBoardPanel(opsPanel, ctx, lbRes.changed);
+            if (tfRes.changed) refreshTrafficMapLayers(ctx);
           }
           const fleetPanel = document.getElementById('tab-fleet');
           if (fleetPanel?.classList.contains('active')) updateFleetLiveCells(fleetPanel, ctx);
@@ -295,6 +316,8 @@ async function bootstrap() {
       try {
         const text = await file.text();
         repo.importBackupJson(text);
+        if (repo.state.traffic && repo.state.traffic.last_tick_min != null) applyTrafficSnapshot(roadGraph, repo.state.traffic);
+        syncTrafficNow(false);
         showBanner('Backup imported and migrated successfully.', 'success');
         ctx.renderAll();
       } catch (err) {

@@ -1,6 +1,6 @@
 # Trucking Simulator
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V5.0.4**（界面徽章显示大版本 **`V5`**）。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V5.1.0**（界面徽章显示大版本 **`V5`**）。
 
 ## 1. 项目介绍
 
@@ -38,7 +38,7 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 * **多线程调度**：`frontend/js/workers/dispatch-worker.js`（防缓存 `?v=4.4.0`，支持实时进度上报与随时 **Stop Optimization** 保留最佳方案）
 
-* **时钟与实时状态**：`frontend/js/services/clockService.js` 提供纯锚点时间推导、周一至周日循环格式化、车头/挂车/订单实时阶段推导与发车前取消判定；主页面采用轻量级 1 秒局部刷新（`js/app.js?v=5.0.4`），不打断表单输入或地图交互
+* **时钟与实时状态**：`frontend/js/services/clockService.js` 提供纯锚点时间推导、周一至周日循环格式化、车头/挂车/订单实时阶段推导与发车前取消判定；主页面采用轻量级 1 秒局部刷新（`js/app.js?v=5.1.0`），不打断表单输入或地图交互
 
 * **数据与持久化**：
 
@@ -60,7 +60,7 @@ bash start.command --refresh-roads  # 强制从 OpenStreetMap 重新抓取最新
 bash start.command --offline        # 跳过联网检查，完全离线启动
 ```
 
-* **离线优先机制**：`start.command` 在启动 HTTP 服务前会自动调用 `scripts/fetch_osm_ca_highways.py`（仅用 Python 3 标准库，无额外依赖）。若本地 `data/roads/states/ca.json` 已完成 OSM/OSRM 精修（`geometry_source == "osm_osrm_anchors_v2"`（`113/113` 真实区间全部成功）），则 **0 秒跳过**；若断网、超时或 API 限流，则保留现有本地路网并正常启动，**绝不阻塞游戏**。
+* **离线优先机制**：`start.command` 在启动 HTTP 服务前会自动调用 `scripts/fetch_osm_ca_highways.py`（仅用 Python 3 标准库，无额外依赖）。若本地 `data/roads/states/ca.json` 已完成 OSM/OSRM 精修（`geometry_source == "osm_osrm_anchors_v3"`（`113/113` 真实区间全部成功）），则 **0 秒跳过**；若断网、超时或 API 限流，则保留现有本地路网并正常启动，**绝不阻塞游戏**。
 * *若希望双击启动且被 Gatekeeper 拦截，运行一次 `xattr -d com.apple.quarantine start.command && chmod +x start.command` 即可。*
 
 ### 手动精修高速路网脚本（可选）
@@ -211,7 +211,7 @@ npm start
 
 ### Operations（三板块调度中心）
 
-顶部为 **Lower 48 / 加州 8 城物流中心地图**（含 **278** 节点 / **626** 条高速有向路段与 **20** 个可点击查看详情的真实休息站/卡车站；后台预留车辆沿路网定位接口，暂不在地图绘制车标）+ 固定 3 按钮模式切换：**`Freight Dispatch`** / **`Equipment Repositioning`** / **`Active Dispatches (N)`**。
+顶部为 **Lower 48 / 加州 8 城物流中心地图**（含 **278** 节点 / **626** 条高速有向路段与 **20** 个可点击查看详情的真实休息站/卡车站；后台预留车辆沿路网定位接口，暂不在地图绘制车标；采用轻度去饱和 OSM 底图（保留高速与普通道路层级区分） + 深色细描边突出 **15 分钟实时路况**（绿 `clear 1.0x` / 黄 `slow 0.65x` / 红 `congested 0.35x`，`zoom >= 9` 自动双线并排显示双向独立路况，右下角附实时图例）+ 固定 3 按钮模式切换：**`Freight Dispatch`** / **`Equipment Repositioning`** / **`Active Dispatches (N)`**。
 
 #### 模式一：Freight Dispatch（订单池与货运优化调度）
 
@@ -255,7 +255,7 @@ npm start
 
 ```
 npm run test:c    # 编译并运行纯 C11 核心单元测试（当前 16/16 通过，gcc -std=c11 -O2 -Wall -Wextra -Werror 0 警告）
-npm test          # 运行 JS 集成测试套件（当前 48/48 通过，覆盖 V1–V4.11 全部核心流程、订单池、日历时钟、保养工时、散粮斗车、Dealer 筛选、PDP 链式调配与双检洗车/洗罐）
+npm test          # 运行 JS 集成测试套件（当前 49/49 通过，覆盖 V1–V4.11 全部核心流程、订单池、日历时钟、保养工时、散粮斗车、Dealer 筛选、PDP 链式调配与双检洗车/洗罐）
 npm run test:db   # 运行 SQLite Migration 001/002 UP/DOWN 与约束测试
 
 

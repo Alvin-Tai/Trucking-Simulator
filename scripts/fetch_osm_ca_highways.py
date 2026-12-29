@@ -41,11 +41,13 @@ TARGET_SEG_MI = 15.0
 MAX_WAYPOINTS_PER_REQ = 25
 POLITE_DELAY_SEC = 0.5
 MAX_RETRIES = 3
-ENRICHED_SOURCE = "osm_osrm_anchors_v2"
+ENRICHED_SOURCE = "osm_osrm_anchors_v3"
 
 # Verified real-world anchor coordinate fixes (CA.gov CDFW Topock I-40 bridge)
 ANCHOR_OVERRIDES = {
     "BORDER_CA_AZ_I40": (34.71720, -114.48761),
+    "CA_SR99_SR46_FAM": (35.59801, -119.20816),  # Verified Famoso SR-99/SR-46 jct (was in downtown Wasco)
+    "CA_US101_SR46_PR": (35.64267, -120.68753),  # Verified Paso Robles Exit 231 (was on Spring St)
 }
 
 
@@ -338,6 +340,13 @@ def main():
     chains, span_meta = build_anchor_chains(ca_data)
     total_spans = sum(len(order) - 1 for _, order in chains)
     span_cache = load_cache(force=args.force)
+    # Invalidate only cached spans touching any newly overridden anchor (keeps the rest cached!)
+    if not args.force and ca_data.get("geometry_source") != ENRICHED_SOURCE and span_cache:
+        evicted = [k for k in list(span_cache.keys()) if any(aid in k for aid in ("CA_SR99_SR46_FAM", "CA_US101_SR46_PR"))]
+        for k in evicted:
+            span_cache.pop(k, None)
+        if evicted:
+            print(f"[roads] Evicted {len(evicted)} stale cached span(s) for Famoso SR-99/SR-46 fix.", flush=True)
 
     print(f"[roads] Ensuring {total_spans} real anchor spans across {len(chains)} CA corridors (cached: {len(span_cache)}) ...", flush=True)
     failed_highways = []

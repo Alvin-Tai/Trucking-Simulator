@@ -8,8 +8,8 @@
       "highway": "I-5",
       "direction": "NB/SB",
       "type": "Commercial Truck Stop",
-      "lat": 34.98065,
-      "lng": -118.94133,
+      "lat": 34.97882,
+      "lng": -118.94317,
       "parking_spaces": 300,
       "amenities": [
         "Restrooms",
@@ -20,7 +20,7 @@
       "raw_lat": 34.978,
       "raw_lng": -118.947,
       "snapped_edge_id": "CA_I5_10_0_SB",
-      "distance_off_road_mi": 0.37
+      "distance_off_road_mi": 0.22
     },
     {
       "id": "RA_CA_I5_BUTTONWILLOW",
@@ -28,8 +28,8 @@
       "highway": "I-5",
       "direction": "NB/SB",
       "type": "Caltrans Rest Area",
-      "lat": 35.43062,
-      "lng": -119.47495,
+      "lat": 35.44636,
+      "lng": -119.46251,
       "parking_spaces": 60,
       "amenities": [
         "Restrooms",
@@ -39,7 +39,7 @@
       "raw_lat": 35.401,
       "raw_lng": -119.512,
       "snapped_edge_id": "CA_I5_9_1_SB",
-      "distance_off_road_mi": 2.92
+      "distance_off_road_mi": 4.19
     },
     {
       "id": "RA_CA_I5_COALINGA",
@@ -47,8 +47,8 @@
       "highway": "I-5",
       "direction": "NB/SB",
       "type": "Caltrans Rest Area",
-      "lat": 36.10906,
-      "lng": -120.13805,
+      "lat": 36.11102,
+      "lng": -120.13464,
       "parking_spaces": 65,
       "amenities": [
         "Restrooms",
@@ -57,7 +57,7 @@
       "raw_lat": 36.112,
       "raw_lng": -120.133,
       "snapped_edge_id": "CA_I5_8_5_SB",
-      "distance_off_road_mi": 0.35
+      "distance_off_road_mi": 0.11
     },
     {
       "id": "RA_CA_I5_JOHN_CHUCK",
@@ -65,8 +65,8 @@
       "highway": "I-5",
       "direction": "NB/SB",
       "type": "Caltrans Rest Area",
-      "lat": 36.89944,
-      "lng": -120.84348,
+      "lat": 36.91343,
+      "lng": -120.82307,
       "parking_spaces": 70,
       "amenities": [
         "Restrooms",
@@ -75,8 +75,8 @@
       ],
       "raw_lat": 36.898,
       "raw_lng": -120.846,
-      "snapped_edge_id": "CA_I5_8_0_SB",
-      "distance_off_road_mi": 0.17
+      "snapped_edge_id": "CA_I5_8_1_SB",
+      "distance_off_road_mi": 1.65
     },
     {
       "id": "RA_CA_I5_WESTLEY",
@@ -84,8 +84,8 @@
       "highway": "I-5",
       "direction": "NB/SB",
       "type": "Caltrans Rest Area",
-      "lat": 37.54954,
-      "lng": -121.23213,
+      "lat": 37.55957,
+      "lng": -121.20995,
       "parking_spaces": 55,
       "amenities": [
         "Restrooms",
@@ -94,7 +94,7 @@
       "raw_lat": 37.554,
       "raw_lng": -121.218,
       "snapped_edge_id": "CA_I5_7_0_SB",
-      "distance_off_road_mi": 0.83
+      "distance_off_road_mi": 0.58
     },
     {
       "id": "RA_CA_I5_DUNNIGAN",
@@ -102,8 +102,8 @@
       "highway": "I-5",
       "direction": "NB/SB",
       "type": "Caltrans Rest Area",
-      "lat": 38.89408,
-      "lng": -121.97134,
+      "lat": 38.89236,
+      "lng": -121.97871,
       "parking_spaces": 50,
       "amenities": [
         "Restrooms",
@@ -112,7 +112,7 @@
       "raw_lat": 38.894,
       "raw_lng": -121.972,
       "snapped_edge_id": "CA_I5_2_6_SB",
-      "distance_off_road_mi": 0.04
+      "distance_off_road_mi": 0.38
     },
     {
       "id": "RA_CA_I5_MAXWELL",
@@ -120,13 +120,17 @@
       "highway": "I-5",
       "direction": "NB/SB",
       "type": "Caltrans Rest Area",
-      "lat": 39.277,
-      "lng": -122.192,
+      "lat": 39.27717,
+      "lng": -122.18279,
       "parking_spaces": 60,
       "amenities": [
         "Restrooms",
         "Water"
-      ]
+      ],
+      "raw_lat": 39.277,
+      "raw_lng": -122.192,
+      "snapped_edge_id": "CA_I5_2_4_SB",
+      "distance_off_road_mi": 0.49
     },
     {
       "id": "RA_CA_I5_ALISAL",
@@ -134,8 +138,8 @@
       "highway": "I-5",
       "direction": "NB/SB",
       "type": "Caltrans Rest Area",
-      "lat": 33.23554,
-      "lng": -117.45191,
+      "lat": 33.25071,
+      "lng": -117.42088,
       "parking_spaces": 80,
       "amenities": [
         "Restrooms",
@@ -144,7 +148,7 @@
       "raw_lat": 33.249,
       "raw_lng": -117.424,
       "snapped_edge_id": "CA_I5_16_2_SB",
-      "distance_off_road_mi": 1.86
+      "distance_off_road_mi": 0.22
     },
     {
       "id": "RA_CA_SR99_TIPTON",
@@ -152,13 +156,17 @@
       "highway": "SR-99",
       "direction": "NB/SB",
       "type": "Caltrans Rest Area",
-      "lat": 36.06,
-      "lng": -119.313,
+      "lat": 36.06008,
+      "lng": -119.3124,
       "parking_spaces": 45,
       "amenities": [
         "Restrooms",
         "Water"
-      ]
+      ],
+      "raw_lat": 36.06,
+      "raw_lng": -119.313,
+      "snapped_edge_id": "CA_SR99_24_3_SB",
+      "distance_off_road_mi": 0.03
     },
     {
       "id": "RA_CA_SR99_CHOWCHILLA",
@@ -166,8 +174,8 @@
       "highway": "SR-99",
       "direction": "NB/SB",
       "type": "Caltrans Rest Area",
-      "lat": 37.47494,
-      "lng": -120.75527,
+      "lat": 37.44388,
+      "lng": -120.7906,
       "parking_spaces": 55,
       "amenities": [
         "Restrooms",
@@ -176,7 +184,7 @@
       "raw_lat": 37.453,
       "raw_lng": -120.779,
       "snapped_edge_id": "CA_SR99_22_1_SB",
-      "distance_off_road_mi": 2.0
+      "distance_off_road_mi": 0.89
     },
     {
       "id": "RA_CA_I80_HUNTER",
@@ -278,8 +286,8 @@
       "highway": "I-15",
       "direction": "NB/SB",
       "type": "Commercial Truck Stop",
-      "lat": 34.85208,
-      "lng": -117.03939,
+      "lat": 34.86691,
+      "lng": -117.08036,
       "parking_spaces": 220,
       "amenities": [
         "Restrooms",
@@ -290,7 +298,7 @@
       "raw_lat": 34.866,
       "raw_lng": -117.078,
       "snapped_edge_id": "CA_I15_37_0_SB",
-      "distance_off_road_mi": 2.39
+      "distance_off_road_mi": 0.15
     },
     {
       "id": "RA_CA_I15_VALLIS",
@@ -298,8 +306,8 @@
       "highway": "I-15",
       "direction": "NB/SB",
       "type": "Caltrans Rest Area",
-      "lat": 35.48546,
-      "lng": -115.67261,
+      "lat": 35.45168,
+      "lng": -115.65237,
       "parking_spaces": 60,
       "amenities": [
         "Restrooms",
@@ -308,7 +316,7 @@
       "raw_lat": 35.468,
       "raw_lng": -115.661,
       "snapped_edge_id": "CA_I15_36_1_SB",
-      "distance_off_road_mi": 1.37
+      "distance_off_road_mi": 1.23
     },
     {
       "id": "RA_CA_I40_LUDLOW",
@@ -316,8 +324,8 @@
       "highway": "I-40",
       "direction": "EB/WB",
       "type": "Caltrans Rest Area",
-      "lat": 34.81395,
-      "lng": -115.17502,
+      "lat": 34.81394,
+      "lng": -115.17503,
       "parking_spaces": 45,
       "amenities": [
         "Restrooms",
@@ -352,8 +360,8 @@
       "highway": "US-101",
       "direction": "NB/SB",
       "type": "Caltrans Rest Area",
-      "lat": 35.76854,
-      "lng": -120.8089,
+      "lat": 35.8052,
+      "lng": -120.74807,
       "parking_spaces": 50,
       "amenities": [
         "Restrooms",
@@ -361,10 +369,10 @@
       ],
       "raw_lat": 35.804,
       "raw_lng": -120.751,
-      "snapped_edge_id": "CA_US101_31_5_SB",
-      "distance_off_road_mi": 4.06
+      "snapped_edge_id": "CA_US101_31_6_SB",
+      "distance_off_road_mi": 0.18
     }
   ],
-  "geometry_source": "osm_osrm_anchors_snapped",
-  "collected_at": "2026-12-28"
+  "geometry_source": "osm_osrm_anchors_v2_snapped",
+  "collected_at": "2026-12-29"
 }
