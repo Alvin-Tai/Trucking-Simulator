@@ -1093,39 +1093,76 @@ export function refreshTrafficMapLayers(ctx) {
 
   // Pass 1: Draw all outer dark casings first (butt lineCap eliminates 15-mi segment seams)
   const coloredItems = [];
-  // V5.7.0: If pure official USDOT NHS render layer (ca_render.json) is present,
-  // draw it AS-IS (zero stitching, zero spikes, zero gaps) colored by bound edge_id.
+  // V5.7.2: If pure official USDOT NHS render layer (ca_render.json) is present,
+  // draw it AS-IS using the exact same dual-direction corridor logic, styling,
+  // weights, offsetDeg, and popup format as the ca.json renderer below.
   const renderSegs = ctx?.roadRender?.segments;
   if (Array.isArray(renderSegs) && renderSegs.length > 0) {
-    const casingW = zoom >= 12 ? 4.4 : (zoom >= 9 ? 3.8 : 3.2);
-    const fillW = zoom >= 12 ? 2.8 : (zoom >= 9 ? 2.3 : 1.9);
     for (const seg of renderSegs) {
       const e = ctx.roadGraph.edges.get(seg.edge_id);
-      const col = e?.is_closed ? TRAFFIC_COLORS.closed : (TRAFFIC_COLORS[e?.traffic_state] || TRAFFIC_COLORS.clear);
-      const isUrban = e?.area_type === 'urban';
-      const w = fillW + (isUrban ? 0.5 : 0);
-      window.L.polyline(seg.coords, {
-        color: '#0f172a',
-        weight: casingW + (isUrban ? 0.5 : 0),
-        opacity: 0.45,
-        lineCap: 'round',
-        lineJoin: 'round',
-        interactive: false
-      }).addTo(trafficLayerGroup);
-      coloredItems.push({
-        coords: seg.coords,
-        style: {
-          color: col,
-          weight: w,
-          opacity: 0.96,
-          lineCap: 'round',
+      const c = e ? corridors.get(e.from < e.to ? `${e.from}|${e.to}` : `${e.to}|${e.from}`) : null;
+      if (!c) {
+        window.L.polyline(seg.coords, {
+          color: '#0f172a',
+          weight: 2.4 + 1.8,
+          opacity: 0.48,
+          lineCap: 'butt',
           lineJoin: 'round',
-          dashArray: e?.is_closed ? '4, 6' : null
-        },
-        popup: e
-          ? `<strong>${seg.hw} (${e.direction})</strong><br/>Traffic: ${formatTrafficBadge(e)}`
-          : `<strong>${seg.hw}</strong>`
-      });
+          interactive: false
+        }).addTo(trafficLayerGroup);
+        coloredItems.push({
+          coords: seg.coords,
+          style: { color: TRAFFIC_COLORS.clear, weight: 2.4, opacity: 0.96, lineCap: 'butt', lineJoin: 'round' },
+          popup: `<strong>${seg.hw}</strong>`
+        });
+        continue;
+      }
+      const dirs = [];
+      if (c.fwd.length > 0) dirs.push(mergeDirEdges(c.fwd));
+      if (c.rev.length > 0) dirs.push(mergeDirEdges(c.rev));
+
+      if (splitDual && dirs.length >= 2) {
+        for (let idx = 0; idx < dirs.length; idx++) {
+          const d = dirs[idx];
+          const ed = d.rep;
+          const col = d.anyClosed ? TRAFFIC_COLORS.closed : (TRAFFIC_COLORS[d.worst] || TRAFFIC_COLORS.clear);
+          const offCoords = offsetPolyline(seg.coords, idx === 0 ? offsetDeg : -offsetDeg);
+          const w = ed.area_type === 'urban' ? 3.2 : 2.6;
+          window.L.polyline(offCoords, {
+            color: '#0f172a',
+            weight: w + 1.8,
+            opacity: 0.48,
+            lineCap: 'butt',
+            lineJoin: 'round',
+            interactive: false
+          }).addTo(trafficLayerGroup);
+          coloredItems.push({
+            coords: offCoords,
+            style: { color: col, weight: w, opacity: 0.96, lineCap: 'butt', lineJoin: 'round', dashArray: d.anyClosed ? '4, 6' : null },
+            popup: `<strong>${d.hws} (${ed.direction})</strong><br/>Segment: ${ed.length_mi} mi · ${ed.area_type}<br/>Traffic: ${formatTrafficBadge({ ...ed, is_closed: d.anyClosed, traffic_state: d.worst })}`
+          });
+        }
+      } else {
+        const allEdges = [...c.fwd, ...c.rev];
+        const merged = mergeDirEdges(allEdges);
+        const e0 = merged.rep;
+        const col = merged.anyClosed ? TRAFFIC_COLORS.closed : (TRAFFIC_COLORS[merged.worst] || TRAFFIC_COLORS.clear);
+        const w = e0.area_type === 'urban' ? 3.2 : 2.4;
+        window.L.polyline(seg.coords, {
+          color: '#0f172a',
+          weight: w + 1.8,
+          opacity: 0.48,
+          lineCap: 'butt',
+          lineJoin: 'round',
+          interactive: false
+        }).addTo(trafficLayerGroup);
+        const popupLines = dirs.map((d) => `${d.rep.direction}: ${formatTrafficBadge({ ...d.rep, is_closed: d.anyClosed, traffic_state: d.worst })}`).join('<br/>');
+        coloredItems.push({
+          coords: seg.coords,
+          style: { color: col, weight: w, opacity: 0.96, lineCap: 'butt', lineJoin: 'round', dashArray: merged.anyClosed ? '4, 6' : null },
+          popup: `<strong>${merged.hws}</strong> · ${e0.length_mi} mi (${e0.area_type})<br/>${popupLines}`
+        });
+      }
     }
     for (const item of coloredItems) {
       window.L.polyline(item.coords, item.style)
@@ -1222,7 +1259,7 @@ function initMap(mapEl, ctx) {
   if (typeof window.L !== 'undefined') {
     try {
       if (leafletMap) { leafletMap.remove(); leafletMap = null; trafficLayerGroup = null; trafficLegendEl = null; }
-      leafletMap = window.L.map(mapEl, { preferCanvas: true }).setView([36.2, -119.5], 6);
+      leafletMap = window.L.map(mapEl, { preferCanvas: true, renderer: window.L.canvas({ tolerance: 8 }) }).setView([36.2, -119.5], 6);
       // OSM Standard with subtle desaturation CSS (keeps hwy vs local roads distinguishable)
       window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap contributors',

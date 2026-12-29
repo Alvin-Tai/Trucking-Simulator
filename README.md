@@ -1,6 +1,6 @@
 # Trucking Simulator
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V5.7.0**（界面徽章显示大版本 **`V5`**）。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V5.7.2**（界面徽章显示大版本 **`V5`**）。
 
 ## 1. 项目介绍
 

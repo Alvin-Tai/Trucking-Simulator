@@ -2,6 +2,18 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [5.7.2] - 2026-12-29
+### Fixed
+- **Dual-direction & Popup Parity on `ca_render.json` (`frontend/js/views/operationsView.js`)**:
+  - Updated the `ca_render.json` render branch to look up the full bidirectional corridor (`c = corridors.get(...)`) from `seg.edge_id` and reuse the exact same `splitDual` (`zoom >= 12`), `offsetDeg`, `mergeDirEdges`, line widths (`urban: 3.2`, `rural: 2.6/2.4`, casing `+1.8`), `opacity` (`0.48`/`0.96`), `lineCap: 'butt'`, `dashArray`, and popup HTML format as the original `ca.json` renderer.
+  - Added `renderer: window.L.canvas({ tolerance: 8 })` to `L.map(...)` so clicking any highway line in Canvas mode reliably opens its detail popup.
+- **Docs**: Updated `README.md` (`V5.7.2`) and bumped `frontend/index.html` to `js/app.js?v=5.7.2` (UI badge stays **`V5`**).
+
+## [5.7.1] - 2026-12-29
+### Fixed
+- Fixed `Failed to initialize Trucking Simulator V5: rng is not a function` crash introduced in `V5.7.0` (`frontend/js/app.js`): removed accidental `roadRender` argument from `advanceRoadworkTo(...)` (which shifted `nowSim` into `rng`) and properly passed `roadRender` into `ctx` so `operationsView.js` renders `ca_render.json` as intended.
+- **Docs**: Updated `README.md` (`V5.7.1`) and bumped `frontend/index.html` to `js/app.js?v=5.7.1` (UI badge stays **`V5`**).
+
 ## [5.7.0] - 2026-12-29
 ### Changed
 - **Decoupled Pure Official NHS Render Layer (`scripts/build_roads_from_gis.py`, `frontend/js/app.js`, `frontend/js/views/operationsView.js`)**:

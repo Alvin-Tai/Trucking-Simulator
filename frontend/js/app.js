@@ -80,8 +80,7 @@ async function bootstrap() {
     // V5.1.0 / V5.3.0: Restore & advance 15-min live roadwork + traffic state machines
     const syncTrafficNow = (persist = true) => {
       const nowSim = Number(repo.ensureClockState().sim_time_min || 0);
-      const rwRes = advanceRoadworkTo(roadGraph,
-    roadRender, repo.state.roadwork, nowSim, repo.state.active_dispatches || []);
+      const rwRes = advanceRoadworkTo(roadGraph, repo.state.roadwork, nowSim, repo.state.active_dispatches || []);
       if (rwRes.changed) {
         repo.state.roadwork = exportRoadworkSnapshot(rwRes.events, rwRes.tickMin);
       }
@@ -102,7 +101,7 @@ async function bootstrap() {
     }
     syncTrafficNow(true);
 
-    const ctx = { terminals, routing, roadGraph, catalog, partsCatalog, reeferUnits, commodities, geoJson, repo, wasm, showBanner, clearOpsPreviews, renderAll: () => {} };
+    const ctx = { terminals, routing, roadGraph, roadRender, catalog, partsCatalog, reeferUnits, commodities, geoJson, repo, wasm, showBanner, clearOpsPreviews, renderAll: () => {} };
     repo.syncLoadBoardNow({ commodities, routing, terminals });
     ctx.renderAll = () => {
       renderOperationsView(document.getElementById('tab-operations'), ctx);
