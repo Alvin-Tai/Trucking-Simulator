@@ -1002,6 +1002,110 @@ function renderPlanPanel(plan, options = [], activeIdx = 0) {
   `;
 }
 
+
+// V5.7.5: Automatic same-highway dangling-gap bridge cache (closes rare NHS dropouts
+// like Folsom US-50, Bakersfield SR-58, SF US-101, Long Beach SR-47/I-710 without re-fetching).
+const gapBridgeCache = new WeakMap();
+
+function haversineMiFast(lat1, lng1, lat2, lng2) {
+  const dy = (lat2 - lat1) * 69.0;
+  const dx = (lng2 - lng1) * 69.0 * Math.cos(((lat1 + lat2) * 0.5) * Math.PI / 180);
+  return Math.hypot(dx, dy);
+}
+
+function getBridgedRenderSegments(renderSegs) {
+  if (!Array.isArray(renderSegs) || renderSegs.length === 0) return renderSegs;
+  const cached = gapBridgeCache.get(renderSegs);
+  if (cached) return cached;
+
+  const CONNECTED_MI = 0.12;
+  const MAX_BRIDGE_MI = 3.5;
+  const byHw = new Map();
+  for (const seg of renderSegs) {
+    if (!seg?.hw || !Array.isArray(seg.coords) || seg.coords.length < 2) continue;
+    if (!byHw.has(seg.hw)) byHw.set(seg.hw, []);
+    byHw.get(seg.hw).push(seg);
+  }
+
+  const bridges = [];
+  for (const [hw, segs] of byHw.entries()) {
+    const ends = [];
+    for (let si = 0; si < segs.length; si++) {
+      const c = segs[si].coords;
+      const n = c.length;
+      const sLat = c[0][0], sLng = c[0][1];
+      const sInLat = c[1][0], sInLng = c[1][1];
+      const eLat = c[n - 1][0], eLng = c[n - 1][1];
+      const eInLat = c[n - 2][0], eInLng = c[n - 2][1];
+      // Outward tangent vector (pointing INTO the gap away from the segment)
+      const sdLat = sLat - sInLat, sdLng = sLng - sInLng;
+      const sLen = Math.hypot(sdLat, sdLng) || 1;
+      const edLat = eLat - eInLat, edLng = eLng - eInLng;
+      const eLen = Math.hypot(edLat, edLng) || 1;
+      ends.push({ si, lat: sLat, lng: sLng, ux: sdLng / sLen, uy: sdLat / sLen, edge_id: segs[si].edge_id, isOpen: true });
+      ends.push({ si, lat: eLat, lng: eLng, ux: edLng / eLen, uy: edLat / eLen, edge_id: segs[si].edge_id, isOpen: true });
+    }
+    // Spatial bucket (~0.004 deg ~ 0.25 mi) to identify already-connected endpoints in O(N)
+    const buckets = new Map();
+    const bKey = (lat, lng) => `${Math.floor(lat / 0.004)},${Math.floor(lng / 0.004)}`;
+    for (let i = 0; i < ends.length; i++) {
+      const k = bKey(ends[i].lat, ends[i].lng);
+      if (!buckets.has(k)) buckets.set(k, []);
+      buckets.get(k).push(i);
+    }
+    for (let i = 0; i < ends.length; i++) {
+      const a = ends[i];
+      const by = Math.floor(a.lat / 0.004), bx = Math.floor(a.lng / 0.004);
+      for (let dy = -1; dy <= 1 && a.isOpen; dy++) {
+        for (let dx = -1; dx <= 1 && a.isOpen; dx++) {
+          const list = buckets.get(`${by + dy},${bx + dx}`);
+          if (!list) continue;
+          for (const j of list) {
+            if (j === i || ends[j].si === a.si) continue;
+            if (haversineMiFast(a.lat, a.lng, ends[j].lat, ends[j].lng) <= CONNECTED_MI) {
+              a.isOpen = false;
+              break;
+            }
+          }
+        }
+      }
+    }
+    // Collect dangling endpoints and greedily pair closest collinear facing ends
+    const open = ends.filter((e) => e.isOpen);
+    const used = new Set();
+    const cands = [];
+    for (let i = 0; i < open.length; i++) {
+      const a = open[i];
+      for (let j = i + 1; j < open.length; j++) {
+        const b = open[j];
+        if (a.si === b.si) continue;
+        const d = haversineMiFast(a.lat, a.lng, b.lat, b.lng);
+        if (d <= CONNECTED_MI || d > MAX_BRIDGE_MI) continue;
+        const vx = b.lng - a.lng, vy = b.lat - a.lat;
+        const vLen = Math.hypot(vx, vy) || 1;
+        const nux = vx / vLen, nuy = vy / vLen;
+        const dotA = a.ux * nux + a.uy * nuy;
+        const dotB = b.ux * (-nux) + b.uy * (-nuy);
+        if (dotA > 0.35 && dotB > 0.35) {
+          cands.push({ i, j, d });
+        }
+      }
+    }
+    cands.sort((p, q) => p.d - q.d);
+    for (const c of cands) {
+      if (used.has(c.i) || used.has(c.j)) continue;
+      used.add(c.i);
+      used.add(c.j);
+      const a = open[c.i], b = open[c.j];
+      bridges.push({ hw, edge_id: a.edge_id, coords: [[a.lat, a.lng], [b.lat, b.lng]], is_bridge: true });
+    }
+  }
+
+  const out = bridges.length > 0 ? [...renderSegs, ...bridges] : renderSegs;
+  gapBridgeCache.set(renderSegs, out);
+  return out;
+}
+
 function offsetPolyline(coords, offsetDeg) {
   if (!Array.isArray(coords) || coords.length < 2 || !offsetDeg) return coords;
   const out = [];
@@ -1096,7 +1200,7 @@ export function refreshTrafficMapLayers(ctx) {
   // V5.7.2: If pure official USDOT NHS render layer (ca_render.json) is present,
   // draw it AS-IS using the exact same dual-direction corridor logic, styling,
   // weights, offsetDeg, and popup format as the ca.json renderer below.
-  const renderSegs = ctx?.roadRender?.segments;
+  const renderSegs = getBridgedRenderSegments(ctx?.roadRender?.segments);
   if (Array.isArray(renderSegs) && renderSegs.length > 0) {
     for (const seg of renderSegs) {
       const e = ctx.roadGraph.edges.get(seg.edge_id);

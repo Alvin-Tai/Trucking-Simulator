@@ -2,6 +2,13 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [5.7.5] - 2026-12-30
+### Fixed
+- **Automatic Same-Highway Gap Bridging (`frontend/js/views/operationsView.js`)**:
+  - Added memoized `getBridgedRenderSegments()` (`WeakMap`-cached, zero re-fetch needed) that detects dangling endpoints (`> 0.12 mi` from any neighbor on the same highway) and greedily connects collinear facing pairs (`dot > 0.35`, `<= 3.5 mi`) on the **exact same highway** using the same `edge_id`.
+  - Cleanly seals remaining small NHS dropouts (e.g., Folsom `US-50`, Bakersfield `SR-58`, SF `US-101`, Long Beach `SR-47`/`I-710`) while never bridging different highways or parallel opposite-heading roads.
+- **Docs**: Updated `README.md` (`V5.7.5`) and bumped `frontend/index.html` to `js/app.js?v=5.7.5` (UI badge stays **`V5`**).
+
 ## [5.7.4] - 2026-12-30
 ### Fixed
 - **Matched `SHS_<num>` in `ROUTEID` (`scripts/build_roads_from_gis.py`)**:
