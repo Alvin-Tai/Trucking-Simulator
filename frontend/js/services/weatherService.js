@@ -1,114 +1,197 @@
 /**
- * V6.1.0 California Regional Weather & 72-Hour Forecast Service
- * Pure, deterministic functions driven by sim_time_min (zero drift on reload).
- * Uses 5 California climate regions so 10-mi segments inherit realistic localized
- * weather and speed multipliers with negligible CPU cost.
+ * V6.1.4 California 10-Region Microclimate Weather & 72-Hour Forecast Service
+ * - 10 non-overlapping contiguous California regions matching getRegionForCoord() 1-to-1
+ * - Seasonally accurate probabilities (Tule Fog, Sierra snow/blizzards, coastal rain, desert dust storms)
+ * - High-contrast overlay colors for light OpenStreetMap basemaps
+ * - Feeds live weather_speed_mult & weather_closed directly into roadGraphService Dijkstra routing & ETA
  */
 
 import { calendarFromAbsDay } from './clockService.js';
 import { getSeasonForMonth } from './seasonService.js';
 
-export const WEATHER_TICK_MINUTES = 60; // hourly evolution
+export const WEATHER_TICK_MINUTES = 60;
 
-// Non-overlapping contiguous climate zones covering California (mirrors getRegionForCoord)
 export const CLIMATE_REGIONS = [
   {
-    id: 'coastal_bay',
-    name: 'Coastal / Bay Area',
-    corridors: 'I-80, I-880, US-101, SR-4 (West)',
-    center: [37.90, -122.65],
+    id: 'north_coast',
+    name: 'North Coast',
+    corridors: 'US-101 North, SR-299',
+    center: [40.40, -123.55],
     polygon: [
-      [42.00, -124.45], [42.00, -122.40], [38.60, -122.05],
-      [36.50, -121.65], [34.55, -120.70], [34.55, -121.35],
-      [36.60, -122.35], [38.00, -123.35], [40.40, -124.50],
+      [42.00, -124.45], [42.00, -122.95], [38.60, -122.65],
+      [38.60, -123.50], [40.40, -124.50],
     ],
-    tempRangeF: { winter: [46, 60], spring: [50, 66], summer: [54, 72], fall: [52, 68] },
+    tempRangeF: { winter: [40, 54], spring: [44, 62], summer: [48, 68], fall: [45, 64] },
   },
   {
-    id: 'sierra',
-    name: 'Sierra Mountains',
+    id: 'north_interior',
+    name: 'North Interior / Shasta',
+    corridors: 'I-5 North (Redding / Shasta)',
+    center: [40.60, -121.95],
+    polygon: [
+      [42.00, -122.95], [42.00, -120.95], [39.75, -120.95],
+      [39.75, -122.40], [38.60, -122.65],
+    ],
+    tempRangeF: { winter: [32, 52], spring: [44, 72], summer: [62, 98], fall: [44, 76] },
+  },
+  {
+    id: 'sierra_north',
+    name: 'Northern Sierra',
     corridors: 'I-80 Donner Pass, US-50 Tahoe',
     center: [39.35, -120.45],
     polygon: [
       [42.00, -120.95], [42.00, -119.95], [38.95, -119.95],
-      [37.40, -118.40], [37.40, -119.85], [38.55, -120.95],
+      [38.55, -120.95],
     ],
-    tempRangeF: { winter: [18, 38], spring: [30, 55], summer: [48, 78], fall: [32, 58] },
+    tempRangeF: { winter: [16, 36], spring: [28, 52], summer: [46, 76], fall: [30, 56] },
   },
   {
-    id: 'central_valley',
-    name: 'Central Valley',
-    corridors: 'I-5, SR-99, SR-4 (Stockton), US-50',
-    center: [37.35, -120.85],
+    id: 'bay_area',
+    name: 'SF Bay Area',
+    corridors: 'I-80, I-880, I-680, US-101, SR-4 (West)',
+    center: [37.72, -122.50],
     polygon: [
-      [42.00, -122.40], [42.00, -120.95], [38.55, -120.95],
-      [37.40, -119.85], [35.20, -118.40], [34.55, -118.40],
-      [34.55, -120.70], [36.50, -121.65], [38.60, -122.05],
+      [38.60, -123.50], [38.60, -122.05], [36.95, -121.75],
+      [36.95, -122.35], [37.90, -123.15],
     ],
-    tempRangeF: { winter: [38, 58], spring: [50, 78], summer: [66, 102], fall: [50, 82] },
+    tempRangeF: { winter: [46, 60], spring: [50, 67], summer: [54, 73], fall: [52, 69] },
   },
   {
-    id: 'socal_basin',
-    name: 'Southern Coast / Basin',
-    corridors: 'I-5, I-10, I-405, I-710, US-101',
-    center: [33.75, -118.45],
+    id: 'sac_valley',
+    name: 'Sacramento Valley',
+    corridors: 'I-5, SR-99 (Chico / Yuba City / SAC)',
+    center: [38.80, -121.65],
     polygon: [
-      [34.55, -120.70], [34.55, -117.35], [32.53, -117.12],
-      [32.53, -117.45], [33.55, -118.55], [34.05, -119.45],
-      [34.45, -120.70],
+      [39.75, -122.40], [39.75, -120.95], [38.55, -120.95],
+      [38.10, -120.95], [38.10, -122.05], [38.60, -122.05],
+    ],
+    tempRangeF: { winter: [38, 56], spring: [49, 77], summer: [64, 100], fall: [49, 80] },
+  },
+  {
+    id: 'central_coast',
+    name: 'Central Coast',
+    corridors: 'US-101 (Monterey / SLO / Santa Barbara)',
+    center: [35.80, -121.05],
+    polygon: [
+      [36.95, -122.35], [36.95, -121.35], [34.55, -120.55],
+      [34.55, -121.25], [35.70, -121.75],
+    ],
+    tempRangeF: { winter: [45, 62], spring: [48, 67], summer: [54, 74], fall: [50, 71] },
+  },
+  {
+    id: 'san_joaquin',
+    name: 'San Joaquin Valley',
+    corridors: 'I-5, SR-99 (STK / Modesto / FRS / Bakersfield)',
+    center: [36.50, -119.95],
+    polygon: [
+      [38.10, -122.05], [38.10, -120.95], [37.40, -119.85],
+      [35.20, -118.40], [34.55, -118.40], [34.55, -120.55],
+      [36.95, -121.35], [36.95, -121.75],
+    ],
+    tempRangeF: { winter: [38, 58], spring: [51, 80], summer: [68, 104], fall: [51, 84] },
+  },
+  {
+    id: 'sierra_south',
+    name: 'Southern Sierra',
+    corridors: 'SR-4 (East), US-395, Yosemite Passes',
+    center: [37.65, -118.95],
+    polygon: [
+      [38.55, -120.95], [38.95, -119.95], [37.40, -118.40],
+      [37.40, -119.85],
+    ],
+    tempRangeF: { winter: [18, 39], spring: [30, 56], summer: [48, 79], fall: [32, 58] },
+  },
+  {
+    id: 'socal_coast',
+    name: 'SoCal Coast / Basin',
+    corridors: 'I-5, I-10, I-405, I-710, US-101 (LA / LB / SD)',
+    center: [33.75, -118.30],
+    polygon: [
+      [34.55, -120.55], [34.55, -117.35], [32.53, -117.12],
+      [32.53, -117.50], [33.55, -118.55], [34.05, -119.45],
     ],
     tempRangeF: { winter: [49, 67], spring: [54, 73], summer: [64, 88], fall: [56, 78] },
   },
   {
     id: 'desert_passes',
-    name: 'Mountain Passes & Desert',
+    name: 'Desert & Mountain Passes',
     corridors: 'I-15 Cajon Pass, I-10 Banning Pass, I-8',
-    center: [34.95, -116.35],
+    center: [34.85, -116.25],
     polygon: [
       [37.40, -119.85], [37.40, -118.40], [35.00, -114.63],
       [32.72, -114.50], [32.53, -117.12], [34.55, -117.35],
       [34.55, -118.40], [35.20, -118.40],
     ],
-    tempRangeF: { winter: [38, 62], spring: [50, 80], summer: [72, 108], fall: [52, 84] },
+    tempRangeF: { winter: [38, 63], spring: [52, 82], summer: [74, 110], fall: [54, 86] },
   },
 ];
 
+// High-contrast colors so snow, blizzard, and fog are unmistakable on light OSM tiles
 export const WEATHER_DEFS = {
   clear:         { label: 'Clear',            icon: '☀️', speedMult: 1.00, severity: 'none',     overlayColor: null,      closesRoad: false },
   partly_cloudy: { label: 'Partly Cloudy',    icon: '⛅', speedMult: 1.00, severity: 'none',     overlayColor: null,      closesRoad: false },
-  breezy:        { label: 'Breezy',           icon: '💨', speedMult: 0.90, severity: 'mild',     overlayColor: '#94a3b8', closesRoad: false },
+  breezy:        { label: 'Breezy',           icon: '💨', speedMult: 0.90, severity: 'mild',     overlayColor: '#64748b', closesRoad: false },
   light_rain:    { label: 'Light Rain',       icon: '🌦️', speedMult: 0.90, severity: 'mild',     overlayColor: '#38bdf8', closesRoad: false },
-  light_fog:     { label: 'Light Fog',        icon: '🌫️', speedMult: 0.78, severity: 'moderate', overlayColor: '#cbd5e1', closesRoad: false },
+  light_fog:     { label: 'Light Fog',        icon: '🌫️', speedMult: 0.78, severity: 'moderate', overlayColor: '#94a3b8', closesRoad: false },
   heavy_rain:    { label: 'Heavy Rain',       icon: '🌧️', speedMult: 0.75, severity: 'moderate', overlayColor: '#0284c7', closesRoad: false },
-  high_wind:     { label: 'High Wind',        icon: '🌬️', speedMult: 0.75, severity: 'moderate', overlayColor: '#a78bfa', closesRoad: false },
-  tule_fog:      { label: 'Dense Tule Fog',   icon: '🌁', speedMult: 0.58, severity: 'high',     overlayColor: '#94a3b8', closesRoad: false },
-  snow:          { label: 'Snow / Chains',    icon: '🌨️', speedMult: 0.60, severity: 'high',     overlayColor: '#e2e8f0', closesRoad: false },
+  high_wind:     { label: 'High Wind',        icon: '🌬️', speedMult: 0.75, severity: 'moderate', overlayColor: '#8b5cf6', closesRoad: false },
+  tule_fog:      { label: 'Dense Tule Fog',   icon: '🌁', speedMult: 0.58, severity: 'high',     overlayColor: '#475569', closesRoad: false },
+  snow:          { label: 'Snow / Chains',    icon: '🌨️', speedMult: 0.60, severity: 'high',     overlayColor: '#3b82f6', closesRoad: false },
   dust_storm:    { label: 'Dust Storm',       icon: '🏜️', speedMult: 0.55, severity: 'high',     overlayColor: '#d97706', closesRoad: false },
-  blizzard:      { label: 'Blizzard',         icon: '❄️', speedMult: 0.00, severity: 'severe',   overlayColor: '#f8fafc', closesRoad: true  },
+  blizzard:      { label: 'Blizzard',         icon: '❄️', speedMult: 0.00, severity: 'severe',   overlayColor: '#4338ca', closesRoad: true  },
   flash_flood:   { label: 'Flash Flood',      icon: '⛈️', speedMult: 0.00, severity: 'severe',   overlayColor: '#1d4ed8', closesRoad: true  },
 };
 
-// Seasonal weather probability tables per climate region
 const REGION_PROBS = {
-  coastal_bay: {
-    winter: [['clear', 0.25], ['partly_cloudy', 0.25], ['light_rain', 0.24], ['heavy_rain', 0.12], ['light_fog', 0.10], ['breezy', 0.04]],
-    spring: [['clear', 0.42], ['partly_cloudy', 0.30], ['breezy', 0.12], ['light_fog', 0.10], ['light_rain', 0.06]],
-    summer: [['clear', 0.48], ['partly_cloudy', 0.28], ['light_fog', 0.14], ['breezy', 0.10]],
-    fall:   [['clear', 0.45], ['partly_cloudy', 0.28], ['light_fog', 0.10], ['breezy', 0.09], ['light_rain', 0.08]],
+  north_coast: {
+    winter: [['light_rain', 0.30], ['heavy_rain', 0.22], ['partly_cloudy', 0.20], ['light_fog', 0.14], ['clear', 0.14]],
+    spring: [['partly_cloudy', 0.30], ['clear', 0.26], ['light_rain', 0.20], ['light_fog', 0.14], ['breezy', 0.10]],
+    summer: [['clear', 0.36], ['partly_cloudy', 0.30], ['light_fog', 0.22], ['breezy', 0.12]],
+    fall:   [['clear', 0.34], ['partly_cloudy', 0.26], ['light_rain', 0.20], ['light_fog', 0.12], ['breezy', 0.08]],
   },
-  central_valley: {
-    winter: [['clear', 0.24], ['partly_cloudy', 0.22], ['light_fog', 0.18], ['tule_fog', 0.16], ['light_rain', 0.14], ['heavy_rain', 0.06]],
-    spring: [['clear', 0.52], ['partly_cloudy', 0.28], ['breezy', 0.10], ['light_rain', 0.07], ['light_fog', 0.03]],
-    summer: [['clear', 0.78], ['partly_cloudy', 0.14], ['breezy', 0.08]],
-    fall:   [['clear', 0.58], ['partly_cloudy', 0.24], ['light_fog', 0.08], ['breezy', 0.06], ['light_rain', 0.04]],
+  north_interior: {
+    winter: [['partly_cloudy', 0.24], ['light_rain', 0.24], ['heavy_rain', 0.14], ['snow', 0.14], ['clear', 0.18], ['light_fog', 0.06]],
+    spring: [['clear', 0.44], ['partly_cloudy', 0.28], ['light_rain', 0.14], ['breezy', 0.14]],
+    summer: [['clear', 0.74], ['partly_cloudy', 0.16], ['breezy', 0.10]],
+    fall:   [['clear', 0.50], ['partly_cloudy', 0.24], ['breezy', 0.12], ['light_rain', 0.10], ['snow', 0.04]],
   },
-  sierra: {
-    winter: [['partly_cloudy', 0.24], ['clear', 0.18], ['snow', 0.30], ['high_wind', 0.12], ['blizzard', 0.10], ['light_fog', 0.06]],
-    spring: [['clear', 0.36], ['partly_cloudy', 0.28], ['breezy', 0.14], ['light_rain', 0.12], ['snow', 0.08], ['high_wind', 0.02]],
+  sierra_north: {
+    winter: [['snow', 0.34], ['partly_cloudy', 0.18], ['clear', 0.14], ['blizzard', 0.14], ['high_wind', 0.12], ['light_fog', 0.08]],
+    spring: [['clear', 0.32], ['partly_cloudy', 0.26], ['snow', 0.14], ['light_rain', 0.14], ['breezy', 0.10], ['high_wind', 0.04]],
     summer: [['clear', 0.62], ['partly_cloudy', 0.24], ['breezy', 0.10], ['light_rain', 0.04]],
-    fall:   [['clear', 0.44], ['partly_cloudy', 0.26], ['breezy', 0.12], ['light_rain', 0.08], ['snow', 0.08], ['high_wind', 0.02]],
+    fall:   [['clear', 0.40], ['partly_cloudy', 0.26], ['snow', 0.12], ['breezy', 0.12], ['light_rain', 0.06], ['high_wind', 0.04]],
   },
-  socal_basin: {
+  bay_area: {
+    winter: [['clear', 0.26], ['partly_cloudy', 0.24], ['light_rain', 0.24], ['heavy_rain', 0.12], ['light_fog', 0.10], ['breezy', 0.04]],
+    spring: [['clear', 0.44], ['partly_cloudy', 0.28], ['breezy', 0.12], ['light_fog', 0.10], ['light_rain', 0.06]],
+    summer: [['clear', 0.46], ['partly_cloudy', 0.26], ['light_fog', 0.18], ['breezy', 0.10]],
+    fall:   [['clear', 0.46], ['partly_cloudy', 0.26], ['light_fog', 0.10], ['breezy', 0.10], ['light_rain', 0.08]],
+  },
+  sac_valley: {
+    winter: [['clear', 0.24], ['partly_cloudy', 0.20], ['light_fog', 0.20], ['tule_fog', 0.16], ['light_rain', 0.14], ['heavy_rain', 0.06]],
+    spring: [['clear', 0.52], ['partly_cloudy', 0.26], ['breezy', 0.10], ['light_rain', 0.08], ['light_fog', 0.04]],
+    summer: [['clear', 0.78], ['partly_cloudy', 0.14], ['breezy', 0.08]],
+    fall:   [['clear', 0.56], ['partly_cloudy', 0.24], ['light_fog', 0.10], ['breezy', 0.06], ['light_rain', 0.04]],
+  },
+  central_coast: {
+    winter: [['clear', 0.34], ['partly_cloudy', 0.26], ['light_rain', 0.18], ['light_fog', 0.10], ['heavy_rain', 0.06], ['breezy', 0.06]],
+    spring: [['clear', 0.46], ['partly_cloudy', 0.28], ['breezy', 0.14], ['light_fog', 0.08], ['light_rain', 0.04]],
+    summer: [['clear', 0.48], ['partly_cloudy', 0.26], ['light_fog', 0.16], ['breezy', 0.10]],
+    fall:   [['clear', 0.50], ['partly_cloudy', 0.26], ['breezy', 0.10], ['light_fog', 0.08], ['light_rain', 0.06]],
+  },
+  san_joaquin: {
+    winter: [['clear', 0.22], ['partly_cloudy', 0.20], ['light_fog', 0.20], ['tule_fog', 0.20], ['light_rain', 0.12], ['heavy_rain', 0.06]],
+    spring: [['clear', 0.56], ['partly_cloudy', 0.26], ['breezy', 0.10], ['light_rain', 0.06], ['light_fog', 0.02]],
+    summer: [['clear', 0.80], ['partly_cloudy', 0.12], ['breezy', 0.08]],
+    fall:   [['clear', 0.60], ['partly_cloudy', 0.22], ['light_fog', 0.08], ['breezy', 0.06], ['light_rain', 0.04]],
+  },
+  sierra_south: {
+    winter: [['snow', 0.30], ['clear', 0.20], ['partly_cloudy', 0.20], ['high_wind', 0.12], ['blizzard', 0.10], ['light_fog', 0.08]],
+    spring: [['clear', 0.36], ['partly_cloudy', 0.28], ['breezy', 0.14], ['snow', 0.10], ['light_rain', 0.08], ['high_wind', 0.04]],
+    summer: [['clear', 0.64], ['partly_cloudy', 0.22], ['breezy', 0.10], ['light_rain', 0.04]],
+    fall:   [['clear', 0.44], ['partly_cloudy', 0.26], ['breezy', 0.12], ['snow', 0.10], ['high_wind', 0.04], ['light_rain', 0.04]],
+  },
+  socal_coast: {
     winter: [['clear', 0.42], ['partly_cloudy', 0.26], ['light_rain', 0.16], ['heavy_rain', 0.08], ['breezy', 0.06], ['flash_flood', 0.02]],
     spring: [['clear', 0.56], ['partly_cloudy', 0.28], ['breezy', 0.08], ['light_fog', 0.05], ['light_rain', 0.03]],
     summer: [['clear', 0.72], ['partly_cloudy', 0.18], ['light_fog', 0.06], ['breezy', 0.04]],
@@ -122,7 +205,6 @@ const REGION_PROBS = {
   },
 };
 
-// Deterministic hash -> [0, 1)
 function seededUnit(seedInt, key) {
   let h = 2166136261 ^ Math.imul(seedInt | 0, 374761393);
   for (let i = 0; i < key.length; i++) {
@@ -141,7 +223,6 @@ function pickFromTable(table, u) {
   return table[0][0];
 }
 
-// High-risk corridors eligible for severe weather road closure
 function isSevereClosureEligible(edge, weatherType) {
   if (!edge) return false;
   if (weatherType === 'blizzard') {
@@ -154,38 +235,41 @@ function isSevereClosureEligible(edge, weatherType) {
 }
 
 export function getRegionForCoord(lat, lng) {
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return 'central_valley';
-  // Sierra Nevada mountain corridor (east of Auburn/Placerville, north of Yosemite)
-  if (lat >= 38.55 && lng >= -120.95) return 'sierra';
-  // Mountain Passes & Desert (Mojave, Cajon, Banning, Imperial)
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return 'san_joaquin';
+  // Northern & Southern Sierra
+  if (lat >= 38.55 && lng >= -120.95) return 'sierra_north';
+  if (lat >= 37.40 && lat < 38.55 && lng >= -119.85) return 'sierra_south';
+  // Desert & Mountain Passes
   if (lat <= 35.20 && lng >= -117.35) return 'desert_passes';
   if (lat > 35.20 && lat <= 37.40 && lng >= -118.40) return 'desert_passes';
-  // Southern Coast / LA / LB / SD Basin
-  if (lat <= 34.55) return 'socal_basin';
-  // Coastal / Bay Area (North Coast, SF/OAK, Central Coast)
-  if (lat >= 38.60 && lng <= -122.40) return 'coastal_bay';
-  if (lat >= 36.50 && lat < 38.60 && lng <= -122.05) return 'coastal_bay';
-  if (lat > 34.55 && lat < 36.50 && lng <= -121.25) return 'coastal_bay';
-  // Central Valley (Redding, Chico, SAC, STK, FRS, Bakersfield)
-  return 'central_valley';
+  // SoCal Coast / Basin
+  if (lat <= 34.55) return 'socal_coast';
+  // North Coast & North Interior
+  if (lat >= 38.60 && lng <= -122.65) return 'north_coast';
+  if (lat >= 39.75 && lng > -122.65 && lng < -120.95) return 'north_interior';
+  // SF Bay Area & Sacramento Valley
+  if (lat >= 36.95 && lat < 38.60 && lng <= -122.05) return 'bay_area';
+  if (lat >= 38.10 && lat < 39.75 && lng > -122.65 && lng < -120.95) return 'sac_valley';
+  // Central Coast (matches diagonal polygon edge from [34.55,-120.55] to [36.95,-121.35])
+  if (lat > 34.55 && lat < 36.95 && lng <= -120.55 - ((lat - 34.55) / 2.40) * 0.80) return 'central_coast';
+  // San Joaquin Valley
+  return 'san_joaquin';
 }
 
 export function getWeatherForRegionAtMin(regionId, simTimeMin) {
-  const region = CLIMATE_REGIONS.find((r) => r.id === regionId) || CLIMATE_REGIONS[1];
+  const region = CLIMATE_REGIONS.find((r) => r.id === regionId) || CLIMATE_REGIONS[6];
   const minVal = Math.max(0, Number(simTimeMin) || 0);
-  // 3-hour synoptic block for smooth, realistic weather persistence
   const blockIdx = Math.floor(minVal / 180);
   const absDay = Math.floor(minVal / 1440);
   const hourOfDay = Math.floor((minVal % 1440) / 60);
   const cal = calendarFromAbsDay(absDay);
   const season = getSeasonForMonth(cal.monthIdx);
 
-  const table = REGION_PROBS[region.id]?.[season.id] || REGION_PROBS.central_valley.spring;
+  const table = REGION_PROBS[region.id]?.[season.id] || REGION_PROBS.san_joaquin.spring;
   const u = seededUnit(blockIdx, `wx_${region.id}`);
   const type = pickFromTable(table, u);
   const def = WEATHER_DEFS[type] || WEATHER_DEFS.clear;
 
-  // Diurnal temperature curve in Fahrenheit (coolest ~5 AM, warmest ~3 PM)
   const [tLo, tHi] = region.tempRangeF[season.id] || [50, 75];
   const diurnal = 0.5 - 0.5 * Math.cos(((hourOfDay - 5) / 24) * Math.PI * 2);
   const dayJitter = (seededUnit(absDay, `tmp_${region.id}`) - 0.5) * 6;
@@ -226,7 +310,6 @@ export function getWeatherForecast(simTimeMin, days = 3) {
         getWeatherForRegionAtMin(region.id, absDay * 1440 + 14 * 60),
         getWeatherForRegionAtMin(region.id, absDay * 1440 + 21 * 60),
       ];
-      // Worst condition of the day becomes the headline warning condition
       const worst = samples.reduce((a, b) => (b.speedMult < a.speedMult ? b : a), samples[0]);
       const lowF = Math.min(...samples.map((s) => s.tempF));
       const highF = Math.max(...samples.map((s) => s.tempF));
@@ -267,7 +350,7 @@ export function applyWeatherToGraph(roadGraph, simTimeMin) {
     const lat = u && v ? (u.lat + v.lat) / 2 : (u?.lat ?? 36.5);
     const lng = u && v ? (u.lng + v.lng) / 2 : (u?.lng ?? -120.5);
     const regionId = getRegionForCoord(lat, lng);
-    const wx = byRegion.get(regionId) || byRegion.get('central_valley');
+    const wx = byRegion.get(regionId) || byRegion.get('san_joaquin');
     const isClosedByWeather = wx.closesRoad && isSevereClosureEligible(e, wx.type);
     e.weather_region = regionId;
     e.weather_type = wx.type;

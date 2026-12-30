@@ -2743,18 +2743,23 @@ testV600SeasonsHolidaysAndPricing();
 import { getRegionForCoord, getWeatherForecast, applyWeatherToGraph, CLIMATE_REGIONS } from '../frontend/js/services/weatherService.js';
 
 function testV610WeatherSystemAndPolish() {
-  // 1. 5 California climate regions map accurately
-  assert.strictEqual(CLIMATE_REGIONS.length, 5);
-  assert.strictEqual(getRegionForCoord(37.77, -122.42), 'coastal_bay');     // SF
-  assert.strictEqual(getRegionForCoord(36.74, -119.77), 'central_valley');  // FRS
-  assert.strictEqual(getRegionForCoord(39.32, -120.32), 'sierra');          // Donner Pass
-  assert.strictEqual(getRegionForCoord(34.05, -118.24), 'socal_basin');     // LA
+  // 1. 10 non-overlapping California microclimate regions map accurately
+  assert.strictEqual(CLIMATE_REGIONS.length, 10);
+  assert.strictEqual(getRegionForCoord(40.80, -124.16), 'north_coast');     // Eureka
+  assert.strictEqual(getRegionForCoord(40.58, -122.39), 'north_interior');  // Redding
+  assert.strictEqual(getRegionForCoord(39.32, -120.32), 'sierra_north');    // Donner Pass
+  assert.strictEqual(getRegionForCoord(37.77, -122.42), 'bay_area');        // SF
+  assert.strictEqual(getRegionForCoord(38.58, -121.49), 'sac_valley');      // SAC
+  assert.strictEqual(getRegionForCoord(36.60, -121.89), 'central_coast');   // Monterey
+  assert.strictEqual(getRegionForCoord(36.74, -119.77), 'san_joaquin');     // FRS
+  assert.strictEqual(getRegionForCoord(37.85, -119.30), 'sierra_south');    // Yosemite / Southern Sierra
+  assert.strictEqual(getRegionForCoord(34.05, -118.24), 'socal_coast');     // LA
   assert.strictEqual(getRegionForCoord(34.18, -116.80), 'desert_passes');   // Desert/Passes
 
-  // 2. Deterministic 72-hour forecast in Fahrenheit
+  // 2. Deterministic 72-hour forecast in Fahrenheit across all 10 regions
   const f1 = getWeatherForecast(10 * 1440, 3);
   const f2 = getWeatherForecast(10 * 1440, 3);
-  assert.strictEqual(f1.length, 5);
+  assert.strictEqual(f1.length, 10);
   assert.strictEqual(f1[0].days.length, 3);
   assert.deepStrictEqual(f1, f2, 'Forecast must be deterministic for same simTimeMin');
   for (const r of f1) {
@@ -2763,7 +2768,7 @@ function testV610WeatherSystemAndPolish() {
     }
   }
 
-  // 3. Apply weather onto live roadGraph and verify edge annotations
+  // 3. Apply weather onto live roadGraph and verify edge annotations + speed/closure impact
   const roadIndex = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'data/roads/index.json'), 'utf8'));
   const roadStates = [JSON.parse(fs.readFileSync(path.join(process.cwd(), 'data/roads/states/ca.json'), 'utf8'))];
   const restAreaFiles = fs.existsSync(path.join(process.cwd(), 'data/roads/rest_areas/ca.json'))
@@ -2774,11 +2779,32 @@ function testV610WeatherSystemAndPolish() {
   const anyEdge = g.edges.values().next().value;
   assert.ok(anyEdge.weather_region && anyEdge.weather_label && Number.isFinite(anyEdge.weather_temp_f));
 
+  // Verify weather directly slows effective speed & closes roads under severe weather
+  const sampleEdge = { ...anyEdge, is_closed: false, weather_closed: false, weather_speed_mult: 1.0, traffic_speed_mult: 1.0 };
+  const clearSpd = g.getEdgeEffectiveSpeedMph(sampleEdge);
+  const snowSpd = g.getEdgeEffectiveSpeedMph({ ...sampleEdge, weather_speed_mult: 0.60 });
+  const closedSpd = g.getEdgeEffectiveSpeedMph({ ...sampleEdge, weather_closed: true, weather_speed_mult: 0.0 });
+  assert.ok(snowSpd < clearSpd && snowSpd > 0, `Expected snow speed (${snowSpd}) < clear (${clearSpd})`);
+  assert.strictEqual(closedSpd, 0, 'Expected severe weather closure to yield 0 mph');
+
+  // Verify Dijkstra route ETA reacts to weather slowdown
+  const clearOverrides = {};
+  for (const e of g.edges.values()) {
+    clearOverrides[e.id] = { weather_speed_mult: 1.0, weather_closed: false };
+  }
+  const clearRoute = g.findShortestPath('SF', 'SAC', { mode: 'time', edgeOverrides: clearOverrides });
+  const slowOverrides = { ...clearOverrides };
+  for (const e of clearRoute.edges) {
+    slowOverrides[e.id] = { weather_speed_mult: 0.60, weather_closed: false };
+  }
+  const slowRoute = g.findShortestPath('SF', 'SAC', { mode: 'time', edgeOverrides: slowOverrides });
+  assert.ok(slowRoute.travel_minutes > clearRoute.travel_minutes, `Expected weather slowdown ETA (${slowRoute.travel_minutes}m) > clear (${clearRoute.travel_minutes}m)`);
+
   // 4. Verify Rate +/-X% polish in loadBoardService
   const lbSrc = fs.readFileSync(path.join(process.cwd(), 'frontend/js/services/loadBoardService.js'), 'utf8');
   assert.ok(lbSrc.includes('Rate +') && lbSrc.includes('Rate ${'), 'Expected Rate +/-X% label format');
 
-  console.log(`[PASS] testV610WeatherSystemAndPolish (regions=${CLIMATE_REGIONS.length}, affected=${wxSummary.affectedCount}, weatherClosed=${wxSummary.closedCount})`);
+  console.log(`[PASS] testV610WeatherSystemAndPolish (regions=${CLIMATE_REGIONS.length}, affected=${wxSummary.affectedCount}, weatherClosed=${wxSummary.closedCount}, clearETA=${clearRoute.travel_minutes}m, snowETA=${slowRoute.travel_minutes}m)`);
 }
 
 testV610WeatherSystemAndPolish();

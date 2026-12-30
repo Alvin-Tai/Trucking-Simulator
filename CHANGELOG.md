@@ -2,6 +2,13 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [6.1.4] - 2026-12-30
+### Changed
+- `frontend/js/services/weatherService.js`: 细分加州为 **10 个非重叠连续微气候区**（`north_coast`、`north_interior`、`sierra_north`、`bay_area`、`sac_valley`、`central_coast`、`san_joaquin`、`sierra_south`、`socal_coast`、`desert_passes`），与 `getRegionForCoord()` 一一对应并保持季节真实概率；调高雪/暴风雪/雾色值对比度（降雪 `#3b82f6`、暴风雪 `#4338ca`、浓雾 `#475569`），解决浅色 OSM 底图上 16°F 降雪像未上色的问题。
+- `frontend/js/views/weatherView.js` & `frontend/css/styles.css`: 改为点击气候区多边形或温度标签高亮选中区域，并在下方仅显示该区域的单张 **Forecast Card**（保留无速度倍率的简洁风格）。
+- `tests/test_js_suite.mjs`: 更新 10 个气候区断言，并补充天气影响路段有效车速、封路（0 mph）与 Dijkstra 路由 ETA 的回归验证。
+- `frontend/index.html`、`README.md`、`CHANGELOG.md`: 更新版本号至 `6.1.4`。
+
 ## [6.1.3] - 2026-12-30
 ### Fixed
 - `frontend/js/views/weatherView.js` & `frontend/js/services/weatherService.js`: 启用天气地图鼠标滚轮缩放（`scrollWheelZoom: true`，`minZoom: 5`、`maxZoom: 12`）；将 5 个重叠圆形改为无缝拼接的 **非重叠气候区多边形（`L.polygon`）** 覆盖全加州，与 `getRegionForCoord` 边界完全对齐；修复 `invalidateSize` 时重置用户缩放级别的问题。

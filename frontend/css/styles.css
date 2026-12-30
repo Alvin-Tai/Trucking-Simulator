@@ -457,4 +457,9 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; }
   font-weight: 700;
   white-space: nowrap;
   box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+  cursor: pointer;
+}
+.wx-map-chip-selected {
+  border-color: #f8fafc;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.65), 0 3px 8px rgba(0,0,0,0.45);
 }

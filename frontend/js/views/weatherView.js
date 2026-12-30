@@ -1,8 +1,8 @@
 /**
- * V6.1.1 Dedicated California Weather Map & 3-Day Forecast View
- * - Dedicated Leaflet weather map showing all 5 climate regions, current icons & °F temps
+ * V6.1.4 Interactive 10-Region California Weather Map & Selected Forecast Card
+ * - Click any region polygon or temp chip to view its 3-day forecast card below
+ * - High-contrast polygon shading (snow = ice blue, blizzard = indigo, fog = slate)
  * - Clean UI: zero speed-multiplier clutter
- * - Graceful fallback message when offline / Leaflet unavailable
  */
 
 import { getAllRegionsWeather, getWeatherForecast } from '../services/weatherService.js';
@@ -10,14 +10,6 @@ import { getAllRegionsWeather, getWeatherForecast } from '../services/weatherSer
 let wxMap = null;
 let wxLayer = null;
 let wxResizeObs = null;
-
-// Slight visual offset at overview zoom so adjacent region chips never overlap
-export function refreshWeatherMapSize() {
-  if (!wxMap) return;
-  try {
-    wxMap.invalidateSize(true);
-  } catch {}
-}
 
 function escapeHtml(s) {
   return String(s ?? '')
@@ -35,15 +27,50 @@ function severityPill(severity) {
   return '<span class="wx-pill wx-clear">Clear</span>';
 }
 
-function renderWeatherMap(container, current) {
+export function refreshWeatherMapSize() {
+  if (!wxMap) return;
+  try {
+    wxMap.invalidateSize(true);
+  } catch {}
+}
+
+function renderSelectedCard(container, cur, rf) {
+  const cardHost = container.querySelector('#wxSelectedCard');
+  if (!cardHost || !rf) return;
+  const daysHtml = rf.days.map((d) => `
+    <div class="wx-day-row wx-day-row-clean${d.hasWarning ? ' wx-day-warn' : ''}">
+      <div class="wx-day-label">${escapeHtml(d.label)}</div>
+      <div class="wx-day-cond">${escapeHtml(d.icon)} ${escapeHtml(d.weatherLabel)}</div>
+      <div class="wx-day-temp">${d.lowF}°F – ${d.highF}°F</div>
+    </div>
+  `).join('');
+
+  cardHost.innerHTML = `
+    <section class="panel wx-card">
+      <div class="wx-card-head">
+        <div>
+          <h3 style="margin:0;">${escapeHtml(rf.regionName)}</h3>
+          <div class="muted" style="font-size:12px;margin-top:2px;">${escapeHtml(rf.corridors)}</div>
+        </div>
+        <div style="text-align:right;">
+          <div class="wx-now-temp">${cur ? `${escapeHtml(cur.icon)} ${cur.tempF}°F` : '—'}</div>
+          ${cur ? severityPill(cur.severity) : ''}
+        </div>
+      </div>
+      <div class="wx-now-sub">Now: <strong>${cur ? escapeHtml(cur.label) : 'Clear'}</strong></div>
+      <div class="wx-days-list">${daysHtml}</div>
+    </section>
+  `;
+}
+
+function renderWeatherMap(container, current, forecast, ctx) {
   const el = container.querySelector('#wxDedicatedMap');
   if (!el) return;
   if (!window.L) {
-    el.innerHTML = '<div class="muted" style="padding:24px;text-align:center;">Map tiles load when online. Regional forecasts remain active below.</div>';
+    el.innerHTML = '<div class="muted" style="padding:24px;text-align:center;">Map tiles load when online.</div>';
     return;
   }
 
-  // Re-initialize cleanly if DOM container was replaced
   if (wxMap && wxMap.getContainer() !== el) {
     wxMap.remove();
     wxMap = null;
@@ -51,7 +78,7 @@ function renderWeatherMap(container, current) {
   }
 
   if (!wxMap) {
-    wxMap = window.L.map(el, { zoomControl: true, scrollWheelZoom: true, minZoom: 5, maxZoom: 12 }).setView([36.85, -119.5], 6);
+    wxMap = window.L.map(el, { zoomControl: true, scrollWheelZoom: true, minZoom: 5, maxZoom: 12 }).setView([37.1, -119.5], 6);
     window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 12,
       attribution: '&copy; OpenStreetMap',
@@ -59,38 +86,46 @@ function renderWeatherMap(container, current) {
     wxLayer = window.L.layerGroup().addTo(wxMap);
   }
 
-  wxLayer.clearLayers();
-  for (const r of current) {
-    const color = r.overlayColor || '#22c55e';
-    const fillOpacity = r.severity === 'severe' ? 0.30 : (r.severity === 'high' ? 0.24 : (r.overlayColor ? 0.16 : 0.08));
-    window.L.polygon(r.polygon, {
-      color,
-      weight: 1.5,
-      opacity: 0.72,
-      fillColor: color,
-      fillOpacity,
-      lineJoin: 'round',
-    })
-      .addTo(wxLayer)
-      .bindPopup(
-        `<strong>${escapeHtml(r.regionName)}</strong><br/>${escapeHtml(r.icon)} ${escapeHtml(r.label)} · ${r.tempF}°F<br/><span style="color:#64748b;font-size:11px;">${escapeHtml(r.corridors)}</span>`
-      );
+  const drawZones = () => {
+    wxLayer.clearLayers();
+    const selId = ctx._selectedWeatherRegion;
+    for (const r of current) {
+      const isSelected = r.regionId === selId;
+      const color = r.overlayColor || '#22c55e';
+      const fillOpacity = r.severity === 'severe'
+        ? 0.42
+        : (r.severity === 'high' ? 0.34 : (r.overlayColor ? 0.24 : 0.14));
 
-    const markerHtml = `<div class="wx-map-chip">${escapeHtml(r.icon)} <span>${r.tempF}°F</span></div>`;
-    const icon = window.L.divIcon({
-      className: 'wx-map-chip-wrap',
-      html: markerHtml,
-      iconSize: [74, 24],
-      iconAnchor: [37, 12],
-    });
-    window.L.marker(r.center, { icon, interactive: true })
-      .addTo(wxLayer)
-      .bindPopup(
-        `<strong>${escapeHtml(r.regionName)}</strong><br/>${escapeHtml(r.icon)} ${escapeHtml(r.label)} · ${r.tempF}°F<br/><span style="color:#64748b;font-size:11px;">${escapeHtml(r.corridors)}</span>`
-      );
-  }
+      const poly = window.L.polygon(r.polygon, {
+        color: isSelected ? '#f8fafc' : color,
+        weight: isSelected ? 3 : 1.5,
+        opacity: isSelected ? 0.95 : 0.78,
+        fillColor: color,
+        fillOpacity,
+        lineJoin: 'round',
+      }).addTo(wxLayer);
 
-  // Observe visibility/size changes so tiles always fill when switching to the Weather tab
+      const onPick = () => {
+        ctx._selectedWeatherRegion = r.regionId;
+        const rf = forecast.find((f) => f.regionId === r.regionId);
+        renderSelectedCard(container, r, rf);
+        drawZones();
+      };
+      poly.on('click', onPick);
+
+      const icon = window.L.divIcon({
+        className: 'wx-map-chip-wrap',
+        html: `<div class="wx-map-chip${isSelected ? ' wx-map-chip-selected' : ''}">${escapeHtml(r.icon)} <span>${r.tempF}°F</span></div>`,
+        iconSize: [68, 22],
+        iconAnchor: [34, 11],
+      });
+      const marker = window.L.marker(r.center, { icon, interactive: true }).addTo(wxLayer);
+      marker.on('click', onPick);
+    }
+  };
+
+  drawZones();
+
   if (wxResizeObs) {
     try { wxResizeObs.disconnect(); } catch {}
     wxResizeObs = null;
@@ -115,6 +150,12 @@ export function renderWeatherView(container, ctx) {
   const forecast = getWeatherForecast(simMin, 3);
   const warnings = current.filter((r) => r.severity === 'severe' || r.severity === 'high');
 
+  if (!ctx._selectedWeatherRegion) {
+    ctx._selectedWeatherRegion = warnings[0]?.regionId || 'bay_area';
+  }
+  const selCur = current.find((c) => c.regionId === ctx._selectedWeatherRegion) || current[0];
+  const selRf = forecast.find((f) => f.regionId === ctx._selectedWeatherRegion) || forecast[0];
+
   const warningHtml = warnings.length > 0
     ? `
       <div class="wx-warning-banner">
@@ -124,45 +165,18 @@ export function renderWeatherView(container, ctx) {
     `
     : '';
 
-  const cardsHtml = forecast.map((rf) => {
-    const cur = current.find((c) => c.regionId === rf.regionId);
-    const daysHtml = rf.days.map((d) => `
-      <div class="wx-day-row wx-day-row-clean${d.hasWarning ? ' wx-day-warn' : ''}">
-        <div class="wx-day-label">${escapeHtml(d.label)}</div>
-        <div class="wx-day-cond">${escapeHtml(d.icon)} ${escapeHtml(d.weatherLabel)}</div>
-        <div class="wx-day-temp">${d.lowF}°F – ${d.highF}°F</div>
-      </div>
-    `).join('');
-
-    return `
-      <section class="panel wx-card">
-        <div class="wx-card-head">
-          <div>
-            <h3 style="margin:0;">${escapeHtml(rf.regionName)}</h3>
-            <div class="muted" style="font-size:12px;margin-top:2px;">${escapeHtml(rf.corridors)}</div>
-          </div>
-          <div style="text-align:right;">
-            <div class="wx-now-temp">${cur ? `${escapeHtml(cur.icon)} ${cur.tempF}°F` : '—'}</div>
-            ${cur ? severityPill(cur.severity) : ''}
-          </div>
-        </div>
-        <div class="wx-now-sub">Now: <strong>${cur ? escapeHtml(cur.label) : 'Clear'}</strong></div>
-        <div class="wx-days-list">${daysHtml}</div>
-      </section>
-    `;
-  }).join('');
-
   container.innerHTML = `
     <div style="margin-bottom:12px;">
       <h2 style="margin:0;">California Weather &amp; 3-Day Forecast</h2>
-      <p class="muted" style="margin:4px 0 0;">Live regional conditions across California corridors.</p>
+      <p class="muted" style="margin:4px 0 0;">Click any region on the map to view its 3-day forecast.</p>
     </div>
     ${warningHtml}
     <section class="panel" style="padding:10px;margin-bottom:14px;">
-      <div id="wxDedicatedMap" class="wx-dedicated-map"></div>
+      <div id="wxDedicatedMap" class="wx-dedicated-map" style="height:440px;"></div>
     </section>
-    <div class="wx-grid">${cardsHtml}</div>
+    <div id="wxSelectedCard"></div>
   `;
 
-  renderWeatherMap(container, current);
+  renderSelectedCard(container, selCur, selRf);
+  renderWeatherMap(container, current, forecast, ctx);
 }
