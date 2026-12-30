@@ -2,6 +2,11 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [6.2.10] - 2026-12-30
+- `data/roads/states/ca.json`: 正式补齐北加州 **US-101** 走廊（从旧金山 `CA_I80_SF_BRIDGE` 向北经 Golden Gate Bridge、San Rafael、Petaluma、Santa Rosa、Ukiah、Eureka、Crescent City 至俄勒冈边境 `BORDER_CA_OR_US101`），新增 **23 个节点 / 46 条双向边**（单向约 `359.66 mi`），全州路网规模更新至 **496 节点 / 1,076 有向边**。
+- `frontend/js/views/operationsView.js`: `getMergedRenderChains()` 增加 **10 mi** 最近边吸附距离上限，防止未建图远端路段借用城区边的拥堵状态与属性（解决整条北加州 US-101 因旧金山 9.98 mi 城区边变红而连锁全红的 bug）。
+- `frontend/index.html`、`README.md`、`CHANGELOG.md`: 更新版本号至 `6.2.10`。
+
 ## [6.2.9] - 2026-12-30
 ### Fixed
 - `frontend/js/views/operationsView.js`: 修复事故/施工标志偏离道路的问题——标记现严格吸附在 `ca_render.json` 实际渲染折线上，且遇到重叠时沿**道路自身**（`35% / 65% / 22% / 78%`）滑动错开，不再横向推到路外。

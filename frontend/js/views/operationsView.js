@@ -1147,7 +1147,9 @@ function getMergedRenderChains(renderSegs, roadGraph) {
           const d = haversineMiFast(mid[0], mid[1], item.alat + t * dy, item.alng + t * dx);
           if (d < bestD) { bestD = d; bestId = item.id; }
         }
-        eid = bestId;
+        // V6.2.10: Cap fallback snapping distance so unmapped far-away segments
+        // never inherit congestion or urban metadata from a distant city edge.
+        eid = bestD <= 10 ? bestId : null;
       }
     }
     filtered.push(eid === seg.edge_id ? seg : { ...seg, edge_id: eid });
