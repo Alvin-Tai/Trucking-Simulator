@@ -5,8 +5,8 @@ export function getPmStatus(unit, settings = {}) {
   const lastPm = Number(unit.last_pm_miles) || 0;
   const sincePm = Math.max(0, Math.round((odo - lastPm) * 10) / 10);
   const isTractor = unit.category === 'tractor';
-  const warn = Number(isTractor ? (settings.tractor_pm_warn_miles ?? 15000) : (settings.trailer_pm_warn_miles ?? 20000));
-  const overdue = Number(isTractor ? (settings.tractor_pm_overdue_miles ?? 20000) : (settings.trailer_pm_overdue_miles ?? 25000));
+  const warn = Number(isTractor ? (settings.tractor_pm_warn_miles ?? 25000) : (settings.trailer_pm_warn_miles ?? 30000));
+  const overdue = Number(isTractor ? (settings.tractor_pm_overdue_miles ?? 30000) : (settings.trailer_pm_overdue_miles ?? 40000));
 
   let status = 'OK';
   let badgeCls = 'badge-ok';
@@ -25,8 +25,8 @@ export function getTruPmStatus(unit, settings = {}) {
   const hrs = Number(unit.tru_engine_hours) || 0;
   const lastHrs = Number(unit.last_tru_pm_hours) || 0;
   const sinceHrs = Math.max(0, Math.round((hrs - lastHrs) * 10) / 10);
-  const warn = Number(settings.tru_pm_warn_hours ?? 500);
-  const overdue = Number(settings.tru_pm_overdue_hours ?? 750);
+  const warn = Number(settings.tru_pm_warn_hours ?? 1500);
+  const overdue = Number(settings.tru_pm_overdue_hours ?? 2000);
 
   let status = 'TRU OK';
   let badgeCls = 'badge-ok';

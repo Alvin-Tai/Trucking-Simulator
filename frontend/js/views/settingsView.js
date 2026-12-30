@@ -157,10 +157,10 @@ export function renderSettingsView(container, ctx) {
           <h3>Preventive Maintenance (PM) &amp; TRU Service</h3>
           <div class="settings-grid">
             <label class="field">Tractor PM Due Soon (mi)
-              <input name="tractor_pm_warn_miles" type="number" step="500" min="0" value="${s.tractor_pm_warn_miles ?? 15000}" required />
+              <input name="tractor_pm_warn_miles" type="number" step="500" min="0" value="${s.tractor_pm_warn_miles ?? 25000}" required />
             </label>
             <label class="field">Tractor PM Overdue (mi)
-              <input name="tractor_pm_overdue_miles" type="number" step="500" min="0" value="${s.tractor_pm_overdue_miles ?? 20000}" required />
+              <input name="tractor_pm_overdue_miles" type="number" step="500" min="0" value="${s.tractor_pm_overdue_miles ?? 30000}" required />
             </label>
             <label class="field">Tractor PM Duration (min)
               <input name="tractor_pm_minutes" type="number" step="10" min="0" value="${s.tractor_pm_minutes ?? 180}" required />
@@ -171,10 +171,10 @@ export function renderSettingsView(container, ctx) {
               <span class="muted" style="font-size:11px;">Estimated shop PM fee ($450 default).</span>
             </label>
             <label class="field">Trailer PM Due Soon (mi)
-              <input name="trailer_pm_warn_miles" type="number" step="500" min="0" value="${s.trailer_pm_warn_miles ?? 20000}" required />
+              <input name="trailer_pm_warn_miles" type="number" step="500" min="0" value="${s.trailer_pm_warn_miles ?? 30000}" required />
             </label>
             <label class="field">Trailer PM Overdue (mi)
-              <input name="trailer_pm_overdue_miles" type="number" step="500" min="0" value="${s.trailer_pm_overdue_miles ?? 25000}" required />
+              <input name="trailer_pm_overdue_miles" type="number" step="500" min="0" value="${s.trailer_pm_overdue_miles ?? 40000}" required />
             </label>
             <label class="field">Trailer PM Duration (min)
               <input name="trailer_pm_minutes" type="number" step="10" min="0" value="${s.trailer_pm_minutes ?? 120}" required />
@@ -185,10 +185,10 @@ export function renderSettingsView(container, ctx) {
               <span class="muted" style="font-size:11px;">Estimated chassis/brake/tire PM fee ($250 default).</span>
             </label>
             <label class="field">Reefer TRU Due Soon (hrs)
-              <input name="tru_pm_warn_hours" type="number" step="25" min="0" value="${s.tru_pm_warn_hours ?? 1000}" required />
+              <input name="tru_pm_warn_hours" type="number" step="25" min="0" value="${s.tru_pm_warn_hours ?? 1500}" required />
             </label>
             <label class="field">Reefer TRU Overdue (hrs)
-              <input name="tru_pm_overdue_hours" type="number" step="25" min="0" value="${s.tru_pm_overdue_hours ?? 1250}" required />
+              <input name="tru_pm_overdue_hours" type="number" step="25" min="0" value="${s.tru_pm_overdue_hours ?? 2000}" required />
             </label>
             <label class="field">Reefer TRU Service Duration (min)
               <input name="tru_pm_minutes" type="number" step="10" min="0" value="${s.tru_pm_minutes ?? 120}" required />

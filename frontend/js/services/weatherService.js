@@ -128,7 +128,7 @@ export const CLIMATE_REGIONS = [
 
 // High-contrast colors so snow, blizzard, and fog are unmistakable on light OSM tiles
 export const WEATHER_DEFS = {
-  clear:         { label: 'Clear',            icon: '☀️', speedMult: 1.00, severity: 'none',     overlayColor: null,      closesRoad: false },
+  clear:         { label: 'Sunny',            icon: '☀️', speedMult: 1.00, severity: 'none',     overlayColor: null,      closesRoad: false },
   partly_cloudy: { label: 'Partly Cloudy',    icon: '⛅', speedMult: 1.00, severity: 'none',     overlayColor: null,      closesRoad: false },
   breezy:        { label: 'Breezy',           icon: '💨', speedMult: 0.90, severity: 'mild',     overlayColor: '#64748b', closesRoad: false },
   light_rain:    { label: 'Light Rain',       icon: '🌦️', speedMult: 0.90, severity: 'mild',     overlayColor: '#38bdf8', closesRoad: false },

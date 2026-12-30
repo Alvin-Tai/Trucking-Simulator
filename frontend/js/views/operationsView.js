@@ -1239,7 +1239,7 @@ function formatTrafficBadge(e, showEnd = true) {
     return `Closed${endTxt}`;
   }
   const st = e.traffic_state || 'clear';
-  const label = st === 'congested' ? 'Congested' : (st === 'slow' ? 'Slow' : 'Clear');
+  const label = st === 'congested' ? 'Congested' : (st === 'slow' ? 'Slow' : 'Free Flow');
   const base = Number(e.base_speed_mph || 55) * Number(e.speed_multiplier || 1);
   const workMult = Number(e.work_zone_multiplier ?? 1);
   const wxMult = Number(e.weather_speed_mult ?? 1);
@@ -1267,7 +1267,7 @@ function buildTrafficLegendHtml(ctx) {
   const tsTxt = tickMin != null ? formatSimClock(tickMin, false) : '—';
   return `
     <div style="font-weight:700;margin-bottom:4px;font-size:11px;color:#0f172a;">Live Traffic · ${tsTxt}</div>
-    <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:14px;height:3px;background:#22c55e;border-radius:2px;"></span>Clear (${counts.clear})</div>
+    <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:14px;height:3px;background:#22c55e;border-radius:2px;"></span>Free Flow (${counts.clear})</div>
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:14px;height:3px;background:#eab308;border-radius:2px;"></span>Slow (${counts.slow})</div>
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:14px;height:3px;background:#ef4444;border-radius:2px;"></span>Congested (${counts.congested})</div>
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><span style="display:inline-block;width:14px;height:0;border-top:3px dashed #64748b;"></span>Closed (${closedCnt})</div>
@@ -1285,8 +1285,9 @@ export function refreshTrafficMapLayers(ctx) {
   trafficLayerGroup.clearLayers();
 
   const zoom = leafletMap.getZoom();
-  const splitDual = zoom >= 12;
-  const offsetDeg = splitDual ? Math.max(0.00018, 0.00052 / Math.pow(1.45, zoom - 12)) : 0;
+  // V6.2.1: Always render paired bidirectional dual lines (zoom-adaptive right-hand offset)
+  const splitDual = true;
+  const offsetDeg = Math.min(0.018, Math.max(0.00018, 0.00052 * Math.pow(1.55, 12 - zoom)));
 
   // Group directed edges by physical node pair (merging concurrent highways like I-15/I-210 so max 2 lines draw)
   const corridors = new Map();
@@ -1340,23 +1341,26 @@ export function refreshTrafficMapLayers(ctx) {
       const c = (e && withinBounds && corrKey) ? corridors.get(corrKey) : null;
       if (c && corrKey) coveredCorridors.add(corrKey);
       if (!c) {
-        const wOut = e?.area_type === 'urban' ? 3.2 : 2.4;
-        window.L.polyline(seg.coords, {
-          color: '#0f172a',
-          weight: wOut + 1.8,
-          opacity: 0.48,
-          lineCap: 'round',
-          lineJoin: 'round',
-          interactive: false
-        }).addTo(trafficLayerGroup);
+        const wOut = e?.area_type === 'urban' ? 3.0 : 2.2;
         const clearPopup = e
           ? `${formatWeatherLine(e)}<strong>${seg.hw}</strong><br/>Traffic: ${formatTrafficBadge({ ...e, is_closed: false, traffic_state: 'clear' })}`
           : `<strong>${seg.hw}</strong>`;
-        coloredItems.push({
-          coords: seg.coords,
-          style: { color: TRAFFIC_COLORS.clear, weight: wOut, opacity: 0.96, lineCap: 'round', lineJoin: 'round' },
-          popup: clearPopup
-        });
+        for (const sgn of [1, -1]) {
+          const pairCoords = offsetPolyline(seg.coords, sgn * offsetDeg);
+          window.L.polyline(pairCoords, {
+            color: '#0f172a',
+            weight: wOut + 1.4,
+            opacity: 0.44,
+            lineCap: 'round',
+            lineJoin: 'round',
+            interactive: false
+          }).addTo(trafficLayerGroup);
+          coloredItems.push({
+            coords: pairCoords,
+            style: { color: TRAFFIC_COLORS.clear, weight: wOut, opacity: 0.96, lineCap: 'round', lineJoin: 'round' },
+            popup: clearPopup
+          });
+        }
         continue;
       }
       const dirs = [];
@@ -1587,9 +1591,13 @@ function initMap(mapEl, ctx) {
       // Dedicated top pane so Rest Areas, Truck Stops, and Terminals are never covered by traffic lines
       const markerPane = leafletMap.createPane('markersTopPane');
       markerPane.style.zIndex = '650';
+      // V6.2.1: Dedicated HQ pane strictly above all markers, cones, incidents, and terminals
+      const hqPane = leafletMap.createPane('hqTopPane');
+      hqPane.style.zIndex = '800';
       // V5.7.3: Dedicated SVG renderer for top markers so preferCanvas does NOT
       // create a full-viewport <canvas> on z-index 650 that blocks road clicks below.
       const topMarkerRenderer = window.L.svg({ pane: 'markersTopPane' });
+      const hqMarkerRenderer = window.L.svg({ pane: 'hqTopPane' });
       if (ctx.geoJson) {
         window.L.geoJSON(ctx.geoJson, {
           interactive: false,
@@ -1629,20 +1637,22 @@ function initMap(mapEl, ctx) {
             .bindPopup(`<strong>${ra.name}</strong><br/>${ra.highway} (${ra.direction}) · ${ra.type}<br/>Parking: ${ra.parking_spaces} spaces<br/>Amenities: ${(ra.amenities || []).join(', ')}`);
         }
       }
-      // Terminals: same colors, smaller size (just slightly larger than rest areas)
-      for (const t of ctx.terminals) {
+      // Terminals: draw regular terminals first, then HQ strictly on top (hqTopPane)
+      const sortedTerms = [...ctx.terminals].sort((a, b) => Number(Boolean(a.is_hq)) - Number(Boolean(b.is_hq)));
+      for (const t of sortedTerms) {
         const count = ctx.repo.state.equipment_units.filter((u) => u.current_terminal === t.code && u.status !== 'Archived').length;
-        window.L.circleMarker([t.lat, t.lng], {
-          pane: 'markersTopPane',
-          renderer: topMarkerRenderer,
-          radius: t.is_hq ? 6 : 5.2,
+        const m = window.L.circleMarker([t.lat, t.lng], {
+          pane: t.is_hq ? 'hqTopPane' : 'markersTopPane',
+          renderer: t.is_hq ? hqMarkerRenderer : topMarkerRenderer,
+          radius: t.is_hq ? 6.5 : 5.2,
           color: '#0f172a',
           fillColor: t.is_hq ? '#fbbf24' : '#38bdf8',
           fillOpacity: 1.0,
-          weight: 1.5
+          weight: t.is_hq ? 2.0 : 1.5
         })
           .addTo(leafletMap)
           .bindPopup(`<strong>${t.code} — ${t.name}</strong>${t.logistics_zone ? `<br/>${t.logistics_zone}` : ''}<br/>Active Units: ${count}`);
+        if (t.is_hq && typeof m.bringToFront === 'function') m.bringToFront();
       }
       return;
     } catch {
@@ -1950,7 +1960,10 @@ function buildActiveDispatchesInnerHtml(ctx) {
           const distMi = p.distance_miles * frac;
           const pos = roadGraph.describeEdgePosition(p, distMi);
           const remMin = roadGraph.estimateRemainingMinutes(p, distMi);
-          return { pos, remMin, origin: leg.origin_terminal, dest: leg.destination_terminal };
+          const edgePos = roadGraph.getPositionAlongPath(p, distMi);
+          const liveEdge = edgePos?.edge_id ? roadGraph.edges.get(edgePos.edge_id) : null;
+          const weatherText = liveEdge?.weather_label ? `${liveEdge.weather_icon || ''} ${liveEdge.weather_label}`.trim() : '';
+          return { pos, remMin, weatherText, origin: leg.origin_terminal, dest: leg.destination_terminal };
         }
       }
       return null;
@@ -2027,9 +2040,10 @@ function buildActiveDispatchesInnerHtml(ctx) {
                 const subNote = closureSt
                   ? `${closureSt.highway} (${closureSt.direction}) · ${closureSt.reason}${closureSt.end_min != null ? ` · Est. ${formatSimClock(closureSt.end_min, false)}` : ''}`
                   : (liveRoad?.pos?.text || '');
+                const wxLine = liveRoad?.weatherText ? `<div class="muted" style="font-size:11px;margin-top:2px;">Weather: ${escapeHtml(liveRoad.weatherText)}</div>` : '';
                 return `<tr>
                 <td><strong>${tNum}</strong></td>
-                <td>${badgeHtml}${subNote ? `<div class="muted" style="font-size:11px;margin-top:3px;">${escapeHtml(subNote)}</div>` : ''}</td>
+                <td>${badgeHtml}${subNote ? `<div class="muted" style="font-size:11px;margin-top:3px;">${escapeHtml(subNote)}</div>` : ''}${wxLine}</td>
                 <td>${st.trailer || '<span class="muted">None</span>'}</td>
                 ${isFreight ? `<td>${st.orders && st.orders.length > 0 ? st.orders.join(', ') : '<span class="muted">—</span>'}</td>` : ''}
                 <td>${st.pct}%</td>

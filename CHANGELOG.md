@@ -2,6 +2,15 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [6.2.1] - 2026-12-30
+### Changed
+- `frontend/js/views/operationsView.js`: 新增最高优先级 **`hqTopPane`（`zIndex: 800`）** 独立 SVG 图层，确保 **HQ Terminal** 始终位于所有标记、施工锥筒、事故三角与线路最上方，绝不被遮挡。
+- `frontend/js/services/weatherService.js` & `frontend/js/views/operationsView.js`: 消除重名歧义——天气 `clear` 统一显示为 **`Sunny`**，交通 `clear` 统一显示为 **`Free Flow`**。
+- `frontend/js/views/operationsView.js`: 将双线渲染升级为**全缩放级别常开（zoom-adaptive right-hand dual-line）**，包含未拆分的单向渲染兜底段也成对绘制双向并行线，底层路网拓扑与路由计算完全不变。
+- `frontend/js/views/operationsView.js`: 在进行中订单 **`By Tractor`** 视图的实时状态栏新增当前路段天气显示（`Weather: ...`，不显示温度）。
+- `data/default_settings.json`、`storeRepo.js`、`maintenanceView.js`、`settingsView.js`: 将默认保养里程/工时调整为美国 **Class 8 现实标准**（牵引车 PM `25,000 / 30,000 mi`、挂车 PM `30,000 / 40,000 mi`、冷柜 TRU `1,500 / 2,000 hrs`）。
+- `README.md`、`frontend/index.html`、`CHANGELOG.md`: 全面补充完善 `README.md` 覆盖至 `V6.2.1` 全部功能，并更新版本号至 `6.2.1`。
+
 ## [6.2.0] - 2026-12-30
 ### Added
 - `frontend/js/services/incidentService.js`: 新增天气联动的 **NPC 交通事故（SigAlert）** 引擎。基础事故率按 FHWA / NHTSA 现实高速暴露量校准（无人工放大，城市路段与早晚高峰按真实系数上浮，天气风险倍率 `1.0x–4.8x`），玩家车辆 **100% 免疫**（留待后续保险系统）。分级：`Minor`（72%，`0.78x`）、`Major`（22%，`0.45x` + 上游回堵）、`Severe`（6% / 恶劣天气 12%，单向全封 + 上游回堵）。

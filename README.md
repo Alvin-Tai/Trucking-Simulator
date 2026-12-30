@@ -1,16 +1,16 @@
 # Trucking Simulator
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V6.2.0**（界面徽章显示大版本 **`V5`**）。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V6.2.1**（界面徽章显示大版本 **`V5`**）。
 
 ## 1. 项目介绍
 
-Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理与物流调度模拟软件。围绕 **Operations、Fleet、Maintenance、Wash、Dealer、Settings** 六大核心模块与顶栏全局仿真时钟展开，基于加州 8 个枢纽（`LA`、`SF`、`SD`、`SAC`、`FRS`、`LB`、`OAK`、`STK`，默认总部 `LA`）与加州有向高速路网（**473** 节点 / **1030** 条约 `10 mi` 有向路段），支持：
+Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理与物流调度模拟软件。围绕 **Operations、Weather、Calendar、Fleet、Maintenance、Wash、Dealer、Settings** 八大核心模块与顶栏全局仿真时钟展开，基于加州 8 个枢纽（`LA`、`SF`、`SD`、`SAC`、`FRS`、`LB`、`OAK`、`STK`，默认总部 `LA`）与加州有向高速路网（**473** 节点 / **1030** 条约 `10 mi` 有向路段），支持：
 
 * **全局仿真时钟（纯锚点公式）**：默认 **`1x` 实时运行**，固定 365 天无年份日历（`Mon, Jan 1 · HH:MM`，2 月固定 28 天），支持切后台与关闭浏览器后的离线追赶、**Play / Pause**（通用 SVG 图标 + 呼吸指示灯）、倍速切换（`1x / 10x / 60x`），以及统一 **`Skip ▾`** 菜单（`+1h / +4h / +1d / +1w / +1mo / Next Event`，`+1mo` 按下个月同日月末截断）
 
 * **四大挂车类型严格隔离运营**：**Dry Van（干厢）**、**Reefer（冷链，3 档温控独立计费）**、**Food-Grade Tanker（食品级罐车，强制 CIP 洗罐闭环）**、**Grain Hopper（散粮斗车，强制 `Dedicated` 专车运输、无托盘散装 `cu ft` 计量）**
 
-* **真实动态订单池（Load Board）与折叠手动建单**：内置独立货物库 **`data/commodities.json`**（109 种加州真实产业货物），`Operations → Freight Dispatch` 顶部动态维护 **`17–21` 单**实时货源（每 **`15 min`** 保留存活旧单并增量补充，`20–90 min` 随机失效模拟同行抢单，支持多维筛选、`LTL` / `Dedicated` 徽章与一键 **`Accept Load`** 接单并自动生成 `LD-xxxx`；未派单前点 **`Return`** 可退回订单池，手动建单点 **`Delete`** 则彻底删除）；手动 **`Create Freight Order`** 默认折叠收在订单池下方
+* **真实动态订单池（Load Board）与折叠手动建单**：内置独立货物库 **`data/commodities.json`**（**128 种**加州真实产业货物，含 15 种支持 `LTL / FTL` 双级切换货物、应季果蔬与节日限定货源；详见 `COMMODITIES_CATALOG.md`），`Operations → Freight Dispatch` 顶部动态维护 **`17–21` 单**实时货源（每 **`15 min`** 保留存活旧单并增量补充，`20–90 min` 随机失效模拟同行抢单，支持多维筛选、`LTL` / `Dedicated` 徽章与一键 **`Accept Load`** 接单并自动生成 `LD-xxxx`；未派单前点 **`Return`** 可退回订单池，手动建单点 **`Delete`** 则彻底删除）；手动 **`Create Freight Order`** 默认折叠收在订单池下方
 
 * **真实 TMS 4 分组运单与时间窗**：按 **`1. Load & Equipment → 2. Route → 3. Cargo & Requirements → 4. Schedule / Time Window`** 分组（含默认 **`$1,000`** 的 **`Cargo Value ($)`** 货物价值字段；`Load ID` 在 **`Open Freight Orders`** 中行内编辑保存），使用动态星期（`Today` \~ `+7d`）+ 整点（`00:00`–`23:00`）填报 **`Earliest Pickup`** 与 **`Delivery Due`**，支持快捷按钮、必迟到提示、远期锁车提醒（`> 6h`）与实时公路里程提示
 
@@ -22,18 +22,31 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 * **定时洗罐与外观洗车**：食品级 CIP 洗罐（默认 **`120 min` / `$250`**）与外观 Truck Wash（牵引车 **`30 min` / `$52`**、挂车 **`25 min` / `$35`**）均接入全局时钟，完成后保持锁定等待手动验收放行
 
-* **真实里程表、定时保养与冷机工时**：每次派单结算自动累计牵引车/挂车真实里程（`odometer_miles`）与冷柜 **`TRU` 引擎小时数**（`Chilled`/`Frozen` 100%，`Ambient` 25%）；**Maintenance** 接入全局时钟（牵引车 PM **`180 min / $450`**、挂车 PM **`120 min / $250`**、冷柜独立 **`TRU Service` `120 min / $350`**，均可在 **Settings** 自定义），仅做状态提醒；空闲时支持 **Side Skirt** 侧裙安装/拆卸
+* **真实里程表、定时保养与冷机工时**：每次派单结算自动累计牵引车/挂车真实里程（`odometer_miles`）与冷柜 **`TRU` 引擎小时数**（`Chilled`/`Frozen` 100%，`Ambient` 25%）；**Maintenance** 接入全局时钟（按美国 Class 8 现实标准默认：**牵引车 PM** `25,000 mi` 预警 / `30,000 mi` 超期、`180 min / $450`；**挂车 PM** `30,000 mi` 预警 / `40,000 mi` 超期、`120 min / $250`；**冷柜独立 `TRU Service`** `1,500 hrs` 预警 / `2,000 hrs` 超期、`120 min / $350`，均可在 **Settings** 自定义），仅做状态提醒；空闲时支持 **Side Skirt** 侧裙安装/拆卸
 
 * **解耦两层高精高速路网 + 实时交通与施工（V5.0–V5.8）**：
   * **逻辑路网层**（`data/roads/states/ca.json`）：**473** 节点 / **1030** 条约 `10 mi` 真实里程有向边（含南加货运走廊 `I-110`、`SR-47`、`SR-22`、`SR-57` 与 `I-10` 圣塔莫尼卡段，以及 6 个跨州 `BORDER_*` 接口节点）+ **20 个真实休息站/卡车站**，驱动 Dijkstra 动态寻路、实时 ETA 与绕行。
-  * **纯官方视觉渲染层**（`data/roads/states/ca_render.json`）：直接拉取 **USDOT BTS NTAD National Highway System (NHS)** 官方矢量折线（含 Caltrans `SHS_<num>` `ROUTEID` 匹配），前端配合 **`preferCanvas: true` + `L.canvas({ tolerance: 8 })`**、独立 **`L.svg({ pane: 'markersTopPane' })`** 顶层标记层（不遮挡道路点击）、圆头接缝平滑、同公路悬空小缺口自动桥接（`WeakMap` 缓存），以及 **立交桥端点越界校验**（确保封路与拥堵绝不溢出到两端的立交桥外）。
+  * **纯官方视觉渲染层**（`data/roads/states/ca_render.json`）：直接拉取 **USDOT BTS NTAD National Highway System (NHS)** 官方矢量折线（含 Caltrans `SHS_<num>` `ROUTEID` 匹配），前端配合 **`preferCanvas: true` + `L.canvas({ tolerance: 8 })`**、全缩放级别 **双向双线渲染**（右行偏移模拟真实双向车道）、独立 **`L.svg({ pane: 'markersTopPane' })`** 顶层标记层，以及最高优先级 **`hqTopPane`（`zIndex: 800`）** 确保 **HQ 总部标记永远不被任何元素遮挡**、圆头接缝平滑、同公路悬空小缺口自动桥接（`WeakMap` 缓存），以及 **立交桥端点越界校验**（确保封路与拥堵绝不溢出到两端的立交桥外）。
   * **实时路况与施工**：每 **10 分钟** 演进的 **Caltrans D7 / PeMS** 校准路况（早晚高峰、周五加重、周末午后、热点高速与南加瓶颈节点）、**施工占道（`3–8` 处，锥筒图标、降速保底 `10 mph`、上游拥堵回溢）** 与 **单向封路（`0–2` 处、优先夜间、前方 `50 mi` 有车保护与 8 城连通性校验）**。
+
+* **四季、节日日历与动态运价（V6.0）**：
+  * **四季与月份行情**：顶栏实时显示季节徽章与市场提示（`Post-holiday lull`、`Slowest freight month` 等），月度运价倍率 `0.90x–1.18x`（保底 `0.90x`），Load Board 统一以同色 **`Rate -10%` / `Rate +18%`** 格式展示。
+  * **20 个年度循环节日/事件**：内置 **Calendar** 标签页（`Sun–Sat` 星期日开头、支持 `2 年` 预览、节日全称、`Holiday` / `Event` / `Observance` 分类徽章、当季果蔬 `In-Season Produce` 与简洁说明）；包含农历新年、复活节、独立日、感恩节、圣诞节及 **NTDAW（美国全国卡车司机感谢周）** 顶栏横幅。
+
+* **10 大微气候区天气系统与专用地图（V6.1）**：
+  * 将加州划分为 **10 个非重叠连续微气候区**（`north_coast`、`north_interior`、`sierra_north`、`bay_area`、`sac_valley`、`central_coast`、`san_joaquin`、`sierra_south`、`socal_coast`、`desert_passes`），按冬/春/夏/秋真实概率与 `°F` 温区运行（冬季山区降雪/暴风雪、谷地浓雾 Tule Fog、夏季沙漠沙尘暴）。
+  * **Weather** 专用地图支持滚轮缩放与高对比度上色（降雪 `#3b82f6`、暴风雪 `#4338ca`、浓雾 `#475569`），点击任意区域多边形或温度标签在下方显示单张 **Forecast Card**（无速度倍率干扰）。
+  * 天气与交通语义彻底解耦（天气 **`Sunny`** / 交通 **`Free Flow`**），实时影响路段速度、封路与 Dijkstra 路由 ETA；运营地图路段弹窗第一行与 `By Tractor` 在途状态栏同步显示当前天气（不含温度）。
+
+* **天气联动 NPC 交通事故与自动封路处理（V6.2）**：
+  * 按 **FHWA / NHTSA** 真实高速暴露量校准事故率（城市路段 `2.5x`、早晚高峰 `1.8x`、天气风险 `1.0x–4.8x`），**玩家车辆 100% 免疫事故**；分级覆盖 **`Minor`**（`0.78x`）、**`Major`**（`0.45x` + 回堵）与 **`Severe`**（单向全封 + 回堵），运营地图以**红色警示三角图标**区分于施工橙色锥桶。
+  * 在途车辆遇到封路时，系统每 15 分钟自动评估最优现实方案并发送**一次性非阻塞顶部提示**：已在封路路段内进入 **`Trapped`**，前方遇到封路则对比绕行 ETA 与等待 ETA 自动进入 **`Detouring`**（保留 `Driving` 并新增 `Detouring` 徽章）或 **`Holding`**（替换原 `Driving` 徽章）。
 
 * **不可变成本利润快照**：历史调度记录、设备位置历史（默认折叠）、洗罐/洗车/保养日志与 JSON 一键导入/导出备份
 
 ## 2. 技术架构
 
-* **前端界面**：原生 HTML + CSS + JavaScript（ES Modules，无重型框架）；UI 主版本徽章仅显示大版本（**`V5`**）；主入口 `js/app.js?v=5.9.3`
+* **前端界面**：原生 HTML + CSS + JavaScript（ES Modules，无重型框架）；UI 主版本徽章仅显示大版本（**`V5`**）；主入口 `js/app.js?v=6.2.1`
 
 * **核心业务与算法**：
   * **JS 主引擎**（`frontend/js/services/engineService.js`）：运行完整 **`V5.8.0`** 逻辑，包括大规模订单启发式搜索（DFS / 模拟退火 SA / 最多 5 组去重方案卡）、Load Board 动态货源、Grain Hopper 散粮计量、Reefer 染色柴油独立扣费、订单时间窗、`Pre-Trip / Post-Trip` 检查与实时路网 ETA。
