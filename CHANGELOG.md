@@ -2,6 +2,15 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [6.4.0] - 2026-12-30
+- `frontend/js/services/weatherService.js`:
+  - **加州微气候分区由 `10` 个细分为 `16` 个**（完整保留原有 10 个 region ID 与主要城市归属，零破坏）：新增 **`shasta_siskiyou`**（I-5 北端 Shasta/Siskiyou 山口）、**`east_bay_altamont`**（I-580 Altamont 强风山口）、**`san_joaquin_north`**（Stockton / Modesto / Merced）、**`grapevine_tehachapi`**（I-5 Tejon Pass / CA-58 Tehachapi 山口）、**`inland_empire`**（Ontario / Riverside / San Bernardino）与 **`cajon_banning`**（I-15 Cajon Pass / I-10 Banning 强风山口）。
+  - **单一数据源点在多边形内判定（Point-in-Polygon）**：`getRegionForCoord(lat, lng)` 改为基于射线法直接读取 `CLIMATE_REGIONS[].polygon`（紧凑山口/子盆地优先匹配，边界外按最近中心兜底），彻底消除手写 `if/else` 边界与地图多边形错位的风险。
+  - **片区锋面联动因子（`getSynopticFrontFactor`）**：按北/中/南加州三大气候扇区生成 6 小时确定性天气形势（`storm` 冷锋降雨雪 / `ridge` 高压晴暖 / 南加州秋冬 `santa_ana` 离岸强风 / `neutral`），相邻扇区软耦合，避免 16 区出现不自然的“马赛克”天气。
+  - **暴雪封路资格同步扩展**：`isSevereClosureEligible()` 现覆盖 `I-5`、`CA-58` 与 `I-15` 等新增山口走廊。
+- `tests/test_js_suite.mjs`: 更新 `testV610WeatherSystemAndPolish` 断言至 `16` 区并新增 6 个新分区及 `getSynopticFrontFactor` 确定性测试。
+- `frontend/index.html`、`README.md`、`CHANGELOG.md`、`project-docs/SESSION_HANDOFF.md`、`project-docs/TEST_REPORT.md`: 更新版本号至 **`6.4.0`**（顶栏徽章保持 **`V5`**）。
+
 ## [6.3.0] - 2026-12-30
 - `frontend/js/services/weatherService.js`: 按加州法定 **`55 mph`** 卡车最高限速重新标定 `WEATHER_DEFS` 的 `speedMult`（`breezy` `0.90 -> 0.96`、`light_rain` `0.90 -> 0.95`、`light_fog` `0.78 -> 0.90`、`heavy_rain` `0.75 -> 0.84`、`high_wind` `0.75 -> 0.82`、`tule_fog` `0.58 -> 0.60`、`snow` `0.60 -> 0.58`），消除轻雾/轻雨导致整片中央谷地无差别染黄的失真现象，同时保留浓雾（Tule Fog）与降雪防滑链的明显降速。
 - `frontend/js/services/trafficService.js`:

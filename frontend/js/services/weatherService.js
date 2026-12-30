@@ -1,9 +1,11 @@
 /**
- * V6.2.4 California 10-Region Microclimate Weather & Realistic 72-Hour Forecast Service
- * - 10 non-overlapping contiguous California regions matching getRegionForCoord() 1-to-1
+ * V6.4.0 California 16-Region Microclimate Weather, Synoptic Fronts & Realistic 72-Hour Forecast Service
+ * - 16 California microclimate regions (preserving all 10 legacy IDs + 6 mountain-pass & sub-basin zones)
+ * - Single-source-of-truth ray-casting Point-in-Polygon in getRegionForCoord() directly from CLIMATE_REGIONS[].polygon
+ * - Deterministic Synoptic Front factor (north / central / south coupled sectors) for coherent storm ridges & Santa Ana winds
  * - Smooth 12-month temperature interpolation (incl. coastal Sept Indian Summer) — no seasonal cliff jumps
  * - Asymmetric minute-smooth diurnal curve (05:00 low, 15:00 peak) with cloud/fog thermal moderation
- * - NOAA/WRCC-calibrated probabilities with time-of-day bias (morning Tule Fog/marine layer, afternoon dust/monsoon)
+ * - NOAA/WRCC-calibrated probabilities with time-of-day bias & California 55 mph truck speedMult baseline (V6.3.0)
  * - Deterministic 3-hour front persistence (avoids Blizzard -> Sunny -> Blizzard flip-flops)
  * - Realistic lead-time forecast uncertainty (Today ~90% accurate / ±2°F -> Day 2 ~58% / ±6°F)
  * - Feeds live weather_speed_mult & weather_closed directly into roadGraphService Dijkstra routing & ETA
@@ -14,17 +16,111 @@ import { getSeasonForMonth } from './seasonService.js';
 
 export const WEATHER_TICK_MINUTES = 60;
 
+// Priority order: smaller mountain-pass / sub-basin microclimates are checked before broader surrounding basins.
 export const CLIMATE_REGIONS = [
+  // --- Compact Mountain Passes & Sub-Basins (checked first in Point-in-Polygon) ---
+  {
+    id: 'shasta_siskiyou',
+    name: 'Shasta / Siskiyou Passes',
+    corridors: 'I-5 North (Mt. Shasta / Yreka / OR Border)',
+    sector: 'north',
+    center: [41.55, -122.45],
+    polygon: [
+      [42.00, -122.90], [42.00, -121.85], [41.10, -121.85], [41.10, -122.70],
+    ],
+    monthlyTempF: [
+      [25, 44], [27, 48], [30, 52], [35, 59], [41, 68], [48, 77],
+      [53, 86], [51, 85], [45, 78], [37, 65], [29, 51], [25, 43],
+    ],
+    tempRangeF: { winter: [26, 45], spring: [35, 60], summer: [51, 83], fall: [37, 65] },
+  },
+  {
+    id: 'east_bay_altamont',
+    name: 'East Bay / Altamont Pass',
+    corridors: 'I-580 Altamont Pass, I-680, Livermore',
+    sector: 'central',
+    center: [37.70, -121.75],
+    polygon: [
+      [38.05, -122.10], [38.05, -121.48], [37.45, -121.48], [37.45, -122.05],
+    ],
+    monthlyTempF: [
+      [38, 56], [41, 60], [43, 64], [46, 70], [50, 77], [55, 84],
+      [58, 89], [57, 88], [55, 85], [49, 75], [42, 63], [38, 55],
+    ],
+    tempRangeF: { winter: [39, 57], spring: [46, 70], summer: [57, 87], fall: [49, 74] },
+  },
+  {
+    id: 'grapevine_tehachapi',
+    name: 'Grapevine / Tehachapi Passes',
+    corridors: 'I-5 Tejon Pass (4,144 ft), CA-58 Tehachapi',
+    sector: 'south',
+    center: [34.95, -118.75],
+    polygon: [
+      [35.30, -119.15], [35.30, -118.25], [34.62, -118.25], [34.62, -119.15],
+    ],
+    monthlyTempF: [
+      [29, 48], [31, 51], [34, 55], [39, 61], [45, 70], [52, 79],
+      [58, 86], [57, 85], [52, 79], [43, 68], [35, 56], [29, 47],
+    ],
+    tempRangeF: { winter: [30, 49], spring: [39, 62], summer: [56, 83], fall: [43, 68] },
+  },
+  {
+    id: 'cajon_banning',
+    name: 'Cajon / Banning Passes',
+    corridors: 'I-15 Cajon Pass, I-10 San Gorgonio / Banning',
+    sector: 'south',
+    center: [34.18, -117.08],
+    polygon: [
+      [34.55, -117.65], [34.55, -116.55], [33.82, -116.55], [33.82, -117.25],
+    ],
+    monthlyTempF: [
+      [34, 56], [36, 59], [39, 63], [43, 69], [49, 77], [56, 86],
+      [62, 92], [61, 91], [56, 86], [48, 75], [39, 64], [34, 56],
+    ],
+    tempRangeF: { winter: [35, 57], spring: [44, 70], summer: [60, 90], fall: [48, 75] },
+  },
+  {
+    id: 'inland_empire',
+    name: 'Inland Empire Basin',
+    corridors: 'I-10, I-15, SR-60, SR-91 (Ontario / Riverside)',
+    sector: 'south',
+    center: [33.95, -117.42],
+    polygon: [
+      [34.25, -117.80], [34.25, -117.15], [33.55, -117.00], [33.55, -117.65],
+    ],
+    monthlyTempF: [
+      [42, 67], [44, 69], [47, 72], [50, 76], [55, 81], [60, 88],
+      [64, 95], [64, 96], [61, 92], [54, 83], [46, 74], [41, 67],
+    ],
+    tempRangeF: { winter: [42, 68], spring: [51, 76], summer: [63, 93], fall: [54, 83] },
+  },
+  {
+    id: 'san_joaquin_north',
+    name: 'Northern San Joaquin Valley',
+    corridors: 'I-5, SR-99 (Stockton / Modesto / Merced)',
+    sector: 'central',
+    center: [37.65, -120.95],
+    polygon: [
+      [38.10, -121.55], [38.10, -120.60], [37.15, -120.05], [37.15, -121.45],
+    ],
+    monthlyTempF: [
+      [38, 55], [41, 61], [45, 67], [48, 74], [54, 83], [60, 91],
+      [64, 97], [62, 95], [58, 89], [50, 78], [42, 65], [37, 54],
+    ],
+    tempRangeF: { winter: [39, 57], spring: [49, 75], summer: [62, 94], fall: [50, 77] },
+  },
+
+  // --- Core 10 California Microclimate Regions (all legacy IDs preserved) ---
   {
     id: 'north_coast',
     name: 'North Coast',
     corridors: 'US-101 North, SR-299',
+    sector: 'north',
     center: [40.40, -123.55],
     polygon: [
-      [42.00, -124.45], [42.00, -122.95], [38.60, -122.65],
+      [42.00, -124.45], [42.00, -122.90], [38.60, -122.65],
       [38.60, -123.50], [40.40, -124.50],
     ],
-    // Monthly [lowF, highF] anchors (Jan..Dec) — NOAA Eureka/Crescent City calibrated
     monthlyTempF: [
       [41, 55], [42, 56], [43, 57], [44, 59], [48, 62], [51, 65],
       [53, 66], [53, 67], [51, 68], [48, 64], [44, 59], [41, 55],
@@ -33,9 +129,10 @@ export const CLIMATE_REGIONS = [
   },
   {
     id: 'north_interior',
-    name: 'North Interior / Shasta',
-    corridors: 'I-5 North (Redding / Shasta)',
-    center: [40.60, -121.95],
+    name: 'North Interior / Redding',
+    corridors: 'I-5 North (Redding / Red Bluff)',
+    sector: 'north',
+    center: [40.45, -122.05],
     polygon: [
       [42.00, -122.95], [42.00, -120.95], [39.75, -120.95],
       [39.75, -122.40], [38.60, -122.65],
@@ -50,12 +147,12 @@ export const CLIMATE_REGIONS = [
     id: 'sierra_north',
     name: 'Northern Sierra',
     corridors: 'I-80 Donner Pass, US-50 Tahoe',
+    sector: 'north',
     center: [39.35, -120.45],
     polygon: [
       [42.00, -120.95], [42.00, -119.95], [38.95, -119.95],
       [38.55, -120.95],
     ],
-    // Truckee / Donner Pass (~6,000-7,000 ft)
     monthlyTempF: [
       [16, 37], [18, 40], [22, 44], [27, 51], [34, 60], [41, 70],
       [46, 79], [44, 78], [38, 72], [30, 60], [22, 46], [17, 37],
@@ -66,12 +163,12 @@ export const CLIMATE_REGIONS = [
     id: 'bay_area',
     name: 'SF Bay Area',
     corridors: 'I-80, I-880, I-680, US-101, SR-4 (West)',
-    center: [37.72, -122.50],
+    sector: 'central',
+    center: [37.72, -122.40],
     polygon: [
       [38.60, -123.50], [38.60, -122.05], [36.95, -121.75],
       [36.95, -122.35], [37.90, -123.15],
     ],
-    // Note September Indian Summer peak (warmest month on the Bay coast)
     monthlyTempF: [
       [46, 58], [48, 61], [49, 63], [50, 65], [52, 67], [54, 70],
       [55, 70], [56, 71], [56, 74], [54, 71], [49, 64], [46, 58],
@@ -82,6 +179,7 @@ export const CLIMATE_REGIONS = [
     id: 'sac_valley',
     name: 'Sacramento Valley',
     corridors: 'I-5, SR-99 (Chico / Yuba City / SAC)',
+    sector: 'north',
     center: [38.80, -121.65],
     polygon: [
       [39.75, -122.40], [39.75, -120.95], [38.55, -120.95],
@@ -97,6 +195,7 @@ export const CLIMATE_REGIONS = [
     id: 'central_coast',
     name: 'Central Coast',
     corridors: 'US-101 (Monterey / SLO / Santa Barbara)',
+    sector: 'central',
     center: [35.80, -121.05],
     polygon: [
       [36.95, -122.35], [36.95, -121.35], [34.55, -120.55],
@@ -111,12 +210,13 @@ export const CLIMATE_REGIONS = [
   {
     id: 'san_joaquin',
     name: 'San Joaquin Valley',
-    corridors: 'I-5, SR-99 (STK / Modesto / FRS / Bakersfield)',
-    center: [36.50, -119.95],
+    corridors: 'I-5, SR-99 (FRS / Visalia / Bakersfield)',
+    sector: 'central',
+    center: [36.35, -119.85],
     polygon: [
-      [38.10, -122.05], [38.10, -120.95], [37.40, -119.85],
-      [35.20, -118.40], [34.55, -118.40], [34.55, -120.55],
-      [36.95, -121.35], [36.95, -121.75],
+      [37.45, -121.75], [37.45, -119.85], [35.20, -118.40],
+      [34.55, -118.40], [34.55, -120.55], [36.95, -121.35],
+      [36.95, -121.75],
     ],
     monthlyTempF: [
       [39, 55], [42, 62], [46, 68], [50, 75], [57, 84], [64, 93],
@@ -128,6 +228,7 @@ export const CLIMATE_REGIONS = [
     id: 'sierra_south',
     name: 'Southern Sierra',
     corridors: 'SR-4 (East), US-395, Yosemite Passes',
+    sector: 'central',
     center: [37.65, -118.95],
     polygon: [
       [38.55, -120.95], [38.95, -119.95], [37.40, -118.40],
@@ -143,12 +244,12 @@ export const CLIMATE_REGIONS = [
     id: 'socal_coast',
     name: 'SoCal Coast / Basin',
     corridors: 'I-5, I-10, I-405, I-710, US-101 (LA / LB / SD)',
+    sector: 'south',
     center: [33.75, -118.30],
     polygon: [
       [34.55, -120.55], [34.55, -117.35], [32.53, -117.12],
       [32.53, -117.50], [33.55, -118.55], [34.05, -119.45],
     ],
-    // Mild coastal/basin highs (Aug/Sep warmest)
     monthlyTempF: [
       [48, 66], [49, 67], [51, 68], [54, 70], [57, 72], [60, 75],
       [64, 80], [65, 82], [64, 82], [59, 77], [52, 71], [48, 66],
@@ -157,9 +258,10 @@ export const CLIMATE_REGIONS = [
   },
   {
     id: 'desert_passes',
-    name: 'Desert & Mountain Passes',
-    corridors: 'I-15 Cajon Pass, I-10 Banning Pass, I-8',
-    center: [34.85, -116.25],
+    name: 'Mojave / Low Desert',
+    corridors: 'I-15 (Barstow / Baker), I-40, I-10 (Coachella), I-8',
+    sector: 'south',
+    center: [34.85, -115.85],
     polygon: [
       [37.40, -119.85], [37.40, -118.40], [35.00, -114.63],
       [32.72, -114.50], [32.53, -117.12], [34.55, -117.35],
@@ -199,17 +301,23 @@ const REGION_PROBS = {
     summer: [['clear', 0.40], ['partly_cloudy', 0.30], ['light_fog', 0.20], ['breezy', 0.10]],
     fall:   [['clear', 0.38], ['partly_cloudy', 0.26], ['light_rain', 0.16], ['light_fog', 0.12], ['breezy', 0.08]],
   },
+  shasta_siskiyou: {
+    winter: [['clear', 0.28], ['partly_cloudy', 0.24], ['snow', 0.18], ['light_rain', 0.14], ['high_wind', 0.08], ['light_fog', 0.05], ['blizzard', 0.03]],
+    spring: [['clear', 0.40], ['partly_cloudy', 0.28], ['light_rain', 0.15], ['snow', 0.06], ['breezy', 0.11]],
+    summer: [['clear', 0.72], ['partly_cloudy', 0.18], ['breezy', 0.10]],
+    fall:   [['clear', 0.56], ['partly_cloudy', 0.24], ['light_rain', 0.10], ['breezy', 0.07], ['snow', 0.03]],
+  },
   north_interior: {
     winter: [['clear', 0.28], ['partly_cloudy', 0.26], ['light_rain', 0.24], ['heavy_rain', 0.10], ['light_fog', 0.08], ['snow', 0.04]],
-    spring: [['clear', 0.50], ['partly_cloudy', 0.26], ['light_rain', 0.12], ['breezy', 0.12]],
-    summer: [['clear', 0.78], ['partly_cloudy', 0.14], ['breezy', 0.08]],
-    fall:   [['clear', 0.56], ['partly_cloudy', 0.24], ['breezy', 0.10], ['light_rain', 0.08], ['snow', 0.02]],
+    spring: [['clear', 0.46], ['partly_cloudy', 0.26], ['light_rain', 0.14], ['breezy', 0.10], ['heavy_rain', 0.04]],
+    summer: [['clear', 0.78], ['partly_cloudy', 0.15], ['breezy', 0.07]],
+    fall:   [['clear', 0.62], ['partly_cloudy', 0.22], ['light_rain', 0.10], ['breezy', 0.06]],
   },
   sierra_north: {
     winter: [['clear', 0.28], ['partly_cloudy', 0.26], ['snow', 0.20], ['high_wind', 0.12], ['light_fog', 0.10], ['blizzard', 0.04]],
-    spring: [['clear', 0.40], ['partly_cloudy', 0.26], ['snow', 0.10], ['light_rain', 0.12], ['breezy', 0.08], ['high_wind', 0.04]],
-    summer: [['clear', 0.68], ['partly_cloudy', 0.20], ['breezy', 0.09], ['light_rain', 0.03]],
-    fall:   [['clear', 0.48], ['partly_cloudy', 0.24], ['snow', 0.07], ['breezy', 0.11], ['light_rain', 0.06], ['high_wind', 0.04]],
+    spring: [['clear', 0.44], ['partly_cloudy', 0.26], ['snow', 0.11], ['light_rain', 0.10], ['breezy', 0.09]],
+    summer: [['clear', 0.74], ['partly_cloudy', 0.18], ['breezy', 0.08]],
+    fall:   [['clear', 0.58], ['partly_cloudy', 0.22], ['breezy', 0.10], ['light_rain', 0.06], ['snow', 0.04]],
   },
   bay_area: {
     winter: [['clear', 0.34], ['partly_cloudy', 0.26], ['light_rain', 0.20], ['heavy_rain', 0.07], ['light_fog', 0.09], ['breezy', 0.04]],
@@ -217,11 +325,23 @@ const REGION_PROBS = {
     summer: [['clear', 0.48], ['partly_cloudy', 0.26], ['light_fog', 0.16], ['breezy', 0.10]],
     fall:   [['clear', 0.52], ['partly_cloudy', 0.24], ['light_fog', 0.09], ['breezy', 0.09], ['light_rain', 0.06]],
   },
+  east_bay_altamont: {
+    winter: [['clear', 0.36], ['partly_cloudy', 0.24], ['light_rain', 0.16], ['breezy', 0.12], ['high_wind', 0.06], ['light_fog', 0.06]],
+    spring: [['clear', 0.50], ['partly_cloudy', 0.22], ['breezy', 0.16], ['high_wind', 0.08], ['light_rain', 0.04]],
+    summer: [['clear', 0.62], ['partly_cloudy', 0.16], ['breezy', 0.14], ['high_wind', 0.08]],
+    fall:   [['clear', 0.56], ['partly_cloudy', 0.20], ['breezy', 0.14], ['high_wind', 0.06], ['light_rain', 0.04]],
+  },
   sac_valley: {
     winter: [['clear', 0.34], ['partly_cloudy', 0.26], ['light_fog', 0.12], ['tule_fog', 0.07], ['light_rain', 0.16], ['heavy_rain', 0.05]],
     spring: [['clear', 0.58], ['partly_cloudy', 0.24], ['breezy', 0.09], ['light_rain', 0.06], ['light_fog', 0.03]],
-    summer: [['clear', 0.82], ['partly_cloudy', 0.12], ['breezy', 0.06]],
+    summer: [['clear', 0.84], ['partly_cloudy', 0.11], ['breezy', 0.05]],
     fall:   [['clear', 0.62], ['partly_cloudy', 0.22], ['light_fog', 0.07], ['breezy', 0.05], ['light_rain', 0.04]],
+  },
+  san_joaquin_north: {
+    winter: [['clear', 0.33], ['partly_cloudy', 0.25], ['light_fog', 0.12], ['tule_fog', 0.08], ['light_rain', 0.17], ['heavy_rain', 0.05]],
+    spring: [['clear', 0.60], ['partly_cloudy', 0.24], ['breezy', 0.08], ['light_rain', 0.06], ['light_fog', 0.02]],
+    summer: [['clear', 0.86], ['partly_cloudy', 0.09], ['breezy', 0.05]],
+    fall:   [['clear', 0.64], ['partly_cloudy', 0.20], ['light_fog', 0.07], ['breezy', 0.05], ['light_rain', 0.04]],
   },
   central_coast: {
     winter: [['clear', 0.40], ['partly_cloudy', 0.26], ['light_rain', 0.15], ['light_fog', 0.09], ['heavy_rain', 0.04], ['breezy', 0.06]],
@@ -232,26 +352,44 @@ const REGION_PROBS = {
   san_joaquin: {
     winter: [['clear', 0.32], ['partly_cloudy', 0.26], ['light_fog', 0.12], ['tule_fog', 0.09], ['light_rain', 0.16], ['heavy_rain', 0.05]],
     spring: [['clear', 0.62], ['partly_cloudy', 0.22], ['breezy', 0.09], ['light_rain', 0.05], ['light_fog', 0.02]],
-    summer: [['clear', 0.84], ['partly_cloudy', 0.10], ['breezy', 0.06]],
+    summer: [['clear', 0.88], ['partly_cloudy', 0.08], ['breezy', 0.04]],
     fall:   [['clear', 0.64], ['partly_cloudy', 0.20], ['light_fog', 0.07], ['breezy', 0.06], ['light_rain', 0.03]],
   },
   sierra_south: {
     winter: [['clear', 0.32], ['partly_cloudy', 0.25], ['snow', 0.18], ['high_wind', 0.12], ['light_fog', 0.10], ['blizzard', 0.03]],
-    spring: [['clear', 0.44], ['partly_cloudy', 0.26], ['breezy', 0.12], ['snow', 0.08], ['light_rain', 0.06], ['high_wind', 0.04]],
-    summer: [['clear', 0.70], ['partly_cloudy', 0.18], ['breezy', 0.09], ['light_rain', 0.03]],
-    fall:   [['clear', 0.52], ['partly_cloudy', 0.24], ['breezy', 0.10], ['snow', 0.06], ['high_wind', 0.04], ['light_rain', 0.04]],
+    spring: [['clear', 0.48], ['partly_cloudy', 0.24], ['snow', 0.09], ['light_rain', 0.09], ['breezy', 0.10]],
+    summer: [['clear', 0.78], ['partly_cloudy', 0.14], ['breezy', 0.08]],
+    fall:   [['clear', 0.60], ['partly_cloudy', 0.20], ['breezy', 0.10], ['light_rain', 0.06], ['snow', 0.04]],
+  },
+  grapevine_tehachapi: {
+    winter: [['clear', 0.36], ['partly_cloudy', 0.22], ['high_wind', 0.14], ['snow', 0.11], ['light_rain', 0.10], ['light_fog', 0.05], ['blizzard', 0.02]],
+    spring: [['clear', 0.52], ['partly_cloudy', 0.20], ['breezy', 0.12], ['high_wind', 0.10], ['light_rain', 0.06]],
+    summer: [['clear', 0.76], ['partly_cloudy', 0.12], ['breezy', 0.08], ['high_wind', 0.04]],
+    fall:   [['clear', 0.60], ['partly_cloudy', 0.18], ['breezy', 0.10], ['high_wind', 0.08], ['light_rain', 0.04]],
   },
   socal_coast: {
-    winter: [['clear', 0.48], ['partly_cloudy', 0.26], ['light_rain', 0.14], ['heavy_rain', 0.056], ['breezy', 0.06], ['flash_flood', 0.004]],
+    winter: [['clear', 0.52], ['partly_cloudy', 0.24], ['light_rain', 0.13], ['heavy_rain', 0.04], ['light_fog', 0.04], ['breezy', 0.03]],
     spring: [['clear', 0.58], ['partly_cloudy', 0.26], ['breezy', 0.08], ['light_fog', 0.05], ['light_rain', 0.03]],
     summer: [['clear', 0.74], ['partly_cloudy', 0.16], ['light_fog', 0.06], ['breezy', 0.04]],
-    fall:   [['clear', 0.64], ['partly_cloudy', 0.22], ['breezy', 0.07], ['high_wind', 0.04], ['light_rain', 0.03]],
+    fall:   [['clear', 0.68], ['partly_cloudy', 0.18], ['breezy', 0.07], ['high_wind', 0.04], ['light_rain', 0.03]],
+  },
+  inland_empire: {
+    winter: [['clear', 0.54], ['partly_cloudy', 0.22], ['light_rain', 0.10], ['breezy', 0.08], ['high_wind', 0.06]],
+    spring: [['clear', 0.62], ['partly_cloudy', 0.22], ['breezy', 0.10], ['light_rain', 0.04], ['high_wind', 0.02]],
+    summer: [['clear', 0.82], ['partly_cloudy', 0.11], ['breezy', 0.05], ['high_wind', 0.02]],
+    fall:   [['clear', 0.66], ['partly_cloudy', 0.16], ['breezy', 0.09], ['high_wind', 0.07], ['light_rain', 0.02]],
+  },
+  cajon_banning: {
+    winter: [['clear', 0.42], ['partly_cloudy', 0.20], ['high_wind', 0.16], ['breezy', 0.10], ['light_rain', 0.06], ['snow', 0.05], ['blizzard', 0.01]],
+    spring: [['clear', 0.50], ['partly_cloudy', 0.18], ['breezy', 0.14], ['high_wind', 0.14], ['light_rain', 0.04]],
+    summer: [['clear', 0.66], ['partly_cloudy', 0.12], ['breezy', 0.12], ['high_wind', 0.08], ['dust_storm', 0.02]],
+    fall:   [['clear', 0.54], ['partly_cloudy', 0.16], ['breezy', 0.12], ['high_wind', 0.14], ['dust_storm', 0.04]],
   },
   desert_passes: {
-    winter: [['clear', 0.52], ['partly_cloudy', 0.24], ['breezy', 0.12], ['high_wind', 0.08], ['light_rain', 0.04]],
-    spring: [['clear', 0.56], ['partly_cloudy', 0.20], ['breezy', 0.12], ['high_wind', 0.09], ['dust_storm', 0.03]],
-    summer: [['clear', 0.66], ['partly_cloudy', 0.14], ['breezy', 0.09], ['high_wind', 0.065], ['dust_storm', 0.04], ['flash_flood', 0.005]],
-    fall:   [['clear', 0.60], ['partly_cloudy', 0.18], ['breezy', 0.11], ['high_wind', 0.08], ['dust_storm', 0.03]],
+    winter: [['clear', 0.56], ['partly_cloudy', 0.22], ['breezy', 0.10], ['high_wind', 0.08], ['light_rain', 0.04]],
+    spring: [['clear', 0.60], ['partly_cloudy', 0.18], ['breezy', 0.11], ['high_wind', 0.08], ['dust_storm', 0.03]],
+    summer: [['clear', 0.68], ['partly_cloudy', 0.13], ['breezy', 0.08], ['high_wind', 0.065], ['dust_storm', 0.04], ['flash_flood', 0.005]],
+    fall:   [['clear', 0.62], ['partly_cloudy', 0.17], ['breezy', 0.10], ['high_wind', 0.08], ['dust_storm', 0.03]],
   },
 };
 
@@ -281,21 +419,62 @@ function seededUnit(seedInt, key) {
 }
 
 /**
- * Apply realistic time-of-day probability weights:
+ * Deterministic Synoptic Front Factor for macro California sectors ('north' | 'central' | 'south').
+ * Groups 6-hour blocks into coherent storm fronts / high-pressure ridges / offshore Santa Ana winds
+ * so adjacent regions shift together realistically instead of rolling completely independently.
+ */
+export function getSynopticFrontFactor(simTimeMin, sector = 'central') {
+  const minVal = Math.max(0, Number(simTimeMin) || 0);
+  const frontBlock = Math.floor(minVal / 360); // 6-hour synoptic window
+  const absDay = Math.floor(minVal / 1440);
+  const season = getSeasonForMonth(calendarFromAbsDay(absDay).monthIdx).id;
+
+  const baseSignal = seededUnit(frontBlock, 'ca_synoptic_base');
+  const secOffset = (seededUnit(frontBlock, `ca_syn_${sector}`) - 0.5) * 0.28;
+  const val = Math.max(0, Math.min(1, baseSignal + secOffset));
+
+  // Storm/wet fronts are more frequent in winter/spring; Santa Ana wind spikes in fall/winter SoCal
+  const stormThresh = season === 'winter' ? 0.30 : (season === 'spring' ? 0.18 : (season === 'fall' ? 0.12 : 0.04));
+  const ridgeThresh = 0.72;
+  const santaAnaReady = (sector === 'south' && (season === 'fall' || season === 'winter'));
+
+  if (val < stormThresh) {
+    return { regime: 'storm', wetMult: 1.85, windMult: 1.45, clearMult: 0.45, tempOffsetF: -3 };
+  }
+  if (santaAnaReady && val > 0.86) {
+    return { regime: 'santa_ana', wetMult: 0.25, windMult: 2.35, clearMult: 1.35, tempOffsetF: 4 };
+  }
+  if (val > ridgeThresh) {
+    return { regime: 'ridge', wetMult: 0.45, windMult: 0.75, clearMult: 1.40, tempOffsetF: 3 };
+  }
+  return { regime: 'neutral', wetMult: 1.0, windMult: 1.0, clearMult: 1.0, tempOffsetF: 0 };
+}
+
+/**
+ * Apply realistic time-of-day probability weights + synoptic sector coupling:
  * - Fog / Tule Fog peaks late night through mid-morning (22:00–10:00)
  * - Desert flash floods & dust storms peak during afternoon heating (13:00–20:00)
  */
-function applyTimeOfDayWeights(baseTable, hourOfDay) {
+function applyContextWeights(baseTable, hourOfDay, front) {
   const isFogWindow = hourOfDay >= 22 || hourOfDay < 10;
   const isAfternoon = hourOfDay >= 13 && hourOfDay <= 20;
   const weighted = baseTable.map(([type, p]) => {
     let w = p;
     if (type === 'tule_fog') {
       w *= isFogWindow ? 2.1 : (hourOfDay >= 12 && hourOfDay <= 18 ? 0.15 : 0.7);
+      if (front.regime === 'storm') w *= 0.65;
     } else if (type === 'light_fog') {
       w *= isFogWindow ? 1.6 : (hourOfDay >= 12 && hourOfDay <= 17 ? 0.35 : 0.85);
     } else if (type === 'flash_flood' || type === 'dust_storm') {
       w *= isAfternoon ? 2.2 : (hourOfDay >= 0 && hourOfDay <= 8 ? 0.2 : 0.8);
+      if (type === 'dust_storm') w *= front.windMult;
+      else w *= front.wetMult;
+    } else if (type === 'light_rain' || type === 'heavy_rain' || type === 'snow' || type === 'blizzard') {
+      w *= front.wetMult;
+    } else if (type === 'breezy' || type === 'high_wind') {
+      w *= front.windMult;
+    } else if (type === 'clear') {
+      w *= front.clearMult;
     }
     return [type, w];
   });
@@ -318,15 +497,16 @@ function rollRawBlockWeather(region, blockIdx) {
   const hourOfDay = Math.floor((blockStartMin % 1440) / 60);
   const cal = calendarFromAbsDay(absDay);
   const season = getSeasonForMonth(cal.monthIdx);
+  const front = getSynopticFrontFactor(blockStartMin, region.sector || 'central');
   const baseTable = REGION_PROBS[region.id]?.[season.id] || REGION_PROBS.san_joaquin.spring;
-  const table = applyTimeOfDayWeights(baseTable, hourOfDay);
+  const table = applyContextWeights(baseTable, hourOfDay, front);
   const u = seededUnit(blockIdx, `wx_${region.id}`);
   return pickFromTable(table, u);
 }
 
 /**
  * Deterministic 1-step persistence so fronts stay coherent across adjacent 3-hour blocks
- * (~65% chance to continue the prior block's condition if plausible for the time of day).
+ * (~62% chance to continue the prior block's condition if plausible for the time of day).
  */
 function resolveBlockWeatherType(region, blockIdx) {
   const currentRoll = rollRawBlockWeather(region, blockIdx);
@@ -334,7 +514,6 @@ function resolveBlockWeatherType(region, blockIdx) {
   const prevRoll = rollRawBlockWeather(region, blockIdx - 1);
   const hourOfDay = Math.floor(((blockIdx * 180) % 1440) / 60);
   const persistRoll = seededUnit(blockIdx, `persist_${region.id}`);
-  // Let morning fog burn off naturally after 11:00
   if ((prevRoll === 'tule_fog' || prevRoll === 'light_fog') && hourOfDay >= 11 && hourOfDay <= 17) {
     return currentRoll;
   }
@@ -342,18 +521,15 @@ function resolveBlockWeatherType(region, blockIdx) {
   return currentRoll;
 }
 
-/**
- * Smooth 12-month linear interpolation around mid-month anchors (no seasonal cliff jumps).
- */
 function getInterpolatedMonthlyTempRange(region, absDay) {
   const anchors = region.monthlyTempF;
   if (!Array.isArray(anchors) || anchors.length !== 12) {
     return region.tempRangeF.spring || [50, 75];
   }
   const cal = calendarFromAbsDay(absDay);
-  const m = cal.monthIdx; // 0..11
+  const m = cal.monthIdx;
   const dom = cal.dayOfMonth || 15;
-  const monthPos = dom / 30.4; // ~0..1
+  const monthPos = dom / 30.4;
   let mA = m;
   let mB = m;
   let t = 0;
@@ -371,25 +547,26 @@ function getInterpolatedMonthlyTempRange(region, absDay) {
   return [loA + (loB - loA) * t, hiA + (hiB - hiA) * t];
 }
 
-/**
- * Asymmetric diurnal curve (minute-smooth):
- * - Daily minimum at 05:00 (5.0 h)
- * - Daily peak at 15:00 (15.0 h) -> 10h warming, 14h cooling
- */
 function getDiurnalFactor(minOfDay) {
   const h = (((Number(minOfDay) || 0) % 1440) + 1440) % 1440 / 60;
   if (h >= 5 && h <= 15) {
-    const x = (h - 5) / 10; // 0..1
+    const x = (h - 5) / 10;
     return 0.5 - 0.5 * Math.cos(x * Math.PI);
   }
-  const x = h > 15 ? (h - 15) / 14 : (h + 9) / 14; // 0..1
+  const x = h > 15 ? (h - 15) / 14 : (h + 9) / 14;
   return 0.5 + 0.5 * Math.cos(x * Math.PI);
 }
 
 function isSevereClosureEligible(edge, weatherType) {
   if (!edge) return false;
   if (weatherType === 'blizzard') {
-    return (edge.highway === 'I-80' || edge.highway === 'US-50') && edge.area_type === 'rural';
+    return (
+      edge.highway === 'I-80' ||
+      edge.highway === 'US-50' ||
+      edge.highway === 'I-5' ||
+      edge.highway === 'CA-58' ||
+      edge.highway === 'I-15'
+    ) && edge.area_type === 'rural';
   }
   if (weatherType === 'flash_flood') {
     return (edge.highway === 'I-15' || edge.highway === 'I-10' || edge.highway === 'I-8') && edge.area_type === 'rural';
@@ -397,48 +574,68 @@ function isSevereClosureEligible(edge, weatherType) {
   return false;
 }
 
+/**
+ * Standard ray-casting point-in-polygon check against [lat, lng] rings.
+ */
+function pointInPolygon(lat, lng, polygon) {
+  if (!Array.isArray(polygon) || polygon.length < 3) return false;
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const yi = polygon[i][0];
+    const xi = polygon[i][1];
+    const yj = polygon[j][0];
+    const xj = polygon[j][1];
+    const intersect = ((yi > lat) !== (yj > lat))
+      && (lng < ((xj - xi) * (lat - yi)) / ((yj - yi) || 1e-12) + xi);
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+/**
+ * Single-source-of-truth coordinate-to-region resolver using CLIMATE_REGIONS[].polygon.
+ * Falls back to the nearest region center if a coordinate sits slightly outside border polygons.
+ */
 export function getRegionForCoord(lat, lng) {
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return 'san_joaquin';
-  // Northern & Southern Sierra
-  if (lat >= 38.55 && lng >= -120.95) return 'sierra_north';
-  if (lat >= 37.40 && lat < 38.55 && lng >= -119.85) return 'sierra_south';
-  // Desert & Mountain Passes
-  if (lat <= 35.20 && lng >= -117.35) return 'desert_passes';
-  if (lat > 35.20 && lat <= 37.40 && lng >= -118.40) return 'desert_passes';
-  // SoCal Coast / Basin
-  if (lat <= 34.55) return 'socal_coast';
-  // North Coast & North Interior
-  if (lat >= 38.60 && lng <= -122.65) return 'north_coast';
-  if (lat >= 39.75 && lng > -122.65 && lng < -120.95) return 'north_interior';
-  // SF Bay Area & Sacramento Valley
-  if (lat >= 36.95 && lat < 38.60 && lng <= -122.05) return 'bay_area';
-  if (lat >= 38.10 && lat < 39.75 && lng > -122.65 && lng < -120.95) return 'sac_valley';
-  // Central Coast (matches diagonal polygon edge from [34.55,-120.55] to [36.95,-121.35])
-  if (lat > 34.55 && lat < 36.95 && lng <= -120.55 - ((lat - 34.55) / 2.40) * 0.80) return 'central_coast';
-  // San Joaquin Valley
-  return 'san_joaquin';
+  for (const r of CLIMATE_REGIONS) {
+    if (pointInPolygon(lat, lng, r.polygon)) return r.id;
+  }
+  let bestId = 'san_joaquin';
+  let bestDist2 = Infinity;
+  for (const r of CLIMATE_REGIONS) {
+    const [cy, cx] = r.center;
+    const d2 = (lat - cy) ** 2 + (lng - cx) ** 2;
+    if (d2 < bestDist2) {
+      bestDist2 = d2;
+      bestId = r.id;
+    }
+  }
+  return bestId;
 }
 
 export function getWeatherForRegionAtMin(regionId, simTimeMin) {
-  const region = CLIMATE_REGIONS.find((r) => r.id === regionId) || CLIMATE_REGIONS[6];
+  const region = CLIMATE_REGIONS.find((r) => r.id === regionId) || CLIMATE_REGIONS.find((r) => r.id === 'san_joaquin');
   const minVal = Math.max(0, Number(simTimeMin) || 0);
   const blockIdx = Math.floor(minVal / 180);
   const absDay = Math.floor(minVal / 1440);
   const minOfDay = minVal % 1440;
   const cal = calendarFromAbsDay(absDay);
   const season = getSeasonForMonth(cal.monthIdx);
+  const front = getSynopticFrontFactor(minVal, region.sector || 'central');
 
   const type = resolveBlockWeatherType(region, blockIdx);
   const def = WEATHER_DEFS[type] || WEATHER_DEFS.clear;
 
   let [tLo, tHi] = getInterpolatedMonthlyTempRange(region, absDay);
+  tLo += front.tempOffsetF * 0.5;
+  tHi += front.tempOffsetF;
   const dayJitter = (seededUnit(absDay, `tmp_${region.id}`) - 0.5) * 6;
   const span = Math.max(6, tHi - tLo);
 
-  // Realistic cloud/fog thermal moderation instead of blunt -7°F drops day and night
   if (type === 'tule_fog' || type === 'light_fog' || type === 'light_rain' || type === 'heavy_rain') {
-    tLo += span * 0.14; // cloud/fog blanket keeps overnight low warmer
-    tHi -= span * 0.24; // blocks daytime sun so afternoon stays cooler
+    tLo += span * 0.14;
+    tHi -= span * 0.24;
   } else if (type === 'snow' || type === 'blizzard') {
     tLo -= 2;
     tHi -= 5;
@@ -452,6 +649,8 @@ export function getWeatherForRegionAtMin(regionId, simTimeMin) {
     regionId: region.id,
     regionName: region.name,
     corridors: region.corridors,
+    sector: region.sector || 'central',
+    synopticRegime: front.regime,
     center: region.center,
     polygon: region.polygon,
     seasonId: season.id,
@@ -470,13 +669,6 @@ export function getAllRegionsWeather(simTimeMin) {
   return CLIMATE_REGIONS.map((r) => getWeatherForRegionAtMin(r.id, simTimeMin));
 }
 
-/**
- * 72-Hour Forecast with realistic lead-time error:
- * - offset 0 (Today): ~90% exact condition match, temp error ±2°F
- * - offset 1 (Tomorrow): ~75% exact match, temp error ±4°F
- * - offset 2 (+2 days): ~58% exact match, temp error ±6°F
- * Deterministic per (regionId, targetAbsDay, baseAbsDay) so it stays stable until the day rolls over.
- */
 export function getWeatherForecast(simTimeMin, days = 3) {
   const baseAbsDay = Math.max(0, Math.floor((Number(simTimeMin) || 0) / 1440));
   return CLIMATE_REGIONS.map((region) => {
@@ -494,7 +686,6 @@ export function getWeatherForecast(simTimeMin, days = 3) {
       const trueLowF = Math.min(...samples.map((s) => s.tempF));
       const trueHighF = Math.max(...samples.map((s) => s.tempF));
 
-      // Apply realistic lead-time forecast uncertainty
       const accuracy = offset === 0 ? 0.90 : (offset === 1 ? 0.75 : 0.58);
       const maxTempErr = offset === 0 ? 2 : (offset === 1 ? 4 : 6);
       const condRoll = seededUnit(baseAbsDay * 37 + absDay, `fc_cond_${region.id}`);

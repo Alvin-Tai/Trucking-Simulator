@@ -1,6 +1,7 @@
-# Test Report — Trucking Simulator V6.3.0
+# Test Report — Trucking Simulator V6.4.0
 
 Executed in sandbox (`gcc`, `node v18.20.4`, `Python 3 / stdlib sqlite3`) on `2026-12-30`.
+- **V6.4.0 Microclimate & Synoptic Front Verification (`2026-12-30`)**: `node tests/test_js_suite.mjs` **`54/54 PASS`** (`regions=16, affected=408, weatherClosed=0, clearETA=107m, snowETA=167m`).
 
 - **V6.3.0 Traffic & Weather Realism Verification (`2026-12-30`)**: `node tests/test_js_suite.mjs` **`54/54 PASS`**; targeted assertions verified `light_fog` (`50 mph`, `clear`), `tule_fog` (`33 mph`, `slow`), smooth peak ramp (`06:45=0.82` -> `08:00=1.10`), and 1:1 legend/map `getTrafficSummary` parity.
 

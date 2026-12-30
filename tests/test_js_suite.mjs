@@ -2740,11 +2740,11 @@ function testV600SeasonsHolidaysAndPricing() {
 
 testV600SeasonsHolidaysAndPricing();
 
-import { getRegionForCoord, getWeatherForecast, applyWeatherToGraph, CLIMATE_REGIONS } from '../frontend/js/services/weatherService.js';
+import { getRegionForCoord, getWeatherForecast, applyWeatherToGraph, getSynopticFrontFactor, CLIMATE_REGIONS } from '../frontend/js/services/weatherService.js';
 
 function testV610WeatherSystemAndPolish() {
-  // 1. 10 non-overlapping California microclimate regions map accurately
-  assert.strictEqual(CLIMATE_REGIONS.length, 10);
+  // 1. 16 California microclimate regions (single-source ray-casting polygon resolver)
+  assert.strictEqual(CLIMATE_REGIONS.length, 16);
   assert.strictEqual(getRegionForCoord(40.80, -124.16), 'north_coast');     // Eureka
   assert.strictEqual(getRegionForCoord(40.58, -122.39), 'north_interior');  // Redding
   assert.strictEqual(getRegionForCoord(39.32, -120.32), 'sierra_north');    // Donner Pass
@@ -2754,12 +2754,21 @@ function testV610WeatherSystemAndPolish() {
   assert.strictEqual(getRegionForCoord(36.74, -119.77), 'san_joaquin');     // FRS
   assert.strictEqual(getRegionForCoord(37.85, -119.30), 'sierra_south');    // Yosemite / Southern Sierra
   assert.strictEqual(getRegionForCoord(34.05, -118.24), 'socal_coast');     // LA
-  assert.strictEqual(getRegionForCoord(34.18, -116.80), 'desert_passes');   // Desert/Passes
+  assert.strictEqual(getRegionForCoord(34.89, -116.10), 'desert_passes');   // Mojave / Low Desert
+  assert.strictEqual(getRegionForCoord(41.55, -122.45), 'shasta_siskiyou'); // Mt. Shasta / Siskiyou
+  assert.strictEqual(getRegionForCoord(37.70, -121.75), 'east_bay_altamont'); // Altamont Pass
+  assert.strictEqual(getRegionForCoord(37.65, -120.95), 'san_joaquin_north'); // Stockton/Modesto
+  assert.strictEqual(getRegionForCoord(34.95, -118.75), 'grapevine_tehachapi'); // Grapevine / Tehachapi
+  assert.strictEqual(getRegionForCoord(33.95, -117.42), 'inland_empire');   // Ontario / Riverside
+  assert.strictEqual(getRegionForCoord(34.18, -117.08), 'cajon_banning');   // Cajon / Banning Pass
+  const synA = getSynopticFrontFactor(10 * 1440, 'north');
+  const synB = getSynopticFrontFactor(10 * 1440, 'north');
+  assert.deepStrictEqual(synA, synB, 'Synoptic front factor must be deterministic');
 
   // 2. Deterministic 72-hour forecast in Fahrenheit across all 10 regions
   const f1 = getWeatherForecast(10 * 1440, 3);
   const f2 = getWeatherForecast(10 * 1440, 3);
-  assert.strictEqual(f1.length, 10);
+  assert.strictEqual(f1.length, 16);
   assert.strictEqual(f1[0].days.length, 3);
   assert.deepStrictEqual(f1, f2, 'Forecast must be deterministic for same simTimeMin');
   for (const r of f1) {
