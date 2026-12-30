@@ -2,6 +2,27 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [5.9.1] - 2026-12-30
+### Fixed
+- **PDP Insertion Tie-Break & Dirty Tanker Guard (`frontend/js/services/engineService.js`)**:
+  - Updated `tryInsertOrderIntoStops()` to include empty reposition distance from `trailer.current_terminal` to the first stop and break distance ties by preferring routes that start at the trailer's home terminal and have fewer stops (fixes `OAK -> SF -> FRS` being outranked by the backwards `Empty(OAK->SF) -> Loaded(SF->OAK) -> Loaded(OAK->FRS)` backtrack).
+  - Added `tank_clean_status !== 'Dirty'` filter when selecting `freeTrailers` inside `buildPdpCandidate()`.
+- **Docs**: Updated `README.md` (`V5.9.1`) and bumped `frontend/index.html` to `js/app.js?v=5.9.1` (UI badge stays **`V5`**).
+
+## [5.9.0] - 2026-12-30
+### Added & Improved
+- **Finer `~10 mi` Logical Road Grid (`data/roads/states/ca.json`)**:
+  - Symmetrically subdivided edges longer than `12.5 mi` into `~10 mi` segments (`468` nodes / `1016` directed edges), preserving exact total corridor mileage and `fwd`/`rev` pairing.
+- **10-Minute Traffic Updates & Realistic Port of LB Drayage (`frontend/js/services/trafficService.js`)**:
+  - Reduced `TRAFFIC_TICK_MINUTES` from `15` to **`10`** with raised state inertia (`0.84 / 0.68 / 0.72`) so traffic shifts smoothly without flickering.
+  - Added dedicated `PORT_FREIGHT_NODES` (`CA_I710_LB_PORT`, `CA_I405_I710_LB`, `CA_SR91_I710_CMP`, `CA_I405_I105_LAX`) with persistent weekday daytime drayage weighting (`1.75x` offpeak / `2.15x` peak / `1.25x` weekend).
+- **Plan B Stub Cleanup & Smooth Continuous Dual-Lines (`frontend/js/views/operationsView.js`)**:
+  - Added `getMergedRenderChains()` (`WeakMap`-cached): trims stray unmodeled NHS stubs far outside their bound logical edge (`(t < -0.35 || t > 1.35) && dist > 2.5 mi`) and chains touching segments sharing `(hw, edge_id)` (`<= 0.08 mi`) into continuous polylines before `offsetPolyline()`, eliminating curved-joint seams and cutting Canvas draw calls.
+### Fixed
+- **Duplicate `End Time` in Construction Cone Popups (`frontend/js/views/operationsView.js`)**:
+  - Added `showEnd = true` parameter to `formatTrafficBadge(e, showEnd)` and passed `false` for roadwork cone popups so `Ends:` appears only once on the final line.
+- **Docs**: Updated `README.md` (`V5.9.0`) and bumped `frontend/index.html` to `js/app.js?v=5.9.0` (UI badge stays **`V5`**).
+
 ## [5.8.1] - 2026-12-30
 ### Fixed
 - **Popups on Outer/Curved Render Segments (`frontend/js/views/operationsView.js`)**:

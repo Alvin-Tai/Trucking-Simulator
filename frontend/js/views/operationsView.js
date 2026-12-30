@@ -1106,6 +1106,85 @@ function getBridgedRenderSegments(renderSegs) {
   return out;
 }
 
+
+// V5.9.0: Plan B cleanup + continuous chain merging for smooth dual-direction rendering.
+// Drops stray unmodeled stubs far outside their bound logical edge, then stitches
+// touching segments sharing the same (hw, edge_id) into smooth continuous polylines.
+const mergedChainCache = new WeakMap();
+
+function getMergedRenderChains(renderSegs, roadGraph) {
+  if (!Array.isArray(renderSegs) || renderSegs.length === 0) return renderSegs;
+  const cached = mergedChainCache.get(renderSegs);
+  if (cached) return cached;
+
+  const filtered = [];
+  for (const seg of renderSegs) {
+    if (!seg?.coords || seg.coords.length < 2) continue;
+    const e = roadGraph?.edges?.get(seg.edge_id);
+    if (e && roadGraph?.nodes) {
+      const u = roadGraph.nodes.get(e.from);
+      const v = roadGraph.nodes.get(e.to);
+      if (u && v) {
+        const mid = seg.coords[Math.floor(seg.coords.length / 2)];
+        const dx = v.lng - u.lng;
+        const dy = v.lat - u.lat;
+        const denom = dx * dx + dy * dy;
+        if (denom > 0) {
+          const t = ((mid[1] - u.lng) * dx + (mid[0] - u.lat) * dy) / denom;
+          const tClamp = Math.max(0, Math.min(1, t));
+          const distMi = haversineMiFast(mid[0], mid[1], u.lat + tClamp * dy, u.lng + tClamp * dx);
+          // Drop stray unmodeled stubs (e.g. Antioch/Discovery Bay SR-4 fragments)
+          if ((t < -0.35 || t > 1.35) && distMi > 2.5) continue;
+        }
+      }
+    }
+    filtered.push(seg);
+  }
+
+  // Group by (hw, edge_id) and greedily chain segments touching within 0.08 mi
+  const TOUCH_MI = 0.08;
+  const groups = new Map();
+  for (const seg of filtered) {
+    const key = `${seg.hw}|${seg.edge_id}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(seg);
+  }
+
+  const out = [];
+  for (const segs of groups.values()) {
+    const used = new Array(segs.length).fill(false);
+    for (let i = 0; i < segs.length; i++) {
+      if (used[i]) continue;
+      used[i] = true;
+      let chain = segs[i].coords.slice();
+      let grew = true;
+      while (grew) {
+        grew = false;
+        const head = chain[0];
+        const tail = chain[chain.length - 1];
+        for (let j = 0; j < segs.length; j++) {
+          if (used[j]) continue;
+          const c = segs[j].coords;
+          const s = c[0], e = c[c.length - 1];
+          if (haversineMiFast(tail[0], tail[1], s[0], s[1]) <= TOUCH_MI) {
+            chain.push(...c.slice(1)); used[j] = true; grew = true;
+          } else if (haversineMiFast(tail[0], tail[1], e[0], e[1]) <= TOUCH_MI) {
+            chain.push(...c.slice(0, -1).reverse()); used[j] = true; grew = true;
+          } else if (haversineMiFast(head[0], head[1], e[0], e[1]) <= TOUCH_MI) {
+            chain = [...c.slice(0, -1), ...chain]; used[j] = true; grew = true;
+          } else if (haversineMiFast(head[0], head[1], s[0], s[1]) <= TOUCH_MI) {
+            chain = [...c.slice(1).reverse(), ...chain]; used[j] = true; grew = true;
+          }
+        }
+      }
+      out.push({ hw: segs[i].hw, edge_id: segs[i].edge_id, coords: chain });
+    }
+  }
+
+  mergedChainCache.set(renderSegs, out);
+  return out;
+}
+
 function offsetPolyline(coords, offsetDeg) {
   if (!Array.isArray(coords) || coords.length < 2 || !offsetDeg) return coords;
   const out = [];
@@ -1127,9 +1206,9 @@ const CONE_ICON_SVG = (closed = false) => closed
   ? `<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="#475569" stroke="#f8fafc" stroke-width="1.5"/><rect x="4.5" y="8.4" width="11" height="3.2" rx="1" fill="#f8fafc"/></svg>`
   : `<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 2 L14.5 15.5 H5.5 Z" fill="#f97316" stroke="#0f172a" stroke-width="1.1" stroke-linejoin="round"/><path d="M7.6 8.8 H12.4 L13.1 11 H6.9 Z" fill="#ffffff"/><rect x="3.5" y="15" width="13" height="2.6" rx="1" fill="#f97316" stroke="#0f172a" stroke-width="1"/></svg>`;
 
-function formatTrafficBadge(e) {
+function formatTrafficBadge(e, showEnd = true) {
   if (e.is_closed) {
-    const endTxt = e.roadwork_end_min != null ? ` · Ends ${formatSimClock(e.roadwork_end_min, false)}` : '';
+    const endTxt = (showEnd && e.roadwork_end_min != null) ? ` · Ends ${formatSimClock(e.roadwork_end_min, false)}` : '';
     return `Closed${endTxt}`;
   }
   const st = e.traffic_state || 'clear';
@@ -1138,7 +1217,7 @@ function formatTrafficBadge(e) {
   const workMult = Number(e.work_zone_multiplier ?? 1);
   const mph = Math.round(workMult < 1 ? Math.max(10, base * workMult) : base);
   const rwSuffix = e.roadwork_type === 'lane_closure'
-    ? ` (Construction${e.roadwork_end_min != null ? ` · Ends ${formatSimClock(e.roadwork_end_min, false)}` : ''})`
+    ? ` (Construction${(showEnd && e.roadwork_end_min != null) ? ` · Ends ${formatSimClock(e.roadwork_end_min, false)}` : ''})`
     : '';
   return `${label} · ~${mph} mph${rwSuffix}`;
 }
@@ -1200,7 +1279,7 @@ export function refreshTrafficMapLayers(ctx) {
   // V5.7.2: If pure official USDOT NHS render layer (ca_render.json) is present,
   // draw it AS-IS using the exact same dual-direction corridor logic, styling,
   // weights, offsetDeg, and popup format as the ca.json renderer below.
-  const renderSegs = getBridgedRenderSegments(ctx?.roadRender?.segments);
+  const renderSegs = getMergedRenderChains(getBridgedRenderSegments(ctx?.roadRender?.segments), ctx.roadGraph);
   if (Array.isArray(renderSegs) && renderSegs.length > 0) {
     for (const seg of renderSegs) {
       const e = ctx.roadGraph.edges.get(seg.edge_id);
@@ -1360,7 +1439,7 @@ export function refreshTrafficMapLayers(ctx) {
     const endTxt = e.roadwork_end_min != null ? `<br/>Ends: ${formatSimClock(e.roadwork_end_min, false)}` : '';
     const detailTxt = isClosed
       ? `Full Closure (${e.direction}) · Detour active`
-      : formatTrafficBadge(e);
+      : formatTrafficBadge(e, false);
     window.L.marker(mid, { pane: 'markersTopPane', icon })
       .addTo(trafficLayerGroup)
       .bindPopup(`<strong>${e.highway} (${e.direction})</strong><br/>${detailTxt}${endTxt}`);

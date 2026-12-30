@@ -711,6 +711,23 @@ function tryInsertOrderIntoStops(baseStops, order, trailer, distanceLookup, trac
   const n = baseStops.length;
   let bestStops = null;
   let bestMiles = Infinity;
+  let bestEffMiles = Infinity;
+  const trlHome = trailer?.current_terminal || null;
+  const isBetter = (miles, stops) => {
+    const emptyMi = (trlHome && stops[0]?.terminal && stops[0].terminal !== trlHome)
+      ? distanceLookup(trlHome, stops[0].terminal).distance_miles
+      : 0;
+    const effMiles = miles + emptyMi;
+    if (!bestStops) return { better: true, effMiles };
+    if (effMiles < bestEffMiles - 1e-3) return { better: true, effMiles };
+    if (Math.abs(effMiles - bestEffMiles) <= 1e-3) {
+      const startsAtHome = trlHome && stops[0]?.terminal === trlHome ? 1 : 0;
+      const bestStartsAtHome = trlHome && bestStops[0]?.terminal === trlHome ? 1 : 0;
+      if (startsAtHome !== bestStartsAtHome) return { better: startsAtHome > bestStartsAtHome, effMiles };
+      if (stops.length < bestStops.length) return { better: true, effMiles };
+    }
+    return { better: false, effMiles };
+  };
 
   // Try inserting pickup as a new stop slot (0..n) OR merging into an existing stop with same terminal
   const pickupPositions = [];
@@ -740,8 +757,10 @@ function tryInsertOrderIntoStops(baseStops, order, trailer, distanceLookup, trac
       const normNew = normalizeStops(candNew);
       if (checkPdpRouteFeasible(normNew, trailer, tractor)) {
         const miles = pdpRouteTotalMiles(normNew, distanceLookup);
-        if (miles < bestMiles) {
+        const chk = isBetter(miles, normNew);
+        if (chk.better) {
           bestMiles = miles;
+          bestEffMiles = chk.effMiles;
           bestStops = normNew;
         }
       }
@@ -753,8 +772,10 @@ function tryInsertOrderIntoStops(baseStops, order, trailer, distanceLookup, trac
       const normMerge = normalizeStops(candMerge);
       if (checkPdpRouteFeasible(normMerge, trailer, tractor)) {
         const miles = pdpRouteTotalMiles(normMerge, distanceLookup);
-        if (miles < bestMiles) {
+        const chk = isBetter(miles, normMerge);
+        if (chk.better) {
           bestMiles = miles;
+          bestEffMiles = chk.effMiles;
           bestStops = normMerge;
         }
       }
@@ -811,6 +832,7 @@ function buildPdpCandidate({ orders, tractorsInput, trailersInput, distanceLooku
       (t) =>
         t.status === 'Available' &&
         !usedTrailerIds.has(t.id) &&
+        !(t.trailer_type === 'Tanker' && t.tank_clean_status === 'Dirty') &&
         t.trailer_type === order.required_trailer_type &&
         order.weight_lbs <= t.max_payload_lbs + 1e-6 &&
         order.volume_cuft <= t.max_volume_cuft + 1e-6 &&

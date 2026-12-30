@@ -1,10 +1,10 @@
 # Trucking Simulator
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V5.8.1**（界面徽章显示大版本 **`V5`**）。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V5.9.1**（界面徽章显示大版本 **`V5`**）。
 
 ## 1. 项目介绍
 
-Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理与物流调度模拟软件。围绕 **Operations、Fleet、Maintenance、Wash、Dealer、Settings** 六大核心模块与顶栏全局仿真时钟展开，基于加州 8 个枢纽（`LA`、`SF`、`SD`、`SAC`、`FRS`、`LB`、`OAK`、`STK`，默认总部 `LA`）与加州有向高速路网（**287** 节点 / **654** 条有向路段），支持：
+Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理与物流调度模拟软件。围绕 **Operations、Fleet、Maintenance、Wash、Dealer、Settings** 六大核心模块与顶栏全局仿真时钟展开，基于加州 8 个枢纽（`LA`、`SF`、`SD`、`SAC`、`FRS`、`LB`、`OAK`、`STK`，默认总部 `LA`）与加州有向高速路网（**468** 节点 / **1016** 条约 `10 mi` 有向路段），支持：
 
 * **全局仿真时钟（纯锚点公式）**：默认 **`1x` 实时运行**，固定 365 天无年份日历（`Mon, Jan 1 · HH:MM`，2 月固定 28 天），支持切后台与关闭浏览器后的离线追赶、**Play / Pause**（通用 SVG 图标 + 呼吸指示灯）、倍速切换（`1x / 10x / 60x`），以及统一 **`Skip ▾`** 菜单（`+1h / +4h / +1d / +1w / +1mo / Next Event`，`+1mo` 按下个月同日月末截断）
 
@@ -25,15 +25,15 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 * **真实里程表、定时保养与冷机工时**：每次派单结算自动累计牵引车/挂车真实里程（`odometer_miles`）与冷柜 **`TRU` 引擎小时数**（`Chilled`/`Frozen` 100%，`Ambient` 25%）；**Maintenance** 接入全局时钟（牵引车 PM **`180 min / $450`**、挂车 PM **`120 min / $250`**、冷柜独立 **`TRU Service` `120 min / $350`**，均可在 **Settings** 自定义），仅做状态提醒；空闲时支持 **Side Skirt** 侧裙安装/拆卸
 
 * **解耦两层高精高速路网 + 实时交通与施工（V5.0–V5.8）**：
-  * **逻辑路网层**（`data/roads/states/ca.json`）：**287** 节点 / **654** 条真实里程有向边（含南加货运走廊 `I-110`、`SR-47`、`SR-22`、`SR-57` 与 `I-10` 圣塔莫尼卡段，以及 6 个跨州 `BORDER_*` 接口节点）+ **20 个真实休息站/卡车站**，驱动 Dijkstra 动态寻路、实时 ETA 与绕行。
+  * **逻辑路网层**（`data/roads/states/ca.json`）：**468** 节点 / **1016** 条约 `10 mi` 真实里程有向边（含南加货运走廊 `I-110`、`SR-47`、`SR-22`、`SR-57` 与 `I-10` 圣塔莫尼卡段，以及 6 个跨州 `BORDER_*` 接口节点）+ **20 个真实休息站/卡车站**，驱动 Dijkstra 动态寻路、实时 ETA 与绕行。
   * **纯官方视觉渲染层**（`data/roads/states/ca_render.json`）：直接拉取 **USDOT BTS NTAD National Highway System (NHS)** 官方矢量折线（含 Caltrans `SHS_<num>` `ROUTEID` 匹配），前端配合 **`preferCanvas: true` + `L.canvas({ tolerance: 8 })`**、独立 **`L.svg({ pane: 'markersTopPane' })`** 顶层标记层（不遮挡道路点击）、圆头接缝平滑、同公路悬空小缺口自动桥接（`WeakMap` 缓存），以及 **立交桥端点越界校验**（确保封路与拥堵绝不溢出到两端的立交桥外）。
-  * **实时路况与施工**：每 **15 分钟** 演进的 **Caltrans D7 / PeMS** 校准路况（早晚高峰、周五加重、周末午后、热点高速与南加瓶颈节点）、**施工占道（`3–8` 处，锥筒图标、降速保底 `10 mph`、上游拥堵回溢）** 与 **单向封路（`0–2` 处、优先夜间、前方 `50 mi` 有车保护与 8 城连通性校验）**。
+  * **实时路况与施工**：每 **10 分钟** 演进的 **Caltrans D7 / PeMS** 校准路况（早晚高峰、周五加重、周末午后、热点高速与南加瓶颈节点）、**施工占道（`3–8` 处，锥筒图标、降速保底 `10 mph`、上游拥堵回溢）** 与 **单向封路（`0–2` 处、优先夜间、前方 `50 mi` 有车保护与 8 城连通性校验）**。
 
 * **不可变成本利润快照**：历史调度记录、设备位置历史（默认折叠）、洗罐/洗车/保养日志与 JSON 一键导入/导出备份
 
 ## 2. 技术架构
 
-* **前端界面**：原生 HTML + CSS + JavaScript（ES Modules，无重型框架）；UI 主版本徽章仅显示大版本（**`V5`**）；主入口 `js/app.js?v=5.8.0`
+* **前端界面**：原生 HTML + CSS + JavaScript（ES Modules，无重型框架）；UI 主版本徽章仅显示大版本（**`V5`**）；主入口 `js/app.js?v=5.9.1`
 
 * **核心业务与算法**：
   * **JS 主引擎**（`frontend/js/services/engineService.js`）：运行完整 **`V5.8.0`** 逻辑，包括大规模订单启发式搜索（DFS / 模拟退火 SA / 最多 5 组去重方案卡）、Load Board 动态货源、Grain Hopper 散粮计量、Reefer 染色柴油独立扣费、订单时间窗、`Pre-Trip / Post-Trip` 检查与实时路网 ETA。
@@ -115,10 +115,10 @@ npm start
 
 ### Operations（三板块调度中心）
 
-* **实时交通地图**：展示 **287 节点 / 654 路段** 的真实高速曲线与 **20 个休息站/卡车站**，支持 **`zoom >= 12` 双向双线拆分**、**点击公路查看双向实时路况与里程**、**施工锥筒与单向封路图标**、右下角实时图例。
+* **实时交通地图**：展示 **468 节点 / 1016 路段** 的真实高速曲线与 **20 个休息站/卡车站**，支持 **`zoom >= 12` 双向双线拆分**、**点击公路查看双向实时路况与里程**、**施工锥筒与单向封路图标**、右下角实时图例。
 * **Freight Dispatch**：顶部 **`17–21` 单**动态 Load Board + 折叠 TMS 4 分组手动建单，Dijkstra 实时路网算路并输出最多 **5 组去重方案卡**（`Max Profit` / `Min Lateness` / `Min Deadhead` / `Fastest Time` / `Shortest Distance`）与三张联动时间表。
 * **Equipment Repositioning**：支持一条或多条 `Bobtail` / `Empty` 调车任务，校验同站挂车与 `Day Cab` 规则。
-* **Active Dispatches (N)**：支持 **`By Tractor | By Order`** 切换、发车前 **`Cancel Dispatch`** 安全回滚、每 **15 分钟** 动态重算 ETA 与车辆所在路段（`I-5 NB · Clear · ~55 mph`）。
+* **Active Dispatches (N)**：支持 **`By Tractor | By Order`** 切换、发车前 **`Cancel Dispatch`** 安全回滚、每 **10 分钟** 动态重算 ETA 与车辆所在路段（`I-5 NB · Clear · ~55 mph`）。
 
 ### 预留扩展字段（暂未启用）
 

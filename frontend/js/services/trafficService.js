@@ -15,7 +15,7 @@
  *   congestion clusters into realistic corridors rather than isolated checkerboard dots.
  */
 
-export const TRAFFIC_TICK_MINUTES = 15;
+export const TRAFFIC_TICK_MINUTES = 10;
 
 export const TRAFFIC_SPEED_MULT = {
   clear: 1.0,
@@ -45,6 +45,14 @@ const BOTTLENECK_NODES = new Set([
   'CA_SR91_I710_CMP',  // SR-91 / I-710 Compton
   'CA_SR91_I605_CER',  // SR-91 / I-605 Cerritos
   'CA_SR91_I15_COR'    // SR-91 / I-15 Corona crawl
+]);
+
+// High-volume Port of LB / LA drayage freight corridors (stay busy across weekday daytime)
+const PORT_FREIGHT_NODES = new Set([
+  'CA_I710_LB_PORT',
+  'CA_I405_I710_LB',
+  'CA_SR91_I710_CMP',
+  'CA_I405_I105_LAX'
 ]);
 
 export function worseTrafficState(a, b) {
@@ -105,11 +113,11 @@ const STEADY_TABLE = {
   }
 };
 
-// Higher inertia keeps traffic smooth across 15-min ticks
+// Higher inertia keeps traffic smooth across 10-min ticks without flickering
 const INERTIA_BY_STATE = {
-  clear: 0.78,
-  slow: 0.60,
-  congested: 0.64
+  clear: 0.84,
+  slow: 0.68,
+  congested: 0.72
 };
 
 function sampleSteady(probs, rng) {
@@ -131,9 +139,14 @@ function getTargetProbs(edge, period, dayFactor, neighborCongestedCount = 0) {
   if (area === 'urban' && (period === 'am_peak' || period === 'pm_peak') && HOTSPOT_HIGHWAYS.has(edge.highway)) {
     mult *= 1.18;
   }
+  const touchesPortFreight = PORT_FREIGHT_NODES.has(edge.from) || PORT_FREIGHT_NODES.has(edge.to);
   const touchesBottleneck = BOTTLENECK_NODES.has(edge.from) || BOTTLENECK_NODES.has(edge.to);
-  if (touchesBottleneck && period !== 'night') {
-    mult *= (period === 'am_peak' || period === 'pm_peak') ? 1.16 : 1.08;
+  if (touchesPortFreight && period !== 'night') {
+    if (period === 'weekend_mid') mult *= 1.25;
+    else if (period === 'am_peak' || period === 'pm_peak') mult *= 2.15;
+    else mult *= 1.75; // Persistent weekday drayage congestion around Port of LB / I-710
+  } else if (touchesBottleneck && period !== 'night') {
+    mult *= (period === 'am_peak' || period === 'pm_peak') ? 1.22 : 1.12;
   }
 
   // Mild directional asymmetry during weekday peaks
@@ -143,8 +156,8 @@ function getTargetProbs(edge, period, dayFactor, neighborCongestedCount = 0) {
     dirBias = period === 'am_peak' ? (inbound ? 0.04 : -0.04) : (inbound ? -0.04 : 0.04);
   }
 
-  pSlow = Math.max(0.002, Math.min(0.50, pSlow * mult + dirBias * 0.5));
-  pCong = Math.max(0.001, Math.min(0.45, pCong * mult + dirBias));
+  pSlow = Math.max(0.002, Math.min(0.58, pSlow * mult + dirBias * 0.5));
+  pCong = Math.max(0.001, Math.min(0.52, pCong * mult + dirBias));
 
   // Gentle spatial clustering: adjacent congested segment on same highway/direction pulls neighbor slightly
   if (neighborCongestedCount > 0 && area !== 'rural') {

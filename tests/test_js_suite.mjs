@@ -2519,12 +2519,12 @@ async function testV510LiveTrafficAndMapPolish() {
   const peakSum = getTrafficSummary(graph);
   assert.ok(peakSum.slow + peakSum.congested > 0, 'Expected some slow/congested edges during weekday PM peak');
 
-  // 0-min delta is a no-op
-  const noopRes = advanceTrafficTo(graph, initRes.tickMin, initRes.tickMin + 10, rng);
+  // <10-min delta is a no-op (V5.9.0 10-min traffic tick)
+  const noopRes = advanceTrafficTo(graph, initRes.tickMin, initRes.tickMin + 5, rng);
   assert.strictEqual(noopRes.changed, false);
 
-  // 15-min step advances smoothly via Markov chain
-  const stepRes = advanceTrafficTo(graph, initRes.tickMin, initRes.tickMin + 15, rng);
+  // 10-min step advances smoothly via Markov chain
+  const stepRes = advanceTrafficTo(graph, initRes.tickMin, initRes.tickMin + 10, rng);
   assert.strictEqual(stepRes.changed, true);
   assert.strictEqual(stepRes.mode, 'markov_step');
 
