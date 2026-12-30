@@ -1,5 +1,7 @@
 # Commodities Catalog
 
+> **Version Alignment:** `V6.2.12` / `Schema v21` (`128` commodities, `15` dual-class LTL/FTL).
+
 > Source: `data/commodities.json` (Updated: 2026-12-30, Total: **128** commodities)
 
 ## Summary

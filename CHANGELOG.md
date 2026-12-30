@@ -2,6 +2,19 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [6.2.12] - 2026-12-30
+- `frontend/js/views/operationsView.js`: 手动调车（Equipment Repositioning）正式接入动态交通流——`#repoPreviewBtn` 现与货运规划一致，通过 `ctx.roadGraph.buildLiveTravelMinutesMap()` 注入 `live_travel_minutes_map`，并优先使用 `ctx.roadGraph.getDistance(a, b, { mode: 'time' })` 计算避开封路的实时路径；预览表 `Route Preview` 与 `Makespan` KPI 新增实时驾驶耗时及相对静态均速的拥堵差值提示（`+XXm traffic` / `faster` / `live`）。
+- `frontend/index.html`、`CHANGELOG.md`: 更新版本号至 `6.2.12`。
+### Refactored (Structure & Render Optimization)
+- `frontend/js/app.js`: 移除 `runSkipAdvance()` 无结单分支下的冗余 `renderOperationsView()` 全量重绘；`syncClockUi()` 跨天时同步刷新顶栏季节徽章与 NTDAW 横幅；`ctx.renderAll()` 改为仅重绘当前激活 Tab 并对未激活 Tab 做按需懒渲染。
+- `frontend/js/repositories/storeRepo.js` -> `frontend/js/repositories/migrations.js`: 抽离 21 个版本的 Schema 迁移与字段回填逻辑为 `migrateStateIfNeeded()`。
+- `frontend/js/services/engineService.js` -> `frontend/js/services/engine/{costRules,pdpSolver,timing,optimizer}.js`: 拆分为 4 个高内聚子模块，原 `engineService.js` 保留为统一导出入口，并同步更新 `frontend/js/workers/dispatch-worker.js` 引用为 `?v=6.2.12`。
+- `frontend/js/views/operationsView.js` -> `frontend/js/views/ops/{opsShared,opsMapLayer,opsLoadBoardPanel,opsRepositionPanel,opsActivePanel}.js`: 将地图渲染、Load Board、Repositioning 与 Active Dispatches 拆分为独立子模块。
+
+## [6.2.11] - 2026-12-30
+- `frontend/js/views/operationsView.js`: 修复 `V6.2.10` 漏掉的情况——当旧版 `ca_render.json` 的 `edge_id` **本身存在于 `ca.json` 中**（如北加州 US-101 被预绑定到旧金山 `CA_US101_36_0_SB`）但实际距离超过 **10 mi** 时，`getMergedRenderChains()` 之前会直接跳过重映射。现改为同时校验当前 `edge_id` 的点线距离，只要缺失或超过 `10 mi` 就重新匹配到最近的真实边（超出 `10 mi` 则置 `null`）。
+- `frontend/index.html`、`CHANGELOG.md`: 更新版本号至 `6.2.11`。
+
 ## [6.2.10] - 2026-12-30
 - `data/roads/states/ca.json`: 正式补齐北加州 **US-101** 走廊（从旧金山 `CA_I80_SF_BRIDGE` 向北经 Golden Gate Bridge、San Rafael、Petaluma、Santa Rosa、Ukiah、Eureka、Crescent City 至俄勒冈边境 `BORDER_CA_OR_US101`），新增 **23 个节点 / 46 条双向边**（单向约 `359.66 mi`），全州路网规模更新至 **496 节点 / 1,076 有向边**。
 - `frontend/js/views/operationsView.js`: `getMergedRenderChains()` 增加 **10 mi** 最近边吸附距离上限，防止未建图远端路段借用城区边的拥堵状态与属性（解决整条北加州 US-101 因旧金山 9.98 mi 城区边变红而连锁全红的 bug）。

@@ -1,7 +1,7 @@
 # Trucking Simulator — Project Specification
 
-**Version:** 6.2.4  
-**Status:** Active — Implemented through `V6.2.4` (`Schema v21`, UI badge `V5`)  
+**Version:** 6.2.12  
+**Status:** Active — Implemented through `V6.2.12` (`Schema v21`, UI badge `V5`)  
 **Project:** US Trucking Company Management & Dispatch Simulator
 
 ---
@@ -10,7 +10,7 @@
 A web-based trucking company management and logistics dispatch simulator grounded in the real United States trucking industry. Players manage equipment purchases, fleet locations and maintenance, washouts, freight orders, multi-order trailer allocation, timed dispatch plans, and trip profit estimates across the **California 7-terminal hub network** (within the Lower 48 map view).
 
 ## 2. Technology Stack
-| Component | Actual Implementation (`V6.2.4`) |
+| Component | Actual Implementation (`V6.2.12`) |
 |---|---|
 | Frontend | Vanilla HTML, CSS, JavaScript (ES Modules, zero heavy frameworks) |
 | Core Logic | Pure C11 (`core/`) + JS mirror (`frontend/js/services/engineService.js`) |
@@ -20,7 +20,7 @@ A web-based trucking company management and logistics dispatch simulator grounde
 | Mapping | Leaflet + OpenStreetMap + offline Lower 48 GeoJSON SVG fallback |
 | Version Control | Git + GitHub (`main`), incremental `*-patch.zip` releases |
 
-## 3. Implemented Modules (`V6.2.4`)
+## 3. Implemented Modules (`V6.2.12`)
 
 ### 3.1 Dealer
 - Modular JSON catalog (`data/vehicles/`, `data/parts/`, `data/reefer_units/`).

@@ -87,6 +87,9 @@ async function bootstrap() {
     // V5.1.0 / V5.3.0: Restore & advance 15-min live roadwork + traffic state machines
     const syncTrafficNow = (persist = true) => {
       const nowSim = Number(repo.ensureClockState().sim_time_min || 0);
+      const weatherHour = Math.floor(nowSim / 60);
+      const weatherChanged = typeof ctx !== 'undefined' && weatherHour !== ctx._lastWeatherHour;
+      if (typeof ctx !== 'undefined') ctx._lastWeatherHour = weatherHour;
       applyWeatherToGraph(roadGraph, nowSim);
       const rwRes = advanceRoadworkTo(roadGraph, repo.state.roadwork, nowSim, repo.state.active_dispatches || []);
       if (rwRes.changed) {
@@ -122,8 +125,9 @@ async function bootstrap() {
             : `${al.tractorLabel} holding ahead of ${al.highway} (${al.direction}) ${al.reason}.`;
         showBanner(msg, al.status === 'trapped' ? 'error' : 'info');
       }
+      const anyChanged = Boolean(res.changed || rwRes.changed || incRes.changed || alertChanged || weatherChanged);
       if ((rwRes.changed || incRes.changed || alertChanged || res.changed) && persist) repo.save();
-      return res;
+      return { ...res, changed: anyChanged };
     };
     if (repo.state.roadwork && Array.isArray(repo.state.roadwork.events)) {
       applyRoadworkToGraph(roadGraph, repo.state.roadwork.events);
@@ -138,21 +142,33 @@ async function bootstrap() {
     const ctx = { terminals, routing, roadGraph, roadRender, catalog, partsCatalog, reeferUnits, commodities, geoJson, repo, wasm, showBanner, clearOpsPreviews, dispatchClosureStatus: new Map(), renderAll: () => {} };
     syncTrafficNow(true);
     repo.syncLoadBoardNow({ commodities, routing, terminals });
+    const dirtyTabs = new Set(['operations', 'fleet', 'dealer', 'maintenance', 'wash', 'weather', 'calendar', 'settings']);
+    const renderTab = (tabName) => {
+      dirtyTabs.delete(tabName);
+      if (tabName === 'operations') renderOperationsView(document.getElementById('tab-operations'), ctx);
+      else if (tabName === 'fleet') renderFleetView(document.getElementById('tab-fleet'), ctx);
+      else if (tabName === 'dealer') renderDealerView(document.getElementById('tab-dealer'), ctx);
+      else if (tabName === 'maintenance') renderMaintenanceView(document.getElementById('tab-maintenance'), ctx);
+      else if (tabName === 'wash') renderWashView(document.getElementById('tab-wash'), ctx);
+      else if (tabName === 'weather') {
+        if (ctx.roadGraph) applyWeatherToGraph(ctx.roadGraph, ctx.repo.state.sim_time_min);
+        renderWeatherView(document.getElementById('tab-weather'), { state: ctx.repo.state });
+      } else if (tabName === 'calendar') {
+        renderCalendarView(document.getElementById('tab-calendar'), {
+          state: ctx.repo.state,
+          commodities: ctx.commodities,
+          _calendarCursor: ctx._calendarCursor,
+          _calendarSelectedDay: ctx._calendarSelectedDay,
+        });
+      } else if (tabName === 'settings') renderSettingsView(document.getElementById('tab-settings'), ctx);
+    };
+
     ctx.renderAll = () => {
-      renderOperationsView(document.getElementById('tab-operations'), ctx);
-      renderFleetView(document.getElementById('tab-fleet'), ctx);
-      renderDealerView(document.getElementById('tab-dealer'), ctx);
-      renderMaintenanceView(document.getElementById('tab-maintenance'), ctx);
-      renderWashView(document.getElementById('tab-wash'), ctx);
-      if (ctx.roadGraph) applyWeatherToGraph(ctx.roadGraph, ctx.repo.state.sim_time_min);
-      renderWeatherView(document.getElementById('tab-weather'), { state: ctx.repo.state });
-      renderCalendarView(document.getElementById('tab-calendar'), {
-        state: ctx.repo.state,
-        commodities: ctx.commodities,
-        _calendarCursor: ctx._calendarCursor,
-        _calendarSelectedDay: ctx._calendarSelectedDay,
-      });
-      renderSettingsView(document.getElementById('tab-settings'), ctx);
+      for (const t of ['operations', 'fleet', 'dealer', 'maintenance', 'wash', 'weather', 'calendar', 'settings']) {
+        dirtyTabs.add(t);
+      }
+      const activeTab = document.querySelector('.tab-btn.active')?.dataset.tab || 'operations';
+      renderTab(activeTab);
     };
 
     ctx.renderAll();
@@ -161,21 +177,10 @@ async function bootstrap() {
     const readoutEl = document.getElementById('simClockReadout');
     const seasonBadgeEl = document.getElementById('simSeasonBadge');
     const ntdawBannerEl = document.getElementById('ntdawBanner');
-    const _absDay = Math.max(0, Math.floor((Number(ctx.repo.state.sim_time_min) || 0) / 1440));
-    const _cal = calendarFromAbsDay(_absDay);
-    if (seasonBadgeEl) {
-      const _s = getSeasonForMonth(_cal.monthIdx);
-      seasonBadgeEl.textContent = `${_s.icon} ${_s.name}`;
-      seasonBadgeEl.className = `season-badge season-${_s.id}`;
-      seasonBadgeEl.title = `${_s.marketNote} (${_s.monthMultiplier.toFixed(2)}x)`;
-    }
+    let lastBadgeAbsDay = -1;
     if (ctx.roadGraph && Math.floor((Number(ctx.repo.state.sim_time_min) || 0) / 60) !== ctx._lastWeatherHour) {
       ctx._lastWeatherHour = Math.floor((Number(ctx.repo.state.sim_time_min) || 0) / 60);
       applyWeatherToGraph(ctx.roadGraph, ctx.repo.state.sim_time_min);
-    }
-    if (ntdawBannerEl) {
-      const _hCtx = getActiveHolidayContext(_absDay);
-      ntdawBannerEl.classList.toggle('hidden', !_hCtx.ntdawActive);
     }
     const dotEl = document.getElementById('simClockDot');
     const toggleBtn = document.getElementById('clockToggleBtn');
@@ -214,6 +219,21 @@ async function bootstrap() {
     const syncClockUi = () => {
       const clk = repo.ensureClockState();
       if (readoutEl) readoutEl.textContent = formatSimClock(clk.sim_time_min, false);
+      const absDay = Math.max(0, Math.floor((Number(clk.sim_time_min) || 0) / 1440));
+      if (absDay !== lastBadgeAbsDay) {
+        lastBadgeAbsDay = absDay;
+        const cal = calendarFromAbsDay(absDay);
+        if (seasonBadgeEl) {
+          const s = getSeasonForMonth(cal.monthIdx);
+          seasonBadgeEl.textContent = `${s.icon} ${s.name}`;
+          seasonBadgeEl.className = `season-badge season-${s.id}`;
+          seasonBadgeEl.title = `${s.marketNote} (${s.monthMultiplier.toFixed(2)}x)`;
+        }
+        if (ntdawBannerEl) {
+          const hCtx = getActiveHolidayContext(absDay);
+          ntdawBannerEl.classList.toggle('hidden', !hCtx.ntdawActive);
+        }
+      }
       if (dotEl) {
         dotEl.classList.toggle('running', !clk.is_paused);
         dotEl.classList.toggle('paused', Boolean(clk.is_paused));
@@ -276,14 +296,16 @@ async function bootstrap() {
       if (res.settledPlans.length > 0 || (res.settledWashes || []).length > 0 || (res.settledMaintenances || []).length > 0) {
         handleSettled(res.settledPlans, res.settledWashes, res.settledMaintenances);
       } else {
-        repo.syncLoadBoardNow({ commodities, routing, terminals });
-        refreshActiveDispatchesPanel(document.getElementById('tab-operations'), ctx);
-        refreshLoadBoardPanel(document.getElementById('tab-operations'), ctx);
-        if (tfSkip.changed) refreshTrafficMapLayers(ctx);
-        updateFleetLiveCells(document.getElementById('tab-fleet'), ctx);
-        refreshWashLivePanel(document.getElementById('tab-wash'), ctx);
-        refreshMaintenanceLivePanel(document.getElementById('tab-maintenance'), ctx);
-        renderOperationsView(document.getElementById('tab-operations'), ctx);
+        const lbRes = repo.syncLoadBoardNow({ commodities, routing, terminals });
+        const opsPanel = document.getElementById('tab-operations');
+        if (opsPanel?.classList.contains('active')) {
+          refreshActiveDispatchesPanel(opsPanel, ctx);
+          refreshLoadBoardPanel(opsPanel, ctx, lbRes.changed);
+          if (tfSkip.changed) refreshTrafficMapLayers(ctx);
+        }
+        if (document.getElementById('tab-fleet')?.classList.contains('active')) updateFleetLiveCells(document.getElementById('tab-fleet'), ctx);
+        if (document.getElementById('tab-wash')?.classList.contains('active')) refreshWashLivePanel(document.getElementById('tab-wash'), ctx);
+        if (document.getElementById('tab-maintenance')?.classList.contains('active')) refreshMaintenanceLivePanel(document.getElementById('tab-maintenance'), ctx);
       }
     };
 
@@ -299,15 +321,20 @@ async function bootstrap() {
     nextEventBtn?.addEventListener('click', () => {
       closeSkipMenu();
       const res = repo.advanceToNextEvent();
+      const tfNext = syncTrafficNow(true);
       syncClockUi();
       if (res.settledPlans.length > 0 || (res.settledWashes || []).length > 0 || (res.settledMaintenances || []).length > 0) handleSettled(res.settledPlans, res.settledWashes, res.settledMaintenances);
       else if (res.advanced) {
-        repo.syncLoadBoardNow({ commodities, routing, terminals });
-        refreshActiveDispatchesPanel(document.getElementById('tab-operations'), ctx);
-        refreshLoadBoardPanel(document.getElementById('tab-operations'), ctx);
-        updateFleetLiveCells(document.getElementById('tab-fleet'), ctx);
-        refreshWashLivePanel(document.getElementById('tab-wash'), ctx);
-        refreshMaintenanceLivePanel(document.getElementById('tab-maintenance'), ctx);
+        const lbRes = repo.syncLoadBoardNow({ commodities, routing, terminals });
+        const opsPanel = document.getElementById('tab-operations');
+        if (opsPanel?.classList.contains('active')) {
+          refreshActiveDispatchesPanel(opsPanel, ctx);
+          refreshLoadBoardPanel(opsPanel, ctx, lbRes.changed);
+          if (tfNext.changed) refreshTrafficMapLayers(ctx);
+        }
+        if (document.getElementById('tab-fleet')?.classList.contains('active')) updateFleetLiveCells(document.getElementById('tab-fleet'), ctx);
+        if (document.getElementById('tab-wash')?.classList.contains('active')) refreshWashLivePanel(document.getElementById('tab-wash'), ctx);
+        if (document.getElementById('tab-maintenance')?.classList.contains('active')) refreshMaintenanceLivePanel(document.getElementById('tab-maintenance'), ctx);
       }
     });
 
@@ -363,9 +390,10 @@ async function bootstrap() {
         document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
         document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
         btn.classList.add('active');
-        document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
-        if (btn.dataset.tab === 'operations') {
-          renderOperationsView(document.getElementById('tab-operations'), ctx);
+        const targetTab = btn.dataset.tab;
+        document.getElementById(`tab-${targetTab}`).classList.add('active');
+        if (dirtyTabs.has(targetTab) || targetTab === 'operations') {
+          renderTab(targetTab);
         }
       });
     });

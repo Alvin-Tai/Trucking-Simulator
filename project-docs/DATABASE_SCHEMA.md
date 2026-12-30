@@ -1,6 +1,6 @@
-# Database Schema — Trucking Simulator V6.2.4
+# Database Schema — Trucking Simulator V6.2.12
 
-SQLite migrations live in `database/migrations/001_initial_schema.up.sql` and `002_seed_ca_terminals.up.sql` (verified via `tests/test_sqlite_migration.py`). Runtime browser storage uses `localStorage` (`trucking_simulator_v1_state`) at **Schema `v20`** with non-destructive sequential migrations (`001`–`020`) and one-click JSON export/import backup.
+SQLite migrations live in `database/migrations/001_initial_schema.up.sql` and `002_seed_ca_terminals.up.sql` (verified via `tests/test_sqlite_migration.py`). Runtime browser storage uses `localStorage` (`trucking_simulator_v1_state`) at **Schema `v21`** with non-destructive sequential migrations (`001`–`020`) and one-click JSON export/import backup.
 
 ## Key Runtime Entities (`Schema v21`)
 - **`schema_version` / `migrations`**: Tracks sequential migrations through **`020_declared_value_and_calendar_clock`**.

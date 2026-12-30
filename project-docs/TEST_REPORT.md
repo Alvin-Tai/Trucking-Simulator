@@ -1,4 +1,4 @@
-# Test Report — Trucking Simulator V6.2.4
+# Test Report — Trucking Simulator V6.2.12
 
 Executed in sandbox (`gcc`, `node v18.20.4`, `Python 3 / stdlib sqlite3`) on `2026-12-30`.
 
@@ -32,3 +32,8 @@ Executed in sandbox (`gcc`, `node v18.20.4`, `Python 3 / stdlib sqlite3`) on `20
 - **JS Integration Suite (`npm test`)**: **54/54 PASS** (covers RoadGraph `473` nodes / `1,030` edges, live traffic, roadwork, `20` holidays, `128` commodities, `10` California microclimate regions, weather speed/ETA impact, NPC incidents & auto closure handling).
 - **C11 Core Engine (`npm run test:c`)**: **17/17 PASS**, zero warnings under `gcc -std=c11 -Wall -Wextra -O2 -lm` (synced through `V6.2.4`: Grain bulk-only, effective edge speed, seasonal multipliers & `0.90x` rate floor, Class 8 PM defaults, FHWA weather-linked crash risk, auto closure action, asymmetric `05:00/15:00` diurnal curve).
 - **SQLite Migration (`npm run test:db`)**: **PASS** (`001`/`002` UP/DOWN, FK & CHECK constraints, user data preservation).
+
+## V6.2.12 Synced Verification Summary (2026-12-30)
+- **JS Integration Suite (`node tests/test_js_suite.mjs`)**: **`54/54 PASS`** (verified `nodes=496`, `edges=1076`, `holidays=20`, `comms=128`, `dualClass=15`, `regions=10`).
+- **C11 Core Engine (`gcc -std=c11 -O2 -Wall -Wextra -Werror`)**: **`17/17 PASS`**, zero warnings (rules synced through `V6.2.4`).
+- **SQLite Migration (`python3 tests/test_sqlite_migration.py`)**: **`PASS`** (`001`/`002` UP/DOWN, FK, CHECK constraints, user data preservation).

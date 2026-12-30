@@ -1,6 +1,6 @@
 # AI Development Rules — Trucking Simulator
 
-**Version:** 1.1.0 (Aligned to V6.2.4 / Schema v21)  
+**Version:** 1.1.0 (Aligned to V6.2.12 / Schema v21)  
 **Applies to:** Gemini and all AI development assistants
 
 ## 1. Role
@@ -16,14 +16,14 @@ Before every development task, inspect:
 4. `project-docs/ARCHITECTURE.md`
 5. `project-docs/DATABASE_SCHEMA.md`
 6. `project-docs/SESSION_HANDOFF.md`
-7. Relevant source files and current schema (`CURRENT_SCHEMA_VERSION` in `frontend/js/repositories/storeRepo.js`, currently **`v20`**).
+7. Relevant source files and current schema (`CURRENT_SCHEMA_VERSION` in `frontend/js/repositories/storeRepo.js`, currently **`v21`**).
 
 If a document does not exist in the workspace copy, report it honestly. Never invent its contents.
 
 ## 3. Change Scope & Patch Delivery
 - Implement only the approved scope using **minimal-diff incremental patches** (`*-patch.zip` preserving exact relative paths).
 - Never rewrite the whole application or overwrite `user-data/`.
-- UI version badge displays only the major version (**`V4`**), while `README.md`, `CHANGELOG.md`, and `index.html?v=X.Y.Z` use Semantic Versioning (`MAJOR.MINOR.PATCH`).
+- UI version badge displays only the major version (**`V5`**), while `README.md`, `CHANGELOG.md`, and `index.html?v=X.Y.Z` use Semantic Versioning (`MAJOR.MINOR.PATCH`).
 
 ## 4. Data Protection
 Never:
@@ -32,7 +32,7 @@ Never:
 - Delete historical dispatch, wash, maintenance, or location records.
 - Modify historical cost snapshots when default settings change.
 
-All schema updates use versioned, non-destructive sequential migrations (`001`–`020` in `storeRepo.js`; SQL scripts in `database/migrations/`).
+All schema updates use versioned, non-destructive sequential migrations (`001`–`021` in `storeRepo.js`; SQL scripts in `database/migrations/`).
 
 ## 5. Code & Core Integrity
 - Keep UI (`frontend/js/views/`), state/migrations (`storeRepo.js`), clock/activity derivation (`clockService.js`), routing (`routingService.js`), Worker (`dispatch-worker.js`), and core logic (`core/` C11 + `engineService.js`) cleanly separated.
@@ -48,8 +48,8 @@ All schema updates use versioned, non-destructive sequential migrations (`001`�
 ## 7. Testing Requirements
 Run and report exact actual results before packaging:
 - `node --check` on modified JS modules
-- `node tests/test_js_suite.mjs` (currently **`42/42 PASS`**)
-- `gcc -std=c11 -O2 -Wall -Wextra -Werror -Icore/include core/src/*.c core/tests/*.c -lm -o /tmp/test_core && /tmp/test_core` (currently **`16/16 PASS`**)
+- `node tests/test_js_suite.mjs` (currently **`54/54 PASS`**)
+- `gcc -std=c11 -O2 -Wall -Wextra -Werror -Icore/include core/src/*.c core/tests/*.c -lm -o /tmp/test_core && /tmp/test_core` (currently **`17/17 PASS`**)
 - `python3 tests/test_sqlite_migration.py` when SQL migrations change (`PASS`)
 
 Never claim unrun tests passed.

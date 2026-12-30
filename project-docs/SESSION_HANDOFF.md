@@ -1,29 +1,29 @@
-# Session Handoff — Trucking Simulator V6.2.4
+# Session Handoff — Trucking Simulator V6.2.12
 
-- **Current Version**: **`V6.2.4`** (`Schema v21`, `js/app.js?v=6.2.4`, `dispatch-worker.js?v=4.4.0`; UI header badge displays major version **`V4`** only).
+- **Current Version**: **`V6.2.12`** (`Schema v21`, `js/app.js?v=6.2.12`, UI header badge displays major version **`V5`** only).
+- **Road Graph (`data/roads/states/ca.json`)**: **`496` nodes / `1,076` directed edges** (`8` CA terminals, `20` rest areas, `10` tractors, `8` trailers, `128` commodities, `20` holidays, `10` CA microclimate regions).
+- **Verified Tests (2026-12-30)**: JS integration **`54/54 PASS`**, C11 core (`core/`, synced through `V6.2.4`) **`17/17 PASS`** (zero warnings under `-std=c11 -O2 -Wall -Wextra -Werror`), SQLite migration **`PASS`**.
 - **Environment Target**: macOS Intel (`x86_64`) + VS Code + Python 3 / Node.js 18+ (`bash start.command` or `npm start`).
-- **Delivery Policy**: Minimal-diff incremental patches (`*-patch.zip` preserving relative paths); never touch `user-data/`. Always update `README.md` (including title version) and `CHANGELOG.md` for functional releases.
 
-## Shipped Highlights (through V6.2.4)
-- **Global Simulation Clock & Calendar (`clockService.js`)**: Pure anchor formula (`1x` default), fixed 365-day calendar (`Mon, Jan 1 · 00:00`, no year, Feb fixed at 28 days), Play/Pause SVG + status dot, `1x / 10x / 60x`, unified **`Skip ▾`** menu (`+1h` → `+4h` → `+1d` → `+1w` → `+1mo` → **`Next Event`**, `+1mo` clamps to same day of next month).
-- **Operations (`operationsView.js`)**: Real TMS 4-group `Create Freight Order` form (`Trailer Type` + `Tanker Subtype`, `Route`, `Cargo & Requirements` with **`Cargo Value ($)`** default **`$1,000`**, `Schedule / Time Window` with `Today..+7d` date/hour selects), auto-generated `LD-xxxx` with **inline `Load ID` editing + `Save`** inside `Open Freight Orders` (locked once dispatched), `Pre-Trip` / `Post-Trip` DVIR checks, pre-departure `Cancel Dispatch`, `Active Dispatches (N)`, and single `Check-in/BOL` per terminal stop.
-- **Fleet (`fleetView.js`)**: Dedicated **`Odometer / TRU`** column (line 1 `Since PM`, line 2 `Total`, line 3 `TRU` on Reefers), live `In Transit` / `Washing` / `Maintenance` badges, `Parts Inventory` tab.
-- **Maintenance (`maintenanceView.js`)**: Real `odometer_miles` & Reefer `tru_engine_hours`, timed **`PM Service`** (`Tractor 180m / $450`, `Trailer 120m / $250`), separate timed **`TRU Service`** (`120m / $350`), manual release, Side Skirt install/remove when idle. Informational PM badges only (no breakdowns or hard locks yet).
-- **Wash (`washView.js`)**: Timed Food-Grade Tank Washout (`120m / $250`) and exterior Truck Wash (`Tractor 30m / $52`, `Trailer 25m / $35`), manual release.
-- **C11 Core Sync (`core/`)**: V3.5.0–V6.2.4 core helpers synced (Reefer 3-mode dyed diesel cost, TRU hours, Pre/Post-Trip windows, `pickup_wait_min`, single BOL, `<= 4` batch permutations, fixed 365-day calendar & next-month clamping, `declared_value_usd` & odometer fields). `16/16 PASS` under `gcc -std=c11 -O2 -Wall -Wextra -Werror`.
+## Non-Negotiable Workflow & Constraints
+- **Incremental Patches Only**: User maintains the base project locally; deliver ONLY modified/new files (`*-patch.zip` preserving relative paths). Never overwrite `user-data/`.
+- **Docs & Git Every Release**: Always update **`README.md`**, **`CHANGELOG.md`**, and relevant **`project-docs/`** on functional changes, and provide local apply steps (`unzip -o`, `bash start.command`, `Cmd + Shift + R`) + ready-to-copy single-line **`git commit -m "..."`**.
+- **UI & Pricing Rules**: UI badge shows major version only (`V5`). Vehicles/parts use new-vehicle MSRP (`msrp_usd`) with `Verified`/`Estimated`/`User Defined` labels. Keep existing Tanker `Clean`/`Dirty` badges. Do **not** bring up Dealer "Estimated badge clipping".
+- **No Unrequested Edits**: Do not modify code during discussion-only turns; do not implement deferred roadmap items until explicitly approved.
 
-## Deferred Roadmap (Discussed, Not Yet Implemented)
-1. **Load Board (Order Pool)**: California industry-matched dynamic load pool (`LA/LB`, `FRS`, `SF/OAK/SD/SAC`) with RPM fluctuation, clock refresh/expiry, filters, and `Accept Load`.
-2. **Pre-Trip / Post-Trip DVIR Defect Linkage (`V4.7` design paused)**: Two-tier FMCSA severity (`Minor` log & keep running vs `Major OOS` lock until repaired), probability tied to V4.6.0 PM status, equipment-specific faults (Tractor, Trailer, Reefer TRU, Tanker seals/valves), manual `Remove` as *Mechanic Sign-off*, and Settings toggle/multiplier.
-3. **Realism / Exceptions (`V5.0`)**: Toggleable rush-hour speed multiplier, weather/incidents, road closures (`I-5 Grapevine`), roadside breakdowns.
-4. **Seasons / Months**: Light seasonal derivation from the V6.2.4 365-day calendar + optional starting/override month in Settings.
+## Recently Completed (`V6.2.7`–`V6.2.12`)
+- **`V6.2.7`–`V6.2.9`**: Fixed `incident_closed`/`weather_closed` road coloring (`#64748b` work vs `#991b1b` crash/weather), effective speed ratio status/color (`<55%` red / `<85%` yellow), road-snapped icon anti-overlap, lowered `severe` crash cap (`1.5%` / `3.5%` bad wx, max `1` concurrent full closure).
+- **`V6.2.10`–`V6.2.11`**: Added North CA **US-101** (`+23` nodes / `+46` edges) to `ca.json`; enforced `10 mi` snap distance cap in `getMergedRenderChains()` even when `edge_id` already exists in `ca.json`.
+- **`V6.2.12`**: Wired **Manual Repositioning (`Equipment Repositioning`)** to live traffic flow (`live_travel_minutes_map` + `roadGraph.getDistance(..., { mode: 'time' })` + `Route Preview` & `Makespan (Live)` traffic delta badges).
 
-## Pending Local Verification on macOS Intel
-1. Unpack the latest patch (`unzip -o`), launch via `bash start.command`, and hard-refresh (`Cmd + Shift + R`).
-2. Optionally compile `wasm/trucking_core.wasm` locally using Emscripten (`bash wasm/build.sh`).
-3. Optionally integrate `@sqlite.org/sqlite-wasm` (`opfs-sahpool` VFS) into `db-worker.js` when desired.
+## Confirmed Deferred Roadmap (Do NOT Implement Until Approved)
+1. **HOS + Driver Roster** (20 rest areas + NTDAW driver perks).
+2. **Cash Flow / Net-30 / Factoring + Fixed Overhead + Loans / Leases**.
+3. **Insurance + CSA Safety Score + Player Crash Risk + Manual Mid-Trip Dispatch Overrides**.
+4. **DVIR Defect Linkage** (`Minor` vs `Major OOS`, PM-scaled probability).
+5. **Desktop / iPad Packaging** (future: Tauri desktop, PWA/Capacitor iPadOS; localize Leaflet CDN, SQLite persistence, touch targets).
 
-## V6.2.4 Sync Note (2026-12-30)
-- **Engine Parity**: Both JS (`frontend/js/`) and C11 (`core/`) are now aligned to **`V6.2.4`** rules.
-- **Map & Weather**: Operations map keeps `zoom >= 12` dual-line split with live USDOT NHS corridor traffic, `hqTopPane` (`zIndex: 680` above markers, below `popupPane` `700`), `Sunny` / `Free Flow` naming, `By Tractor` weather line (no `°F`), and `Full Closure` legend icon. Weather uses 12-month smooth curves, asymmetric `05:00/15:00` diurnal temps, NOAA-calibrated probabilities, front persistence, and lead-time 72h forecast uncertainty.
-- **Incidents & PM**: FHWA-calibrated NPC crashes (`1.0x–4.8x` weather risk; player fleet 100% immune) with one-time non-blocking closure alerts and automatic `Detouring` / `Holding` / `Trapped` badges. Default Class 8 PM intervals: Tractor `25,000 / 30,000 mi`, Trailer `30,000 / 40,000 mi`, TRU `1,500 / 2,000 hrs`.
+## Open Issues / Under Discussion
+- **`ca_render.json` US-101 consolidation**: Uploaded `ca_render.json` (`usdot_nhs_render_v595`) has `1,024` segments (`386.62 mi`, `19` zero-length) under a single `CA_US101_36_0_SB` (total `190` zero-length across `12,790` segments). A standalone `ca_render_split_patch.zip` (`12,600` segments, `518 → 589` IDs) was generated, but not yet wired into `operationsView.js` (`parent_edge_id` fallback). User console previously showed `count: 843` vs `1,024` in file (unresolved filter/snapshot diff).
+- **Local Verification**: Confirm `V6.2.12` and North CA US-101 rendering on user's local macOS Intel instance after applying patches.
+- **Doc Drift Note**: `README.md` line 7 still mentions `1030` edges instead of `1076` (left untouched to avoid modifying unrelated files during doc-only handoff).

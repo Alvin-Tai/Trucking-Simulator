@@ -1,6 +1,6 @@
 # Trucking Simulator — System Architecture
 
-**Version:** 6.2.4  
+**Version:** 6.2.12  
 **Status:** Active — Shipped (`Schema v21`, UI badge `V5`)  
 **Related Documents:** `PROJECT_SPEC.md`, `DATABASE_SCHEMA.md`, `DISPATCH_ALGORITHM.md`
 
@@ -31,7 +31,7 @@ Optimization & Core Logic Layer   Data & Routing Layer
   wasmAdapter.js (auto js-mirror)   Leaflet OSM + offline Lower 48 GeoJSON SVG
 ```
 
-## 3. Actual Project Structure (`V6.2.4`)
+## 3. Actual Project Structure (`V6.2.12`)
 ```text
 Trucking-Simulator-V1.0/
 ├── README.md
@@ -45,14 +45,18 @@ Trucking-Simulator-V1.0/
 │   └── js/
 │       ├── app.js                 # Bootstrap, clock controls, Skip menu, 1s tick
 │       ├── adapters/wasmAdapter.js
-│       ├── repositories/storeRepo.js
+│       ├── repositories/
+│       │   ├── storeRepo.js
+│       │   └── migrations.js    # 21-version schema migration & backfill
 │       ├── services/
 │       │   ├── clockService.js    # Anchor clock, 365-day calendar, next-month clamp
-│       │   ├── engineService.js   # Full JS dispatch, timing, Reefer, batch perms
+│       │   ├── engineService.js   # Re-export entry point for dispatch engine
+│       │   ├── engine/            # costRules.js, pdpSolver.js, timing.js, optimizer.js
 │       │   ├── routingService.js  # Bidirectional highway matrix (no straight-line)
 │       │   └── vinService.js      # SIM- VIN generator
 │       ├── views/
-│       │   ├── operationsView.js  # 4-group order form, Cargo Value, inline Load ID
+│       │   ├── operationsView.js  # Freight Dispatch & mode switcher
+│       │   ├── ops/               # opsMapLayer, opsLoadBoardPanel, opsRepositionPanel, opsActivePanel, opsShared
 │       │   ├── fleetView.js       # Odometer/TRU col, live badges, Parts Inventory
 │       │   ├── maintenanceView.js # Timed PM & independent TRU Service, Side Skirts
 │       │   ├── washView.js        # Timed CIP Tank Washout & Exterior Truck Wash
@@ -62,7 +66,7 @@ Trucking-Simulator-V1.0/
 │           ├── dispatch-worker.js # Background optimizer with Stop & keep best
 │           └── db-worker.js       # OPFS capability probe
 ├── core/
-│   ├── include/trucking_core.h    # C11 API (synced through V6.2.4 helpers)
+│   ├── include/trucking_core.h    # C11 API (synced through V6.2.4 helpers; JS frontend through V6.2.12)
 │   ├── src/{cost.c, allocation.c, dispatch.c}
 │   └── tests/test_core.c          # 16/16 strict C11 unit tests
 ├── wasm/build.sh                  # Optional Emscripten build script

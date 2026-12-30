@@ -1,4 +1,4 @@
-# Dispatch Algorithm — Trucking Simulator V6.2.4
+# Dispatch Algorithm — Trucking Simulator V6.2.12
 
 Core deterministic rules are implemented in **pure C11** (`core/include/trucking_core.h`, `core/src/{cost.c, allocation.c, dispatch.c}`) and mirrored in **JavaScript** (`frontend/js/services/engineService.js`) running inside a Web Worker (`frontend/js/workers/dispatch-worker.js?v=4.4.0`). Large-order heuristic search (DFS / SA / multi-option candidates) and live clock rendering run in the JS layer; `wasmAdapter.js` automatically falls back to `js-mirror` when `wasm/trucking_core.wasm` is not compiled locally.
 
@@ -19,7 +19,7 @@ Core deterministic rules are implemented in **pure C11** (`core/include/trucking
    - **Post-Trip Check / DVIR** (`post_trip_minutes`, default `15 min`): applied **once per tractor** after its final leg; **excluded** from order `delivery_min`, `slack_min`, and `Late` status.
    - **Day Cab Policy**: `<= 450 mi` hard max; Freight Dispatch ending away `<= 150 mi` auto-adds paid Bobtail return, `> 150 mi` compares `$150` hotel fee vs Bobtail return; Manual Repositioning `<= 100 mi` uses `$2.00/mi` recovery capped at `$150`.
 
-4. **Economics & Post-Dispatch Metering (`V3.5.0`–`V6.2.4`)**
+4. **Economics & Post-Dispatch Metering (`V3.5.0`–`V6.2.12`)**
    - `Revenue = Weight × Loaded Road Miles × Type Rate`
    - `Driver Cost = (Empty Miles + Loaded Miles) × Driver CPM`
    - `Fuel Cost = ((Empty Miles + Loaded Miles) / (Tractor MPG × (1 + Side Skirt Bonus))) × Diesel Price`
