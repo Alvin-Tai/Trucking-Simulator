@@ -1,6 +1,6 @@
 # Trucking Simulator
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V6.2.1**（界面徽章显示大版本 **`V5`**）。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V6.2.2**（界面徽章显示大版本 **`V5`**）。
 
 ## 1. 项目介绍
 
@@ -46,7 +46,7 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 ## 2. 技术架构
 
-* **前端界面**：原生 HTML + CSS + JavaScript（ES Modules，无重型框架）；UI 主版本徽章仅显示大版本（**`V5`**）；主入口 `js/app.js?v=6.2.1`
+* **前端界面**：原生 HTML + CSS + JavaScript（ES Modules，无重型框架）；UI 主版本徽章仅显示大版本（**`V5`**）；主入口 `js/app.js?v=6.2.2`
 
 * **核心业务与算法**：
   * **JS 主引擎**（`frontend/js/services/engineService.js`）：运行完整 **`V5.8.0`** 逻辑，包括大规模订单启发式搜索（DFS / 模拟退火 SA / 最多 5 组去重方案卡）、Load Board 动态货源、Grain Hopper 散粮计量、Reefer 染色柴油独立扣费、订单时间窗、`Pre-Trip / Post-Trip` 检查与实时路网 ETA。

@@ -1270,8 +1270,9 @@ function buildTrafficLegendHtml(ctx) {
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:14px;height:3px;background:#22c55e;border-radius:2px;"></span>Free Flow (${counts.clear})</div>
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:14px;height:3px;background:#eab308;border-radius:2px;"></span>Slow (${counts.slow})</div>
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:14px;height:3px;background:#ef4444;border-radius:2px;"></span>Congested (${counts.congested})</div>
-    <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><span style="display:inline-block;width:14px;height:0;border-top:3px dashed #64748b;"></span>Closed (${closedCnt})</div>
+    <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><span style="display:inline-block;width:14px;height:0;flex-shrink:0;border-top:3px dashed #475569;"></span>Closed (${closedCnt})</div>
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;">${CONE_ICON_SVG(false)}<span>Road Work (${laneCnt})</span></div>
+    <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;">${CONE_ICON_SVG(true)}<span>Full Closure (${rwEvents.filter((ev) => ev.type === 'full_closure').length})</span></div>
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;">${INCIDENT_ICON_SVG(false)}<span>Incidents (${(Array.isArray(ctx.repo?.state?.incidents?.events) ? ctx.repo.state.incidents.events.length : 0)})</span></div>
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#a855f7;"></span>Rest Area</div>
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#f97316;border:1px solid #0f172a;"></span>Truck Stop</div>
@@ -1285,9 +1286,10 @@ export function refreshTrafficMapLayers(ctx) {
   trafficLayerGroup.clearLayers();
 
   const zoom = leafletMap.getZoom();
-  // V6.2.1: Always render paired bidirectional dual lines (zoom-adaptive right-hand offset)
-  const splitDual = true;
-  const offsetDeg = Math.min(0.018, Math.max(0.00018, 0.00052 * Math.pow(1.55, 12 - zoom)));
+  // V6.2.2: Keep zoom >= 12 dual-line split; fix corridor lookup so USDOT NHS segments
+  // always split into real bidirectional parallel lines and update traffic dynamically.
+  const splitDual = zoom >= 12;
+  const offsetDeg = splitDual ? Math.max(0.00018, 0.00052 / Math.pow(1.45, zoom - 12)) : 0;
 
   // Group directed edges by physical node pair (merging concurrent highways like I-15/I-210 so max 2 lines draw)
   const corridors = new Map();
@@ -1338,7 +1340,7 @@ export function refreshTrafficMapLayers(ctx) {
         }
       }
       const corrKey = e ? (e.from < e.to ? `${e.from}|${e.to}` : `${e.to}|${e.from}`) : null;
-      const c = (e && withinBounds && corrKey) ? corridors.get(corrKey) : null;
+      const c = (e && corrKey) ? corridors.get(corrKey) : null;
       if (c && corrKey) coveredCorridors.add(corrKey);
       if (!c) {
         const wOut = e?.area_type === 'urban' ? 3.0 : 2.2;
@@ -1371,7 +1373,8 @@ export function refreshTrafficMapLayers(ctx) {
         for (let idx = 0; idx < dirs.length; idx++) {
           const d = dirs[idx];
           const ed = d.rep;
-          const col = d.anyClosed ? TRAFFIC_COLORS.closed : (TRAFFIC_COLORS[d.worst] || TRAFFIC_COLORS.clear);
+          const showClosed = withinBounds && d.anyClosed;
+          const col = showClosed ? TRAFFIC_COLORS.closed : (TRAFFIC_COLORS[d.worst] || TRAFFIC_COLORS.clear);
           const offCoords = offsetPolyline(seg.coords, idx === 0 ? offsetDeg : -offsetDeg);
           const w = ed.area_type === 'urban' ? 3.2 : 2.6;
           window.L.polyline(offCoords, {
@@ -1384,15 +1387,16 @@ export function refreshTrafficMapLayers(ctx) {
           }).addTo(trafficLayerGroup);
           coloredItems.push({
             coords: offCoords,
-            style: { color: col, weight: w, opacity: 0.96, lineCap: 'round', lineJoin: 'round', dashArray: d.anyClosed ? '4, 6' : null },
-            popup: `${formatWeatherLine(ed)}<strong>${d.hws} (${ed.direction})</strong><br/>Segment: ${ed.length_mi} mi · ${ed.area_type}<br/>Traffic: ${formatTrafficBadge({ ...ed, is_closed: d.anyClosed, traffic_state: d.worst })}`
+            style: { color: col, weight: w, opacity: 0.96, lineCap: 'round', lineJoin: 'round', dashArray: showClosed ? '4, 6' : null },
+            popup: `${formatWeatherLine(ed)}<strong>${d.hws} (${ed.direction})</strong><br/>Segment: ${ed.length_mi} mi · ${ed.area_type}<br/>Traffic: ${formatTrafficBadge({ ...ed, is_closed: showClosed, traffic_state: d.worst })}`
           });
         }
       } else {
         const allEdges = [...c.fwd, ...c.rev];
         const merged = mergeDirEdges(allEdges);
         const e0 = merged.rep;
-        const col = merged.anyClosed ? TRAFFIC_COLORS.closed : (TRAFFIC_COLORS[merged.worst] || TRAFFIC_COLORS.clear);
+        const showClosed = withinBounds && merged.anyClosed;
+        const col = showClosed ? TRAFFIC_COLORS.closed : (TRAFFIC_COLORS[merged.worst] || TRAFFIC_COLORS.clear);
         const w = e0.area_type === 'urban' ? 3.2 : 2.4;
         window.L.polyline(seg.coords, {
           color: '#0f172a',
@@ -1405,7 +1409,7 @@ export function refreshTrafficMapLayers(ctx) {
         const popupLines = dirs.map((d) => `${d.rep.direction}: ${formatTrafficBadge({ ...d.rep, is_closed: d.anyClosed, traffic_state: d.worst })}`).join('<br/>');
         coloredItems.push({
           coords: seg.coords,
-          style: { color: col, weight: w, opacity: 0.96, lineCap: 'round', lineJoin: 'round', dashArray: merged.anyClosed ? '4, 6' : null },
+          style: { color: col, weight: w, opacity: 0.96, lineCap: 'round', lineJoin: 'round', dashArray: showClosed ? '4, 6' : null },
           popup: `${formatWeatherLine(e0)}<strong>${merged.hws}</strong> · ${e0.length_mi} mi (${e0.area_type})<br/>${popupLines}`
         });
       }

@@ -2,6 +2,13 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [6.2.2] - 2026-12-30
+### Fixed
+- `frontend/js/views/operationsView.js`:
+  - 保留 `zoom >= 12` 才拆双线的显示规则，同时修复根因：此前 `withinBounds` 越界判定会直接丢弃整条 `corridor`，导致 `US-101` 等 USDOT NHS 路段退回死代码分支（放大到最大仍是单线、无方向、且永远显示 `Free Flow · ~55 mph` 不动态变化）。现在改为始终关联真实 `corridor`（`withinBounds` 仅用于避免封路虚线溢出立交桥端点），让所有 USDOT NHS 路段都能在 `zoom >= 12` 自动拆出双向平行双线并实时更新路况。
+  - 修复图例栏缺少 **Full Closure** 封路标志的问题，并为 `Closed` 虚线增加 `flex-shrink:0` 与更清晰深色边框。
+- `frontend/index.html`、`README.md`、`CHANGELOG.md`: 更新版本号至 `6.2.2`。
+
 ## [6.2.1] - 2026-12-30
 ### Changed
 - `frontend/js/views/operationsView.js`: 新增最高优先级 **`hqTopPane`（`zIndex: 800`）** 独立 SVG 图层，确保 **HQ Terminal** 始终位于所有标记、施工锥筒、事故三角与线路最上方，绝不被遮挡。
