@@ -84,7 +84,7 @@ function buildLoadBoardRowsHtml(ctx) {
     return `
       <tr>
         <td>
-          <strong>${l.commodity}</strong>
+          <strong>${l.commodity}</strong>${Array.isArray(l.market_tags) && l.market_tags.length ? ' ' + l.market_tags.map((t) => `<span class="market-tag">${t}</span>`).join(' ') : ''}
           <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:3px;">${typeBadge} ${classBadge}</div>
         </td>
         <td><strong>${l.origin_terminal} → ${l.destination_terminal}</strong><div class="muted" style="font-size:11px;">${l.road_distance_miles} mi</div></td>
@@ -478,11 +478,11 @@ export function renderOperationsView(container, ctx) {
     if (rfTemp) rfTemp.style.display = isReefer ? '' : 'none';
     if (submitBtn) {
       const r = isTanker
-        ? (ctx.repo.state.settings.tanker_rate_per_lb_mile ?? 0.00014)
+        ? (ctx.repo.state.settings.tanker_rate_per_lb_mile ?? 0.000155)
         : isReefer
-          ? (ctx.repo.state.settings.reefer_rate_per_lb_mile ?? 0.00013)
+          ? (ctx.repo.state.settings.reefer_rate_per_lb_mile ?? 0.000145)
           : isGrain
-            ? (ctx.repo.state.settings.grain_rate_per_lb_mile ?? 0.00011)
+            ? (ctx.repo.state.settings.grain_rate_per_lb_mile ?? 0.000125)
             : ctx.repo.state.settings.default_rate_per_lb_mile;
       submitBtn.textContent = `Add Order (Rate ${r}/lb/mi)`;
     }
@@ -569,11 +569,11 @@ export function renderOperationsView(container, ctx) {
     try {
       const distInfo = ctx.routing.getDistance(origin, dest);
       const rate = isTanker
-        ? (ctx.repo.state.settings.tanker_rate_per_lb_mile ?? 0.00014)
+        ? (ctx.repo.state.settings.tanker_rate_per_lb_mile ?? 0.000155)
         : isReefer
-          ? (ctx.repo.state.settings.reefer_rate_per_lb_mile ?? 0.00013)
+          ? (ctx.repo.state.settings.reefer_rate_per_lb_mile ?? 0.000145)
           : isGrain
-            ? (ctx.repo.state.settings.grain_rate_per_lb_mile ?? 0.00011)
+            ? (ctx.repo.state.settings.grain_rate_per_lb_mile ?? 0.000125)
             : ctx.repo.state.settings.default_rate_per_lb_mile;
       const revenue = Math.round((weight * distInfo.distance_miles * rate + Number.EPSILON) * 100) / 100;
       const rawDeclared = Number(fd.get('declared_value_usd'));
@@ -703,7 +703,7 @@ export function renderOperationsView(container, ctx) {
     const relOrders = prepareRelativeOrdersForPlanner(openOrders, plannedAtMin);
 
     if (dispatchWorker) dispatchWorker.terminate();
-    dispatchWorker = new Worker('js/workers/dispatch-worker.js?v=5.9.2', { type: 'module' });
+    dispatchWorker = new Worker('js/workers/dispatch-worker.js?v=6.0.0', { type: 'module' });
     const jobId = ++activeJobId;
     stopBtn.disabled = false;
 
@@ -1293,6 +1293,7 @@ export function refreshTrafficMapLayers(ctx) {
   // weights, offsetDeg, and popup format as the ca.json renderer below.
   const renderSegs = getMergedRenderChains(getBridgedRenderSegments(ctx?.roadRender?.segments), ctx.roadGraph);
   if (Array.isArray(renderSegs) && renderSegs.length > 0) {
+    const coveredCorridors = new Set();
     for (const seg of renderSegs) {
       const e = ctx.roadGraph.edges.get(seg.edge_id);
       const uNode = e ? ctx.roadGraph.nodes.get(e.from) : null;
@@ -1308,7 +1309,9 @@ export function refreshTrafficMapLayers(ctx) {
           if (t < -0.08 || t > 1.08) withinBounds = false;
         }
       }
-      const c = (e && withinBounds) ? corridors.get(e.from < e.to ? `${e.from}|${e.to}` : `${e.to}|${e.from}`) : null;
+      const corrKey = e ? (e.from < e.to ? `${e.from}|${e.to}` : `${e.to}|${e.from}`) : null;
+      const c = (e && withinBounds && corrKey) ? corridors.get(corrKey) : null;
+      if (c && corrKey) coveredCorridors.add(corrKey);
       if (!c) {
         const wOut = e?.area_type === 'urban' ? 3.2 : 2.4;
         window.L.polyline(seg.coords, {
@@ -1371,6 +1374,60 @@ export function refreshTrafficMapLayers(ctx) {
         const popupLines = dirs.map((d) => `${d.rep.direction}: ${formatTrafficBadge({ ...d.rep, is_closed: d.anyClosed, traffic_state: d.worst })}`).join('<br/>');
         coloredItems.push({
           coords: seg.coords,
+          style: { color: col, weight: w, opacity: 0.96, lineCap: 'round', lineJoin: 'round', dashArray: merged.anyClosed ? '4, 6' : null },
+          popup: `<strong>${merged.hws}</strong> · ${e0.length_mi} mi (${e0.area_type})<br/>${popupLines}`
+        });
+      }
+    }
+    // V5.9.4: Draw any logical corridor from ca.json that has zero segments in ca_render.json
+    // (e.g. non-NHS 2-lane rural highways like SR-4 Brentwood <-> Stockton I-5).
+    for (const [key, c] of corridors.entries()) {
+      if (coveredCorridors.has(key)) continue;
+      const dirs = [];
+      if (c.fwd.length > 0) dirs.push(mergeDirEdges(c.fwd));
+      if (c.rev.length > 0) dirs.push(mergeDirEdges(c.rev));
+      if (dirs.length === 0) continue;
+
+      if (splitDual && dirs.length >= 2) {
+        for (let idx = 0; idx < dirs.length; idx++) {
+          const d = dirs[idx];
+          const ed = d.rep;
+          if (!Array.isArray(ed.coords) || ed.coords.length < 2) continue;
+          const col = d.anyClosed ? TRAFFIC_COLORS.closed : (TRAFFIC_COLORS[d.worst] || TRAFFIC_COLORS.clear);
+          const offCoords = offsetPolyline(ed.coords, idx === 0 ? offsetDeg : -offsetDeg);
+          const w = ed.area_type === 'urban' ? 3.2 : 2.6;
+          window.L.polyline(offCoords, {
+            color: '#0f172a',
+            weight: w + 1.8,
+            opacity: 0.48,
+            lineCap: 'round',
+            lineJoin: 'round',
+            interactive: false
+          }).addTo(trafficLayerGroup);
+          coloredItems.push({
+            coords: offCoords,
+            style: { color: col, weight: w, opacity: 0.96, lineCap: 'round', lineJoin: 'round', dashArray: d.anyClosed ? '4, 6' : null },
+            popup: `<strong>${d.hws} (${ed.direction})</strong><br/>Segment: ${ed.length_mi} mi · ${ed.area_type}<br/>Traffic: ${formatTrafficBadge({ ...ed, is_closed: d.anyClosed, traffic_state: d.worst })}`
+          });
+        }
+      } else {
+        const allEdges = [...c.fwd, ...c.rev];
+        const merged = mergeDirEdges(allEdges);
+        const e0 = merged.rep;
+        if (!Array.isArray(e0.coords) || e0.coords.length < 2) continue;
+        const col = merged.anyClosed ? TRAFFIC_COLORS.closed : (TRAFFIC_COLORS[merged.worst] || TRAFFIC_COLORS.clear);
+        const w = e0.area_type === 'urban' ? 3.2 : 2.4;
+        window.L.polyline(e0.coords, {
+          color: '#0f172a',
+          weight: w + 1.8,
+          opacity: 0.48,
+          lineCap: 'round',
+          lineJoin: 'round',
+          interactive: false
+        }).addTo(trafficLayerGroup);
+        const popupLines = dirs.map((d) => `${d.rep.direction}: ${formatTrafficBadge({ ...d.rep, is_closed: d.anyClosed, traffic_state: d.worst })}`).join('<br/>');
+        coloredItems.push({
+          coords: e0.coords,
           style: { color: col, weight: w, opacity: 0.96, lineCap: 'round', lineJoin: 'round', dashArray: merged.anyClosed ? '4, 6' : null },
           popup: `<strong>${merged.hws}</strong> · ${e0.length_mi} mi (${e0.area_type})<br/>${popupLines}`
         });

@@ -1037,7 +1037,7 @@ function testV280WabashBrennerTankerRules() {
 
   // 2. Default liquid & rate settings
   assert.equal(defaultSettings.liquid_pump_rate_gpm, 100);
-  assert.equal(defaultSettings.tanker_rate_per_lb_mile, 0.00014);
+  assert.equal(defaultSettings.tanker_rate_per_lb_mile, 0.000155);
 
   // 3. Schema v9 migration backfills liquid settings & preserves subtype on acquire
   globalThis.localStorage._map.clear();
@@ -1052,7 +1052,7 @@ function testV280WabashBrennerTankerRules() {
   repo.load();
   assert.equal(repo.state.schema_version, 21);
   assert.equal(repo.state.settings.liquid_pump_rate_gpm, 100);
-  assert.equal(repo.state.settings.tanker_rate_per_lb_mile, 0.00014);
+  assert.equal(repo.state.settings.tanker_rate_per_lb_mile, 0.000155);
 
   const unit = repo.acquireEquipment(brenner);
   assert.equal(unit.trailer_type, 'Tanker');
@@ -1515,7 +1515,7 @@ function testV350ReeferOperationsAndTempModes() {
   const tkS600 = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/reefer_units', truIdx.units[0]), 'utf8'));
 
   // 1. Default Reefer settings
-  assert.equal(defaultSettings.reefer_rate_per_lb_mile, 0.00013);
+  assert.equal(defaultSettings.reefer_rate_per_lb_mile, 0.000145);
   assert.equal(defaultSettings.reefer_diesel_price_usd_per_gal, 5.9);
   assert.equal(defaultSettings.reefer_ambient_fuel_burn_gph, 0.2);
 
@@ -2204,9 +2204,9 @@ async function testV480LoadBoardAndCommodities() {
     computeLoadMinPhysicalMin
   } = await import('../frontend/js/services/loadBoardService.js');
 
-  assert.equal(commodities.length, 109, 'Expected 109 California commodities in data/commodities.json');
-  assert.equal(commodities.filter((c) => c.trailer_type === 'Dry Van').length, 50);
-  assert.equal(commodities.filter((c) => c.trailer_type === 'Reefer').length, 31);
+  assert.equal(commodities.length, 128, 'Expected 128 California commodities in data/commodities.json');
+  assert.equal(commodities.filter((c) => c.trailer_type === 'Dry Van').length, 61);
+  assert.equal(commodities.filter((c) => c.trailer_type === 'Reefer').length, 39);
   assert.equal(commodities.filter((c) => c.trailer_type === 'Tanker').length, 12);
   const hasDryVan = commodities.some((c) => c.trailer_type === 'Dry Van');
   const hasReefer = commodities.some((c) => c.trailer_type === 'Reefer');
@@ -2387,7 +2387,7 @@ function testV4100GrainTrailerAndCommodities() {
   assert.equal(canLoadOrder(trl50, bigGrainOrd).ok, true, '50 ft hopper must accept 1,600 cu ft Grain order');
   assert.equal(grain50.specs.volume_cuft, 1780);
 
-  assert.equal(getRateForTrailerType('Grain', defaultSettings), 0.00011, 'Default Grain rate must be 0.00011 $/lb/mi');
+  assert.equal(getRateForTrailerType('Grain', defaultSettings), 0.000125, 'Default Grain rate must be 0.000125 $/lb/mi');
   const commRaw = loadJson('data/commodities.json');
   const grainComms = commRaw.commodities.filter((c) => c.trailer_type === 'Grain');
   assert.ok(grainComms.length >= 16, `Expected >= 16 Grain commodities, got ${grainComms.length}`);
@@ -2662,3 +2662,80 @@ async function testV530RoadworkAndClosures() {
 
 testV520LiveRoutingEtaAndFiveOptions();
 testV530RoadworkAndClosures();
+
+import { getSeasonForMonth, RATE_MULTIPLIER_FLOOR } from '../frontend/js/services/seasonService.js';
+import { getHolidaysForYear, getActiveHolidayContext } from '../frontend/js/services/holidayService.js';
+import { getEffectiveCommodityWeight } from '../frontend/js/services/loadBoardService.js';
+
+function testV600SeasonsHolidaysAndPricing() {
+  // 1. Season & monthly multipliers
+  const feb = getSeasonForMonth(1);
+  const dec = getSeasonForMonth(11);
+  assert.strictEqual(feb.id, 'winter');
+  assert.strictEqual(feb.monthMultiplier, 0.90);
+  assert.strictEqual(dec.id, 'winter');
+  assert.strictEqual(dec.monthMultiplier, 1.18);
+  assert.strictEqual(getSeasonForMonth(3).id, 'spring');
+  assert.strictEqual(getSeasonForMonth(6).id, 'summer');
+  assert.strictEqual(getSeasonForMonth(9).id, 'fall');
+
+  // 2. Holiday catalog (20 entries) & deterministic floating dates
+  const h0a = getHolidaysForYear(0);
+  const h0b = getHolidaysForYear(0);
+  const h1 = getHolidaysForYear(1);
+  assert.strictEqual(h0a.length, 20, `Expected 20 holidays, got ${h0a.length}`);
+  const lny0a = h0a.find((h) => h.id === 'lunar_new_year');
+  const lny0b = h0b.find((h) => h.id === 'lunar_new_year');
+  const lny1 = h1.find((h) => h.id === 'lunar_new_year');
+  assert.strictEqual(lny0a.startDoy, lny0b.startDoy, 'LNY must be deterministic within same yearIdx');
+  assert.ok(lny0a.startDoy >= 20 && lny0a.startDoy <= 50, `LNY out of Jan 21 - Feb 20 range: ${lny0a.startDoy}`);
+  assert.ok(lny1.startDoy >= 20 && lny1.startDoy <= 50, `Year 2 LNY out of range: ${lny1.startDoy}`);
+
+  const easter0 = h0a.find((h) => h.id === 'easter');
+  assert.ok(easter0.startDoy >= 80 && easter0.startDoy <= 114, `Easter out of range: ${easter0.startDoy}`);
+
+  // 3. NTDAW banner active during 2nd full week of Sep
+  const ntdaw = h0a.find((h) => h.id === 'ntdaw');
+  assert.ok(ntdaw && ntdaw.endDoy - ntdaw.startDoy === 6);
+  const ntdawCtx = getActiveHolidayContext(ntdaw.startDoy + 2);
+  assert.strictEqual(ntdawCtx.ntdawActive, true);
+
+  // 4. Commodities: load_class_options, strict vs storage seasonal, holiday_only
+  const commData = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'data/commodities.json'), 'utf8'));
+  const comms = commData.commodities;
+  const bothCount = comms.filter((c) => Array.isArray(c.load_class_options) && c.load_class_options.includes('LTL') && c.load_class_options.includes('FTL')).length;
+  assert.ok(bothCount >= 10, `Expected >=10 dual LTL/FTL commodities, got ${bothCount}`);
+
+  const cherries = comms.find((c) => c.id === 'chilled_cherries_ltl');
+  const strawberries = comms.find((c) => c.id === 'chilled_strawberries_ltl');
+  const xmasTrees = comms.find((c) => c.id === 'christmas_trees_ftl');
+  assert.strictEqual(getEffectiveCommodityWeight(cherries, 1, getActiveHolidayContext(10)), 0, 'Cherries must not spawn in Jan');
+  assert.ok(getEffectiveCommodityWeight(cherries, 5, getActiveHolidayContext(130)) > 0, 'Cherries must spawn in May');
+  assert.ok(getEffectiveCommodityWeight(strawberries, 1, getActiveHolidayContext(10)) > 0, 'Storage strawberries spawn reduced in Jan');
+  assert.strictEqual(getEffectiveCommodityWeight(xmasTrees, 6, getActiveHolidayContext(160)), 0, 'Christmas trees must not spawn in June');
+  assert.ok(getEffectiveCommodityWeight(xmasTrees, 12, getActiveHolidayContext(345)) > 0, 'Christmas trees must spawn Dec 12');
+  assert.strictEqual(getEffectiveCommodityWeight(xmasTrees, 12, getActiveHolidayContext(352)), 0, 'Christmas trees stop after Dec 15');
+
+  // 5. Base rates raised + 0.90x floor
+  const defSettings = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'data/default_settings.json'), 'utf8'));
+  assert.strictEqual(defSettings.default_rate_per_lb_mile, 0.000115);
+  assert.strictEqual(defSettings.grain_rate_per_lb_mile, 0.000125);
+  assert.strictEqual(defSettings.reefer_rate_per_lb_mile, 0.000145);
+  assert.strictEqual(defSettings.tanker_rate_per_lb_mile, 0.000155);
+  assert.strictEqual(RATE_MULTIPLIER_FLOOR, 0.90);
+
+  // 6. Rate floor enforced in generated offer (Feb worst-case rng = 0)
+  const sampleOffer = generateLoadOffer(999, {
+    commodities: comms,
+    routing: new RoutingService(JSON.parse(fs.readFileSync(path.join(process.cwd(), 'data/mileage_ca_matrix.json'), 'utf8'))),
+    terminals: JSON.parse(fs.readFileSync(path.join(process.cwd(), 'data/terminals_ca.json'), 'utf8')),
+    settings: defSettings,
+    simTimeMin: 35 * 1440, // early Feb
+    rng: () => 0.0,
+  });
+  assert.ok(sampleOffer && sampleOffer.rate_multiplier >= 0.90, `Rate multiplier below 0.90 floor: ${sampleOffer?.rate_multiplier}`);
+
+  console.log(`[PASS] testV600SeasonsHolidaysAndPricing (holidays=${h0a.length}, comms=${comms.length}, dualClass=${bothCount}, lnyDoy=${lny0a.startDoy}, easterDoy=${easter0.startDoy}, sampleMult=${sampleOffer.rate_multiplier})`);
+}
+
+testV600SeasonsHolidaysAndPricing();

@@ -39,7 +39,11 @@ REQUEST_HEADERS = {
     ),
     "Accept": "application/json",
 }
-RENDER_SOURCE_TAG = "usdot_nhs_render_v574"
+OVERPASS_URLS = [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+]
+RENDER_SOURCE_TAG = "usdot_nhs_render_v595"
 
 
 def haversine_mi(lat1, lng1, lat2, lng2):
@@ -247,6 +251,119 @@ def build_render_segments(features, ca):
     return segments, counts_by_hw
 
 
+
+def parse_osm_ref_pattern(hw_label):
+    """Build an Overpass regex matching the highway's OSM ref tag (e.g. SR-4 -> CA 4 / SR 4)."""
+    p, n = parse_hw_key(hw_label)
+    if n is None:
+        return None
+    if p == "I":
+        return f"(^|;)\\s*I[ -]?{n}\\s*(;|$)"
+    if p == "U":
+        return f"(^|;)\\s*US[ -]?{n}\\s*(;|$)"
+    # California state routes are tagged "CA <num>" (sometimes "SR <num>") in OSM
+    return f"(^|;)\\s*(CA|SR)[ -]?{n}\\s*(;|$)"
+
+
+def find_uncovered_corridors(ca, existing_segments):
+    """Return {hw: [(eid, alat, alng, blat, blng), ...]} for corridors missing from NHS."""
+    nodes = {n["id"]: n for n in ca.get("nodes", [])}
+    edge_by_id = {e["id"]: e for e in ca.get("edges", [])}
+    covered_keys = set()
+    for seg in existing_segments:
+        e = edge_by_id.get(seg.get("edge_id"))
+        if e:
+            lo, hi = (e["from"], e["to"]) if e["from"] < e["to"] else (e["to"], e["from"])
+            covered_keys.add((lo, hi))
+
+    missing_by_hw = defaultdict(list)
+    seen_corridors = set()
+    for e in ca.get("edges", []):
+        lo, hi = (e["from"], e["to"]) if e["from"] < e["to"] else (e["to"], e["from"])
+        key = (lo, hi)
+        if key in covered_keys:
+            continue
+        u, v = nodes.get(e["from"]), nodes.get(e["to"])
+        if not u or not v:
+            continue
+        missing_by_hw[e["highway"]].append((e["id"], u["lat"], u["lng"], v["lat"], v["lng"]))
+        seen_corridors.add((e["highway"], key))
+    return missing_by_hw, seen_corridors
+
+
+def _post_overpass(query, timeout_sec):
+    data = urllib.parse.urlencode({"data": query}).encode("utf-8")
+    last_err = None
+    for url in OVERPASS_URLS:
+        try:
+            req = urllib.request.Request(url, data=data, headers=REQUEST_HEADERS)
+            with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except Exception as err:
+            last_err = err
+    raise last_err if last_err else RuntimeError("Overpass unavailable")
+
+
+def build_overpass_segments_for_hw(hw, hw_edges, elements, max_dist_mi=5.0):
+    """Convert Overpass way elements into simplified [lat, lng] render segments."""
+    out = []
+    for el in elements or []:
+        if el.get("type") != "way":
+            continue
+        geom = el.get("geometry") or []
+        if len(geom) < 2:
+            continue
+        pts = [[round(float(pt["lat"]), 4), round(float(pt["lon"]), 4)] for pt in geom if "lat" in pt and "lon" in pt]
+        if len(pts) < 2:
+            continue
+        simp = dp_simplify(pts, tol_deg=0.00008)
+        mid = simp[len(simp) // 2]
+        best_eid = None
+        best_d = 1e9
+        for eid, alat, alng, blat, blng in hw_edges:
+            d = point_to_segment_dist_mi(mid[0], mid[1], alat, alng, blat, blng)
+            if d < best_d:
+                best_d = d
+                best_eid = eid
+        if best_eid and best_d <= max_dist_mi:
+            out.append({"hw": hw, "edge_id": best_eid, "coords": simp})
+    return out
+
+
+def fetch_overpass_gap_segments(ca, existing_segments, timeout_sec=35):
+    """Fill non-NHS highway gaps (e.g. SR-4 Brentwood <-> Stockton I-5) from OSM Overpass."""
+    missing_by_hw, seen_corridors = find_uncovered_corridors(ca, existing_segments)
+    if not missing_by_hw:
+        return [], 0
+    added = []
+    hw_filled = 0
+    for hw, hw_edges in sorted(missing_by_hw.items()):
+        ref_pat = parse_osm_ref_pattern(hw)
+        if not ref_pat:
+            continue
+        lats = [p for e in hw_edges for p in (e[1], e[3])]
+        lngs = [p for e in hw_edges for p in (e[2], e[4])]
+        pad = 0.05
+        south, north = min(lats) - pad, max(lats) + pad
+        west, east = min(lngs) - pad, max(lngs) + pad
+        query = (
+            f'[out:json][timeout:30];'
+            f'way["highway"~"^(motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary)$"]'
+            f'["ref"~"{ref_pat}"]({south:.4f},{west:.4f},{north:.4f},{east:.4f});'
+            f'out geom;'
+        )
+        try:
+            resp = _post_overpass(query, timeout_sec)
+        except Exception as err:
+            print(f"[gis] Overpass fallback skipped for {hw} ({err}).", flush=True)
+            continue
+        segs = build_overpass_segments_for_hw(hw, hw_edges, resp.get("elements"))
+        if segs:
+            added.extend(segs)
+            hw_filled += 1
+            print(f"[gis] Overpass filled {len(segs)} real-curve segments for {hw} gap.", flush=True)
+    return added, hw_filled
+
 def atomic_write_json(path, obj):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
@@ -287,6 +404,10 @@ def main():
         return 0
 
     segments, counts = build_render_segments(features, ca)
+    gap_segments, gap_hws = fetch_overpass_gap_segments(ca, segments, timeout_sec=args.timeout)
+    if gap_segments:
+        segments.extend(gap_segments)
+        print(f"[gis] Added {len(gap_segments)} Overpass gap segments across {gap_hws} highway(s).", flush=True)
     out = {
         "source": RENDER_SOURCE_TAG,
         "generated_at": datetime.date.today().isoformat(),

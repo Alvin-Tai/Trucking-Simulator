@@ -43,15 +43,15 @@ export function renderSettingsView(container, ctx) {
               <input name="default_rate_per_lb_mile" type="number" step="0.00001" min="0" value="${s.default_rate_per_lb_mile}" required />
             </label>
             <label class="field">Food-Grade Tanker Rate ($ / lb / mi)
-              <input name="tanker_rate_per_lb_mile" type="number" step="0.00001" min="0" value="${s.tanker_rate_per_lb_mile ?? 0.00014}" required />
+              <input name="tanker_rate_per_lb_mile" type="number" step="0.00001" min="0" value="${s.tanker_rate_per_lb_mile ?? 0.000155}" required />
               <span class="muted" style="font-size:11px;">~40% higher than Dry Van (DAT 2026 tanker benchmark).</span>
             </label>
             <label class="field">Reefer Rate ($ / lb / mi)
-              <input name="reefer_rate_per_lb_mile" type="number" step="0.00001" min="0" value="${s.reefer_rate_per_lb_mile ?? 0.00013}" required />
+              <input name="reefer_rate_per_lb_mile" type="number" step="0.00001" min="0" value="${s.reefer_rate_per_lb_mile ?? 0.000145}" required />
               <span class="muted" style="font-size:11px;">~30% higher than Dry Van (cold-chain benchmark).</span>
             </label>
             <label class="field">Grain Hopper Rate ($ / lb / mi)
-              <input name="grain_rate_per_lb_mile" type="number" step="0.00001" min="0" value="${s.grain_rate_per_lb_mile ?? 0.00011}" required />
+              <input name="grain_rate_per_lb_mile" type="number" step="0.00001" min="0" value="${s.grain_rate_per_lb_mile ?? 0.000125}" required />
               <span class="muted" style="font-size:11px;">~10% higher than Dry Van (ag hopper benchmark: 0–15% premium).</span>
             </label>
             <label class="field">Reefer Fuel Price ($ / US gal dyed diesel)

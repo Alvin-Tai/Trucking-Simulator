@@ -40,7 +40,11 @@
         "FRS",
         "STK"
       ],
-      "spawn_weight": 3
+      "spawn_weight": 3,
+      "load_class_options": [
+        "LTL",
+        "FTL"
+      ]
     },
     {
       "id": "imp_electronics_ftl",
@@ -76,7 +80,10 @@
         "SAC",
         "SD"
       ],
-      "spawn_weight": 1
+      "spawn_weight": 1,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "retail_apparel_ltl",
@@ -115,7 +122,10 @@
         "FRS",
         "STK"
       ],
-      "spawn_weight": 3
+      "spawn_weight": 3,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "furniture_boxed_ltl",
@@ -153,7 +163,10 @@
         "SD",
         "FRS"
       ],
-      "spawn_weight": 3
+      "spawn_weight": 3,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "auto_parts_ltl",
@@ -192,7 +205,10 @@
         "FRS",
         "STK"
       ],
-      "spawn_weight": 3
+      "spawn_weight": 3,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "ecommerce_parcels_ltl",
@@ -234,7 +250,10 @@
         "SD",
         "FRS"
       ],
-      "spawn_weight": 4
+      "spawn_weight": 4,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "paper_packaging_ltl",
@@ -272,7 +291,10 @@
         "SD",
         "LB"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "canned_tomato_ftl",
@@ -310,7 +332,23 @@
         "OAK",
         "SD"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "FTL"
+      ],
+      "season_type": "storage_seasonal",
+      "active_months": [
+        7,
+        8,
+        9,
+        10
+      ],
+      "peak_months": [
+        8,
+        9
+      ],
+      "offseason_spawn_mult": 0.35,
+      "peak_rate_mult": 1.12
     },
     {
       "id": "bottled_beverages_ftl",
@@ -348,7 +386,10 @@
         "OAK",
         "FRS"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "roasted_coffee_ltl",
@@ -385,7 +426,10 @@
         "SAC",
         "FRS"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "shelled_almonds_ltl",
@@ -422,7 +466,23 @@
         "LA",
         "SF"
       ],
-      "spawn_weight": 3
+      "spawn_weight": 3,
+      "load_class_options": [
+        "LTL",
+        "FTL"
+      ],
+      "season_type": "storage_seasonal",
+      "active_months": [
+        8,
+        9,
+        10
+      ],
+      "peak_months": [
+        9,
+        10
+      ],
+      "offseason_spawn_mult": 0.35,
+      "peak_rate_mult": 1.14
     },
     {
       "id": "building_hardware_ltl",
@@ -460,7 +520,10 @@
         "FRS",
         "LB"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "chilled_strawberries_ltl",
@@ -497,7 +560,30 @@
         "SAC",
         "OAK"
       ],
-      "spawn_weight": 3
+      "spawn_weight": 3,
+      "load_class_options": [
+        "LTL",
+        "FTL"
+      ],
+      "season_type": "storage_seasonal",
+      "active_months": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "peak_months": [
+        5,
+        6,
+        7,
+        8
+      ],
+      "offseason_spawn_mult": 0.2,
+      "peak_rate_mult": 1.2
     },
     {
       "id": "chilled_table_grapes_ltl",
@@ -535,7 +621,26 @@
         "OAK",
         "SD"
       ],
-      "spawn_weight": 3
+      "spawn_weight": 3,
+      "load_class_options": [
+        "LTL",
+        "FTL"
+      ],
+      "season_type": "storage_seasonal",
+      "active_months": [
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "peak_months": [
+        8,
+        9,
+        10
+      ],
+      "offseason_spawn_mult": 0.15,
+      "peak_rate_mult": 1.18
     },
     {
       "id": "chilled_dairy_packs_ltl",
@@ -572,7 +677,10 @@
         "SAC",
         "OAK"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "frozen_salmon_ltl",
@@ -610,7 +718,10 @@
         "SD",
         "FRS"
       ],
-      "spawn_weight": 3
+      "spawn_weight": 3,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "frozen_ice_cream_ftl",
@@ -646,7 +757,10 @@
         "SF",
         "SD"
       ],
-      "spawn_weight": 1
+      "spawn_weight": 1,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "biomed_reagents_ded",
@@ -682,7 +796,10 @@
         "SAC",
         "OAK"
       ],
-      "spawn_weight": 1
+      "spawn_weight": 1,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "ambient_wine_cases_ltl",
@@ -719,7 +836,11 @@
         "SD",
         "FRS"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL",
+        "FTL"
+      ]
     },
     {
       "id": "ambient_chocolate_ltl",
@@ -756,7 +877,10 @@
         "FRS",
         "OAK"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "bulk_milk_tanker",
@@ -786,7 +910,10 @@
         "SAC",
         "OAK"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "bulk_soybean_oil_tanker",
@@ -817,7 +944,10 @@
         "SD",
         "OAK"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "bulk_juice_conc_tanker",
@@ -846,7 +976,10 @@
         "SAC",
         "SD"
       ],
-      "spawn_weight": 1
+      "spawn_weight": 1,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "shelled_walnuts_ltl",
@@ -884,7 +1017,22 @@
         "SF",
         "SAC"
       ],
-      "spawn_weight": 3
+      "spawn_weight": 3,
+      "load_class_options": [
+        "LTL",
+        "FTL"
+      ],
+      "season_type": "storage_seasonal",
+      "active_months": [
+        9,
+        10,
+        11
+      ],
+      "peak_months": [
+        10
+      ],
+      "offseason_spawn_mult": 0.35,
+      "peak_rate_mult": 1.14
     },
     {
       "id": "roasted_pistachios_ltl",
@@ -922,7 +1070,10 @@
         "OAK",
         "SAC"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "sun_dried_raisins_ltl",
@@ -959,7 +1110,10 @@
         "OAK",
         "SF"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "bagged_ca_rice_ftl",
@@ -997,7 +1151,10 @@
         "SF",
         "SD"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "bulk_flour_pallets_ftl",
@@ -1035,7 +1192,10 @@
         "FRS",
         "SD"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "dry_pasta_cases_ltl",
@@ -1073,7 +1233,10 @@
         "SD",
         "FRS"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "canned_beans_soups_ltl",
@@ -1111,7 +1274,10 @@
         "OAK",
         "SD"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "packaged_olive_oil_ltl",
@@ -1149,7 +1315,10 @@
         "OAK",
         "SD"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "boxed_cereal_snacks_ltl",
@@ -1187,7 +1356,10 @@
         "SD",
         "FRS"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "bottled_spring_water_ftl",
@@ -1226,7 +1398,10 @@
         "FRS",
         "LB"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "energy_drinks_cans_ltl",
@@ -1265,7 +1440,10 @@
         "STK",
         "FRS"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "hot_sauce_condiments_ltl",
@@ -1303,7 +1481,10 @@
         "SAC",
         "SD"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "dry_pet_food_bags_ltl",
@@ -1341,7 +1522,10 @@
         "SD",
         "FRS"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "household_detergent_ltl",
@@ -1380,7 +1564,10 @@
         "SD",
         "FRS"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "bath_tissue_pallets_ftl",
@@ -1418,7 +1605,10 @@
         "SD",
         "FRS"
       ],
-      "spawn_weight": 1
+      "spawn_weight": 1,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "office_copy_paper_ltl",
@@ -1456,7 +1646,10 @@
         "SD",
         "FRS"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "printed_books_text_ltl",
@@ -1494,7 +1687,10 @@
         "STK",
         "FRS"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "imported_small_appliances_ltl",
@@ -1533,7 +1729,10 @@
         "FRS",
         "SD"
       ],
-      "spawn_weight": 3
+      "spawn_weight": 3,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "led_lighting_fixtures_ltl",
@@ -1572,7 +1771,10 @@
         "STK",
         "FRS"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "cordless_power_tools_ltl",
@@ -1611,7 +1813,10 @@
         "SD",
         "SF"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "passenger_tires_ltl",
@@ -1650,7 +1855,10 @@
         "SD",
         "SF"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "aluminum_wheels_ltl",
@@ -1688,7 +1896,10 @@
         "SAC",
         "STK"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "athletic_footwear_ltl",
@@ -1726,7 +1937,10 @@
         "SD",
         "STK"
       ],
-      "spawn_weight": 3
+      "spawn_weight": 3,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "outdoor_sporting_gear_ltl",
@@ -1765,7 +1979,10 @@
         "STK",
         "FRS"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "toy_games_cartons_ltl",
@@ -1804,7 +2021,10 @@
         "SD",
         "FRS"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "ceramic_floor_tile_ltl",
@@ -1843,7 +2063,10 @@
         "SD",
         "FRS"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "engineered_flooring_ltl",
@@ -1881,7 +2104,10 @@
         "SD",
         "FRS"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "plumbing_valves_fittings_ltl",
@@ -1919,7 +2145,10 @@
         "SD",
         "FRS"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "hvac_air_handlers_ltl",
@@ -1957,7 +2186,10 @@
         "SD",
         "FRS"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "ambient_medical_supplies_ltl",
@@ -1995,7 +2227,10 @@
         "STK",
         "FRS"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "lab_glassware_ltl",
@@ -2032,7 +2267,10 @@
         "SAC",
         "STK"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "hotel_linens_towels_ltl",
@@ -2070,7 +2308,10 @@
         "SAC",
         "STK"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "plastic_food_containers_ltl",
@@ -2108,7 +2349,10 @@
         "OAK",
         "SD"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "glass_wine_bottles_empty_ftl",
@@ -2146,7 +2390,10 @@
         "SF",
         "SD"
       ],
-      "spawn_weight": 1
+      "spawn_weight": 1,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "cosmetics_skincare_ltl",
@@ -2184,7 +2431,10 @@
         "STK",
         "FRS"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "office_ergonomic_chairs_ltl",
@@ -2222,7 +2472,10 @@
         "SD",
         "FRS"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "solar_inverters_racking_ltl",
@@ -2260,7 +2513,10 @@
         "STK",
         "FRS"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "restaurant_equipment_ltl",
@@ -2298,7 +2554,10 @@
         "SD",
         "FRS"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "chilled_cherries_ltl",
@@ -2336,7 +2595,21 @@
         "SD",
         "SAC"
       ],
-      "spawn_weight": 3
+      "spawn_weight": 3,
+      "load_class_options": [
+        "LTL"
+      ],
+      "season_type": "strict_seasonal",
+      "active_months": [
+        5,
+        6
+      ],
+      "peak_months": [
+        5,
+        6
+      ],
+      "offseason_spawn_mult": 0.0,
+      "peak_rate_mult": 1.3
     },
     {
       "id": "chilled_peaches_nectarines_ltl",
@@ -2374,7 +2647,25 @@
         "SD",
         "SAC"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ],
+      "season_type": "strict_seasonal",
+      "active_months": [
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "peak_months": [
+        6,
+        7,
+        8
+      ],
+      "offseason_spawn_mult": 0.0,
+      "peak_rate_mult": 1.22
     },
     {
       "id": "chilled_avocados_ltl",
@@ -2412,7 +2703,28 @@
         "STK",
         "FRS"
       ],
-      "spawn_weight": 3
+      "spawn_weight": 3,
+      "load_class_options": [
+        "LTL",
+        "FTL"
+      ],
+      "season_type": "storage_seasonal",
+      "active_months": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "peak_months": [
+        4,
+        5,
+        6
+      ],
+      "offseason_spawn_mult": 0.3,
+      "peak_rate_mult": 1.16
     },
     {
       "id": "chilled_blueberries_ltl",
@@ -2450,7 +2762,10 @@
         "SD",
         "SAC"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "chilled_leafy_greens_ltl",
@@ -2488,7 +2803,10 @@
         "SD",
         "SAC"
       ],
-      "spawn_weight": 3
+      "spawn_weight": 3,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "chilled_broccoli_cauliflower_ltl",
@@ -2526,7 +2844,11 @@
         "SAC",
         "SD"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL",
+        "FTL"
+      ]
     },
     {
       "id": "chilled_navel_oranges_ftl",
@@ -2565,7 +2887,26 @@
         "STK",
         "SD"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "FTL"
+      ],
+      "season_type": "storage_seasonal",
+      "active_months": [
+        11,
+        12,
+        1,
+        2,
+        3,
+        4
+      ],
+      "peak_months": [
+        12,
+        1,
+        2
+      ],
+      "offseason_spawn_mult": 0.25,
+      "peak_rate_mult": 1.18
     },
     {
       "id": "chilled_cut_flowers_ltl",
@@ -2593,9 +2934,10 @@
         42000
       ],
       "origin_terminals": [
-        "SD",
         "LA",
-        "SF"
+        "SD",
+        "SF",
+        "OAK"
       ],
       "dest_terminals": [
         "OAK",
@@ -2603,7 +2945,10 @@
         "STK",
         "FRS"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "chilled_butter_cream_ltl",
@@ -2641,7 +2986,10 @@
         "SD",
         "SAC"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "chilled_fluid_milk_cases_ltl",
@@ -2679,7 +3027,10 @@
         "OAK",
         "SD"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "chilled_fresh_beef_ltl",
@@ -2717,7 +3068,10 @@
         "SD",
         "SAC"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "chilled_poultry_cases_ltl",
@@ -2755,7 +3109,11 @@
         "SD",
         "SAC"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL",
+        "FTL"
+      ]
     },
     {
       "id": "chilled_deli_meats_ltl",
@@ -2793,7 +3151,10 @@
         "SD",
         "FRS"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "chilled_shell_eggs_ltl",
@@ -2831,7 +3192,10 @@
         "SD",
         "SAC"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "chilled_raw_dough_ltl",
@@ -2869,7 +3233,10 @@
         "SD",
         "FRS"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "frozen_shrimp_seafood_ltl",
@@ -2908,7 +3275,10 @@
         "STK",
         "FRS"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "frozen_french_fries_ftl",
@@ -2946,7 +3316,10 @@
         "OAK",
         "SD"
       ],
-      "spawn_weight": 1
+      "spawn_weight": 1,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "frozen_pizza_entrees_ltl",
@@ -2984,7 +3357,10 @@
         "SD",
         "FRS"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "frozen_mixed_berries_ltl",
@@ -3022,7 +3398,10 @@
         "SD",
         "SAC"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "frozen_vegetables_cases_ltl",
@@ -3060,7 +3439,10 @@
         "SD",
         "SAC"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "chilled_probiotics_enzymes_ltl",
@@ -3097,7 +3479,10 @@
         "SAC",
         "STK"
       ],
-      "spawn_weight": 1
+      "spawn_weight": 1,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "ambient_craft_beer_kegs_ltl",
@@ -3135,7 +3520,11 @@
         "STK",
         "FRS"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL",
+        "FTL"
+      ]
     },
     {
       "id": "ambient_latex_coatings_ltl",
@@ -3173,7 +3562,10 @@
         "SAC",
         "FRS"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "LTL"
+      ]
     },
     {
       "id": "bulk_skim_milk_tanker",
@@ -3203,7 +3595,10 @@
         "SAC",
         "SF"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "bulk_heavy_cream_tanker",
@@ -3233,7 +3628,10 @@
         "SF",
         "SAC"
       ],
-      "spawn_weight": 1
+      "spawn_weight": 1,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "bulk_liquid_whey_tanker",
@@ -3262,7 +3660,10 @@
         "SAC",
         "OAK"
       ],
-      "spawn_weight": 1
+      "spawn_weight": 1,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "bulk_canola_oil_tanker",
@@ -3293,7 +3694,10 @@
         "SAC",
         "SF"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "bulk_olive_oil_tanker",
@@ -3324,7 +3728,10 @@
         "SF",
         "LB"
       ],
-      "spawn_weight": 1
+      "spawn_weight": 1,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "bulk_apple_juice_conc_tanker",
@@ -3354,7 +3761,10 @@
         "LB",
         "SAC"
       ],
-      "spawn_weight": 1
+      "spawn_weight": 1,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "bulk_liquid_sucrose_tanker",
@@ -3385,7 +3795,10 @@
         "SAC",
         "SD"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "bulk_wine_bulk_tanker",
@@ -3416,7 +3829,10 @@
         "LA",
         "LB"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "bulk_purified_water_tanker",
@@ -3448,7 +3864,10 @@
         "SF",
         "LB"
       ],
-      "spawn_weight": 1
+      "spawn_weight": 1,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "bulk_yellow_dent_corn_gr",
@@ -3480,7 +3899,10 @@
         "OAK",
         "LB"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "bulk_hrw_wheat_gr",
@@ -3512,7 +3934,10 @@
         "LB",
         "SF"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "bulk_feed_barley_gr",
@@ -3543,7 +3968,10 @@
         "LA",
         "SD"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "bulk_paddy_rice_gr",
@@ -3573,7 +4001,10 @@
         "SF",
         "LB"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "bulk_soybean_meal_gr",
@@ -3604,7 +4035,10 @@
         "STK",
         "LA"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "bulk_ddgs_gr",
@@ -3635,7 +4069,10 @@
         "LA",
         "SD"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "bulk_almond_hulls_gr",
@@ -3666,7 +4103,10 @@
         "LA",
         "SD"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "bulk_almond_shells_gr",
@@ -3696,7 +4136,10 @@
         "OAK",
         "LA"
       ],
-      "spawn_weight": 1
+      "spawn_weight": 1,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "bulk_pistachio_hulls_gr",
@@ -3725,7 +4168,10 @@
         "LA",
         "SD"
       ],
-      "spawn_weight": 1
+      "spawn_weight": 1,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "bulk_cottonseed_gr",
@@ -3754,7 +4200,10 @@
         "LA",
         "SD"
       ],
-      "spawn_weight": 1
+      "spawn_weight": 1,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "bulk_alfalfa_pellets_gr",
@@ -3785,7 +4234,10 @@
         "LA",
         "SD"
       ],
-      "spawn_weight": 2
+      "spawn_weight": 2,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "bulk_rolled_oats_gr",
@@ -3815,7 +4267,10 @@
         "OAK",
         "SD"
       ],
-      "spawn_weight": 1
+      "spawn_weight": 1,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "bulk_milo_sorghum_gr",
@@ -3846,7 +4301,10 @@
         "LB",
         "OAK"
       ],
-      "spawn_weight": 1
+      "spawn_weight": 1,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "bulk_wheat_middlings_gr",
@@ -3878,7 +4336,10 @@
         "SAC",
         "SD"
       ],
-      "spawn_weight": 1
+      "spawn_weight": 1,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "bulk_dried_beet_pulp_gr",
@@ -3908,7 +4369,10 @@
         "SD",
         "OAK"
       ],
-      "spawn_weight": 1
+      "spawn_weight": 1,
+      "load_class_options": [
+        "FTL"
+      ]
     },
     {
       "id": "bulk_canola_meal_gr",
@@ -3939,7 +4403,865 @@
         "STK",
         "LA"
       ],
+      "spawn_weight": 1,
+      "load_class_options": [
+        "FTL"
+      ]
+    },
+    {
+      "id": "lny_gift_decor_ltl",
+      "name": "Lunar New Year Gift Boxes & Lanterns",
+      "category": "Holiday",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "load_class_options": [
+        "LTL"
+      ],
+      "dedicated_only": false,
+      "holiday_only": true,
+      "pallet_range": [
+        4,
+        10
+      ],
+      "weight_per_pallet_lbs": [
+        500,
+        850
+      ],
+      "cuft_per_pallet": [
+        95,
+        120
+      ],
+      "declared_value_range_usd": [
+        14000,
+        38000
+      ],
+      "origin_terminals": [
+        "LB",
+        "LA",
+        "OAK",
+        "SF"
+      ],
+      "dest_terminals": [
+        "SF",
+        "OAK",
+        "SAC",
+        "LA",
+        "SD",
+        "STK"
+      ],
+      "spawn_weight": 5
+    },
+    {
+      "id": "lny_citrus_flowers_ltl",
+      "name": "Lunar New Year Mandarin & Blossom Sets",
+      "category": "Holiday Produce",
+      "trailer_type": "Reefer",
+      "trailer_subtype": null,
+      "temp_mode": "Chilled",
+      "load_class": "LTL",
+      "load_class_options": [
+        "LTL"
+      ],
+      "dedicated_only": false,
+      "holiday_only": true,
+      "pallet_range": [
+        4,
+        10
+      ],
+      "weight_per_pallet_lbs": [
+        800,
+        1150
+      ],
+      "cuft_per_pallet": [
+        90,
+        110
+      ],
+      "declared_value_range_usd": [
+        16000,
+        42000
+      ],
+      "origin_terminals": [
+        "FRS",
+        "LA",
+        "OAK",
+        "SF"
+      ],
+      "dest_terminals": [
+        "SF",
+        "OAK",
+        "LA",
+        "SD",
+        "SAC"
+      ],
+      "spawn_weight": 5
+    },
+    {
+      "id": "valentine_gift_sets_ltl",
+      "name": "Valentine's Gift Sets & Greeting Cards",
+      "category": "Holiday",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "load_class_options": [
+        "LTL"
+      ],
+      "dedicated_only": false,
+      "holiday_only": true,
+      "pallet_range": [
+        4,
+        9
+      ],
+      "weight_per_pallet_lbs": [
+        450,
+        750
+      ],
+      "cuft_per_pallet": [
+        95,
+        120
+      ],
+      "declared_value_range_usd": [
+        18000,
+        44000
+      ],
+      "origin_terminals": [
+        "LA",
+        "LB",
+        "OAK"
+      ],
+      "dest_terminals": [
+        "SF",
+        "SAC",
+        "SD",
+        "FRS",
+        "STK"
+      ],
+      "spawn_weight": 5
+    },
+    {
+      "id": "easter_candy_decor_ltl",
+      "name": "Easter Candy & Spring Decor",
+      "category": "Holiday",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "load_class_options": [
+        "LTL"
+      ],
+      "dedicated_only": false,
+      "holiday_only": true,
+      "pallet_range": [
+        5,
+        12
+      ],
+      "weight_per_pallet_lbs": [
+        650,
+        950
+      ],
+      "cuft_per_pallet": [
+        95,
+        115
+      ],
+      "declared_value_range_usd": [
+        12000,
+        32000
+      ],
+      "origin_terminals": [
+        "LA",
+        "OAK",
+        "STK"
+      ],
+      "dest_terminals": [
+        "SF",
+        "SAC",
+        "SD",
+        "FRS",
+        "LB"
+      ],
+      "spawn_weight": 5
+    },
+    {
+      "id": "patriotic_party_decor_ltl",
+      "name": "Patriotic Party Supplies & Decor",
+      "category": "Holiday",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "load_class_options": [
+        "LTL"
+      ],
+      "dedicated_only": false,
+      "holiday_only": true,
+      "pallet_range": [
+        4,
+        10
+      ],
+      "weight_per_pallet_lbs": [
+        400,
+        700
+      ],
+      "cuft_per_pallet": [
+        100,
+        125
+      ],
+      "declared_value_range_usd": [
+        10000,
+        26000
+      ],
+      "origin_terminals": [
+        "LA",
+        "LB",
+        "OAK"
+      ],
+      "dest_terminals": [
+        "SF",
+        "SAC",
+        "SD",
+        "FRS",
+        "STK"
+      ],
+      "spawn_weight": 5
+    },
+    {
+      "id": "school_supplies_dry",
+      "name": "Back-to-School Supplies & Backpacks",
+      "category": "Seasonal Retail",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "load_class_options": [
+        "LTL",
+        "FTL"
+      ],
+      "dedicated_only": false,
+      "holiday_only": true,
+      "pallet_range": [
+        6,
+        14
+      ],
+      "weight_per_pallet_lbs": [
+        700,
+        1050
+      ],
+      "cuft_per_pallet": [
+        95,
+        115
+      ],
+      "declared_value_range_usd": [
+        16000,
+        48000
+      ],
+      "origin_terminals": [
+        "LB",
+        "LA",
+        "OAK"
+      ],
+      "dest_terminals": [
+        "SF",
+        "SAC",
+        "SD",
+        "FRS",
+        "STK"
+      ],
+      "spawn_weight": 5
+    },
+    {
+      "id": "halloween_pumpkins_ftl",
+      "name": "Halloween Carving Pumpkins (Bins)",
+      "category": "Holiday Produce",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "FTL",
+      "load_class_options": [
+        "FTL"
+      ],
+      "dedicated_only": true,
+      "holiday_only": true,
+      "season_type": "strict_seasonal",
+      "active_months": [
+        9,
+        10
+      ],
+      "peak_months": [
+        10
+      ],
+      "offseason_spawn_mult": 0.0,
+      "peak_rate_mult": 1.15,
+      "pallet_range": [
+        20,
+        26
+      ],
+      "weight_per_pallet_lbs": [
+        1100,
+        1500
+      ],
+      "cuft_per_pallet": [
+        95,
+        115
+      ],
+      "declared_value_range_usd": [
+        7000,
+        15000
+      ],
+      "origin_terminals": [
+        "STK",
+        "SAC",
+        "FRS"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SF",
+        "OAK",
+        "SD",
+        "LB"
+      ],
+      "spawn_weight": 5
+    },
+    {
+      "id": "halloween_costumes_ltl",
+      "name": "Halloween Costumes & Party Decor",
+      "category": "Holiday",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "load_class_options": [
+        "LTL"
+      ],
+      "dedicated_only": false,
+      "holiday_only": true,
+      "pallet_range": [
+        4,
+        10
+      ],
+      "weight_per_pallet_lbs": [
+        350,
+        650
+      ],
+      "cuft_per_pallet": [
+        105,
+        130
+      ],
+      "declared_value_range_usd": [
+        12000,
+        34000
+      ],
+      "origin_terminals": [
+        "LB",
+        "LA",
+        "OAK"
+      ],
+      "dest_terminals": [
+        "SF",
+        "SAC",
+        "SD",
+        "FRS",
+        "STK"
+      ],
+      "spawn_weight": 5
+    },
+    {
+      "id": "christmas_trees_ftl",
+      "name": "Fresh-Cut Christmas Trees",
+      "category": "Holiday",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "FTL",
+      "load_class_options": [
+        "FTL"
+      ],
+      "dedicated_only": true,
+      "holiday_only": true,
+      "season_type": "strict_seasonal",
+      "active_months": [
+        11,
+        12
+      ],
+      "peak_months": [
+        12
+      ],
+      "offseason_spawn_mult": 0.0,
+      "peak_rate_mult": 1.25,
+      "pallet_range": [
+        20,
+        26
+      ],
+      "weight_per_pallet_lbs": [
+        900,
+        1300
+      ],
+      "cuft_per_pallet": [
+        100,
+        120
+      ],
+      "declared_value_range_usd": [
+        12000,
+        28000
+      ],
+      "origin_terminals": [
+        "SAC"
+      ],
+      "dest_terminals": [
+        "SF",
+        "OAK",
+        "LA",
+        "LB",
+        "SD",
+        "FRS",
+        "STK"
+      ],
+      "spawn_weight": 6
+    },
+    {
+      "id": "christmas_decor_ltl",
+      "name": "Christmas Lights & Holiday Decor",
+      "category": "Holiday",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "load_class_options": [
+        "LTL"
+      ],
+      "dedicated_only": false,
+      "holiday_only": true,
+      "pallet_range": [
+        5,
+        12
+      ],
+      "weight_per_pallet_lbs": [
+        450,
+        800
+      ],
+      "cuft_per_pallet": [
+        100,
+        125
+      ],
+      "declared_value_range_usd": [
+        15000,
+        42000
+      ],
+      "origin_terminals": [
+        "LB",
+        "LA",
+        "OAK"
+      ],
+      "dest_terminals": [
+        "SF",
+        "SAC",
+        "SD",
+        "FRS",
+        "STK"
+      ],
+      "spawn_weight": 6
+    },
+    {
+      "id": "packaged_beer_dry",
+      "name": "Packaged Beer Cases (Ambient)",
+      "category": "Beverage",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "LTL",
+      "load_class_options": [
+        "LTL",
+        "FTL"
+      ],
+      "dedicated_only": false,
+      "pallet_range": [
+        8,
+        16
+      ],
+      "weight_per_pallet_lbs": [
+        1400,
+        1900
+      ],
+      "cuft_per_pallet": [
+        80,
+        100
+      ],
+      "declared_value_range_usd": [
+        14000,
+        38000
+      ],
+      "origin_terminals": [
+        "LA",
+        "SD",
+        "SAC",
+        "OAK"
+      ],
+      "dest_terminals": [
+        "SF",
+        "FRS",
+        "STK",
+        "LA",
+        "SD",
+        "LB"
+      ],
+      "spawn_weight": 3
+    },
+    {
+      "id": "bbq_meats_reefer",
+      "name": "Chilled BBQ Meats & Burgers",
+      "category": "Food Cold Chain",
+      "trailer_type": "Reefer",
+      "trailer_subtype": null,
+      "temp_mode": "Chilled",
+      "load_class": "LTL",
+      "load_class_options": [
+        "LTL",
+        "FTL"
+      ],
+      "dedicated_only": false,
+      "pallet_range": [
+        6,
+        14
+      ],
+      "weight_per_pallet_lbs": [
+        1300,
+        1750
+      ],
+      "cuft_per_pallet": [
+        85,
+        105
+      ],
+      "declared_value_range_usd": [
+        22000,
+        58000
+      ],
+      "origin_terminals": [
+        "FRS",
+        "STK",
+        "LA"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SF",
+        "OAK",
+        "SD",
+        "SAC"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "packaged_ice_reefer",
+      "name": "Bagged Packaged Ice (Pallets)",
+      "category": "Cold Chain",
+      "trailer_type": "Reefer",
+      "trailer_subtype": null,
+      "temp_mode": "Frozen",
+      "load_class": "LTL",
+      "load_class_options": [
+        "LTL",
+        "FTL"
+      ],
+      "dedicated_only": false,
+      "pallet_range": [
+        10,
+        20
+      ],
+      "weight_per_pallet_lbs": [
+        1600,
+        2000
+      ],
+      "cuft_per_pallet": [
+        75,
+        90
+      ],
+      "declared_value_range_usd": [
+        4000,
+        10000
+      ],
+      "origin_terminals": [
+        "LA",
+        "SAC",
+        "FRS",
+        "SD"
+      ],
+      "dest_terminals": [
+        "SF",
+        "OAK",
+        "STK",
+        "LA",
+        "SD",
+        "FRS"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "watermelon_reefer",
+      "name": "Whole Watermelons (Bins)",
+      "category": "Produce",
+      "trailer_type": "Reefer",
+      "trailer_subtype": null,
+      "temp_mode": "Chilled",
+      "load_class": "FTL",
+      "load_class_options": [
+        "FTL"
+      ],
+      "dedicated_only": true,
+      "season_type": "strict_seasonal",
+      "active_months": [
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "peak_months": [
+        6,
+        7,
+        8
+      ],
+      "offseason_spawn_mult": 0.0,
+      "peak_rate_mult": 1.18,
+      "pallet_range": [
+        20,
+        24
+      ],
+      "weight_per_pallet_lbs": [
+        1400,
+        1750
+      ],
+      "cuft_per_pallet": [
+        95,
+        110
+      ],
+      "declared_value_range_usd": [
+        8000,
+        18000
+      ],
+      "origin_terminals": [
+        "FRS",
+        "STK"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SF",
+        "OAK",
+        "SD",
+        "SAC"
+      ],
+      "spawn_weight": 3
+    },
+    {
+      "id": "whole_turkeys_reefer",
+      "name": "Frozen Whole Turkeys",
+      "category": "Food Cold Chain",
+      "trailer_type": "Reefer",
+      "trailer_subtype": null,
+      "temp_mode": "Frozen",
+      "load_class": "FTL",
+      "load_class_options": [
+        "FTL"
+      ],
+      "dedicated_only": true,
+      "pallet_range": [
+        20,
+        24
+      ],
+      "weight_per_pallet_lbs": [
+        1500,
+        1850
+      ],
+      "cuft_per_pallet": [
+        80,
+        100
+      ],
+      "declared_value_range_usd": [
+        32000,
+        68000
+      ],
+      "origin_terminals": [
+        "FRS",
+        "STK",
+        "SAC"
+      ],
+      "dest_terminals": [
+        "LA",
+        "SF",
+        "OAK",
+        "SD",
+        "LB"
+      ],
       "spawn_weight": 1
+    },
+    {
+      "id": "holiday_ham_reefer",
+      "name": "Chilled Spiral Holiday Hams",
+      "category": "Food Cold Chain",
+      "trailer_type": "Reefer",
+      "trailer_subtype": null,
+      "temp_mode": "Chilled",
+      "load_class": "LTL",
+      "load_class_options": [
+        "LTL"
+      ],
+      "dedicated_only": false,
+      "pallet_range": [
+        6,
+        12
+      ],
+      "weight_per_pallet_lbs": [
+        1200,
+        1600
+      ],
+      "cuft_per_pallet": [
+        80,
+        95
+      ],
+      "declared_value_range_usd": [
+        20000,
+        48000
+      ],
+      "origin_terminals": [
+        "LA",
+        "FRS",
+        "STK"
+      ],
+      "dest_terminals": [
+        "SF",
+        "OAK",
+        "SD",
+        "SAC",
+        "LA"
+      ],
+      "spawn_weight": 1
+    },
+    {
+      "id": "frozen_chicken_wings",
+      "name": "Frozen Chicken Wings (Cases)",
+      "category": "Food Cold Chain",
+      "trailer_type": "Reefer",
+      "trailer_subtype": null,
+      "temp_mode": "Frozen",
+      "load_class": "LTL",
+      "load_class_options": [
+        "LTL",
+        "FTL"
+      ],
+      "dedicated_only": false,
+      "pallet_range": [
+        6,
+        14
+      ],
+      "weight_per_pallet_lbs": [
+        1350,
+        1750
+      ],
+      "cuft_per_pallet": [
+        80,
+        95
+      ],
+      "declared_value_range_usd": [
+        22000,
+        52000
+      ],
+      "origin_terminals": [
+        "FRS",
+        "LA",
+        "STK"
+      ],
+      "dest_terminals": [
+        "SF",
+        "OAK",
+        "SD",
+        "SAC",
+        "LA"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "limes_cilantro_reefer",
+      "name": "Fresh Limes & Cilantro (Cartons)",
+      "category": "Produce",
+      "trailer_type": "Reefer",
+      "trailer_subtype": null,
+      "temp_mode": "Chilled",
+      "load_class": "LTL",
+      "load_class_options": [
+        "LTL"
+      ],
+      "dedicated_only": false,
+      "pallet_range": [
+        5,
+        11
+      ],
+      "weight_per_pallet_lbs": [
+        900,
+        1250
+      ],
+      "cuft_per_pallet": [
+        85,
+        105
+      ],
+      "declared_value_range_usd": [
+        14000,
+        34000
+      ],
+      "origin_terminals": [
+        "SD",
+        "LA"
+      ],
+      "dest_terminals": [
+        "SF",
+        "OAK",
+        "SAC",
+        "FRS",
+        "STK"
+      ],
+      "spawn_weight": 2
+    },
+    {
+      "id": "parcel_linehaul_ftl",
+      "name": "E-Commerce Parcel Linehaul (Drop)",
+      "category": "Parcel",
+      "trailer_type": "Dry Van",
+      "trailer_subtype": null,
+      "temp_mode": null,
+      "load_class": "FTL",
+      "load_class_options": [
+        "FTL"
+      ],
+      "dedicated_only": true,
+      "pallet_range": [
+        20,
+        26
+      ],
+      "weight_per_pallet_lbs": [
+        600,
+        1000
+      ],
+      "cuft_per_pallet": [
+        105,
+        125
+      ],
+      "declared_value_range_usd": [
+        45000,
+        95000
+      ],
+      "origin_terminals": [
+        "LA",
+        "LB",
+        "OAK",
+        "STK"
+      ],
+      "dest_terminals": [
+        "SF",
+        "SAC",
+        "SD",
+        "FRS",
+        "LA",
+        "OAK"
+      ],
+      "spawn_weight": 2
     }
   ]
 }

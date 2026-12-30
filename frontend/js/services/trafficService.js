@@ -1,3 +1,4 @@
+import { getActiveHolidayContext } from './holidayService.js';
 /**
  * V5.1.2 Real-Time 15-Minute Traffic State Machine (Caltrans PeMS / D7 Calibrated).
  *
@@ -127,7 +128,7 @@ function sampleSteady(probs, rng) {
   return 'congested';
 }
 
-function getTargetProbs(edge, period, dayFactor, neighborCongestedCount = 0) {
+function getTargetProbs(edge, period, dayFactor, neighborCongestedCount = 0, holidayTrafficMult = 1.0) {
   const area = STEADY_TABLE[edge.area_type] ? edge.area_type : 'rural';
   const base = STEADY_TABLE[area][period] || STEADY_TABLE.rural.offpeak;
 
@@ -135,7 +136,7 @@ function getTargetProbs(edge, period, dayFactor, neighborCongestedCount = 0) {
   let pCong = base[2];
 
   // Apply day-of-week + urban hotspot multiplier
-  let mult = area === 'rural' ? 1.0 : dayFactor;
+  let mult = (area === 'rural' ? 1.0 : dayFactor) * (Number(holidayTrafficMult) > 0 ? Number(holidayTrafficMult) : 1.0);
   if (area === 'urban' && (period === 'am_peak' || period === 'pm_peak') && HOTSPOT_HIGHWAYS.has(edge.highway)) {
     mult *= 1.18;
   }
@@ -217,11 +218,12 @@ export function jumpTrafficToSteadyState(roadGraph, simTimeMin, rng = Math.rando
   const tickMin = Math.floor(Math.max(0, Number(simTimeMin) || 0) / TRAFFIC_TICK_MINUTES) * TRAFFIC_TICK_MINUTES;
   const period = getTrafficPeriod(tickMin);
   const dayFactor = getDayFactor(tickMin);
+  const holidayTrafficMult = getActiveHolidayContext(Math.floor(tickMin / 1440)).trafficMult || 1.0;
 
   // Pass 1: independent baseline sample
   for (const e of roadGraph.edges.values()) {
     const spillBoost = spillbackEdgeIds?.has?.(e.id) ? 2 : 0;
-    const probs = getTargetProbs(e, period, dayFactor, spillBoost);
+    const probs = getTargetProbs(e, period, dayFactor, spillBoost, holidayTrafficMult);
     applyEdgeState(e, sampleSteady(probs, rng));
   }
   // Pass 2: 1 smoothing pass so urban congestion clusters naturally into corridors
@@ -257,6 +259,7 @@ export function advanceTrafficTo(roadGraph, prevTickMin, simTimeMin, rng = Math.
     const curMin = prevTick + t * TRAFFIC_TICK_MINUTES;
     period = getTrafficPeriod(curMin);
     const dayFactor = getDayFactor(curMin);
+    const holidayTrafficMult = getActiveHolidayContext(Math.floor(curMin / 1440)).trafficMult || 1.0;
     const lookup = buildPrevCongestedLookup(roadGraph);
     const nextStates = new Map();
 
@@ -271,7 +274,7 @@ export function advanceTrafficTo(roadGraph, prevTickMin, simTimeMin, rng = Math.
                 + (lookup.get(`${e.highway}|${e.direction}|${e.to}`) || 0)
                 - (cur === 'congested' ? 2 : 0);
       const spillBoost = spillbackEdgeIds?.has?.(id) ? 2 : 0;
-      const probs = getTargetProbs(e, period, dayFactor, Math.max(0, nbr) + spillBoost);
+      const probs = getTargetProbs(e, period, dayFactor, Math.max(0, nbr) + spillBoost, holidayTrafficMult);
       nextStates.set(id, sampleSteady(probs, rng));
     }
     for (const [id, e] of roadGraph.edges.entries()) {

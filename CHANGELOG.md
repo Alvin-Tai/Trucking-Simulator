@@ -2,6 +2,28 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [6.0.0] - 2026-12-30
+### Added
+- `frontend/js/services/seasonService.js`: 四季与 12 个月份独立货运市场系数（`0.90x–1.18x`），全局运价保底 `0.90x`。
+- `frontend/js/services/holidayService.js`: 20 个美国/加州货运节日节点（固定日期、星期规则、按年度周期确定性随机落位的春节与复活节、NTDAW 9 月第 2 周横幅彩蛋），支持节前 2 周刷货与春节后 2 周港口小淡季。
+- `frontend/js/views/calendarView.js`: 新增 **Calendar** 月视图日历板块，支持翻月预览、今天高亮、节日详情弹窗与当月应季农产品列表。
+- `docs/commodities_reference.md`: 新增简洁英文货物清单文档（共 `128` 种）。
+### Changed
+- `data/commodities.json`: 全量 Dry Van / Reefer 货物补齐 `load_class_options`（`LTL` / `FTL` / `LTL+FTL`），为加州农产品补充 `strict_seasonal` / `storage_seasonal` 产季标签，并新增 19 种节日与时令货物。
+- `data/default_settings.json`: 上调基础默认运价（Dry Van `0.000115`、Grain `0.000125`、Reefer `0.000145`、Tanker `0.000155`）。
+- `frontend/js/services/loadBoardService.js` & `frontend/js/services/trafficService.js`: 接入季节/产季/节日刷货权重、动态运价波动（`0.90x` 保底）、`LTL/FTL` 双模式与节日拥堵系数。
+- `frontend/index.html`、`frontend/js/app.js`、`frontend/js/views/operationsView.js`、`frontend/css/styles.css`: 新增主页季节徽章、NTDAW 顶部横幅、Load Board 市场标签与 Calendar 标签页，版本升至 `?v=6.0.0`（UI 主版本徽章保持 `V5`）。
+
+## [5.9.5] - 2026-12-30
+### Added
+- `scripts/build_roads_from_gis.py`: 新增 OpenStreetMap **Overpass API** 自动缺口补全（`RENDER_SOURCE_TAG = "usdot_nhs_render_v595"`）— 主干仍使用官方 USDOT NHS，仅对未出现在 NHS 中的 `ca.json` 缺口走廊（如 `SR-4` Brentwood ↔ Discovery Bay ↔ Middle River ↔ Stockton `I-5`）自动拉取真实道路折线并合并进 `ca_render.json`；离线或限流时优雅跳过。
+- `frontend/index.html`、`README.md`、`CHANGELOG.md`: 更新版本号至 `5.9.5`。
+
+## [5.9.4] - 2026-12-30
+### Fixed
+- `frontend/js/views/operationsView.js`: 当本地存在 `ca_render.json` 时，自动补画所有未在 `ca_render.json` 中出现的 `ca.json` 逻辑走廊（例如非联邦 NHS 主干网的 `SR-4` Brentwood ↔ Discovery Bay ↔ Middle River ↔ Stockton `I-5` 两车道乡村堤坝段），保留实时路况着色、双线偏移与弹窗详情。
+- `frontend/index.html`、`README.md`、`CHANGELOG.md`: 更新版本号至 `5.9.4`。
+
 ## [5.9.3] - 2026-12-30
 ### Added
 - **Completed `SR-4` (`CA-4`) Corridor (`data/roads/states/ca.json`)**:

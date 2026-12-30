@@ -1,7 +1,13 @@
 /**
- * V4.8.0 Realistic Load Board Generator & Lifecycle Manager
+ * V6.0.0 Realistic Load Board Generator & Lifecycle Manager
  * Pure functions driven by sim_time_min (zero background drift when clock is paused).
+ * Integrates seasons, monthly freight cycles, holidays, strict/storage produce windows,
+ * LTL/FTL/Both load classes, and spot-market rate fluctuations with a 0.90x floor.
  */
+
+import { calendarFromAbsDay } from './clockService.js';
+import { getSeasonForMonth, RATE_MULTIPLIER_FLOOR } from './seasonService.js';
+import { getActiveHolidayContext } from './holidayService.js';
 
 export const LOAD_BOARD_MIN_SIZE = 17;
 export const LOAD_BOARD_MAX_SIZE = 21;
@@ -19,21 +25,66 @@ function roundTo(val, step) {
   return Math.round(val / step) * step;
 }
 
-function pickWeightedCommodity(commodities, rng = Math.random) {
-  const total = commodities.reduce((sum, c) => sum + Math.max(1, Number(c.spawn_weight || 1)), 0);
-  let r = rng() * total;
-  for (const c of commodities) {
-    r -= Math.max(1, Number(c.spawn_weight || 1));
-    if (r <= 0) return c;
+export function getEffectiveCommodityWeight(comm, monthNumber, holidayCtx) {
+  if (!comm) return 0;
+  let w = Math.max(0.1, Number(comm.spawn_weight || 1));
+
+  // Holiday-only commodities spawn strictly inside their pre-holiday/holiday window
+  if (comm.holiday_only) {
+    if (!holidayCtx?.onlyIds?.has(comm.id)) return 0;
+    w *= 2.0;
   }
-  return commodities[commodities.length - 1];
+
+  // Seasonal produce rules
+  if (comm.season_type && Array.isArray(comm.active_months)) {
+    const inSeason = comm.active_months.includes(monthNumber);
+    if (!inSeason) {
+      if (comm.season_type === 'strict_seasonal') return 0;
+      const offMult = Number(comm.offseason_spawn_mult ?? 0.2);
+      if (offMult <= 0) return 0;
+      w *= offMult;
+    } else if (Array.isArray(comm.peak_months) && comm.peak_months.includes(monthNumber)) {
+      w *= 1.6;
+    }
+  }
+
+  // Holiday surge items (always exist, spike 3x during pre-holiday/holiday window)
+  if (holidayCtx?.surgeIds?.has(comm.id)) {
+    w *= 3.0;
+  }
+
+  // Post-Lunar-New-Year port import lull (2 weeks)
+  if (holidayCtx?.postLnyLull && (comm.id === 'imp_electronics_ltl' || comm.id === 'imp_electronics_ftl')) {
+    w *= 0.45;
+  }
+
+  return w;
+}
+
+function pickWeightedCommodity(commodities, monthNumber, holidayCtx, rng = Math.random) {
+  const weighted = [];
+  let total = 0;
+  for (const c of commodities) {
+    const w = getEffectiveCommodityWeight(c, monthNumber, holidayCtx);
+    if (w > 0) {
+      weighted.push({ c, w });
+      total += w;
+    }
+  }
+  if (weighted.length === 0) return null;
+  let r = rng() * total;
+  for (const item of weighted) {
+    r -= item.w;
+    if (r <= 0) return item.c;
+  }
+  return weighted[weighted.length - 1].c;
 }
 
 export function getRateForTrailerType(trailerType, settings = {}) {
-  if (trailerType === 'Tanker') return Number(settings.tanker_rate_per_lb_mile ?? 0.00014);
-  if (trailerType === 'Reefer') return Number(settings.reefer_rate_per_lb_mile ?? 0.00013);
-  if (trailerType === 'Grain') return Number(settings.grain_rate_per_lb_mile ?? 0.00011);
-  return Number(settings.default_rate_per_lb_mile ?? 0.0001);
+  if (trailerType === 'Tanker') return Number(settings.tanker_rate_per_lb_mile ?? 0.000155);
+  if (trailerType === 'Reefer') return Number(settings.reefer_rate_per_lb_mile ?? 0.000145);
+  if (trailerType === 'Grain') return Number(settings.grain_rate_per_lb_mile ?? 0.000125);
+  return Number(settings.default_rate_per_lb_mile ?? 0.000115);
 }
 
 export function computeLoadMinPhysicalMin(load, settings = {}) {
@@ -57,7 +108,15 @@ export function generateLoadOffer(id, { commodities, routing, terminals, setting
   const pool = (commodities || []).filter(Boolean);
   if (pool.length === 0) return null;
 
-  const comm = pickWeightedCommodity(pool, rng);
+  const absDay = Math.max(0, Math.floor(Number(simTimeMin || 0) / 1440));
+  const cal = calendarFromAbsDay(absDay);
+  const season = getSeasonForMonth(cal.monthIdx);
+  const monthNumber = cal.monthIdx + 1;
+  const holidayCtx = getActiveHolidayContext(absDay);
+
+  const comm = pickWeightedCommodity(pool, monthNumber, holidayCtx, rng);
+  if (!comm) return null;
+
   const origins = (comm.origin_terminals || []).filter((c) => validTerms.has(c));
   const origin = origins.length > 0 ? origins[randInt(0, origins.length - 1, rng)] : (terminals[0]?.code || 'LA');
 
@@ -78,6 +137,16 @@ export function generateLoadOffer(id, { commodities, routing, terminals, setting
 
   const isTanker = comm.trailer_type === 'Tanker';
   const isGrain = comm.trailer_type === 'Grain';
+
+  // Resolve LTL / FTL from load_class_options (supports LTL-only, FTL-only, or Both)
+  const rawOptions = Array.isArray(comm.load_class_options) && comm.load_class_options.length > 0
+    ? comm.load_class_options
+    : [comm.load_class || (comm.dedicated_only ? 'FTL' : 'LTL')];
+  const chosenLoadClass = (isTanker || isGrain)
+    ? 'FTL'
+    : rawOptions[randInt(0, rawOptions.length - 1, rng)];
+  const isDedicated = isTanker || isGrain || chosenLoadClass === 'FTL' || Boolean(comm.dedicated_only);
+
   let weightLbs = 0;
   let volumeCuft = 0;
   let palletCount = 0;
@@ -101,7 +170,14 @@ export function generateLoadOffer(id, { commodities, routing, terminals, setting
     weightLbs = Math.min(MAX_GCWR_SAFE_PAYLOAD_LBS, roundTo(volumeCuft * density, 100));
     palletCount = 0;
   } else {
-    palletCount = randInt(comm.pallet_range?.[0] ?? 4, comm.pallet_range?.[1] ?? 12, rng);
+    let pLo = Number(comm.pallet_range?.[0] ?? 4);
+    let pHi = Number(comm.pallet_range?.[1] ?? 12);
+    // Scale pallet range realistically when a dual-class commodity spawns as FTL
+    if (chosenLoadClass === 'FTL' && pHi < 20) {
+      pLo = 20;
+      pHi = 26;
+    }
+    palletCount = randInt(pLo, Math.max(pLo, pHi), rng);
     const wPerPlt = randInt(comm.weight_per_pallet_lbs?.[0] ?? 800, comm.weight_per_pallet_lbs?.[1] ?? 1400, rng);
     const cPerPlt = randInt(comm.cuft_per_pallet?.[0] ?? 80, comm.cuft_per_pallet?.[1] ?? 110, rng);
     weightLbs = Math.min(MAX_GCWR_SAFE_PAYLOAD_LBS, roundTo(palletCount * wPerPlt, 100));
@@ -112,8 +188,31 @@ export function generateLoadOffer(id, { commodities, routing, terminals, setting
   const valHi = Number(comm.declared_value_range_usd?.[1] ?? 10000);
   const declaredValueUsd = roundTo(randInt(valLo, Math.max(valLo, valHi), rng), 100);
 
-  const rate = getRateForTrailerType(comm.trailer_type, settings);
-  const revenueUsd = Math.round(weightLbs * miles * rate * 100) / 100;
+  // V6.0.0 Seasonal, holiday & spot-market pricing with 0.90x floor
+  const baseRate = getRateForTrailerType(comm.trailer_type, settings);
+  const isPeakProduce = Boolean(Array.isArray(comm.peak_months) && comm.peak_months.includes(monthNumber));
+  const peakMult = isPeakProduce ? Number(comm.peak_rate_mult ?? 1.15) : 1.0;
+  const isHolidayItem = Boolean(holidayCtx.onlyIds.has(comm.id) || holidayCtx.surgeIds.has(comm.id));
+  const holidayMult = isHolidayItem ? holidayCtx.rateMult : 1.0;
+  const lullMult = holidayCtx.postLnyLull ? 0.94 : 1.0;
+
+  const baseMarketMult = Math.max(
+    RATE_MULTIPLIER_FLOOR,
+    season.monthMultiplier * peakMult * holidayMult * lullMult
+  );
+  // Spot fluctuation ±10% around the seasonal/holiday base (keeps >= 0.90x floor)
+  const spotJitter = 0.90 + rng() * 0.20;
+  const rateMultiplier = Math.round(Math.max(RATE_MULTIPLIER_FLOOR, baseMarketMult * spotJitter) * 100) / 100;
+  const effectiveRate = baseRate * rateMultiplier;
+  const revenueUsd = Math.round(weightLbs * miles * effectiveRate * 100) / 100;
+
+  const marketTags = [];
+  if (comm.holiday_only) marketTags.push('Holiday Only');
+  else if (holidayCtx.surgeIds.has(comm.id)) marketTags.push('Holiday Surge');
+  if (isPeakProduce) marketTags.push('Peak Season');
+  else if (comm.season_type) marketTags.push('Seasonal');
+  if (rateMultiplier >= 1.12) marketTags.push(`+${Math.round((rateMultiplier - 1) * 100)}%`);
+  else if (rateMultiplier <= 0.94) marketTags.push(`${Math.round((rateMultiplier - 1) * 100)}%`);
 
   // Earliest pickup within next 3 sim hours (15-min rounded)
   const pickupOffsetMin = randInt(0, 12, rng) * 15;
@@ -143,8 +242,8 @@ export function generateLoadOffer(id, { commodities, routing, terminals, setting
     required_trailer_type: comm.trailer_type,
     required_trailer_subtype: comm.trailer_subtype || null,
     temp_mode: comm.trailer_type === 'Reefer' ? (comm.temp_mode || 'Chilled') : null,
-    load_class: comm.load_class || (comm.dedicated_only ? 'FTL' : 'LTL'),
-    dedicated_only: Boolean(comm.dedicated_only || comm.trailer_type === 'Tanker' || comm.trailer_type === 'Grain'),
+    load_class: chosenLoadClass,
+    dedicated_only: isDedicated,
     weight_lbs: weightLbs,
     volume_cuft: volumeCuft,
     pallet_count: palletCount,
@@ -153,8 +252,11 @@ export function generateLoadOffer(id, { commodities, routing, terminals, setting
     origin_terminal: origin,
     destination_terminal: dest,
     road_distance_miles: miles,
-    rate_per_lb_mile: rate,
-    rate_multiplier: 1.0, // reserved for future spot-market fluctuation
+    rate_per_lb_mile: effectiveRate,
+    base_rate_per_lb_mile: baseRate,
+    rate_multiplier: rateMultiplier,
+    season_id: season.id,
+    market_tags: marketTags,
     revenue_usd: revenueUsd,
     pickup_at_min: earliestPickupMin,
     earliest_pickup_min: earliestPickupMin,

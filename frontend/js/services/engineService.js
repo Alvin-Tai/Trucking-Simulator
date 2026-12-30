@@ -1698,7 +1698,7 @@ export const DEFAULT_BASE_DOCK_MINUTES = 15;
 export const DEFAULT_MINUTES_PER_PALLET = 2;
 export const DEFAULT_DROP_HOOK_MINUTES = 15;
 export const DEFAULT_LIQUID_PUMP_RATE_GPM = 100;
-export const DEFAULT_TANKER_RATE_PER_LB_MILE = 0.00014;
+export const DEFAULT_TANKER_RATE_PER_LB_MILE = 0.000155;
 
 function readNonNegativeSetting(settings, key, fallback) {
   if (settings && settings[key] != null && settings[key] !== '') {

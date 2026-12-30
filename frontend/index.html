@@ -21,6 +21,7 @@
       <div id="simClockBar" class="sim-clock-bar" aria-label="Simulation Clock">
         <span id="simClockDot" class="sim-clock-dot running" aria-hidden="true"></span>
         <span id="simClockReadout" class="sim-clock-readout">Mon, Jan 1 · 00:00</span>
+        <span id="simSeasonBadge" class="season-badge season-winter" aria-label="Current Season">❄️ Winter</span>
         <button id="clockToggleBtn" class="btn btn-secondary btn-sm sim-clock-icon-btn" title="Pause simulation clock" aria-label="Pause simulation clock"></button>
         <select id="clockScaleSel" class="sim-clock-select" title="Simulation speed">
           <option value="1">1x</option>
@@ -47,6 +48,7 @@
       </label>
     </div>
   </header>
+  <div id="ntdawBanner" class="ntdaw-banner hidden" role="status">🚛 Happy National Truck Driver Appreciation Week!</div>
 
   <nav class="tab-nav" role="tablist">
     <button class="tab-btn active" data-tab="operations">Operations</button>
@@ -54,6 +56,7 @@
     <button class="tab-btn" data-tab="maintenance">Maintenance</button>
     <button class="tab-btn" data-tab="wash">Wash</button>
     <button class="tab-btn" data-tab="dealer">Dealer</button>
+    <button class="tab-btn" data-tab="calendar">Calendar</button>
     <button class="tab-btn" data-tab="settings">Settings</button>
   </nav>
 
@@ -64,10 +67,11 @@
     <section id="tab-maintenance" class="tab-panel"></section>
     <section id="tab-wash" class="tab-panel"></section>
     <section id="tab-dealer" class="tab-panel"></section>
+    <section id="tab-calendar" class="tab-panel"></section>
     <section id="tab-settings" class="tab-panel"></section>
   </main>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script type="module" src="js/app.js?v=5.9.3"></script>
+  <script type="module" src="js/app.js?v=6.0.0"></script>
 </body>
 </html>

@@ -11,6 +11,10 @@ import { advanceRoadworkTo, applyRoadworkToGraph, exportRoadworkSnapshot, getUps
 import { formatSimClock, computeNextMonthDeltaMinutes } from './services/clockService.js';
 import { renderMaintenanceView, refreshMaintenanceLivePanel } from './views/maintenanceView.js';
 import { renderWashView, refreshWashLivePanel } from './views/washView.js';
+import { renderCalendarView } from './views/calendarView.js';
+import { calendarFromAbsDay } from './services/clockService.js';
+import { getSeasonForMonth } from './services/seasonService.js';
+import { getActiveHolidayContext } from './services/holidayService.js';
 
 async function fetchJson(url) {
   const res = await fetch(url, { cache: 'no-store' });
@@ -109,6 +113,12 @@ async function bootstrap() {
       renderDealerView(document.getElementById('tab-dealer'), ctx);
       renderMaintenanceView(document.getElementById('tab-maintenance'), ctx);
       renderWashView(document.getElementById('tab-wash'), ctx);
+      renderCalendarView(document.getElementById('tab-calendar'), {
+        state: ctx.repo.state,
+        commodities: ctx.commodities,
+        _calendarCursor: ctx._calendarCursor,
+        _calendarSelectedDay: ctx._calendarSelectedDay,
+      });
       renderSettingsView(document.getElementById('tab-settings'), ctx);
     };
 
@@ -116,6 +126,20 @@ async function bootstrap() {
 
     // V4.0.0: Global Simulation Clock controls & lightweight 1s partial updater
     const readoutEl = document.getElementById('simClockReadout');
+    const seasonBadgeEl = document.getElementById('simSeasonBadge');
+    const ntdawBannerEl = document.getElementById('ntdawBanner');
+    const _absDay = Math.max(0, Math.floor((Number(ctx.repo.state.sim_time_min) || 0) / 1440));
+    const _cal = calendarFromAbsDay(_absDay);
+    if (seasonBadgeEl) {
+      const _s = getSeasonForMonth(_cal.monthIdx);
+      seasonBadgeEl.textContent = `${_s.icon} ${_s.name}`;
+      seasonBadgeEl.className = `season-badge season-${_s.id}`;
+      seasonBadgeEl.title = `${_s.marketNote} (${_s.monthMultiplier.toFixed(2)}x)`;
+    }
+    if (ntdawBannerEl) {
+      const _hCtx = getActiveHolidayContext(_absDay);
+      ntdawBannerEl.classList.toggle('hidden', !_hCtx.ntdawActive);
+    }
     const dotEl = document.getElementById('simClockDot');
     const toggleBtn = document.getElementById('clockToggleBtn');
     const scaleSel = document.getElementById('clockScaleSel');
