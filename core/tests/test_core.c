@@ -486,6 +486,49 @@ static void test_v350_v470_synced_core_features(void) {
     printf("[PASS] test_v350_v470_synced_core_features\n");
 }
 
+
+static void test_v480_v624_synced_core_features(void) {
+    /* Grain bulk-only */
+    assert(ts_grain_fits_capacity(45000.0, 1200.0, 0, 56040.0, 1457.0) == 1);
+    assert(ts_grain_fits_capacity(45000.0, 1200.0, 2, 56040.0, 1457.0) == 0);
+
+    /* Effective road speed with traffic, work zone, weather & incidents */
+    assert(fabs(ts_calc_effective_edge_speed_mph(55.0, 1.0, 1.0, 1.0, 1.0, 0) - 55.0) < 1e-6);
+    assert(fabs(ts_calc_effective_edge_speed_mph(55.0, 1.0, 1.0, 0.60, 1.0, 0) - 33.0) < 1e-6);
+    assert(fabs(ts_calc_effective_edge_speed_mph(55.0, 1.0, 1.0, 1.0, 0.45, 0) - 24.75) < 1e-6);
+    assert(fabs(ts_calc_effective_edge_speed_mph(55.0, 1.0, 1.0, 0.60, 1.0, 1) - 0.0) < 1e-6);
+
+    /* Seasons & rate floor */
+    assert(fabs(ts_get_season_month_multiplier(1) - 0.90) < 1e-6);  /* Feb */
+    assert(fabs(ts_get_season_month_multiplier(11) - 1.18) < 1e-6); /* Dec */
+    assert(fabs(ts_apply_rate_floor(0.75) - 0.90) < 1e-6);
+    assert(fabs(ts_calc_dynamic_rate_per_lb_mile(0.000115, 0.90, 1.0, -0.10) - 0.000115 * 0.90) < 1e-9);
+
+    /* Realistic Class 8 PM defaults */
+    assert(TS_DEFAULT_TRACTOR_PM_WARN_MILES == 25000);
+    assert(TS_DEFAULT_TRACTOR_PM_OVERDUE_MILES == 30000);
+    assert(TS_DEFAULT_TRAILER_PM_WARN_MILES == 30000);
+    assert(TS_DEFAULT_TRAILER_PM_OVERDUE_MILES == 40000);
+    assert(TS_DEFAULT_TRU_PM_WARN_HOURS == 1500);
+    assert(TS_DEFAULT_TRU_PM_OVERDUE_HOURS == 2000);
+
+    /* Weather-linked NPC crash risk & closure action */
+    double p_clear = ts_get_edge_crash_prob_15m(0, TS_WX_CLEAR, 12.0, 0);
+    double p_snow  = ts_get_edge_crash_prob_15m(0, TS_WX_SNOW, 12.0, 0);
+    double p_blizz = ts_get_edge_crash_prob_15m(0, TS_WX_BLIZZARD, 12.0, 0);
+    assert(p_clear < p_snow && p_snow < p_blizz);
+    assert(ts_decide_closure_action(1, 0, 1, 50.0, 200.0) == TS_CLOSURE_TRAPPED);
+    assert(ts_decide_closure_action(0, 1, 1, 90.0, 140.0) == TS_CLOSURE_DETOURING);
+    assert(ts_decide_closure_action(0, 1, 1, 200.0, 120.0) == TS_CLOSURE_HOLDING);
+    assert(ts_decide_closure_action(0, 1, 0, 0.0, 120.0) == TS_CLOSURE_HOLDING);
+
+    /* Asymmetric diurnal curve: 05:00 min, 15:00 max */
+    assert(fabs(ts_weather_diurnal_factor(5.0 * 60.0) - 0.0) < 1e-6);
+    assert(fabs(ts_weather_diurnal_factor(15.0 * 60.0) - 1.0) < 1e-6);
+
+    printf("[PASS] test_v480_v624_synced_core_features\n");
+}
+
 int main(void) {
     test_cost_calculation();
     test_allocation_constraints_and_gcwr();
@@ -503,6 +546,7 @@ int main(void) {
     test_v300_compare_economic_first();
     test_v260_v340_synced_core_features();
     test_v350_v470_synced_core_features();
-    printf("All C11 core tests passed (16/16).\n");
+    test_v480_v624_synced_core_features();
+    printf("All C11 core tests passed (17/17).\n");
     return 0;
 }

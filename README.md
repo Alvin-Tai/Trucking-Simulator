@@ -50,7 +50,7 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 * **核心业务与算法**：
   * **JS 主引擎**（`frontend/js/services/engineService.js`）：运行完整 **`V5.8.0`** 逻辑，包括大规模订单启发式搜索（DFS / 模拟退火 SA / 最多 5 组去重方案卡）、Load Board 动态货源、Grain Hopper 散粮计量、Reefer 染色柴油独立扣费、订单时间窗、`Pre-Trip / Post-Trip` 检查与实时路网 ETA。
-  * **C11 核心库**（`core/`）：已同步至 **`V4.7.0`** 核心规则（成本、配载、GCWR、Day Cab 450/150/100 mi、Tanker/Wash/Dedicated、Side Skirt、Reefer 3 档与 TRU 工时、Pre-Trip / Post-Trip、单站单次 BOL、`<= 4` 批全排列、365 天日历、货物价值与里程字段）；预置 Emscripten 编译脚本（`wasm/build.sh`），未编译 `.wasm` 时由 `wasmAdapter.js` 无缝运行于 `js-mirror` 模式。
+  * **C11 核心库**（`core/`）：已同步至 **`V6.2.4`** 核心规则（含 Grain 散装约束、路网有效车速、季节倍率与 `0.90x` 保底、Class 8 真实 PM 默认值、FHWA 天气事故风险、自动封路决策与非对称昼夜温差曲线）（成本、配载、GCWR、Day Cab 450/150/100 mi、Tanker/Wash/Dedicated、Side Skirt、Reefer 3 档与 TRU 工时、Pre-Trip / Post-Trip、单站单次 BOL、`<= 4` 批全排列、365 天日历、货物价值与里程字段）；预置 Emscripten 编译脚本（`wasm/build.sh`），未编译 `.wasm` 时由 `wasmAdapter.js` 无缝运行于 `js-mirror` 模式。
 
 * **多线程调度**：`frontend/js/workers/dispatch-worker.js`（支持实时进度上报与随时 **Stop Optimization** 保留最佳方案）
 

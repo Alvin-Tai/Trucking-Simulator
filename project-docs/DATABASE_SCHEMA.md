@@ -1,8 +1,8 @@
-# Database Schema — Trucking Simulator V4.7.0
+# Database Schema — Trucking Simulator V6.2.4
 
 SQLite migrations live in `database/migrations/001_initial_schema.up.sql` and `002_seed_ca_terminals.up.sql` (verified via `tests/test_sqlite_migration.py`). Runtime browser storage uses `localStorage` (`trucking_simulator_v1_state`) at **Schema `v20`** with non-destructive sequential migrations (`001`–`020`) and one-click JSON export/import backup.
 
-## Key Runtime Entities (`Schema v20`)
+## Key Runtime Entities (`Schema v21`)
 - **`schema_version` / `migrations`**: Tracks sequential migrations through **`020_declared_value_and_calendar_clock`**.
 - **`sim_clock`**: Pure anchor-based Global Simulation Clock (`anchor_sim_min`, `anchor_real_ts`, `sim_time_min`, `is_paused`, `time_scale`). Fixed 365-day calendar (`no year`, February fixed at `28` days), displayed as `Mon, Jan 1 · 00:00`.
 - **`settings`**: Singleton company & economic parameters (`USDOT`, optional `KYU`, `hq_terminal_code` default `LA`, `diesel_price_usd_per_gal` default `$6.50`, `reefer_diesel_price_usd_per_gal` `$5.90`, `reefer_ambient_fuel_burn_gph` `0.2`, `driver_cpm_usd` `$0.65`, Dry Van / Tanker / Reefer rates, `avg_speed_mph` `45`, Day Cab policy `450 / 150 / 100 mi` & `$150` hotel / `$2.00/mi` recovery, dock timing `base_dock_minutes: 15`, `minutes_per_pallet: 2`, `drop_hook_minutes: 15`, `liquid_pump_rate_gpm: 100`, `pre_trip_minutes: 15`, `post_trip_minutes: 15`, wash durations/costs, and V4.6.0 PM / TRU service thresholds/durations/costs).

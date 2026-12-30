@@ -1,7 +1,7 @@
 # Trucking Simulator — System Architecture
 
-**Version:** 4.7.0  
-**Status:** Active — Shipped (`Schema v20`)  
+**Version:** 6.2.4  
+**Status:** Active — Shipped (`Schema v21`, UI badge `V5`)  
 **Related Documents:** `PROJECT_SPEC.md`, `DATABASE_SCHEMA.md`, `DISPATCH_ALGORITHM.md`
 
 ---
@@ -18,7 +18,7 @@ Presentation Layer (Vanilla HTML / CSS / ES Modules)
         v
 Application & State Layer
   app.js (bootstrap, 1s partial live tick, settlement banners)
-  storeRepo.js (localStorage Schema v20, migrations 001–020, JSON backup)
+  storeRepo.js (localStorage Schema v21, migrations 001–020, JSON backup)
   clockService.js (pure anchor time derivation, 365-day calendar, live unit phases)
         |
         +-------------------------------+
@@ -31,7 +31,7 @@ Optimization & Core Logic Layer   Data & Routing Layer
   wasmAdapter.js (auto js-mirror)   Leaflet OSM + offline Lower 48 GeoJSON SVG
 ```
 
-## 3. Actual Project Structure (`V4.7.0`)
+## 3. Actual Project Structure (`V6.2.4`)
 ```text
 Trucking-Simulator-V1.0/
 ├── README.md
@@ -62,7 +62,7 @@ Trucking-Simulator-V1.0/
 │           ├── dispatch-worker.js # Background optimizer with Stop & keep best
 │           └── db-worker.js       # OPFS capability probe
 ├── core/
-│   ├── include/trucking_core.h    # C11 API (synced through V4.7.0 helpers)
+│   ├── include/trucking_core.h    # C11 API (synced through V6.2.4 helpers)
 │   ├── src/{cost.c, allocation.c, dispatch.c}
 │   └── tests/test_core.c          # 16/16 strict C11 unit tests
 ├── wasm/build.sh                  # Optional Emscripten build script
@@ -92,10 +92,10 @@ Trucking-Simulator-V1.0/
 - **Settings**: Company profile (`USDOT`/`KYU`), HQ, fuel/rate/speed, Day Cab policy, timing & late penalty, wash, and PM/TRU thresholds/durations/costs.
 
 ## 5. C11 & WebAssembly Integration
-- Pure C11 core (`core/`) is kept strictly warning-free (`gcc -std=c11 -O2 -Wall -Wextra -Werror`) and synced through V4.7.0 core helpers (Reefer 3-mode dyed diesel cost, TRU hours, `Pre-Trip` / `Post-Trip` windows, `pickup_wait_min`, single Check-in/BOL, `<= 4` batch permutations, fixed 365-day calendar & next-month clamping, `declared_value_usd` & odometer fields).
+- Pure C11 core (`core/`) is kept strictly warning-free (`gcc -std=c11 -O2 -Wall -Wextra -Werror`) and synced through V6.2.4 core helpers (Reefer 3-mode dyed diesel cost, TRU hours, `Pre-Trip` / `Post-Trip` windows, `pickup_wait_min`, single Check-in/BOL, `<= 4` batch permutations, fixed 365-day calendar & next-month clamping, `declared_value_usd` & odometer fields).
 - `wasmAdapter.js` automatically runs in `js-mirror` mode when `wasm/trucking_core.wasm` is absent. Local Emscripten builds can be generated with `bash wasm/build.sh`.
 - Large-order heuristic search (DFS / SA / multi-option plans) runs inside `dispatch-worker.js` so the UI never freezes.
 
 ## 6. Data Persistence & Backup
-- Browser persistence uses `localStorage` (`trucking_simulator_v1_state`, **`Schema v20`**) with sequential non-destructive migrations (`001`–`020`) and one-click JSON export/import backup.
+- Browser persistence uses `localStorage` (`trucking_simulator_v1_state`, **`Schema v21`**) with sequential non-destructive migrations (`001`–`020`) and one-click JSON export/import backup.
 - Executable SQLite migrations (`001`/`002`) remain verified in `database/migrations/` for future OPFS/`sqlite-wasm` integration.

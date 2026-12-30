@@ -1,6 +1,6 @@
 # AI Development Rules — Trucking Simulator
 
-**Version:** 1.1.0 (Aligned to V4.7.0 / Schema v20)  
+**Version:** 1.1.0 (Aligned to V6.2.4 / Schema v21)  
 **Applies to:** Gemini and all AI development assistants
 
 ## 1. Role

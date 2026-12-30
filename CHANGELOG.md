@@ -2,6 +2,11 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [6.2.5] - 2026-12-30
+### Changed
+- `core/include/trucking_core.h`、`core/src/cost.c`、`core/tests/test_core.c`: 将 C11 核心库从 `V4.7.0` 完整同步至 **`V6.2.4`** 规则（`Grain Hopper` 散装无托盘约束、综合有效车速、`12` 个月运价倍率与 `0.90x` 保底、Class 8 默认 PM 间隔、FHWA 天气事故风险概率、自动封路动作判定与 `05:00/15:00` 非对称昼夜温差曲线），`gcc -std=c11 -Wall -Wextra -O2 -lm` 零警告通过 **`17/17`** 项测试。
+- `project-docs/`: 同步更新全部 **10 个**项目文档至 **`V6.2.4` / `Schema v21` / UI `V5`**（含 **128 种货物** `COMMODITIES_CATALOG.md`）。
+
 ## [6.2.4] - 2026-12-30
 ### Changed
 - `frontend/js/services/weatherService.js`: 真实度全面校准：

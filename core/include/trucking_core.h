@@ -354,6 +354,79 @@ int ts_generate_batch_orderings(int n, int out_orders[][TS_MAX_ORDERS], int max_
 void ts_calendar_from_abs_day(int abs_day, int *out_month_idx, int *out_day_of_month, int *out_weekday_idx);
 int ts_next_month_delta_minutes(int sim_time_min);
 
+
+/* V4.8.0–V6.2.4 synced core constants & helpers (Grain, RoadGraph, Seasons, Weather, Incidents, PM) */
+#define TS_RATE_MULTIPLIER_FLOOR 0.90
+#define TS_BASE_CRASH_PROB_PER_EDGE_15M 0.00028
+#define TS_DEFAULT_DRY_VAN_RATE 0.000115
+#define TS_DEFAULT_GRAIN_RATE 0.000125
+#define TS_DEFAULT_REEFER_RATE 0.000145
+#define TS_DEFAULT_TANKER_RATE 0.000155
+#define TS_DEFAULT_TRACTOR_PM_WARN_MILES 25000
+#define TS_DEFAULT_TRACTOR_PM_OVERDUE_MILES 30000
+#define TS_DEFAULT_TRAILER_PM_WARN_MILES 30000
+#define TS_DEFAULT_TRAILER_PM_OVERDUE_MILES 40000
+#define TS_DEFAULT_TRU_PM_WARN_HOURS 1500
+#define TS_DEFAULT_TRU_PM_OVERDUE_HOURS 2000
+
+typedef enum {
+    TS_WX_CLEAR = 0,
+    TS_WX_PARTLY_CLOUDY = 1,
+    TS_WX_BREEZY = 2,
+    TS_WX_LIGHT_RAIN = 3,
+    TS_WX_LIGHT_FOG = 4,
+    TS_WX_HIGH_WIND = 5,
+    TS_WX_HEAVY_RAIN = 6,
+    TS_WX_DUST_STORM = 7,
+    TS_WX_SNOW = 8,
+    TS_WX_TULE_FOG = 9,
+    TS_WX_FLASH_FLOOD = 10,
+    TS_WX_BLIZZARD = 11
+} ts_weather_code_t;
+
+typedef enum {
+    TS_CLOSURE_NONE = 0,
+    TS_CLOSURE_TRAPPED = 1,
+    TS_CLOSURE_DETOURING = 2,
+    TS_CLOSURE_HOLDING = 3
+} ts_closure_action_t;
+
+/* Grain Hopper bulk-only constraint (V4.10.0) */
+int ts_grain_fits_capacity(
+    double weight_lbs, double volume_cuft, int pallet_count,
+    double max_payload_lbs, double max_volume_cuft
+);
+
+/* RoadGraph effective edge speed combining traffic, work zone, weather & incidents (V5.1–V6.2) */
+double ts_calc_effective_edge_speed_mph(
+    double base_speed_mph,
+    double traffic_speed_mult,
+    double work_zone_mult,
+    double weather_speed_mult,
+    double incident_speed_mult,
+    int is_closed
+);
+
+/* Seasons & dynamic load pricing (V6.0.0) */
+double ts_get_season_month_multiplier(int month_idx);
+double ts_apply_rate_floor(double combined_mult);
+double ts_calc_dynamic_rate_per_lb_mile(
+    double base_rate, double month_mult, double holiday_mult, double spot_jitter
+);
+
+/* FHWA-calibrated weather-linked NPC crash risk & automatic closure action (V6.2.0) */
+double ts_get_weather_crash_mult(ts_weather_code_t wx);
+double ts_get_edge_crash_prob_15m(
+    int is_urban, ts_weather_code_t wx, double hour_of_day, int is_closed
+);
+ts_closure_action_t ts_decide_closure_action(
+    int on_closed_edge, int ahead_closed, int can_detour,
+    double detour_eta_min, double wait_eta_min
+);
+
+/* Asymmetric minute-smooth diurnal temperature curve: 05:00 low, 15:00 peak (V6.2.4) */
+double ts_weather_diurnal_factor(double min_of_day);
+
 #ifdef __cplusplus
 }
 #endif
