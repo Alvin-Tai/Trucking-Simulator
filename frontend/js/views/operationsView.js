@@ -703,7 +703,7 @@ export function renderOperationsView(container, ctx) {
     const relOrders = prepareRelativeOrdersForPlanner(openOrders, plannedAtMin);
 
     if (dispatchWorker) dispatchWorker.terminate();
-    dispatchWorker = new Worker('js/workers/dispatch-worker.js?v=5.2.0', { type: 'module' });
+    dispatchWorker = new Worker('js/workers/dispatch-worker.js?v=5.9.2', { type: 'module' });
     const jobId = ++activeJobId;
     stopBtn.disabled = false;
 
@@ -1117,28 +1117,40 @@ function getMergedRenderChains(renderSegs, roadGraph) {
   const cached = mergedChainCache.get(renderSegs);
   if (cached) return cached;
 
+  // V5.9.2: Build per-highway index so legacy pre-V5.9 ca_render.json edge_ids
+  // seamlessly remap to the nearest ~10 mi sub-edge without dropping any curved road!
+  const hwEdges = new Map();
+  if (roadGraph?.edges && roadGraph?.nodes) {
+    for (const e of roadGraph.edges.values()) {
+      const u = roadGraph.nodes.get(e.from);
+      const v = roadGraph.nodes.get(e.to);
+      if (!u || !v) continue;
+      if (!hwEdges.has(e.highway)) hwEdges.set(e.highway, []);
+      hwEdges.get(e.highway).push({ id: e.id, alat: u.lat, alng: u.lng, blat: v.lat, blng: v.lng });
+    }
+  }
   const filtered = [];
   for (const seg of renderSegs) {
     if (!seg?.coords || seg.coords.length < 2) continue;
-    const e = roadGraph?.edges?.get(seg.edge_id);
-    if (e && roadGraph?.nodes) {
-      const u = roadGraph.nodes.get(e.from);
-      const v = roadGraph.nodes.get(e.to);
-      if (u && v) {
+    let eid = seg.edge_id;
+    if (roadGraph?.edges && !roadGraph.edges.has(eid)) {
+      const list = hwEdges.get(seg.hw);
+      if (list && list.length > 0) {
         const mid = seg.coords[Math.floor(seg.coords.length / 2)];
-        const dx = v.lng - u.lng;
-        const dy = v.lat - u.lat;
-        const denom = dx * dx + dy * dy;
-        if (denom > 0) {
-          const t = ((mid[1] - u.lng) * dx + (mid[0] - u.lat) * dy) / denom;
-          const tClamp = Math.max(0, Math.min(1, t));
-          const distMi = haversineMiFast(mid[0], mid[1], u.lat + tClamp * dy, u.lng + tClamp * dx);
-          // Drop stray unmodeled stubs (e.g. Antioch/Discovery Bay SR-4 fragments)
-          if ((t < -0.35 || t > 1.35) && distMi > 2.5) continue;
+        let bestId = eid;
+        let bestD = Infinity;
+        for (const item of list) {
+          const dx = item.blng - item.alng;
+          const dy = item.blat - item.alat;
+          const denom = dx * dx + dy * dy;
+          const t = denom > 0 ? Math.max(0, Math.min(1, ((mid[1] - item.alng) * dx + (mid[0] - item.alat) * dy) / denom)) : 0;
+          const d = haversineMiFast(mid[0], mid[1], item.alat + t * dy, item.alng + t * dx);
+          if (d < bestD) { bestD = d; bestId = item.id; }
         }
+        eid = bestId;
       }
     }
-    filtered.push(seg);
+    filtered.push(eid === seg.edge_id ? seg : { ...seg, edge_id: eid });
   }
 
   // Group by (hw, edge_id) and greedily chain segments touching within 0.08 mi

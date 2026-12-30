@@ -2,6 +2,23 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [5.9.3] - 2026-12-30
+### Added
+- **Completed `SR-4` (`CA-4`) Corridor (`data/roads/states/ca.json`)**:
+  - Extended `SR-4` west from Stockton (`I-5 / SR-4`) through Middle River, Discovery Bay, Brentwood, Antioch, Pittsburg, and Martinez (`I-680`) to East Bay (`I-80`), completing the full **Bay Area ↔ Stockton (`SR-99`)** link (`+14` directed edges, `66.28 mi` EB total).
+  - Verified **`SR-99` (`CA-99`)** is already 100% connected from Wheeler Ridge (`I-5`) to Red Bluff (`I-5`) (`120` directed edges, `61` nodes, `1` component).
+  - Total road graph: **`473` nodes / `1030` directed edges**.
+- **Docs**: Updated `README.md` (`V5.9.3`) and bumped `frontend/index.html` to `js/app.js?v=5.9.3` (UI badge stays **`V5`**).
+
+## [5.9.2] - 2026-12-30
+### Fixed
+- **Restored Curved Highway Segments & Remapped `10 mi` `edge_id`s (`frontend/js/views/operationsView.js`)**:
+  - Removed the overly aggressive `(t < -0.35 || t > 1.35) && dist > 2.5 mi` trimmer added in `V5.9.0` that dropped valid curved segments along `I-80` Tahoe, `US-101` Santa Barbara, `SR-99` Visalia/Delano/Oroville, and Riverside.
+  - Added automatic spatial remapping inside `getMergedRenderChains()` so existing `ca_render.json` polylines referencing pre-`V5.9.0` `15 mi` `edge_id`s bind cleanly to the nearest `~10 mi` sub-edge on the same highway (zero GIS re-fetch needed).
+- **Web Worker Cache-Bust (`frontend/js/views/operationsView.js`, `frontend/js/workers/dispatch-worker.js`)**:
+  - Bumped `dispatch-worker.js?v=5.2.0` → **`?v=5.9.2`** and its `engineService.js` import to **`?v=5.9.2`** so the browser stops running a cached pre-`V5.9.1` optimizer inside the worker (fixing the 3-tractor fallback on `LD-0100`/`LD-0101`).
+- **Docs**: Updated `README.md` (`V5.9.2`) and bumped `frontend/index.html` to `js/app.js?v=5.9.2` (UI badge stays **`V5`**).
+
 ## [5.9.1] - 2026-12-30
 ### Fixed
 - **PDP Insertion Tie-Break & Dirty Tanker Guard (`frontend/js/services/engineService.js`)**:
