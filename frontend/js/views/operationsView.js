@@ -1597,7 +1597,7 @@ function initMap(mapEl, ctx) {
       markerPane.style.zIndex = '650';
       // V6.2.1: Dedicated HQ pane strictly above all markers, cones, incidents, and terminals
       const hqPane = leafletMap.createPane('hqTopPane');
-      hqPane.style.zIndex = '800';
+      hqPane.style.zIndex = '680';
       // V5.7.3: Dedicated SVG renderer for top markers so preferCanvas does NOT
       // create a full-viewport <canvas> on z-index 650 that blocks road clicks below.
       const topMarkerRenderer = window.L.svg({ pane: 'markersTopPane' });

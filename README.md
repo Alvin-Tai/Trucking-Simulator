@@ -1,6 +1,6 @@
 # Trucking Simulator
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V6.2.2**（界面徽章显示大版本 **`V5`**）。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V6.2.4**（界面徽章显示大版本 **`V5`**）。
 
 ## 1. 项目介绍
 
@@ -26,7 +26,7 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 * **解耦两层高精高速路网 + 实时交通与施工（V5.0–V5.8）**：
   * **逻辑路网层**（`data/roads/states/ca.json`）：**473** 节点 / **1030** 条约 `10 mi` 真实里程有向边（含南加货运走廊 `I-110`、`SR-47`、`SR-22`、`SR-57` 与 `I-10` 圣塔莫尼卡段，以及 6 个跨州 `BORDER_*` 接口节点）+ **20 个真实休息站/卡车站**，驱动 Dijkstra 动态寻路、实时 ETA 与绕行。
-  * **纯官方视觉渲染层**（`data/roads/states/ca_render.json`）：直接拉取 **USDOT BTS NTAD National Highway System (NHS)** 官方矢量折线（含 Caltrans `SHS_<num>` `ROUTEID` 匹配），前端配合 **`preferCanvas: true` + `L.canvas({ tolerance: 8 })`**、全缩放级别 **双向双线渲染**（右行偏移模拟真实双向车道）、独立 **`L.svg({ pane: 'markersTopPane' })`** 顶层标记层，以及最高优先级 **`hqTopPane`（`zIndex: 800`）** 确保 **HQ 总部标记永远不被任何元素遮挡**、圆头接缝平滑、同公路悬空小缺口自动桥接（`WeakMap` 缓存），以及 **立交桥端点越界校验**（确保封路与拥堵绝不溢出到两端的立交桥外）。
+  * **纯官方视觉渲染层**（`data/roads/states/ca_render.json`）：直接拉取 **USDOT BTS NTAD National Highway System (NHS)** 官方矢量折线（含 Caltrans `SHS_<num>` `ROUTEID` 匹配），前端配合 **`preferCanvas: true` + `L.canvas({ tolerance: 8 })`**、全缩放级别 **双向双线渲染**（右行偏移模拟真实双向车道）、独立 **`L.svg({ pane: 'markersTopPane' })`** 顶层标记层，以及最高优先级 **`hqTopPane`（`zIndex: 680`）** 确保 **HQ 总部标记永远不被任何元素遮挡**、圆头接缝平滑、同公路悬空小缺口自动桥接（`WeakMap` 缓存），以及 **立交桥端点越界校验**（确保封路与拥堵绝不溢出到两端的立交桥外）。
   * **实时路况与施工**：每 **10 分钟** 演进的 **Caltrans D7 / PeMS** 校准路况（早晚高峰、周五加重、周末午后、热点高速与南加瓶颈节点）、**施工占道（`3–8` 处，锥筒图标、降速保底 `10 mph`、上游拥堵回溢）** 与 **单向封路（`0–2` 处、优先夜间、前方 `50 mi` 有车保护与 8 城连通性校验）**。
 
 * **四季、节日日历与动态运价（V6.0）**：
@@ -46,7 +46,7 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 ## 2. 技术架构
 
-* **前端界面**：原生 HTML + CSS + JavaScript（ES Modules，无重型框架）；UI 主版本徽章仅显示大版本（**`V5`**）；主入口 `js/app.js?v=6.2.2`
+* **前端界面**：原生 HTML + CSS + JavaScript（ES Modules，无重型框架）；UI 主版本徽章仅显示大版本（**`V5`**）；主入口 `js/app.js?v=6.2.4`
 
 * **核心业务与算法**：
   * **JS 主引擎**（`frontend/js/services/engineService.js`）：运行完整 **`V5.8.0`** 逻辑，包括大规模订单启发式搜索（DFS / 模拟退火 SA / 最多 5 组去重方案卡）、Load Board 动态货源、Grain Hopper 散粮计量、Reefer 染色柴油独立扣费、订单时间窗、`Pre-Trip / Post-Trip` 检查与实时路网 ETA。

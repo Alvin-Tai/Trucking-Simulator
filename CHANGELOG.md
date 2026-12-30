@@ -2,6 +2,21 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [6.2.4] - 2026-12-30
+### Changed
+- `frontend/js/services/weatherService.js`: 真实度全面校准：
+  - **12 个月平滑气温插值**：消除 `2/28 → 3/1` 跨季骤升 `12–21°F` 的断层，并还原加州沿海（Bay Area / Central Coast / SoCal）9 月偏暖的 Indian Summer。
+  - **非对称分钟级日温曲线**：最低点 `05:00`、最高点 **`15:00`**（升温 10h / 降温 14h）；阴雨/雾天改为缩小昼夜温差（夜间保温、午后降温），不再无差别扣减 `-7°F`。
+  - **NOAA/WRCC 真实概率与时段偏置**：下调 `blizzard`（`14% → 4%`）、`tule_fog`（`20% → 9%`）、`flash_flood`（`2% → 0.4–0.5%`）、`north_interior` 降雪（`14% → 4%`）；浓雾集中在 `22:00–10:00`，沙漠雷暴/沙尘暴集中在 `13:00–20:00`。
+  - **天气锋面持续性**：相邻 3 小时块增加确定性持续权重（约 `62%` 延续上一时段天气），避免 `Blizzard → Sunny → Blizzard` 跳变。
+  - **真实天气预报误差**：72h 预报随提前量逐渐降低准确度（`Today` ~90% / `±2°F` → `Tomorrow` ~75% / `±4°F` → `+2d` ~58% / `±6°F`），误差只会偏移至相近天气类型，且当天内刷新保持稳定。
+- `frontend/index.html`、`README.md`、`CHANGELOG.md`: 更新版本号至 `6.2.4`。
+
+## [6.2.3] - 2026-12-30
+### Fixed
+- `frontend/js/views/operationsView.js`: 将 `hqTopPane` 的 `zIndex` 从 `800` 调整为 `680`（高于 `markersTopPane` `650` 上所有标记、锥筒、事故三角与枢纽，同时低于 Leaflet 默认 `popupPane` `700`），修复黄点 **HQ Terminal** 盖住地图弹窗的问题。
+- `frontend/index.html`、`README.md`、`CHANGELOG.md`: 更新版本号至 `6.2.3`。
+
 ## [6.2.2] - 2026-12-30
 ### Fixed
 - `frontend/js/views/operationsView.js`:
