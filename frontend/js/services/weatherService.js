@@ -177,13 +177,15 @@ export const CLIMATE_REGIONS = [
 export const WEATHER_DEFS = {
   clear:         { label: 'Sunny',            icon: '☀️', speedMult: 1.00, severity: 'none',     overlayColor: null,      closesRoad: false },
   partly_cloudy: { label: 'Partly Cloudy',    icon: '⛅', speedMult: 1.00, severity: 'none',     overlayColor: null,      closesRoad: false },
-  breezy:        { label: 'Breezy',           icon: '💨', speedMult: 0.90, severity: 'mild',     overlayColor: '#64748b', closesRoad: false },
-  light_rain:    { label: 'Light Rain',       icon: '🌦️', speedMult: 0.90, severity: 'mild',     overlayColor: '#38bdf8', closesRoad: false },
-  light_fog:     { label: 'Light Fog',        icon: '🌫️', speedMult: 0.78, severity: 'moderate', overlayColor: '#94a3b8', closesRoad: false },
-  heavy_rain:    { label: 'Heavy Rain',       icon: '🌧️', speedMult: 0.75, severity: 'moderate', overlayColor: '#0284c7', closesRoad: false },
-  high_wind:     { label: 'High Wind',        icon: '🌬️', speedMult: 0.75, severity: 'moderate', overlayColor: '#8b5cf6', closesRoad: false },
-  tule_fog:      { label: 'Dense Tule Fog',   icon: '🌁', speedMult: 0.58, severity: 'high',     overlayColor: '#475569', closesRoad: false },
-  snow:          { label: 'Snow / Chains',    icon: '🌨️', speedMult: 0.60, severity: 'high',     overlayColor: '#3b82f6', closesRoad: false },
+  // V6.3.0: Recalibrated to California 55 mph truck speed limit baseline (light weather
+  // mostly slows passenger cars from 65-70 mph down toward 55 mph, not trucks below 45 mph).
+  breezy:        { label: 'Breezy',           icon: '💨', speedMult: 0.96, severity: 'mild',     overlayColor: '#64748b', closesRoad: false },
+  light_rain:    { label: 'Light Rain',       icon: '🌦️', speedMult: 0.95, severity: 'mild',     overlayColor: '#38bdf8', closesRoad: false },
+  light_fog:     { label: 'Light Fog',        icon: '🌫️', speedMult: 0.90, severity: 'moderate', overlayColor: '#94a3b8', closesRoad: false },
+  heavy_rain:    { label: 'Heavy Rain',       icon: '🌧️', speedMult: 0.84, severity: 'moderate', overlayColor: '#0284c7', closesRoad: false },
+  high_wind:     { label: 'High Wind',        icon: '🌬️', speedMult: 0.82, severity: 'moderate', overlayColor: '#8b5cf6', closesRoad: false },
+  tule_fog:      { label: 'Dense Tule Fog',   icon: '🌁', speedMult: 0.60, severity: 'high',     overlayColor: '#475569', closesRoad: false },
+  snow:          { label: 'Snow / Chains',    icon: '🌨️', speedMult: 0.58, severity: 'high',     overlayColor: '#3b82f6', closesRoad: false },
   dust_storm:    { label: 'Dust Storm',       icon: '🏜️', speedMult: 0.55, severity: 'high',     overlayColor: '#d97706', closesRoad: false },
   blizzard:      { label: 'Blizzard',         icon: '❄️', speedMult: 0.00, severity: 'severe',   overlayColor: '#4338ca', closesRoad: true  },
   flash_flood:   { label: 'Flash Flood',      icon: '⛈️', speedMult: 0.00, severity: 'severe',   overlayColor: '#1d4ed8', closesRoad: true  },

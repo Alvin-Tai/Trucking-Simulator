@@ -2,6 +2,16 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [6.3.0] - 2026-12-30
+- `frontend/js/services/weatherService.js`: 按加州法定 **`55 mph`** 卡车最高限速重新标定 `WEATHER_DEFS` 的 `speedMult`（`breezy` `0.90 -> 0.96`、`light_rain` `0.90 -> 0.95`、`light_fog` `0.78 -> 0.90`、`heavy_rain` `0.75 -> 0.84`、`high_wind` `0.75 -> 0.82`、`tule_fog` `0.58 -> 0.60`、`snow` `0.60 -> 0.58`），消除轻雾/轻雨导致整片中央谷地无差别染黄的失真现象，同时保留浓雾（Tule Fog）与降雪防滑链的明显降速。
+- `frontend/js/services/trafficService.js`:
+  - 新增统一口径函数 `getEffectiveEdgeSpeedInfo(edge)`，集中计算叠加日常车流、施工、天气、事故后的有效车速、比例与状态分级；`getTrafficSummary(roadGraph)` 现复用同一函数（并新增 `emergencyClosed` 计数），确保图例数字与地图染色 1:1 严格一致。
+  - 新增平滑连续时段曲线 `getPeakCurveFactor(simTimeMin)`，消除整点切换的阶跃跳变。
+  - 潮汐拥堵偏置（`getTidalBias`）由写死的 `SB/WB` 改为按**指向最近加州核心都市圈**（`LA`/`LB`/`SD`/`SF`/`OAK`/`SAC`/`FRS`/`STK`）的向量夹角计算：早高峰进城加重、晚高峰出城加重。
+  - 空间传播升级为**按同公路同方向向上游 2 跳衰减回堵**（`buildUpstreamSpillbackMap`），由瓶颈、施工、事故及拥堵路段向后排队，不再无差别散点扩散。
+- `frontend/js/views/ops/opsMapLayer.js`: 复用 `getEffectiveEdgeSpeedInfo()` 与 `counts.emergencyClosed`，移除重复的有效车速比计算。
+- `frontend/index.html`、`README.md`、`CHANGELOG.md`、`project-docs/SESSION_HANDOFF.md`、`project-docs/TEST_REPORT.md`: 更新版本号至 **`6.3.0`**（顶栏徽章保持 **`V5`**），同步修正 `README.md` 有向边数为 `1,076`。
+
 ## [6.2.12] - 2026-12-30
 - `frontend/js/views/operationsView.js`: 手动调车（Equipment Repositioning）正式接入动态交通流——`#repoPreviewBtn` 现与货运规划一致，通过 `ctx.roadGraph.buildLiveTravelMinutesMap()` 注入 `live_travel_minutes_map`，并优先使用 `ctx.roadGraph.getDistance(a, b, { mode: 'time' })` 计算避开封路的实时路径；预览表 `Route Preview` 与 `Makespan` KPI 新增实时驾驶耗时及相对静态均速的拥堵差值提示（`+XXm traffic` / `faster` / `live`）。
 - `frontend/index.html`、`CHANGELOG.md`: 更新版本号至 `6.2.12`。

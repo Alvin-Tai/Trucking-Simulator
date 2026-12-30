@@ -1,4 +1,4 @@
-import { TRAFFIC_COLORS, worseTrafficState, getTrafficSummary } from '../../services/trafficService.js';
+import { TRAFFIC_COLORS, worseTrafficState, getTrafficSummary, getEffectiveEdgeSpeedInfo } from '../../services/trafficService.js';
 import { formatSimClock } from '../../services/clockService.js';
 
 let leafletMap = null;
@@ -255,21 +255,7 @@ function formatTrafficBadge(e, showEnd = true) {
     const endTxt = (showEnd && e.roadwork_end_min != null) ? ` · Ends ${formatSimClock(e.roadwork_end_min, false)}` : '';
     return `Closed${endTxt}`;
   }
-  const baseSpeed = Math.max(1, Number(e.base_speed_mph || 55));
-  const base = baseSpeed * Number(e.speed_multiplier || 1);
-  const workMult = Number(e.work_zone_multiplier ?? 1);
-  const wxMult = Number(e.weather_speed_mult ?? 1);
-  const incMult = Number(e.incident_speed_mult ?? 1);
-  const effWork = workMult < 1 ? workMult : 1;
-  const effWx = (wxMult > 0 && wxMult < 1) ? wxMult : 1;
-  const effInc = (incMult > 0 && incMult < 1) ? incMult : 1;
-  const rawMph = base * effWork * effWx * effInc;
-  const mph = Math.round((effWx < 1 || effInc < 1) ? Math.max(5, rawMph) : (effWork < 1 ? Math.max(10, rawMph) : rawMph));
-  const effRatio = mph / baseSpeed;
-  const baseSt = e.traffic_state || 'clear';
-  const label = (baseSt === 'congested' || effRatio < 0.55)
-    ? 'Congested'
-    : ((baseSt === 'slow' || effRatio < 0.85) ? 'Slow' : 'Free Flow');
+  const { mph, label } = getEffectiveEdgeSpeedInfo(e);
   const incSuffix = e.incident_label
     ? ` (${e.incident_label}${(showEnd && e.incident_end_min != null) ? ` · Clears ${formatSimClock(e.incident_end_min, false)}` : ''})`
     : '';
@@ -292,7 +278,7 @@ function buildTrafficLegendHtml(ctx) {
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:14px;height:3px;background:#eab308;border-radius:2px;"></span>Slow (${counts.slow})</div>
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:14px;height:3px;background:#ef4444;border-radius:2px;"></span>Congested (${counts.congested})</div>
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:14px;height:0;flex-shrink:0;border-top:3px dashed #475569;"></span>Closed · Work (${closedCnt})</div>
-    <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><span style="display:inline-block;width:14px;height:0;flex-shrink:0;border-top:3px dashed #991b1b;"></span>Closed · Crash/Weather (${Array.from(ctx.roadGraph.edges.values()).filter((e) => e.incident_closed || e.weather_closed).length})</div>
+    <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><span style="display:inline-block;width:14px;height:0;flex-shrink:0;border-top:3px dashed #991b1b;"></span>Closed · Crash/Weather (${counts.emergencyClosed || 0})</div>
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;">${CONE_ICON_SVG(false)}<span>Road Work (${laneCnt})</span></div>
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;">${CONE_ICON_SVG(true)}<span>Full Closure (${rwEvents.filter((ev) => ev.type === 'full_closure').length})</span></div>
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;">${INCIDENT_ICON_SVG(false)}<span>Incidents (${(Array.isArray(ctx.repo?.state?.incidents?.events) ? ctx.repo.state.incidents.events.length : 0)})</span></div>
@@ -332,14 +318,8 @@ export function refreshTrafficMapLayers(ctx) {
     let worst = rep.traffic_state || 'clear';
     const hwSet = new Set();
     for (const x of list) {
-      let xState = x.traffic_state || 'clear';
-      const xSpdMult = Number(x.speed_multiplier ?? 1)
-        * (Number(x.work_zone_multiplier ?? 1) < 1 ? Number(x.work_zone_multiplier) : 1)
-        * ((Number(x.weather_speed_mult ?? 1) > 0 && Number(x.weather_speed_mult ?? 1) < 1) ? Number(x.weather_speed_mult) : 1)
-        * ((Number(x.incident_speed_mult ?? 1) > 0 && Number(x.incident_speed_mult ?? 1) < 1) ? Number(x.incident_speed_mult) : 1);
-      if (xSpdMult < 0.55) xState = worseTrafficState(xState, 'congested');
-      else if (xSpdMult < 0.85) xState = worseTrafficState(xState, 'slow');
-      worst = worseTrafficState(worst, xState);
+      const info = getEffectiveEdgeSpeedInfo(x);
+      if (!info.isClosed) worst = worseTrafficState(worst, info.state);
       hwSet.add(x.highway);
     }
     const hws = Array.from(hwSet).join(' / ');

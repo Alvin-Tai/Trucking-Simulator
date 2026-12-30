@@ -1,13 +1,15 @@
-# Test Report — Trucking Simulator V6.2.12
+# Test Report — Trucking Simulator V6.3.0
 
 Executed in sandbox (`gcc`, `node v18.20.4`, `Python 3 / stdlib sqlite3`) on `2026-12-30`.
+
+- **V6.3.0 Traffic & Weather Realism Verification (`2026-12-30`)**: `node tests/test_js_suite.mjs` **`54/54 PASS`**; targeted assertions verified `light_fog` (`50 mph`, `clear`), `tule_fog` (`33 mph`, `slow`), smooth peak ramp (`06:45=0.82` -> `08:00=1.10`), and 1:1 legend/map `getTrafficSummary` parity.
 
 ## Executed & Passed
 1. **Pure C11 Core Unit Tests (`17/17 PASS`)**
    - Command: `gcc -std=c11 -O2 -Wall -Wextra -Werror -Icore/include core/src/*.c core/tests/*.c -lm -o /tmp/test_core && /tmp/test_core`
    - Covers: cost calculation, federal `80,000 lbs` GCWR & allocation, Multi-Stop/PDP/Bobtail/Empty Reposition, joint tractor-trailer selection, Day Cab `450 mi` hard max & two-tier hotel/recovery fees, dock/preload/late penalty, economic-first comparator (`compare_plans`), V2.6.0–V3.4.0 synced helpers, and **`test_v350_v470_synced_core_features`** (Reefer 3-mode dyed diesel cost, TRU engine hours, Pre/Post-Trip windows, `pickup_wait_min`, single Check-in/BOL per terminal stop, exact `<= 4` batch permutations, odometer accumulation, fixed 365-day calendar & next-month clamping).
 
-2. **JavaScript Integration & End-to-End Logic Suite (`42/42 PASS`)**
+2. **JavaScript Integration & End-to-End Logic Suite (`54/54 PASS`)**
    - Command: `node tests/test_js_suite.mjs`
    - Syntax checks passed via `node --check` on all modified JS modules.
    - Latest V4.x tests verified:

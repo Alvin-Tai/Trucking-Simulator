@@ -1,6 +1,6 @@
-# Session Handoff — Trucking Simulator V6.2.12
+# Session Handoff — Trucking Simulator V6.3.0
 
-- **Current Version**: **`V6.2.12`** (`Schema v21`, `js/app.js?v=6.2.12`, UI header badge displays major version **`V5`** only).
+- **Current Version**: **`V6.3.0`** (`Schema v21`, `js/app.js?v=6.3.0`, UI header badge displays major version **`V5`** only).
 - **Road Graph (`data/roads/states/ca.json`)**: **`496` nodes / `1,076` directed edges** (`8` CA terminals, `20` rest areas, `10` tractors, `8` trailers, `128` commodities, `20` holidays, `10` CA microclimate regions).
 - **Verified Tests (2026-12-30)**: JS integration **`54/54 PASS`**, C11 core (`core/`, synced through `V6.2.4`) **`17/17 PASS`** (zero warnings under `-std=c11 -O2 -Wall -Wextra -Werror`), SQLite migration **`PASS`**.
 - **Environment Target**: macOS Intel (`x86_64`) + VS Code + Python 3 / Node.js 18+ (`bash start.command` or `npm start`).
@@ -11,7 +11,8 @@
 - **UI & Pricing Rules**: UI badge shows major version only (`V5`). Vehicles/parts use new-vehicle MSRP (`msrp_usd`) with `Verified`/`Estimated`/`User Defined` labels. Keep existing Tanker `Clean`/`Dirty` badges. Do **not** bring up Dealer "Estimated badge clipping".
 - **No Unrequested Edits**: Do not modify code during discussion-only turns; do not implement deferred roadmap items until explicitly approved.
 
-## Recently Completed (`V6.2.7`–`V6.2.12`)
+## Recently Completed (`V6.2.7`–`V6.3.0`)
+- **`V6.3.0`**: Recalibrated `WEATHER_DEFS` `speedMult` to California `55 mph` truck baseline; extracted shared `getEffectiveEdgeSpeedInfo()` so legend counts, popups, and map colors match 1:1; added smooth peak curve (`getPeakCurveFactor`), metro-core vector tidal flow (`getTidalBias`), and 2-hop upstream queue spillback (`buildUpstreamSpillbackMap`); fixed `README.md` version and `1,076` edge count.
 - **`V6.2.7`–`V6.2.9`**: Fixed `incident_closed`/`weather_closed` road coloring (`#64748b` work vs `#991b1b` crash/weather), effective speed ratio status/color (`<55%` red / `<85%` yellow), road-snapped icon anti-overlap, lowered `severe` crash cap (`1.5%` / `3.5%` bad wx, max `1` concurrent full closure).
 - **`V6.2.10`–`V6.2.11`**: Added North CA **US-101** (`+23` nodes / `+46` edges) to `ca.json`; enforced `10 mi` snap distance cap in `getMergedRenderChains()` even when `edge_id` already exists in `ca.json`.
 - **`V6.2.12`**: Wired **Manual Repositioning (`Equipment Repositioning`)** to live traffic flow (`live_travel_minutes_map` + `roadGraph.getDistance(..., { mode: 'time' })` + `Route Preview` & `Makespan (Live)` traffic delta badges).
