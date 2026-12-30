@@ -14,6 +14,7 @@ import { renderWashView, refreshWashLivePanel } from './views/washView.js';
 import { renderCalendarView } from './views/calendarView.js';
 import { renderWeatherView, refreshWeatherMapSize } from './views/weatherView.js';
 import { applyWeatherToGraph } from './services/weatherService.js';
+import { advanceIncidentsTo, applyIncidentsToGraph, exportIncidentsSnapshot, getIncidentSpillbackSet, evaluateDispatchClosures } from './services/incidentService.js';
 import { calendarFromAbsDay } from './services/clockService.js';
 import { getSeasonForMonth } from './services/seasonService.js';
 import { getActiveHolidayContext } from './services/holidayService.js';
@@ -86,28 +87,56 @@ async function bootstrap() {
     // V5.1.0 / V5.3.0: Restore & advance 15-min live roadwork + traffic state machines
     const syncTrafficNow = (persist = true) => {
       const nowSim = Number(repo.ensureClockState().sim_time_min || 0);
+      applyWeatherToGraph(roadGraph, nowSim);
       const rwRes = advanceRoadworkTo(roadGraph, repo.state.roadwork, nowSim, repo.state.active_dispatches || []);
       if (rwRes.changed) {
         repo.state.roadwork = exportRoadworkSnapshot(rwRes.events, rwRes.tickMin);
       }
+      const incRes = advanceIncidentsTo(roadGraph, repo.state.incidents, nowSim, Math.random);
       const spillbackIds = getUpstreamSpillbackSet(roadGraph, rwRes.events);
+      for (const eid of getIncidentSpillbackSet(roadGraph, incRes.events)) {
+        spillbackIds.add(eid);
+      }
       const saved = repo.state.traffic;
       const res = advanceTrafficTo(roadGraph, saved?.last_tick_min ?? null, nowSim, Math.random, spillbackIds);
       if (res.changed) {
         repo.state.traffic = exportTrafficSnapshot(roadGraph, res.tickMin);
       }
-      if ((rwRes.changed || res.changed) && persist) repo.save();
+      const closureEval = evaluateDispatchClosures(
+        roadGraph,
+        repo.state.active_dispatches || [],
+        nowSim,
+        incRes.alertedKeys,
+        repo.state.equipment_units || []
+      );
+      if (typeof ctx !== 'undefined') ctx.dispatchClosureStatus = closureEval.statusByTractor;
+      const alertChanged = closureEval.updatedAlertKeys.length !== (repo.state.incidents?.alerted_keys?.length || 0);
+      if (incRes.changed || alertChanged) {
+        repo.state.incidents = exportIncidentsSnapshot(incRes.events, incRes.tickMin, closureEval.updatedAlertKeys);
+      }
+      for (const al of closureEval.newAlerts) {
+        const msg = al.status === 'trapped'
+          ? `${al.tractorLabel} trapped on ${al.highway} (${al.direction}) due to ${al.reason}. Waiting for reopening.`
+          : al.status === 'detouring'
+            ? `${al.tractorLabel} detouring around ${al.highway} (${al.direction}) ${al.reason}.`
+            : `${al.tractorLabel} holding ahead of ${al.highway} (${al.direction}) ${al.reason}.`;
+        showBanner(msg, al.status === 'trapped' ? 'error' : 'info');
+      }
+      if ((rwRes.changed || incRes.changed || alertChanged || res.changed) && persist) repo.save();
       return res;
     };
     if (repo.state.roadwork && Array.isArray(repo.state.roadwork.events)) {
       applyRoadworkToGraph(roadGraph, repo.state.roadwork.events);
     }
+    if (repo.state.incidents && Array.isArray(repo.state.incidents.events)) {
+      applyIncidentsToGraph(roadGraph, repo.state.incidents.events);
+    }
     if (repo.state.traffic && repo.state.traffic.last_tick_min != null) {
       applyTrafficSnapshot(roadGraph, repo.state.traffic);
     }
-    syncTrafficNow(true);
 
-    const ctx = { terminals, routing, roadGraph, roadRender, catalog, partsCatalog, reeferUnits, commodities, geoJson, repo, wasm, showBanner, clearOpsPreviews, renderAll: () => {} };
+    const ctx = { terminals, routing, roadGraph, roadRender, catalog, partsCatalog, reeferUnits, commodities, geoJson, repo, wasm, showBanner, clearOpsPreviews, dispatchClosureStatus: new Map(), renderAll: () => {} };
+    syncTrafficNow(true);
     repo.syncLoadBoardNow({ commodities, routing, terminals });
     ctx.renderAll = () => {
       renderOperationsView(document.getElementById('tab-operations'), ctx);

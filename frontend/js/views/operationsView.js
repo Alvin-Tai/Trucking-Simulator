@@ -1223,7 +1223,16 @@ function formatWeatherLine(e) {
   return `Weather: ${e.weather_icon || ''} ${e.weather_label}<br/>`;
 }
 
+function INCIDENT_ICON_SVG(isSevere = false) {
+  const fill = isSevere ? '#b91c1c' : '#ef4444';
+  return `<svg width="16" height="16" viewBox="0 0 24 24" style="display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,0.45));"><path d="M12 2L1 21h22L12 2z" fill="${fill}" stroke="#ffffff" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 9v5" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.5" r="1.2" fill="#ffffff"/></svg>`;
+}
+
 function formatTrafficBadge(e, showEnd = true) {
+  if (e.incident_closed) {
+    const endTxt = (showEnd && e.incident_end_min != null) ? ` · Clears ${formatSimClock(e.incident_end_min, false)}` : '';
+    return `Closed (${e.incident_label || 'Severe Crash'}${endTxt})`;
+  }
   if (e.weather_closed) return 'Closed (Weather)';
   if (e.is_closed) {
     const endTxt = (showEnd && e.roadwork_end_min != null) ? ` · Ends ${formatSimClock(e.roadwork_end_min, false)}` : '';
@@ -1234,14 +1243,19 @@ function formatTrafficBadge(e, showEnd = true) {
   const base = Number(e.base_speed_mph || 55) * Number(e.speed_multiplier || 1);
   const workMult = Number(e.work_zone_multiplier ?? 1);
   const wxMult = Number(e.weather_speed_mult ?? 1);
+  const incMult = Number(e.incident_speed_mult ?? 1);
   const effWork = workMult < 1 ? workMult : 1;
   const effWx = (wxMult > 0 && wxMult < 1) ? wxMult : 1;
-  const rawMph = base * effWork * effWx;
-  const mph = Math.round(effWx < 1 ? Math.max(5, rawMph) : (effWork < 1 ? Math.max(10, rawMph) : rawMph));
+  const effInc = (incMult > 0 && incMult < 1) ? incMult : 1;
+  const rawMph = base * effWork * effWx * effInc;
+  const mph = Math.round((effWx < 1 || effInc < 1) ? Math.max(5, rawMph) : (effWork < 1 ? Math.max(10, rawMph) : rawMph));
+  const incSuffix = e.incident_label
+    ? ` (${e.incident_label}${(showEnd && e.incident_end_min != null) ? ` · Clears ${formatSimClock(e.incident_end_min, false)}` : ''})`
+    : '';
   const rwSuffix = e.roadwork_type === 'lane_closure'
     ? ` (Construction${(showEnd && e.roadwork_end_min != null) ? ` · Ends ${formatSimClock(e.roadwork_end_min, false)}` : ''})`
     : '';
-  return `${label} · ~${mph} mph${rwSuffix}`;
+  return `${label} · ~${mph} mph${incSuffix}${rwSuffix}`;
 }
 
 function buildTrafficLegendHtml(ctx) {
@@ -1258,6 +1272,7 @@ function buildTrafficLegendHtml(ctx) {
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:14px;height:3px;background:#ef4444;border-radius:2px;"></span>Congested (${counts.congested})</div>
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><span style="display:inline-block;width:14px;height:0;border-top:3px dashed #64748b;"></span>Closed (${closedCnt})</div>
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;">${CONE_ICON_SVG(false)}<span>Road Work (${laneCnt})</span></div>
+    <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;">${INCIDENT_ICON_SVG(false)}<span>Incidents (${(Array.isArray(ctx.repo?.state?.incidents?.events) ? ctx.repo.state.incidents.events.length : 0)})</span></div>
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#a855f7;"></span>Rest Area</div>
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#f97316;border:1px solid #0f172a;"></span>Truck Stop</div>
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#38bdf8;border:1.5px solid #0f172a;"></span>Terminal</div>
@@ -1530,6 +1545,23 @@ export function refreshTrafficMapLayers(ctx) {
     window.L.marker(mid, { pane: 'markersTopPane', icon })
       .addTo(trafficLayerGroup)
       .bindPopup(`<strong>${e.highway} (${e.direction})</strong><br/>${detailTxt}${endTxt}`);
+  }
+
+  // V6.2.0: Render red alert markers for active weather-linked NPC traffic incidents
+  for (const e of ctx.roadGraph.edges.values()) {
+    if (!e.incident_label || !Array.isArray(e.coords) || e.coords.length === 0) continue;
+    const mid = e.coords[Math.floor(e.coords.length / 2)];
+    const isSevere = Boolean(e.incident_closed);
+    const icon = window.L.divIcon({
+      className: 'incident-alert-icon',
+      html: INCIDENT_ICON_SVG(isSevere),
+      iconSize: [16, 16],
+      iconAnchor: [8, 8]
+    });
+    const endTxt = e.incident_end_min != null ? `<br/>Est. Clear: ${formatSimClock(e.incident_end_min, false)}` : '';
+    window.L.marker(mid, { pane: 'markersTopPane', icon })
+      .addTo(trafficLayerGroup)
+      .bindPopup(`<strong>${e.highway} (${e.direction})</strong><br/>${formatWeatherLine(e)}${e.incident_label}${isSevere ? ' · Road Closed' : ''}${endTxt}`);
   }
 
   for (const c of ctx.roadGraph.connectors.values()) {
@@ -1929,7 +1961,8 @@ function buildActiveDispatchesInnerHtml(ctx) {
       const tNum = unit?.unit_number || (plan.trips || []).find((t) => t.tractor_unit_id === tid)?.tractor_unit_number || `Tractor #${tid}`;
       const st = getTractorLiveState(plan, tid, simTime);
       const liveRoad = st.phase === 'Driving' ? getLiveLegInfo(tid) : null;
-      return { tNum, st, liveRoad };
+      const closureSt = (st.phase === 'Driving' && ctx.dispatchClosureStatus) ? (ctx.dispatchClosureStatus.get(tid) || null) : null;
+      return { tNum, st, liveRoad, closureSt };
     });
 
     const phaseCounts = {};
@@ -1983,14 +2016,26 @@ function buildActiveDispatchesInnerHtml(ctx) {
           <table>
             <thead><tr><th>Tractor</th><th>Live Phase</th><th>Trailer</th>${isFreight ? '<th>Orders</th>' : ''}<th>Progress</th><th>Next Milestone</th></tr></thead>
             <tbody>
-              ${tractorRows.map(({ tNum, st, liveRoad }) => `<tr>
+              ${tractorRows.map(({ tNum, st, liveRoad, closureSt }) => {
+                const badgeHtml = closureSt?.status === 'detouring'
+                  ? `<span class="badge ${st.badgeCls}">${st.label}</span> <span class="badge badge-warn" style="margin-left:4px;">Detouring</span>`
+                  : closureSt?.status === 'holding'
+                    ? `<span class="badge badge-warn">Holding</span>`
+                    : closureSt?.status === 'trapped'
+                      ? `<span class="badge badge-danger">Trapped</span>`
+                      : `<span class="badge ${st.badgeCls}">${st.label}</span>`;
+                const subNote = closureSt
+                  ? `${closureSt.highway} (${closureSt.direction}) · ${closureSt.reason}${closureSt.end_min != null ? ` · Est. ${formatSimClock(closureSt.end_min, false)}` : ''}`
+                  : (liveRoad?.pos?.text || '');
+                return `<tr>
                 <td><strong>${tNum}</strong></td>
-                <td><span class="badge ${st.badgeCls}">${st.label}</span>${liveRoad?.pos?.text ? `<div class="muted" style="font-size:11px;margin-top:3px;">${escapeHtml(liveRoad.pos.text)}</div>` : ''}</td>
+                <td>${badgeHtml}${subNote ? `<div class="muted" style="font-size:11px;margin-top:3px;">${escapeHtml(subNote)}</div>` : ''}</td>
                 <td>${st.trailer || '<span class="muted">None</span>'}</td>
                 ${isFreight ? `<td>${st.orders && st.orders.length > 0 ? st.orders.join(', ') : '<span class="muted">—</span>'}</td>` : ''}
                 <td>${st.pct}%</td>
                 <td class="muted">${st.phase === 'Done' ? 'Completed' : formatDurationShort(liveRoad?.remMin ?? st.remaining_min)}</td>
-              </tr>`).join('')}
+              </tr>`;
+              }).join('')}
             </tbody>
           </table>
         </div>`;

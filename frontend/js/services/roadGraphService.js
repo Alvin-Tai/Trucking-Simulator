@@ -69,7 +69,7 @@ export class RoadGraphService {
 
   getEdgeEffectiveSpeedMph(edge, edgeOverrides = null) {
     const ov = edgeOverrides?.get?.(edge.id) || edgeOverrides?.[edge.id] || null;
-    if ((ov?.is_closed ?? edge.is_closed) || (ov?.weather_closed ?? edge.weather_closed)) return 0;
+    if ((ov?.is_closed ?? edge.is_closed) || (ov?.weather_closed ?? edge.weather_closed) || (ov?.incident_closed ?? edge.incident_closed)) return 0;
     const base = Math.max(1, Number(edge.base_speed_mph || 55));
     const state = ov?.traffic_state || edge.traffic_state || 'clear';
     const explicitMult = ov?.speed_multiplier ?? edge.speed_multiplier;
@@ -78,9 +78,14 @@ export class RoadGraphService {
       : (TRAFFIC_SPEED_MULTIPLIERS[state] ?? 1.0);
     const workMult = Number(ov?.work_zone_multiplier ?? edge.work_zone_multiplier ?? 1.0);
     const wxMult = Number(ov?.weather_speed_mult ?? edge.weather_speed_mult ?? 1.0);
-    const effMult = mult * (Number.isFinite(workMult) && workMult > 0 && workMult < 1.0 ? workMult : 1.0);
+    const incMult = Number(ov?.incident_speed_mult ?? edge.incident_speed_mult ?? 1.0);
+    const effInc = Number.isFinite(incMult) && incMult > 0 && incMult < 1.0 ? incMult : 1.0;
+    const effMult = mult * (Number.isFinite(workMult) && workMult > 0 && workMult < 1.0 ? workMult : 1.0) * effInc;
     if (Number.isFinite(wxMult) && wxMult > 0 && wxMult < 1.0) {
       return Math.max(5, base * effMult * wxMult);
+    }
+    if (effInc < 1.0) {
+      return Math.max(5, base * effMult);
     }
     if (Number.isFinite(workMult) && workMult > 0 && workMult < 1.0) {
       return Math.max(10, base * effMult);
@@ -316,7 +321,7 @@ export class RoadGraphService {
     }
     const liveEdge = this.edges.get(pos.edge_id);
     const ov = edgeOverrides?.get?.(pos.edge_id) || edgeOverrides?.[pos.edge_id] || null;
-    const isClosed = Boolean((ov?.is_closed ?? liveEdge?.is_closed) || (ov?.weather_closed ?? liveEdge?.weather_closed));
+    const isClosed = Boolean((ov?.is_closed ?? liveEdge?.is_closed) || (ov?.weather_closed ?? liveEdge?.weather_closed) || (ov?.incident_closed ?? liveEdge?.incident_closed));
     const state = isClosed ? 'closed' : (ov?.traffic_state || liveEdge?.traffic_state || pos.traffic_state || 'clear');
     const stateLabel = TRAFFIC_STATE_LABELS[state] || 'Clear';
     const spd = liveEdge ? Math.round(this.getEdgeEffectiveSpeedMph(liveEdge, edgeOverrides)) : 55;

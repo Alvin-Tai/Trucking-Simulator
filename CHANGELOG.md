@@ -2,6 +2,14 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [6.2.0] - 2026-12-30
+### Added
+- `frontend/js/services/incidentService.js`: 新增天气联动的 **NPC 交通事故（SigAlert）** 引擎。基础事故率按 FHWA / NHTSA 现实高速暴露量校准（无人工放大，城市路段与早晚高峰按真实系数上浮，天气风险倍率 `1.0x–4.8x`），玩家车辆 **100% 免疫**（留待后续保险系统）。分级：`Minor`（72%，`0.78x`）、`Major`（22%，`0.45x` + 上游回堵）、`Severe`（6% / 恶劣天气 12%，单向全封 + 上游回堵）。
+- **自动最优封路处理与一次性弹窗提醒**：在 `app.js` 每 15 分钟同步路网时自动检测在途车辆是否困在封路路段（`Trapped`）或前方遇到封路（对比绕行 ETA 与等待 ETA 自动选择 `Detouring` 或 `Holding`），每个 `(调度单, 车辆, 封路)` 仅触发一次非阻塞顶部提示条。
+- `frontend/js/views/operationsView.js` & `frontend/js/services/roadGraphService.js`: 事故减速与全封直接接入 `getEdgeEffectiveSpeedMph()` 和 Dijkstra 路由；运营地图使用红色警示三角图标区分于施工橙色锥桶；`By Tractor` 视图按既有徽章风格显示状态（`Detouring` 与原 `Driving` 并排展示；`Holding` / `Trapped` 直接替换原 `Driving` 徽章位置）。
+- `tests/test_js_suite.mjs`: 新增 `testV620IncidentsAndAutoClosureHandling` 回归测试。
+- `frontend/index.html`、`README.md`、`CHANGELOG.md`: 更新版本号至 `6.2.0`。
+
 ## [6.1.4] - 2026-12-30
 ### Changed
 - `frontend/js/services/weatherService.js`: 细分加州为 **10 个非重叠连续微气候区**（`north_coast`、`north_interior`、`sierra_north`、`bay_area`、`sac_valley`、`central_coast`、`san_joaquin`、`sierra_south`、`socal_coast`、`desert_passes`），与 `getRegionForCoord()` 一一对应并保持季节真实概率；调高雪/暴风雪/雾色值对比度（降雪 `#3b82f6`、暴风雪 `#4338ca`、浓雾 `#475569`），解决浅色 OSM 底图上 16°F 降雪像未上色的问题。

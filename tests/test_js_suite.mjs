@@ -2808,3 +2808,65 @@ function testV610WeatherSystemAndPolish() {
 }
 
 testV610WeatherSystemAndPolish();
+
+import {
+  WEATHER_CRASH_MULT,
+  getEdgeCrashProbPer15Min,
+  applyIncidentsToGraph,
+  evaluateDispatchClosures,
+} from '../frontend/js/services/incidentService.js';
+
+function testV620IncidentsAndAutoClosureHandling() {
+  // 1. Weather crash-risk probabilities scale monotonically (FHWA-calibrated)
+  const baseEdge = { id: 'E1', area_type: 'rural', is_closed: false, weather_closed: false, incident_closed: false };
+  const pClear = getEdgeCrashProbPer15Min({ ...baseEdge, weather_type: 'clear' }, 12 * 60);
+  const pRain = getEdgeCrashProbPer15Min({ ...baseEdge, weather_type: 'light_rain' }, 12 * 60);
+  const pSnow = getEdgeCrashProbPer15Min({ ...baseEdge, weather_type: 'snow' }, 12 * 60);
+  const pBlizz = getEdgeCrashProbPer15Min({ ...baseEdge, weather_type: 'blizzard' }, 12 * 60);
+  assert.ok(pClear < pRain && pRain < pSnow && pSnow < pBlizz, 'Expected weather crash probability to rise with severity');
+  assert.strictEqual(WEATHER_CRASH_MULT.clear, 1.0);
+
+  // 2. Apply incident slowdown & severe closure onto live roadGraph
+  const roadIndex = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'data/roads/index.json'), 'utf8'));
+  const roadStates = [JSON.parse(fs.readFileSync(path.join(process.cwd(), 'data/roads/states/ca.json'), 'utf8'))];
+  const restAreaFiles = fs.existsSync(path.join(process.cwd(), 'data/roads/rest_areas/ca.json'))
+    ? [JSON.parse(fs.readFileSync(path.join(process.cwd(), 'data/roads/rest_areas/ca.json'), 'utf8'))]
+    : [];
+  const g = new RoadGraphService().loadFromStates(roadIndex, roadStates, restAreaFiles);
+  const sampleRoute = g.findShortestPath('LA', 'SAC', { mode: 'time' });
+  const targetEdge = sampleRoute.edges[Math.floor(sampleRoute.edges.length / 2)];
+  const clearSpd = g.getEdgeEffectiveSpeedMph(targetEdge);
+
+  applyIncidentsToGraph(g, [{ id: 'INC-1', edge_id: targetEdge.id, severity: 'major', end_min: 1000 }]);
+  const majorSpd = g.getEdgeEffectiveSpeedMph(targetEdge);
+  assert.ok(majorSpd < clearSpd && majorSpd > 0, `Expected major crash speed (${majorSpd}) < clear (${clearSpd})`);
+
+  applyIncidentsToGraph(g, [{ id: 'INC-2', edge_id: targetEdge.id, severity: 'severe', end_min: 1000 }]);
+  assert.strictEqual(g.getEdgeEffectiveSpeedMph(targetEdge), 0, 'Expected severe crash closure to yield 0 mph');
+
+  // 3. Automatic closure evaluation: trapped on closed edge + one-time alert deduplication
+  const plan = {
+    plan_code: 'DISP-TEST',
+    trips: [{
+      tractor_unit_id: 1,
+      tractor_unit_number: 'T-101',
+      origin_terminal: 'LA',
+      destination_terminal: 'SAC',
+      start_min: 0,
+      arrive_min: 600,
+    }],
+  };
+  const ev1 = evaluateDispatchClosures(g, [plan], 300, [], [{ id: 1, unit_number: 'T-101' }]);
+  const st1 = ev1.statusByTractor.get(1);
+  assert.ok(st1 && ['trapped', 'holding', 'detouring'].includes(st1.status), 'Expected closure handling status');
+  assert.strictEqual(ev1.newAlerts.length, 1, 'Expected one-time alert on first encounter');
+
+  const ev2 = evaluateDispatchClosures(g, [plan], 305, ev1.updatedAlertKeys, [{ id: 1, unit_number: 'T-101' }]);
+  assert.strictEqual(ev2.newAlerts.length, 0, 'Expected no duplicate alert for same closure');
+
+  // Clean up graph state
+  applyIncidentsToGraph(g, []);
+  console.log(`[PASS] testV620IncidentsAndAutoClosureHandling (clearSpd=${clearSpd.toFixed(1)}, majorSpd=${majorSpd.toFixed(1)}, autoStatus=${st1.status})`);
+}
+
+testV620IncidentsAndAutoClosureHandling();
