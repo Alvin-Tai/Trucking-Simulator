@@ -384,3 +384,18 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; }
   color: #bbf7d0;
 }
 .cal-produce-chip.peak { background: rgba(251, 191, 36, 0.18); border-color: rgba(251, 191, 36, 0.45); color: #fef08a; }
+
+/* V6.0.1 Calendar badge distinctions & description */
+.cal-badge-event { background: rgba(129, 140, 248, 0.22); color: #e0e7ff; border: 1px solid rgba(129, 140, 248, 0.4); }
+.cal-type-pill {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #94a3b8;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  vertical-align: middle;
+}
+.cal-detail-desc { margin: 6px 0 0; font-size: 13px; color: #cbd5e1; line-height: 1.45; }

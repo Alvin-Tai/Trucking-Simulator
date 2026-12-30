@@ -87,6 +87,8 @@ export function getHolidaysForYear(yearIdx) {
   const list = [
     {
       id: 'new_years',
+      eventType: 'holiday',
+      description: 'Marks the first day of the Gregorian calendar year with celebrations and fresh beginnings.',
       name: "New Year's Day",
       icon: '🎉',
       startDoy: doyFromMonthDay(0, 1),
@@ -102,6 +104,8 @@ export function getHolidaysForYear(yearIdx) {
     },
     {
       id: 'mlk_day',
+      eventType: 'holiday',
+      description: 'Honors civil rights leader Dr. Martin Luther King Jr. and his legacy of equality and nonviolence.',
       name: 'MLK Jr. Day',
       icon: '🕊️',
       startDoy: nthWeekdayInMonth(y, 0, 0, 3),
@@ -117,6 +121,8 @@ export function getHolidaysForYear(yearIdx) {
     },
     {
       id: 'lunar_new_year',
+      eventType: 'holiday',
+      description: 'Celebrates the arrival of the new year on the lunisolar calendar with family reunions, feasts, and red lanterns.',
       name: 'Lunar New Year',
       icon: '🧧',
       startDoy: lnyDoy,
@@ -133,6 +139,8 @@ export function getHolidaysForYear(yearIdx) {
     },
     {
       id: 'super_bowl',
+      eventType: 'event',
+      description: 'The annual NFL championship game and one of the biggest live sporting events in the United States.',
       name: 'Super Bowl Sunday',
       icon: '🏈',
       startDoy: nthWeekdayInMonth(y, 1, 6, 2),
@@ -148,6 +156,8 @@ export function getHolidaysForYear(yearIdx) {
     },
     {
       id: 'valentines',
+      eventType: 'holiday',
+      description: 'An annual celebration of romance and affection, traditionally marked with flowers, chocolates, and cards.',
       name: "Valentine's Day",
       icon: '💐',
       startDoy: doyFromMonthDay(1, 14),
@@ -163,6 +173,8 @@ export function getHolidaysForYear(yearIdx) {
     },
     {
       id: 'presidents_day',
+      eventType: 'holiday',
+      description: 'A U.S. federal holiday honoring past presidents, originally established to celebrate George Washington\'s birthday.',
       name: "Presidents' Day",
       icon: '🇺🇸',
       startDoy: nthWeekdayInMonth(y, 1, 0, 3),
@@ -178,6 +190,8 @@ export function getHolidaysForYear(yearIdx) {
     },
     {
       id: 'st_patricks',
+      eventType: 'holiday',
+      description: 'A cultural and religious celebration honoring Saint Patrick, the patron saint of Ireland.',
       name: "St. Patrick's Day",
       icon: '☘️',
       startDoy: doyFromMonthDay(2, 17),
@@ -193,6 +207,8 @@ export function getHolidaysForYear(yearIdx) {
     },
     {
       id: 'easter',
+      eventType: 'holiday',
+      description: 'A spring holiday celebrating renewal and the Christian observance of the resurrection.',
       name: 'Easter',
       icon: '🐣',
       startDoy: easterDoy,
@@ -208,6 +224,8 @@ export function getHolidaysForYear(yearIdx) {
     },
     {
       id: 'cinco_de_mayo',
+      eventType: 'holiday',
+      description: 'Commemorates the Mexican army\'s 1862 victory at the Battle of Puebla, widely celebrated across California.',
       name: 'Cinco de Mayo',
       icon: '🥑',
       startDoy: doyFromMonthDay(4, 5),
@@ -223,6 +241,8 @@ export function getHolidaysForYear(yearIdx) {
     },
     {
       id: 'mothers_day',
+      eventType: 'holiday',
+      description: 'A day dedicated to honoring mothers, motherhood, and the influence of mothers in society.',
       name: "Mother's Day",
       icon: '🌷',
       startDoy: nthWeekdayInMonth(y, 4, 6, 2),
@@ -238,6 +258,8 @@ export function getHolidaysForYear(yearIdx) {
     },
     {
       id: 'memorial_day',
+      eventType: 'holiday',
+      description: 'A U.S. federal holiday remembering military personnel who died in service to the nation.',
       name: 'Memorial Day',
       icon: '🎖️',
       startDoy: lastWeekdayInMonth(y, 4, 0),
@@ -253,6 +275,8 @@ export function getHolidaysForYear(yearIdx) {
     },
     {
       id: 'fathers_day',
+      eventType: 'holiday',
+      description: 'A day celebrating fathers and recognizing their contributions to families and communities.',
       name: "Father's Day",
       icon: '🧰',
       startDoy: nthWeekdayInMonth(y, 5, 6, 3),
@@ -268,6 +292,8 @@ export function getHolidaysForYear(yearIdx) {
     },
     {
       id: 'independence_day',
+      eventType: 'holiday',
+      description: 'Celebrates the adoption of the Declaration of Independence on July 4, 1776.',
       name: 'Independence Day',
       icon: '🎇',
       startDoy: doyFromMonthDay(6, 4),
@@ -283,6 +309,8 @@ export function getHolidaysForYear(yearIdx) {
     },
     {
       id: 'back_to_school',
+      calendarHidden: true,
+      eventType: 'seasonal',
       name: 'Back-to-School Season',
       icon: '🎒',
       startDoy: doyFromMonthDay(7, 1),
@@ -298,6 +326,8 @@ export function getHolidaysForYear(yearIdx) {
     },
     {
       id: 'labor_day',
+      eventType: 'holiday',
+      description: 'A U.S. federal holiday honoring the achievements and contributions of American workers.',
       name: 'Labor Day',
       icon: '🛠️',
       startDoy: nthWeekdayInMonth(y, 8, 0, 1),
@@ -313,6 +343,8 @@ export function getHolidaysForYear(yearIdx) {
     },
     {
       id: 'ntdaw',
+      eventType: 'observance',
+      description: 'A nationwide week thanking professional truck drivers for keeping communities and supply chains moving.',
       name: 'National Truck Driver Appreciation Week',
       shortName: 'NTDAW',
       icon: '🚛',
@@ -330,6 +362,8 @@ export function getHolidaysForYear(yearIdx) {
     },
     {
       id: 'halloween',
+      eventType: 'holiday',
+      description: 'An autumn observance known for costumes, jack-o\'-lanterns, and trick-or-treating.',
       name: 'Halloween',
       icon: '🎃',
       startDoy: doyFromMonthDay(9, 31),
@@ -345,6 +379,8 @@ export function getHolidaysForYear(yearIdx) {
     },
     {
       id: 'veterans_day',
+      eventType: 'holiday',
+      description: 'A U.S. federal holiday honoring all military veterans who have served in the Armed Forces.',
       name: 'Veterans Day',
       icon: '🎗️',
       startDoy: doyFromMonthDay(10, 11),
@@ -360,6 +396,8 @@ export function getHolidaysForYear(yearIdx) {
     },
     {
       id: 'thanksgiving',
+      eventType: 'holiday',
+      description: 'A national harvest holiday centered on gratitude, family gatherings, and a traditional feast.',
       name: 'Thanksgiving & Black Friday',
       icon: '🦃',
       startDoy: thxDoy,
@@ -375,6 +413,8 @@ export function getHolidaysForYear(yearIdx) {
     },
     {
       id: 'christmas',
+      eventType: 'holiday',
+      description: 'An annual winter holiday celebrating generosity, family traditions, and the spirit of giving.',
       name: 'Christmas',
       icon: '🎄',
       startDoy: doyFromMonthDay(11, 25),

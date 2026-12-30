@@ -2,6 +2,17 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [6.0.2] - 2026-12-30
+### Changed
+- `frontend/js/views/calendarView.js`: 恢复月视图标题下方季节徽章旁的月度市场短文案（如 `Post-holiday lull`、`Slowest freight month`），继续隐藏 `Market baseline` 与具体倍率数字。
+- `frontend/index.html`、`README.md`、`CHANGELOG.md`: 更新版本号至 `6.0.2`。
+
+## [6.0.1] - 2026-12-30
+### Changed
+- `frontend/js/views/calendarView.js`: 日历改为周日（`Sun`）起列的美式排版；移除所有倍率与内部机制文字；翻页范围限制在今明两年；保留 `In-Season Produce` 列表；选中节日/活动时在徽章下方显示一句话介绍。
+- `frontend/js/services/holidayService.js`: 新增 `eventType`（`holiday` / `event` / `observance`）区分节日、超级碗赛事与 NTDAW 行业周；`back_to_school` 设为 `calendarHidden: true`（后台隐性生效）；补充每个节日/活动的一句话英文简介。
+- `frontend/css/styles.css`、`frontend/index.html`、`README.md`、`CHANGELOG.md`: 更新样式与版本号至 `6.0.1`。
+
 ## [6.0.0] - 2026-12-30
 ### Added
 - `frontend/js/services/seasonService.js`: 四季与 12 个月份独立货运市场系数（`0.90x–1.18x`），全局运价保底 `0.90x`。
