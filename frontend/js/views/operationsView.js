@@ -1270,7 +1270,8 @@ function buildTrafficLegendHtml(ctx) {
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:14px;height:3px;background:#22c55e;border-radius:2px;"></span>Free Flow (${counts.clear})</div>
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:14px;height:3px;background:#eab308;border-radius:2px;"></span>Slow (${counts.slow})</div>
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:14px;height:3px;background:#ef4444;border-radius:2px;"></span>Congested (${counts.congested})</div>
-    <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><span style="display:inline-block;width:14px;height:0;flex-shrink:0;border-top:3px dashed #475569;"></span>Closed (${closedCnt})</div>
+    <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;"><span style="display:inline-block;width:14px;height:0;flex-shrink:0;border-top:3px dashed #475569;"></span>Closed · Work (${closedCnt})</div>
+    <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><span style="display:inline-block;width:14px;height:0;flex-shrink:0;border-top:3px dashed #991b1b;"></span>Closed · Crash/Wx (${Array.from(ctx.roadGraph.edges.values()).filter((e) => e.incident_closed || e.weather_closed).length})</div>
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;">${CONE_ICON_SVG(false)}<span>Road Work (${laneCnt})</span></div>
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;">${CONE_ICON_SVG(true)}<span>Full Closure (${rwEvents.filter((ev) => ev.type === 'full_closure').length})</span></div>
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;">${INCIDENT_ICON_SVG(false)}<span>Incidents (${(Array.isArray(ctx.repo?.state?.incidents?.events) ? ctx.repo.state.incidents.events.length : 0)})</span></div>
@@ -1304,7 +1305,9 @@ export function refreshTrafficMapLayers(ctx) {
 
   const mergeDirEdges = (list) => {
     const rep = list[0];
-    const anyClosed = list.some((x) => x.is_closed);
+    const anyRwClosed = list.some((x) => x.is_closed);
+    const anyEmergencyClosed = list.some((x) => x.incident_closed || x.weather_closed);
+    const anyClosed = anyRwClosed || anyEmergencyClosed;
     let worst = rep.traffic_state || 'clear';
     const hwSet = new Set();
     for (const x of list) {
@@ -1312,7 +1315,7 @@ export function refreshTrafficMapLayers(ctx) {
       hwSet.add(x.highway);
     }
     const hws = Array.from(hwSet).join(' / ');
-    return { rep, anyClosed, worst, hws, list };
+    return { rep, anyClosed, anyRwClosed, anyEmergencyClosed, worst, hws, list };
   };
 
   // Pass 1: Draw all outer dark casings first (butt lineCap eliminates 15-mi segment seams)
@@ -1374,7 +1377,7 @@ export function refreshTrafficMapLayers(ctx) {
           const d = dirs[idx];
           const ed = d.rep;
           const showClosed = withinBounds && d.anyClosed;
-          const col = showClosed ? TRAFFIC_COLORS.closed : (TRAFFIC_COLORS[d.worst] || TRAFFIC_COLORS.clear);
+          const col = showClosed ? (d.anyEmergencyClosed ? TRAFFIC_COLORS.emergencyClosed : TRAFFIC_COLORS.closed) : (TRAFFIC_COLORS[d.worst] || TRAFFIC_COLORS.clear);
           const offCoords = offsetPolyline(seg.coords, idx === 0 ? offsetDeg : -offsetDeg);
           const w = ed.area_type === 'urban' ? 3.2 : 2.6;
           window.L.polyline(offCoords, {
@@ -1396,7 +1399,7 @@ export function refreshTrafficMapLayers(ctx) {
         const merged = mergeDirEdges(allEdges);
         const e0 = merged.rep;
         const showClosed = withinBounds && merged.anyClosed;
-        const col = showClosed ? TRAFFIC_COLORS.closed : (TRAFFIC_COLORS[merged.worst] || TRAFFIC_COLORS.clear);
+        const col = showClosed ? (merged.anyEmergencyClosed ? TRAFFIC_COLORS.emergencyClosed : TRAFFIC_COLORS.closed) : (TRAFFIC_COLORS[merged.worst] || TRAFFIC_COLORS.clear);
         const w = e0.area_type === 'urban' ? 3.2 : 2.4;
         window.L.polyline(seg.coords, {
           color: '#0f172a',
@@ -1434,7 +1437,7 @@ export function refreshTrafficMapLayers(ctx) {
           const d = dirs[idx];
           const ed = d.rep;
           if (!Array.isArray(ed.coords) || ed.coords.length < 2) continue;
-          const col = d.anyClosed ? TRAFFIC_COLORS.closed : (TRAFFIC_COLORS[d.worst] || TRAFFIC_COLORS.clear);
+          const col = d.anyClosed ? (d.anyEmergencyClosed ? TRAFFIC_COLORS.emergencyClosed : TRAFFIC_COLORS.closed) : (TRAFFIC_COLORS[d.worst] || TRAFFIC_COLORS.clear);
           const offCoords = offsetPolyline(ed.coords, idx === 0 ? offsetDeg : -offsetDeg);
           const w = ed.area_type === 'urban' ? 3.2 : 2.6;
           window.L.polyline(offCoords, {
@@ -1456,7 +1459,7 @@ export function refreshTrafficMapLayers(ctx) {
         const merged = mergeDirEdges(allEdges);
         const e0 = merged.rep;
         if (!Array.isArray(e0.coords) || e0.coords.length < 2) continue;
-        const col = merged.anyClosed ? TRAFFIC_COLORS.closed : (TRAFFIC_COLORS[merged.worst] || TRAFFIC_COLORS.clear);
+        const col = merged.anyClosed ? (merged.anyEmergencyClosed ? TRAFFIC_COLORS.emergencyClosed : TRAFFIC_COLORS.closed) : (TRAFFIC_COLORS[merged.worst] || TRAFFIC_COLORS.clear);
         const w = e0.area_type === 'urban' ? 3.2 : 2.4;
         window.L.polyline(e0.coords, {
           color: '#0f172a',
@@ -1488,7 +1491,7 @@ export function refreshTrafficMapLayers(ctx) {
     if (splitDual && dirs.length >= 2) {
       for (const d of dirs) {
         const e = d.rep;
-        const col = d.anyClosed ? TRAFFIC_COLORS.closed : (TRAFFIC_COLORS[d.worst] || TRAFFIC_COLORS.clear);
+        const col = d.anyClosed ? (d.anyEmergencyClosed ? TRAFFIC_COLORS.emergencyClosed : TRAFFIC_COLORS.closed) : (TRAFFIC_COLORS[d.worst] || TRAFFIC_COLORS.clear);
         const offCoords = offsetPolyline(e.coords, offsetDeg);
         const w = e.area_type === 'urban' ? 3.2 : 2.6;
         window.L.polyline(offCoords, {
@@ -1509,7 +1512,7 @@ export function refreshTrafficMapLayers(ctx) {
       const allEdges = [...c.fwd, ...c.rev];
       const merged = mergeDirEdges(allEdges);
       const e0 = merged.rep;
-      const col = merged.anyClosed ? TRAFFIC_COLORS.closed : (TRAFFIC_COLORS[merged.worst] || TRAFFIC_COLORS.clear);
+      const col = merged.anyClosed ? (merged.anyEmergencyClosed ? TRAFFIC_COLORS.emergencyClosed : TRAFFIC_COLORS.closed) : (TRAFFIC_COLORS[merged.worst] || TRAFFIC_COLORS.clear);
       const w = e0.area_type === 'urban' ? 3.2 : 2.4;
       window.L.polyline(e0.coords, {
         color: '#0f172a',

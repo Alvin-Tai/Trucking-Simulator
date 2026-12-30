@@ -2,6 +2,12 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [6.2.7] - 2026-12-30
+### Fixed
+- `frontend/js/services/trafficService.js` & `frontend/js/views/operationsView.js`: 修复 **`Severe Crash` / 极端天气封路** 路段在线路上仍显示绿色的 bug（`mergeDirEdges` 此前仅检查 `is_closed`，漏检 `incident_closed` 与 `weather_closed`）。
+- 区分两种封路颜色：施工封路保持**深灰虚线（`#64748b`）**，严重事故与极端天气紧急封路改为**深红色虚线（`#991b1b`）**；图例栏同步区分 `Closed · Work` 与 `Closed · Crash/Wx`。
+- `frontend/index.html`、`README.md`、`CHANGELOG.md`: 更新版本号至 `6.2.7`。
+
 ## [6.2.6] - 2026-12-30
 ### Added
 - `frontend/index.html` & `frontend/js/app.js`: 顶栏新增 **`New Save`** 按钮；点击确认后自动按 `Export Backup` 同款格式导出旧存档（`*-before-new-save.json`），阻止 `beforeunload` 回写旧存档后清空 `localStorage` 并刷新进入全新存档。

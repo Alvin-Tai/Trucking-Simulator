@@ -28,7 +28,8 @@ export const TRAFFIC_COLORS = {
   clear: '#22c55e',
   slow: '#eab308',
   congested: '#ef4444',
-  closed: '#64748b'
+  closed: '#64748b',
+  emergencyClosed: '#991b1b'
 };
 
 const STATE_RANK = { clear: 0, slow: 1, congested: 2 };
