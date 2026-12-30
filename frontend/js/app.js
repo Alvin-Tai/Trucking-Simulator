@@ -353,7 +353,8 @@ async function bootstrap() {
       if (document.visibilityState === 'visible') tickClock();
       else repo.save();
     });
-    window.addEventListener('beforeunload', () => repo.save());
+    let skipSaveOnUnload = false;
+    window.addEventListener('beforeunload', () => { if (!skipSaveOnUnload) repo.save(); });
     scheduleNextTick();
 
     // Tab switching
@@ -369,14 +370,34 @@ async function bootstrap() {
       });
     });
 
-    // Export Backup
-    document.getElementById('exportBackupBtn').addEventListener('click', () => {
+    const triggerBackupDownload = (suffix = '') => {
       const blob = new Blob([repo.exportBackupJson()], { type: 'application/json' });
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `trucking-simulator-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      const url = URL.createObjectURL(blob);
+      a.href = url;
+      const stamp = new Date().toISOString().slice(0, 19).replace('T', '_').replace(/:/g, '-');
+      a.download = `trucking-simulator-backup-${suffix ? `${stamp}-${suffix}` : new Date().toISOString().slice(0, 10)}.json`;
       a.click();
-      URL.revokeObjectURL(a.href);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+
+    // New Save: confirm, auto-export old save, clear localStorage, reload into fresh state
+    const newSaveBtn = document.getElementById('newSaveBtn');
+    if (newSaveBtn) {
+      newSaveBtn.addEventListener('click', () => {
+        const ok = window.confirm('Start a new save? Your current save will be exported as a JSON backup first.');
+        if (!ok) return;
+        triggerBackupDownload('before-new-save');
+        skipSaveOnUnload = true;
+        try { localStorage.removeItem('trucking_simulator_v1_state'); } catch {}
+        showBanner('Old save exported. Starting a new save…', 'info');
+        setTimeout(() => window.location.reload(), 300);
+      });
+    }
+
+    // Export Backup
+    document.getElementById('exportBackupBtn').addEventListener('click', () => {
+      triggerBackupDownload();
       showBanner('Backup exported successfully. Save it safely in user-data/ or backups/.', 'success');
     });
 

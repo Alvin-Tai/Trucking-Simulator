@@ -2,6 +2,11 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [6.2.6] - 2026-12-30
+### Added
+- `frontend/index.html` & `frontend/js/app.js`: 顶栏新增 **`New Save`** 按钮；点击确认后自动按 `Export Backup` 同款格式导出旧存档（`*-before-new-save.json`），阻止 `beforeunload` 回写旧存档后清空 `localStorage` 并刷新进入全新存档。
+- `frontend/index.html`、`README.md`、`CHANGELOG.md`: 更新版本号至 `6.2.6`。
+
 ## [6.2.5] - 2026-12-30
 ### Changed
 - `core/include/trucking_core.h`、`core/src/cost.c`、`core/tests/test_core.c`: 将 C11 核心库从 `V4.7.0` 完整同步至 **`V6.2.4`** 规则（`Grain Hopper` 散装无托盘约束、综合有效车速、`12` 个月运价倍率与 `0.90x` 保底、Class 8 默认 PM 间隔、FHWA 天气事故风险概率、自动封路动作判定与 `05:00/15:00` 非对称昼夜温差曲线），`gcc -std=c11 -Wall -Wextra -O2 -lm` 零警告通过 **`17/17`** 项测试。
