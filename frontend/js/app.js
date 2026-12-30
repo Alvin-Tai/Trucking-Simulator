@@ -12,7 +12,7 @@ import { formatSimClock, computeNextMonthDeltaMinutes } from './services/clockSe
 import { renderMaintenanceView, refreshMaintenanceLivePanel } from './views/maintenanceView.js';
 import { renderWashView, refreshWashLivePanel } from './views/washView.js';
 import { renderCalendarView } from './views/calendarView.js';
-import { renderWeatherView } from './views/weatherView.js';
+import { renderWeatherView, refreshWeatherMapSize } from './views/weatherView.js';
 import { applyWeatherToGraph } from './services/weatherService.js';
 import { calendarFromAbsDay } from './services/clockService.js';
 import { getSeasonForMonth } from './services/seasonService.js';

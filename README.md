@@ -1,6 +1,6 @@
 # Trucking Simulator
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V6.1.1**（界面徽章显示大版本 **`V5`**）。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V6.1.3**（界面徽章显示大版本 **`V5`**）。
 
 ## 1. 项目介绍
 
@@ -139,13 +139,13 @@ npm run test:db   # 运行 SQLite Migration 001/002 UP/DOWN 与约束测试
 3. **尚未接入系统**：公司总现金余额账本、动态季节/市场运价波动、地图实时卡车动画、车辆故障抛锚、驾驶员工时（HOS）、以及邻州路网扩展（`BORDER_*` 6 个接口已预留）。
 4. **路网局部延伸**：`ca.json` 中 **`SR-57` 在 `SR-60` 以北至 `I-210`** 暂未建逻辑边（`V5.8.0` 已通过端点越界校验防止封路溢出，后续扩建南加路网时可按需补齐）。
 
-## 四季、节日与动态运价（V6.1.1）
+## 四季、节日与动态运价（V6.1.3）
 - **四季与月份**：基于现有 365 天无限循环日历（不绑定真实年份），Spring / Summer / Fall / Winter 与 12 个月份独立市场系数（`0.90x–1.18x`），主页时钟旁显示季节徽章。
 - **节日与 NTDAW**：内置 20 个节日/节点（含春节 `1/21–2/20` 与复活节 `3/22–4/25` 按年度种子随机落位、NTDAW 9 月第 2 个完整周横幅彩蛋）；新增 **Calendar** 月视图日历板块，可翻月查看季节、节日、拥堵加成与当月应季农产品。
 - **货物结构与产季**：共 `128` 种货物（详见英文文档 `docs/commodities_reference.md`）；Dry Van 与 Reefer 均支持 `LTL` / `FTL` / `LTL+FTL` 三种载货类型；农产品区分 `strict_seasonal` 与 `storage_seasonal`，节日货区分 `holiday_only` 与 `holiday_surge`（节前 2 周激活）。
 - **基础运价上调与波动**：Dry Van `0.000115` / Grain `0.000125` / Reefer `0.000145` / Tanker `0.000155`（`$/lb·mi`），单笔按月份/旺季/节日系数与 `±10%` 市场波动计算，保底 **`0.90x`**。
 
-## 区域天气与 72 小时预报（V6.1.1）
+## 区域天气与 72 小时预报（V6.1.3）
 - 新增 5 大加州气候区（Coastal / Bay Area、Central Valley、Sierra Mountains、Southern Coast / Basin、Mountain Passes & Desert），按季节与 3 小时天气块确定性演进。
 - 每条 10 mi 路段自动继承所属气候区天气与速度系数（`×0.55–×1.00`，严重暴风雪/山洪可触发高危走廊 `weather_closed`）。
 - 新增 **Weather** 预报标签页（`°F` 温区、未来 3 天预报、预警横幅）及地图半透明天气范围圈与路段弹窗天气详情。

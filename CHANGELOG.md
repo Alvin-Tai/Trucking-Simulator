@@ -2,6 +2,16 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [6.1.3] - 2026-12-30
+### Fixed
+- `frontend/js/views/weatherView.js` & `frontend/js/services/weatherService.js`: 启用天气地图鼠标滚轮缩放（`scrollWheelZoom: true`，`minZoom: 5`、`maxZoom: 12`）；将 5 个重叠圆形改为无缝拼接的 **非重叠气候区多边形（`L.polygon`）** 覆盖全加州，与 `getRegionForCoord` 边界完全对齐；修复 `invalidateSize` 时重置用户缩放级别的问题。
+- `frontend/index.html`、`README.md`、`CHANGELOG.md`: 更新版本号至 `6.1.3`。
+
+## [6.1.2] - 2026-12-30
+### Fixed
+- `frontend/js/views/weatherView.js` & `frontend/js/app.js`: 修复切换到 `Weather` 标签页时 Leaflet 地图因隐藏容器 `0×0` 尺寸导致只加载左上角 1 块瓦片的问题（新增 `ResizeObserver` 与切换标签页 `invalidateSize(true)` 刷新），并微调相邻气候区温度标签位置避免重叠。
+- `frontend/index.html`、`README.md`、`CHANGELOG.md`: 更新版本号至 `6.1.2`。
+
 ## [6.1.1] - 2026-12-30
 ### Changed
 - `frontend/js/views/operationsView.js`: 路段弹窗第一行统一显示天气（去掉 `°F`）；移除运营地图天气圈叠加层；限制 `ca.json` 直线兜底仅用于未映射高速或 `SR-4` 西段缺口，消除 `I-80`（Tahoe）与 `SR-99`（Yuba City）悬空直线段。

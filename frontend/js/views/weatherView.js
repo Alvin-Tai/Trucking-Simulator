@@ -9,6 +9,15 @@ import { getAllRegionsWeather, getWeatherForecast } from '../services/weatherSer
 
 let wxMap = null;
 let wxLayer = null;
+let wxResizeObs = null;
+
+// Slight visual offset at overview zoom so adjacent region chips never overlap
+export function refreshWeatherMapSize() {
+  if (!wxMap) return;
+  try {
+    wxMap.invalidateSize(true);
+  } catch {}
+}
 
 function escapeHtml(s) {
   return String(s ?? '')
@@ -42,7 +51,7 @@ function renderWeatherMap(container, current) {
   }
 
   if (!wxMap) {
-    wxMap = window.L.map(el, { zoomControl: true, scrollWheelZoom: false }).setView([36.85, -119.5], 6);
+    wxMap = window.L.map(el, { zoomControl: true, scrollWheelZoom: true, minZoom: 5, maxZoom: 12 }).setView([36.85, -119.5], 6);
     window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 12,
       attribution: '&copy; OpenStreetMap',
@@ -54,13 +63,13 @@ function renderWeatherMap(container, current) {
   for (const r of current) {
     const color = r.overlayColor || '#22c55e';
     const fillOpacity = r.severity === 'severe' ? 0.30 : (r.severity === 'high' ? 0.24 : (r.overlayColor ? 0.16 : 0.08));
-    window.L.circle(r.center, {
-      radius: r.radiusMeters,
+    window.L.polygon(r.polygon, {
       color,
       weight: 1.5,
-      opacity: 0.6,
+      opacity: 0.72,
       fillColor: color,
       fillOpacity,
+      lineJoin: 'round',
     })
       .addTo(wxLayer)
       .bindPopup(
@@ -81,10 +90,22 @@ function renderWeatherMap(container, current) {
       );
   }
 
-  // Ensure Leaflet measures container properly when switching tabs
-  setTimeout(() => {
-    try { wxMap?.invalidateSize(); } catch {}
-  }, 60);
+  // Observe visibility/size changes so tiles always fill when switching to the Weather tab
+  if (wxResizeObs) {
+    try { wxResizeObs.disconnect(); } catch {}
+    wxResizeObs = null;
+  }
+  if (typeof ResizeObserver !== 'undefined') {
+    wxResizeObs = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.contentRect.width > 0 && entry.contentRect.height > 0) {
+          refreshWeatherMapSize();
+        }
+      }
+    });
+    wxResizeObs.observe(el);
+  }
+  setTimeout(() => refreshWeatherMapSize(), 80);
 }
 
 export function renderWeatherView(container, ctx) {

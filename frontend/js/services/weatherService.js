@@ -10,45 +10,65 @@ import { getSeasonForMonth } from './seasonService.js';
 
 export const WEATHER_TICK_MINUTES = 60; // hourly evolution
 
+// Non-overlapping contiguous climate zones covering California (mirrors getRegionForCoord)
 export const CLIMATE_REGIONS = [
   {
     id: 'coastal_bay',
     name: 'Coastal / Bay Area',
     corridors: 'I-80, I-880, US-101, SR-4 (West)',
-    center: [37.78, -122.35],
-    radiusMeters: 95000,
+    center: [37.90, -122.65],
+    polygon: [
+      [42.00, -124.45], [42.00, -122.40], [38.60, -122.05],
+      [36.50, -121.65], [34.55, -120.70], [34.55, -121.35],
+      [36.60, -122.35], [38.00, -123.35], [40.40, -124.50],
+    ],
     tempRangeF: { winter: [46, 60], spring: [50, 66], summer: [54, 72], fall: [52, 68] },
-  },
-  {
-    id: 'central_valley',
-    name: 'Central Valley',
-    corridors: 'I-5, SR-99, SR-4 (Stockton), US-50',
-    center: [37.45, -120.75],
-    radiusMeters: 165000,
-    tempRangeF: { winter: [38, 58], spring: [50, 78], summer: [66, 102], fall: [50, 82] },
   },
   {
     id: 'sierra',
     name: 'Sierra Mountains',
     corridors: 'I-80 Donner Pass, US-50 Tahoe',
-    center: [39.15, -120.25],
-    radiusMeters: 95000,
+    center: [39.35, -120.45],
+    polygon: [
+      [42.00, -120.95], [42.00, -119.95], [38.95, -119.95],
+      [37.40, -118.40], [37.40, -119.85], [38.55, -120.95],
+    ],
     tempRangeF: { winter: [18, 38], spring: [30, 55], summer: [48, 78], fall: [32, 58] },
+  },
+  {
+    id: 'central_valley',
+    name: 'Central Valley',
+    corridors: 'I-5, SR-99, SR-4 (Stockton), US-50',
+    center: [37.35, -120.85],
+    polygon: [
+      [42.00, -122.40], [42.00, -120.95], [38.55, -120.95],
+      [37.40, -119.85], [35.20, -118.40], [34.55, -118.40],
+      [34.55, -120.70], [36.50, -121.65], [38.60, -122.05],
+    ],
+    tempRangeF: { winter: [38, 58], spring: [50, 78], summer: [66, 102], fall: [50, 82] },
   },
   {
     id: 'socal_basin',
     name: 'Southern Coast / Basin',
     corridors: 'I-5, I-10, I-405, I-710, US-101',
-    center: [33.75, -117.95],
-    radiusMeters: 120000,
+    center: [33.75, -118.45],
+    polygon: [
+      [34.55, -120.70], [34.55, -117.35], [32.53, -117.12],
+      [32.53, -117.45], [33.55, -118.55], [34.05, -119.45],
+      [34.45, -120.70],
+    ],
     tempRangeF: { winter: [49, 67], spring: [54, 73], summer: [64, 88], fall: [56, 78] },
   },
   {
     id: 'desert_passes',
     name: 'Mountain Passes & Desert',
     corridors: 'I-15 Cajon Pass, I-10 Banning Pass, I-8',
-    center: [34.25, -116.45],
-    radiusMeters: 145000,
+    center: [34.95, -116.35],
+    polygon: [
+      [37.40, -119.85], [37.40, -118.40], [35.00, -114.63],
+      [32.72, -114.50], [32.53, -117.12], [34.55, -117.35],
+      [34.55, -118.40], [35.20, -118.40],
+    ],
     tempRangeF: { winter: [38, 62], spring: [50, 80], summer: [72, 108], fall: [52, 84] },
   },
 ];
@@ -137,13 +157,16 @@ export function getRegionForCoord(lat, lng) {
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return 'central_valley';
   // Sierra Nevada mountain corridor (east of Auburn/Placerville, north of Yosemite)
   if (lat >= 38.55 && lng >= -120.95) return 'sierra';
-  // Inland Empire / Mountain Passes & Desert (east of Riverside/San Bernardino)
-  if (lat <= 35.2 && lng >= -117.35) return 'desert_passes';
+  // Mountain Passes & Desert (Mojave, Cajon, Banning, Imperial)
+  if (lat <= 35.20 && lng >= -117.35) return 'desert_passes';
+  if (lat > 35.20 && lat <= 37.40 && lng >= -118.40) return 'desert_passes';
   // Southern Coast / LA / LB / SD Basin
-  if (lat <= 34.45) return 'socal_basin';
-  // Coastal / Bay Area (SF / OAK)
-  if (lat >= 36.8 && lat <= 38.6 && lng <= -122.05) return 'coastal_bay';
-  // Default: Central Valley (SAC / STK / FRS)
+  if (lat <= 34.55) return 'socal_basin';
+  // Coastal / Bay Area (North Coast, SF/OAK, Central Coast)
+  if (lat >= 38.60 && lng <= -122.40) return 'coastal_bay';
+  if (lat >= 36.50 && lat < 38.60 && lng <= -122.05) return 'coastal_bay';
+  if (lat > 34.55 && lat < 36.50 && lng <= -121.25) return 'coastal_bay';
+  // Central Valley (Redding, Chico, SAC, STK, FRS, Bakersfield)
   return 'central_valley';
 }
 
@@ -174,7 +197,7 @@ export function getWeatherForRegionAtMin(regionId, simTimeMin) {
     regionName: region.name,
     corridors: region.corridors,
     center: region.center,
-    radiusMeters: region.radiusMeters,
+    polygon: region.polygon,
     seasonId: season.id,
     type,
     label: def.label,
