@@ -2,6 +2,23 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [6.1.1] - 2026-12-30
+### Changed
+- `frontend/js/views/operationsView.js`: 路段弹窗第一行统一显示天气（去掉 `°F`）；移除运营地图天气圈叠加层；限制 `ca.json` 直线兜底仅用于未映射高速或 `SR-4` 西段缺口，消除 `I-80`（Tahoe）与 `SR-99`（Yuba City）悬空直线段。
+- `frontend/js/views/weatherView.js`: 新增专用 **California Weather Map**（展示 5 大气候区天气圈、图标与 `°F` 气温标签）；移除速度倍率文字，保持界面简洁。
+- `frontend/css/styles.css`、`frontend/index.html`、`README.md`、`CHANGELOG.md`: 补充天气地图样式并更新版本号至 `6.1.1`。
+
+## [6.1.0] - 2026-12-30
+### Added
+- `frontend/js/services/weatherService.js`: 新增加州 5 大气候区（沿海湾区、中央谷地、内华达山脉、南加盆地、山口与沙漠）、季节匹配天气概率表、72 小时确定性预报（`°F`）及 10 mi 路段天气速度系数。
+- `frontend/js/views/weatherView.js`: 新增 **Weather** 标签页，展示各区域当前天气、预警横幅、受影响干道及未来 3 天预报。
+- `frontend/js/views/operationsView.js`: 地图叠加非交互半透明天气影响范围圈，路段弹窗显示当前天气、温度与速度影响。
+### Changed
+- `frontend/js/services/roadGraphService.js`: `getEdgeEffectiveSpeedMph` 接入 `weather_speed_mult` 与 `weather_closed`。
+- `frontend/js/services/loadBoardService.js`: 运价浮动标签改为 `Rate -10%` / `Rate +18%`（颜色保持不变）。
+- `frontend/js/views/calendarView.js`: 日历网格节日/活动徽章改为显示全称。
+- `frontend/index.html`、`frontend/js/app.js`、`frontend/css/styles.css`、`README.md`、`CHANGELOG.md`: 更新版本号至 `6.1.0`（UI 主版本徽章保持 `V5`）。
+
 ## [6.0.2] - 2026-12-30
 ### Changed
 - `frontend/js/views/calendarView.js`: 恢复月视图标题下方季节徽章旁的月度市场短文案（如 `Post-holiday lull`、`Slowest freight month`），继续隐藏 `Market baseline` 与具体倍率数字。

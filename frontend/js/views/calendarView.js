@@ -114,7 +114,7 @@ export function renderCalendarView(container, ctx) {
       .slice(0, 2)
       .map(
         (h) =>
-          `<span class="${badgeClassFor(h)}" title="${escapeHtml(h.name)}">${escapeHtml(h.icon)} ${escapeHtml(h.shortName || h.name.split(' ')[0])}</span>`
+          `<span class="${badgeClassFor(h)}" title="${escapeHtml(h.name)}">${escapeHtml(h.icon)} ${escapeHtml(h.name)}</span>`
       )
       .join('');
     cells.push(`

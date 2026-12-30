@@ -2739,3 +2739,46 @@ function testV600SeasonsHolidaysAndPricing() {
 }
 
 testV600SeasonsHolidaysAndPricing();
+
+import { getRegionForCoord, getWeatherForecast, applyWeatherToGraph, CLIMATE_REGIONS } from '../frontend/js/services/weatherService.js';
+
+function testV610WeatherSystemAndPolish() {
+  // 1. 5 California climate regions map accurately
+  assert.strictEqual(CLIMATE_REGIONS.length, 5);
+  assert.strictEqual(getRegionForCoord(37.77, -122.42), 'coastal_bay');     // SF
+  assert.strictEqual(getRegionForCoord(36.74, -119.77), 'central_valley');  // FRS
+  assert.strictEqual(getRegionForCoord(39.32, -120.32), 'sierra');          // Donner Pass
+  assert.strictEqual(getRegionForCoord(34.05, -118.24), 'socal_basin');     // LA
+  assert.strictEqual(getRegionForCoord(34.18, -116.80), 'desert_passes');   // Desert/Passes
+
+  // 2. Deterministic 72-hour forecast in Fahrenheit
+  const f1 = getWeatherForecast(10 * 1440, 3);
+  const f2 = getWeatherForecast(10 * 1440, 3);
+  assert.strictEqual(f1.length, 5);
+  assert.strictEqual(f1[0].days.length, 3);
+  assert.deepStrictEqual(f1, f2, 'Forecast must be deterministic for same simTimeMin');
+  for (const r of f1) {
+    for (const d of r.days) {
+      assert.ok(d.lowF <= d.highF, `lowF > highF for ${r.regionId}`);
+    }
+  }
+
+  // 3. Apply weather onto live roadGraph and verify edge annotations
+  const roadIndex = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'data/roads/index.json'), 'utf8'));
+  const roadStates = [JSON.parse(fs.readFileSync(path.join(process.cwd(), 'data/roads/states/ca.json'), 'utf8'))];
+  const restAreaFiles = fs.existsSync(path.join(process.cwd(), 'data/roads/rest_areas/ca.json'))
+    ? [JSON.parse(fs.readFileSync(path.join(process.cwd(), 'data/roads/rest_areas/ca.json'), 'utf8'))]
+    : [];
+  const g = new RoadGraphService().loadFromStates(roadIndex, roadStates, restAreaFiles);
+  const wxSummary = applyWeatherToGraph(g, 15 * 1440);
+  const anyEdge = g.edges.values().next().value;
+  assert.ok(anyEdge.weather_region && anyEdge.weather_label && Number.isFinite(anyEdge.weather_temp_f));
+
+  // 4. Verify Rate +/-X% polish in loadBoardService
+  const lbSrc = fs.readFileSync(path.join(process.cwd(), 'frontend/js/services/loadBoardService.js'), 'utf8');
+  assert.ok(lbSrc.includes('Rate +') && lbSrc.includes('Rate ${'), 'Expected Rate +/-X% label format');
+
+  console.log(`[PASS] testV610WeatherSystemAndPolish (regions=${CLIMATE_REGIONS.length}, affected=${wxSummary.affectedCount}, weatherClosed=${wxSummary.closedCount})`);
+}
+
+testV610WeatherSystemAndPolish();

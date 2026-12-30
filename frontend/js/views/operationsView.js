@@ -1218,7 +1218,13 @@ const CONE_ICON_SVG = (closed = false) => closed
   ? `<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="#475569" stroke="#f8fafc" stroke-width="1.5"/><rect x="4.5" y="8.4" width="11" height="3.2" rx="1" fill="#f8fafc"/></svg>`
   : `<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 2 L14.5 15.5 H5.5 Z" fill="#f97316" stroke="#0f172a" stroke-width="1.1" stroke-linejoin="round"/><path d="M7.6 8.8 H12.4 L13.1 11 H6.9 Z" fill="#ffffff"/><rect x="3.5" y="15" width="13" height="2.6" rx="1" fill="#f97316" stroke="#0f172a" stroke-width="1"/></svg>`;
 
+function formatWeatherLine(e) {
+  if (!e?.weather_label) return '';
+  return `Weather: ${e.weather_icon || ''} ${e.weather_label}<br/>`;
+}
+
 function formatTrafficBadge(e, showEnd = true) {
+  if (e.weather_closed) return 'Closed (Weather)';
   if (e.is_closed) {
     const endTxt = (showEnd && e.roadwork_end_min != null) ? ` · Ends ${formatSimClock(e.roadwork_end_min, false)}` : '';
     return `Closed${endTxt}`;
@@ -1227,7 +1233,11 @@ function formatTrafficBadge(e, showEnd = true) {
   const label = st === 'congested' ? 'Congested' : (st === 'slow' ? 'Slow' : 'Clear');
   const base = Number(e.base_speed_mph || 55) * Number(e.speed_multiplier || 1);
   const workMult = Number(e.work_zone_multiplier ?? 1);
-  const mph = Math.round(workMult < 1 ? Math.max(10, base * workMult) : base);
+  const wxMult = Number(e.weather_speed_mult ?? 1);
+  const effWork = workMult < 1 ? workMult : 1;
+  const effWx = (wxMult > 0 && wxMult < 1) ? wxMult : 1;
+  const rawMph = base * effWork * effWx;
+  const mph = Math.round(effWx < 1 ? Math.max(5, rawMph) : (effWork < 1 ? Math.max(10, rawMph) : rawMph));
   const rwSuffix = e.roadwork_type === 'lane_closure'
     ? ` (Construction${(showEnd && e.roadwork_end_min != null) ? ` · Ends ${formatSimClock(e.roadwork_end_min, false)}` : ''})`
     : '';
@@ -1258,6 +1268,7 @@ function buildTrafficLegendHtml(ctx) {
 export function refreshTrafficMapLayers(ctx) {
   if (!leafletMap || !trafficLayerGroup || !ctx?.roadGraph || typeof window.L === 'undefined') return;
   trafficLayerGroup.clearLayers();
+
   const zoom = leafletMap.getZoom();
   const splitDual = zoom >= 12;
   const offsetDeg = splitDual ? Math.max(0.00018, 0.00052 / Math.pow(1.45, zoom - 12)) : 0;
@@ -1294,6 +1305,7 @@ export function refreshTrafficMapLayers(ctx) {
   const renderSegs = getMergedRenderChains(getBridgedRenderSegments(ctx?.roadRender?.segments), ctx.roadGraph);
   if (Array.isArray(renderSegs) && renderSegs.length > 0) {
     const coveredCorridors = new Set();
+    const coveredHighways = new Set(renderSegs.map((s) => s.hw).filter(Boolean));
     for (const seg of renderSegs) {
       const e = ctx.roadGraph.edges.get(seg.edge_id);
       const uNode = e ? ctx.roadGraph.nodes.get(e.from) : null;
@@ -1323,7 +1335,7 @@ export function refreshTrafficMapLayers(ctx) {
           interactive: false
         }).addTo(trafficLayerGroup);
         const clearPopup = e
-          ? `<strong>${seg.hw}</strong><br/>Traffic: ${formatTrafficBadge({ ...e, is_closed: false, traffic_state: 'clear' })}`
+          ? `${formatWeatherLine(e)}<strong>${seg.hw}</strong><br/>Traffic: ${formatTrafficBadge({ ...e, is_closed: false, traffic_state: 'clear' })}`
           : `<strong>${seg.hw}</strong>`;
         coloredItems.push({
           coords: seg.coords,
@@ -1354,7 +1366,7 @@ export function refreshTrafficMapLayers(ctx) {
           coloredItems.push({
             coords: offCoords,
             style: { color: col, weight: w, opacity: 0.96, lineCap: 'round', lineJoin: 'round', dashArray: d.anyClosed ? '4, 6' : null },
-            popup: `<strong>${d.hws} (${ed.direction})</strong><br/>Segment: ${ed.length_mi} mi · ${ed.area_type}<br/>Traffic: ${formatTrafficBadge({ ...ed, is_closed: d.anyClosed, traffic_state: d.worst })}`
+            popup: `${formatWeatherLine(ed)}<strong>${d.hws} (${ed.direction})</strong><br/>Segment: ${ed.length_mi} mi · ${ed.area_type}<br/>Traffic: ${formatTrafficBadge({ ...ed, is_closed: d.anyClosed, traffic_state: d.worst })}`
           });
         }
       } else {
@@ -1375,7 +1387,7 @@ export function refreshTrafficMapLayers(ctx) {
         coloredItems.push({
           coords: seg.coords,
           style: { color: col, weight: w, opacity: 0.96, lineCap: 'round', lineJoin: 'round', dashArray: merged.anyClosed ? '4, 6' : null },
-          popup: `<strong>${merged.hws}</strong> · ${e0.length_mi} mi (${e0.area_type})<br/>${popupLines}`
+          popup: `${formatWeatherLine(e0)}<strong>${merged.hws}</strong> · ${e0.length_mi} mi (${e0.area_type})<br/>${popupLines}`
         });
       }
     }
@@ -1383,6 +1395,12 @@ export function refreshTrafficMapLayers(ctx) {
     // (e.g. non-NHS 2-lane rural highways like SR-4 Brentwood <-> Stockton I-5).
     for (const [key, c] of corridors.entries()) {
       if (coveredCorridors.has(key)) continue;
+      // V6.1.1: Only draw straight ca.json fallback for genuinely unmapped highways
+      // or the non-NHS SR-4 west gap (prevents floating straight sticks on I-80/SR-99).
+      const sampleEdge = c.fwd[0] || c.rev[0];
+      if (!sampleEdge) continue;
+      const isSr4WestGap = sampleEdge.highway === 'SR-4' && String(sampleEdge.id || '').startsWith('CA_SR4_W_');
+      if (coveredHighways.has(sampleEdge.highway) && !isSr4WestGap) continue;
       const dirs = [];
       if (c.fwd.length > 0) dirs.push(mergeDirEdges(c.fwd));
       if (c.rev.length > 0) dirs.push(mergeDirEdges(c.rev));
@@ -1407,7 +1425,7 @@ export function refreshTrafficMapLayers(ctx) {
           coloredItems.push({
             coords: offCoords,
             style: { color: col, weight: w, opacity: 0.96, lineCap: 'round', lineJoin: 'round', dashArray: d.anyClosed ? '4, 6' : null },
-            popup: `<strong>${d.hws} (${ed.direction})</strong><br/>Segment: ${ed.length_mi} mi · ${ed.area_type}<br/>Traffic: ${formatTrafficBadge({ ...ed, is_closed: d.anyClosed, traffic_state: d.worst })}`
+            popup: `${formatWeatherLine(ed)}<strong>${d.hws} (${ed.direction})</strong><br/>Segment: ${ed.length_mi} mi · ${ed.area_type}<br/>Traffic: ${formatTrafficBadge({ ...ed, is_closed: d.anyClosed, traffic_state: d.worst })}`
           });
         }
       } else {
@@ -1429,7 +1447,7 @@ export function refreshTrafficMapLayers(ctx) {
         coloredItems.push({
           coords: e0.coords,
           style: { color: col, weight: w, opacity: 0.96, lineCap: 'round', lineJoin: 'round', dashArray: merged.anyClosed ? '4, 6' : null },
-          popup: `<strong>${merged.hws}</strong> · ${e0.length_mi} mi (${e0.area_type})<br/>${popupLines}`
+          popup: `${formatWeatherLine(e0)}<strong>${merged.hws}</strong> · ${e0.length_mi} mi (${e0.area_type})<br/>${popupLines}`
         });
       }
     }
@@ -1482,7 +1500,7 @@ export function refreshTrafficMapLayers(ctx) {
       coloredItems.push({
         coords: e0.coords,
         style: { color: col, weight: w, opacity: 0.96, lineCap: 'butt', lineJoin: 'round', dashArray: merged.anyClosed ? '4, 6' : null },
-        popup: `<strong>${merged.hws}</strong> · ${e0.length_mi} mi (${e0.area_type})<br/>${popupLines}`
+        popup: `${formatWeatherLine(e0)}<strong>${merged.hws}</strong> · ${e0.length_mi} mi (${e0.area_type})<br/>${popupLines}`
       });
     }
   }

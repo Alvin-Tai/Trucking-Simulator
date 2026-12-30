@@ -211,8 +211,8 @@ export function generateLoadOffer(id, { commodities, routing, terminals, setting
   else if (holidayCtx.surgeIds.has(comm.id)) marketTags.push('Holiday Surge');
   if (isPeakProduce) marketTags.push('Peak Season');
   else if (comm.season_type) marketTags.push('Seasonal');
-  if (rateMultiplier >= 1.12) marketTags.push(`+${Math.round((rateMultiplier - 1) * 100)}%`);
-  else if (rateMultiplier <= 0.94) marketTags.push(`${Math.round((rateMultiplier - 1) * 100)}%`);
+  if (rateMultiplier >= 1.12) marketTags.push(`Rate +${Math.round((rateMultiplier - 1) * 100)}%`);
+  else if (rateMultiplier <= 0.94) marketTags.push(`Rate ${Math.round((rateMultiplier - 1) * 100)}%`);
 
   // Earliest pickup within next 3 sim hours (15-min rounded)
   const pickupOffsetMin = randInt(0, 12, rng) * 15;

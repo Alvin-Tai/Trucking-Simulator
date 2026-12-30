@@ -12,6 +12,8 @@ import { formatSimClock, computeNextMonthDeltaMinutes } from './services/clockSe
 import { renderMaintenanceView, refreshMaintenanceLivePanel } from './views/maintenanceView.js';
 import { renderWashView, refreshWashLivePanel } from './views/washView.js';
 import { renderCalendarView } from './views/calendarView.js';
+import { renderWeatherView } from './views/weatherView.js';
+import { applyWeatherToGraph } from './services/weatherService.js';
 import { calendarFromAbsDay } from './services/clockService.js';
 import { getSeasonForMonth } from './services/seasonService.js';
 import { getActiveHolidayContext } from './services/holidayService.js';
@@ -113,6 +115,8 @@ async function bootstrap() {
       renderDealerView(document.getElementById('tab-dealer'), ctx);
       renderMaintenanceView(document.getElementById('tab-maintenance'), ctx);
       renderWashView(document.getElementById('tab-wash'), ctx);
+      if (ctx.roadGraph) applyWeatherToGraph(ctx.roadGraph, ctx.repo.state.sim_time_min);
+      renderWeatherView(document.getElementById('tab-weather'), { state: ctx.repo.state });
       renderCalendarView(document.getElementById('tab-calendar'), {
         state: ctx.repo.state,
         commodities: ctx.commodities,
@@ -135,6 +139,10 @@ async function bootstrap() {
       seasonBadgeEl.textContent = `${_s.icon} ${_s.name}`;
       seasonBadgeEl.className = `season-badge season-${_s.id}`;
       seasonBadgeEl.title = `${_s.marketNote} (${_s.monthMultiplier.toFixed(2)}x)`;
+    }
+    if (ctx.roadGraph && Math.floor((Number(ctx.repo.state.sim_time_min) || 0) / 60) !== ctx._lastWeatherHour) {
+      ctx._lastWeatherHour = Math.floor((Number(ctx.repo.state.sim_time_min) || 0) / 60);
+      applyWeatherToGraph(ctx.roadGraph, ctx.repo.state.sim_time_min);
     }
     if (ntdawBannerEl) {
       const _hCtx = getActiveHolidayContext(_absDay);

@@ -399,3 +399,62 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; }
   vertical-align: middle;
 }
 .cal-detail-desc { margin: 6px 0 0; font-size: 13px; color: #cbd5e1; line-height: 1.45; }
+
+/* V6.1.0 Weather & 3-Day Forecast view */
+.wx-warning-banner {
+  padding: 10px 14px;
+  border-radius: 8px;
+  margin-bottom: 14px;
+  background: rgba(220, 38, 38, 0.16);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+  font-size: 13px;
+}
+.wx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+.wx-card { display: flex; flex-direction: column; gap: 10px; }
+.wx-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.wx-now-temp { font-size: 20px; font-weight: 700; color: #f8fafc; }
+.wx-now-sub { font-size: 12px; color: #cbd5e1; padding-bottom: 6px; border-bottom: 1px solid rgba(148, 163, 184, 0.16); }
+.wx-days-list { display: flex; flex-direction: column; gap: 6px; }
+.wx-day-row {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr auto auto;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.45);
+}
+.wx-day-warn { background: rgba(217, 119, 6, 0.16); border: 1px solid rgba(251, 191, 36, 0.3); }
+.wx-day-label { font-weight: 600; color: #e2e8f0; }
+.wx-day-cond { color: #cbd5e1; }
+.wx-day-temp { color: #93c5fd; font-variant-numeric: tabular-nums; }
+.wx-day-mult { font-weight: 600; color: #fde68a; font-variant-numeric: tabular-nums; }
+.wx-pill { display: inline-block; margin-top: 4px; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 600; }
+.wx-clear { background: rgba(34, 197, 94, 0.15); color: #bbf7d0; }
+.wx-mild { background: rgba(56, 189, 248, 0.16); color: #bae6fd; }
+.wx-mod { background: rgba(251, 191, 36, 0.18); color: #fef08a; }
+.wx-high { background: rgba(249, 115, 22, 0.22); color: #fed7aa; }
+.wx-severe { background: rgba(239, 68, 68, 0.24); color: #fecaca; border: 1px solid rgba(248, 113, 113, 0.4); }
+.wx-toggle-btn { margin-left: 6px; font-size: 11px; padding: 2px 8px; }
+
+/* V6.1.1 Dedicated Weather Map & Clean Forecast Rows */
+.wx-dedicated-map { width: 100%; height: 380px; border-radius: 8px; overflow: hidden; background: #0f172a; }
+.wx-day-row-clean { grid-template-columns: 1fr 1.4fr auto; }
+.wx-map-chip-wrap { background: transparent; border: none; }
+.wx-map-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+}
