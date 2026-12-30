@@ -2,6 +2,14 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [6.2.8] - 2026-12-30
+### Fixed
+- `frontend/js/views/operationsView.js`:
+  - **修复 `Major Crash` 等严重减速仍显示 `Free Flow` 的矛盾**：`formatTrafficBadge()` 与 `mergeDirEdges()` 现根据叠加事故/施工/天气后的**实际有效车速比**判定状态与线段颜色（`<55%` 为 `Congested` 红色、`<85%` 为 `Slow` 黄色、其余 `Free Flow` 绿色）。
+  - **图标防重叠偏移**：对施工锥筒、封路圆标与红色事故三角做邻近自动错开，避免重叠遮挡。
+  - 图例 `Closed · Crash/Wx` 改为全称 **`Closed · Crash/Weather`**。
+- `frontend/index.html`、`README.md`、`CHANGELOG.md`: 更新版本号至 `6.2.8`。
+
 ## [6.2.7] - 2026-12-30
 ### Fixed
 - `frontend/js/services/trafficService.js` & `frontend/js/views/operationsView.js`: 修复 **`Severe Crash` / 极端天气封路** 路段在线路上仍显示绿色的 bug（`mergeDirEdges` 此前仅检查 `is_closed`，漏检 `incident_closed` 与 `weather_closed`）。
