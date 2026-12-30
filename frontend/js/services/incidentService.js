@@ -18,6 +18,7 @@
 export const INCIDENT_TICK_MIN = 15;
 export const BASE_CRASH_PROB_PER_EDGE_15M = 0.00028;
 export const MAX_ACTIVE_INCIDENTS_SAFETY_CAP = 8;
+export const MAX_ACTIVE_SEVERE_INCIDENTS = 1;
 export const APPROACH_LOOKAHEAD_MILES = 80;
 
 // FHWA-calibrated relative crash-risk multipliers by weather condition
@@ -57,8 +58,8 @@ export const INCIDENT_SEVERITY = {
     label: 'Severe Crash',
     speedMult: 0.00,
     closesRoad: true,
-    minDurationMin: 150,
-    maxDurationMin: 300,
+    minDurationMin: 90,
+    maxDurationMin: 210,
     spillbackHops: 2,
   },
 };
@@ -90,10 +91,10 @@ export function getEdgeCrashProbPer15Min(edge, simTimeMin) {
   return Math.min(0.05, BASE_CRASH_PROB_PER_EDGE_15M * areaMult * wxMult * todMult);
 }
 
-function rollSeverity(weatherType, rng) {
+function rollSeverity(weatherType, rng, allowSevere = true) {
   const r = rng();
-  const severeProb = isSevereWeatherType(weatherType) ? 0.12 : 0.06;
-  const majorProb = isSevereWeatherType(weatherType) ? 0.28 : 0.22;
+  const severeProb = allowSevere ? (isSevereWeatherType(weatherType) ? 0.035 : 0.015) : 0.0;
+  const majorProb = isSevereWeatherType(weatherType) ? 0.20 : 0.14;
   if (r < severeProb) return 'severe';
   if (r < severeProb + majorProb) return 'major';
   return 'minor';
@@ -212,7 +213,8 @@ export function advanceIncidentsTo(roadGraph, savedState, simTimeMin, rng = Math
       const prob = getEdgeCrashProbPer15Min(edge, tickTime);
       if (prob <= 0 || rng() >= prob) continue;
 
-      const severity = rollSeverity(edge.weather_type || 'clear', rng);
+      const severeCount = events.filter((x) => x.severity === 'severe').length;
+      const severity = rollSeverity(edge.weather_type || 'clear', rng, severeCount < MAX_ACTIVE_SEVERE_INCIDENTS);
       const def = INCIDENT_SEVERITY[severity];
       const dur = randInt(def.minDurationMin, def.maxDurationMin, rng);
       const ev = {

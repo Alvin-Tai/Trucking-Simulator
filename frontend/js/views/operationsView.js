@@ -1549,24 +1549,36 @@ export function refreshTrafficMapLayers(ctx) {
   }
   }
 
-  // V6.2.8: Track placed marker coords to gently de-overlap adjacent cones/closures/incidents
-  const placedMarkers = [];
-  const placeNonOverlapping = (pt) => {
-    let [lat, lng] = pt;
-    for (let k = 0; k < 5; k++) {
-      const hit = placedMarkers.some((p) => Math.abs(p[0] - lat) < 0.015 && Math.abs(p[1] - lng) < 0.015);
-      if (!hit) break;
-      lat += 0.012;
-      lng += 0.014;
+  // V6.2.9: Snap markers directly onto the rendered ca_render.json polyline for each edge,
+  // and if two markers are too close, slide along the road itself (35%/65%/20%/80%) — never off-road.
+  const renderCoordsByEdge = new Map();
+  if (Array.isArray(renderSegs)) {
+    for (const seg of renderSegs) {
+      if (seg?.edge_id && Array.isArray(seg.coords) && seg.coords.length >= 2 && !renderCoordsByEdge.has(seg.edge_id)) {
+        renderCoordsByEdge.set(seg.edge_id, seg.coords);
+      }
     }
-    placedMarkers.push([lat, lng]);
-    return [lat, lng];
+  }
+  const placedMarkers = [];
+  const getEdgeMarkerPoint = (e) => {
+    const line = renderCoordsByEdge.get(e.id) || e.coords;
+    if (!Array.isArray(line) || line.length === 0) return null;
+    const fracs = [0.50, 0.35, 0.65, 0.22, 0.78];
+    let chosen = line[Math.floor((line.length - 1) * 0.50)];
+    for (const f of fracs) {
+      const pt = line[Math.min(line.length - 1, Math.max(0, Math.round((line.length - 1) * f)))];
+      const hit = placedMarkers.some((p) => Math.abs(p[0] - pt[0]) < 0.012 && Math.abs(p[1] - pt[1]) < 0.012);
+      if (!hit) { chosen = pt; break; }
+    }
+    placedMarkers.push(chosen);
+    return chosen;
   };
 
   // V5.3.0: Render traffic cone markers for active lane closures and closure badges for one-way full closures
   for (const e of ctx.roadGraph.edges.values()) {
     if (!e.roadwork_type || !Array.isArray(e.coords) || e.coords.length === 0) continue;
-    const mid = placeNonOverlapping(e.coords[Math.floor(e.coords.length / 2)]);
+    const mid = getEdgeMarkerPoint(e);
+    if (!mid) continue;
     const isClosed = e.roadwork_type === 'full_closure';
     const icon = window.L.divIcon({
       className: 'roadwork-cone-icon',
@@ -1586,7 +1598,8 @@ export function refreshTrafficMapLayers(ctx) {
   // V6.2.0: Render red alert markers for active weather-linked NPC traffic incidents
   for (const e of ctx.roadGraph.edges.values()) {
     if (!e.incident_label || !Array.isArray(e.coords) || e.coords.length === 0) continue;
-    const mid = placeNonOverlapping(e.coords[Math.floor(e.coords.length / 2)]);
+    const mid = getEdgeMarkerPoint(e);
+    if (!mid) continue;
     const isSevere = Boolean(e.incident_closed);
     const icon = window.L.divIcon({
       className: 'incident-alert-icon',

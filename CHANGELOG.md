@@ -2,6 +2,12 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [6.2.9] - 2026-12-30
+### Fixed
+- `frontend/js/views/operationsView.js`: 修复事故/施工标志偏离道路的问题——标记现严格吸附在 `ca_render.json` 实际渲染折线上，且遇到重叠时沿**道路自身**（`35% / 65% / 22% / 78%`）滑动错开，不再横向推到路外。
+- `frontend/js/services/incidentService.js`: 修正 `Severe Crash` 占比偏高的幸存者偏差（此前 `severe` 持续时间是 `minor` 的 6 倍，导致同屏严重事故过多）；下调 `severe` 比例至 **`1.5%`（恶劣天气 `3.5%`）**、时长 **`90–210 min`**，并限制全加州同时最多 **`1`** 起 `severe` 事故全封。
+- `frontend/index.html`、`README.md`、`CHANGELOG.md`: 更新版本号至 `6.2.9`。
+
 ## [6.2.8] - 2026-12-30
 ### Fixed
 - `frontend/js/views/operationsView.js`:
