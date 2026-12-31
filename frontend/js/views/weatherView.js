@@ -30,24 +30,20 @@ function severityRank(sev) {
   return 0;
 }
 
-function rectsOverlap(a, b, pad = 4) {
-  return !(
-    a.x + a.w / 2 + pad <= b.x - b.w / 2 ||
-    a.x - a.w / 2 - pad >= b.x + b.w / 2 ||
-    a.y + a.h / 2 + pad <= b.y - b.h / 2 ||
-    a.y - a.h / 2 - pad >= b.y + b.h / 2
-  );
+function overlapArea(a, b) {
+  const ox = Math.max(0, Math.min(a.x + a.w / 2, b.x + b.w / 2) - Math.max(a.x - a.w / 2, b.x - b.w / 2));
+  const oy = Math.max(0, Math.min(a.y + a.h / 2, b.y + b.h / 2) - Math.max(a.y - a.h / 2, b.y - b.h / 2));
+  return ox * oy;
 }
 
-// Greedy screen-space nudging so visible temperature chips never collide at any zoom level.
+// Tight bounded nudge radius around each region's true center (keeps chips anchored inside/near their zone).
 const NUDGE_OFFSETS = [
   [0, 0],
-  [0, -24], [0, 24],
-  [44, 0], [-44, 0],
-  [44, -24], [-44, -24], [44, 24], [-44, 24],
-  [0, -48], [0, 48],
-  [74, 0], [-74, 0],
-  [74, -24], [-74, -24], [74, 24], [-74, 24],
+  [0, -8], [0, 8],
+  [10, 0], [-10, 0],
+  [10, -8], [-10, -8], [10, 8], [-10, 8],
+  [0, -12], [0, 12],
+  [14, 0], [-14, 0],
 ];
 
 function escapeHtml(s) {
@@ -176,24 +172,28 @@ function renderWeatherMap(container, current, forecast, ctx) {
     });
 
     const placed = [];
-    const CHIP_W = 68;
+    const CHIP_W = 60;
     const CHIP_H = 22;
 
     for (const item of chipItems) {
       const { r, isSelected, onPick } = item;
       const basePt = wxMap.latLngToContainerPoint(r.center);
-      let chosenPt = basePt;
+      let bestCand = { x: basePt.x, y: basePt.y, w: CHIP_W, h: CHIP_H };
+      let bestScore = Infinity;
       for (const [dx, dy] of NUDGE_OFFSETS) {
         const cand = { x: basePt.x + dx, y: basePt.y + dy, w: CHIP_W, h: CHIP_H };
-        if (!placed.some((p) => rectsOverlap(cand, p, 3))) {
-          chosenPt = window.L.point(cand.x, cand.y);
-          placed.push(cand);
-          break;
+        let ov = 0;
+        for (const p of placed) ov += overlapArea(cand, p);
+        const distPenalty = Math.hypot(dx, dy) * 8;
+        const score = ov + distPenalty;
+        if (score < bestScore) {
+          bestScore = score;
+          bestCand = cand;
+          if (ov === 0 && dx === 0 && dy === 0) break;
         }
       }
-      if (chosenPt === basePt && placed.some((p) => rectsOverlap({ x: basePt.x, y: basePt.y, w: CHIP_W, h: CHIP_H }, p, 3))) {
-        placed.push({ x: basePt.x, y: basePt.y, w: CHIP_W, h: CHIP_H });
-      }
+      placed.push(bestCand);
+      const chosenPt = window.L.point(bestCand.x, bestCand.y);
       const markerLatLng = wxMap.containerPointToLatLng(chosenPt);
       const icon = window.L.divIcon({
         className: 'wx-map-chip-wrap',
@@ -270,10 +270,12 @@ export function renderWeatherView(container, ctx) {
       <p class="muted" style="margin:4px 0 0;">Click any region on the map to view its 3-day forecast.</p>
     </div>
     ${warningHtml}
-    <section class="panel" style="padding:10px;margin-bottom:14px;">
-      <div id="wxDedicatedMap" class="wx-dedicated-map" style="height:440px;"></div>
-    </section>
-    <div id="wxSelectedCard"></div>
+    <div class="wx-split-layout">
+      <section class="panel wx-split-map">
+        <div id="wxDedicatedMap" class="wx-dedicated-map" style="height:520px;"></div>
+      </section>
+      <div id="wxSelectedCard" class="wx-split-info"></div>
+    </div>
   `;
 
   renderSelectedCard(container, selCur, selRf);

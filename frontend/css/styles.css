@@ -440,6 +440,17 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; }
 .wx-toggle-btn { margin-left: 6px; font-size: 11px; padding: 2px 8px; }
 
 /* V6.1.1 Dedicated Weather Map & Clean Forecast Rows */
+.wx-split-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(300px, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.wx-split-map { padding: 10px; min-width: 0; }
+.wx-split-info { min-width: 0; }
+@media (max-width: 900px) {
+  .wx-split-layout { grid-template-columns: 1fr; }
+}
 .wx-dedicated-map { width: 100%; height: 380px; border-radius: 8px; overflow: hidden; background: #0f172a; }
 .wx-day-row-clean { grid-template-columns: 1fr 1.4fr auto; }
 .wx-map-chip-wrap { background: transparent; border: none; }

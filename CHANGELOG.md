@@ -1,5 +1,14 @@
 # Changelog
 
+## V7.2.4 (2026-12-31)
+- **Weather Tab Split Layout (`weatherView.js`, `styles.css`)**: Switched the Weather tab from stacked top/bottom layout to a responsive side-by-side grid (map on the left at `520px` height, selected region's current weather & 3-day forecast card on the right; automatically stacks on viewports `<= 900px`).
+- **Version Bump**: `?v=7.2.4` in `frontend/index.html` (`styles.css` & `app.js`) and `frontend/js/workers/dispatch-worker.js`, `7.2.4` in `package.json`. UI badge remains **`V7`**.
+
+## V7.2.3 (2026-12-31)
+- **Weather Map Center-Anchored Chip Placement (`weatherView.js`)**: Constrained chip nudging to a tight bounded radius (`±14px` horizontal / `±12px` vertical) around each region's true centroid and switched from strict zero-overlap search to minimum `(overlap_area + distance_penalty)` scoring, preventing coastal chips (e.g., `bay_area`) from flying out over the ocean.
+- **Road Graph Weather Alignment Verification**: Verified `applyWeatherToRoadGraph()` uses single-source-of-truth `getRegionForCoord()` directly against the new V7.2.2 seamless Voronoi polygons (`1,050 / 1,076` directed edges hit polygons directly; remaining `26` border/coastal edges fall back cleanly to nearest region center).
+- **Version Bump**: `?v=7.2.3` in `frontend/index.html` and `frontend/js/workers/dispatch-worker.js`, `7.2.3` in `package.json`. UI badge remains **`V7`**.
+
 ## V7.2.2 (2026-12-31)
 - **Weather Map Seamless California Partition (`weatherService.js`)**: Replaced overlapping rectangular sub-region overlays with 16 mutually exclusive Voronoi climate zones clipped to the real mainland California boundary from `data/us_lower48.geojson` (`100%` coverage, `0.00%` pairwise overlap, all 16 `center` anchors strictly inside their own polygons; `LA`/`LB`/`SD` stay in `socal_coast`, `SF`/`OAK` in `bay_area`, `STK` in `san_joaquin_north`, `SAC` in `sac_valley`, `FRS` in `san_joaquin`, `Ontario`/`Riverside` in `inland_empire`, `Banning Pass` in `cajon_banning`, `Tejon`/`Grapevine` in `grapevine_tehachapi`, `Altamont Pass` in `east_bay_altamont`, `Mt. Shasta` in `shasta_siskiyou`).
 - **Weather Map Zoom-Tiered Chips & Collision Avoidance (`weatherView.js`)**: At `zoom <= 6`, compact mountain-pass/sub-basin zones collapse to minimal 10px interactive dots unless selected or under a `high`/`severe` alert; at `zoom >= 7`, all 16 temperature chips render. Added greedy screen-space pixel collision avoidance (`latLngToContainerPoint` nudging) so visible temperature chips never overlap.
