@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Trucking Simulator V5</title>
+  <title>Trucking Simulator V7</title>
   <link rel="stylesheet" href="css/styles.css" />
   <!-- Optional Leaflet CDN for online OSM tiles; offline GeoJSON map renders automatically if unreachable -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -13,7 +13,7 @@
     <div class="brand">
       <div class="brand-badge">TS</div>
       <div>
-        <h1>Trucking Simulator <span class="version-pill">V5</span></h1>
+        <h1>Trucking Simulator <span class="version-pill">V7</span></h1>
         <p class="subtitle">US Trucking Management &amp; Dispatch Simulator · Lower 48 / California Hub Network</p>
       </div>
     </div>
@@ -57,6 +57,7 @@
     <button class="tab-btn" data-tab="maintenance">Maintenance</button>
     <button class="tab-btn" data-tab="wash">Wash</button>
     <button class="tab-btn" data-tab="dealer">Dealer</button>
+    <button class="tab-btn" data-tab="drivers">Drivers</button>
     <button class="tab-btn" data-tab="weather">Weather</button>
     <button class="tab-btn" data-tab="calendar">Calendar</button>
     <button class="tab-btn" data-tab="settings">Settings</button>
@@ -69,12 +70,13 @@
     <section id="tab-maintenance" class="tab-panel"></section>
     <section id="tab-wash" class="tab-panel"></section>
     <section id="tab-dealer" class="tab-panel"></section>
+    <section id="tab-drivers" class="tab-panel"></section>
     <section id="tab-weather" class="tab-panel"></section>
     <section id="tab-calendar" class="tab-panel"></section>
     <section id="tab-settings" class="tab-panel"></section>
   </main>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script type="module" src="js/app.js?v=7.0.0"></script>
+  <script type="module" src="js/app.js?v=7.0.1"></script>
 </body>
 </html>

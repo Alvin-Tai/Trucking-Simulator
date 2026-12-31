@@ -1,3 +1,5 @@
+import { findEligibleDriverForTractor } from '../services/driverService.js';
+import { HOS_MAX_DRIVE_MIN, HOS_MAX_WINDOW_MIN, HOS_CYCLE_LIMIT_MIN, HOS_REST_RESET_MIN, HOS_RESTART_MIN, getCycleUsedMin } from '../services/hosService.js';
 import { generateSimulatedVin } from '../services/vinService.js';
 import { anchorPlanToSimTime, findNextEventMin, computeAnchoredSimTime, canCancelActiveDispatch } from '../services/clockService.js';
 import { syncLoadBoardState, computeLoadMinPhysicalMin } from '../services/loadBoardService.js';
@@ -1268,9 +1270,64 @@ export class StoreRepository {
       }
     }
 
+    // V7.0.1: Assign real eligible driver per tractor BEFORE mutating any state.
+    const assignedDriverByTractor = new Map();
+    const hasRoster = Array.isArray(this.state.drivers) && this.state.drivers.length > 0;
+    if (hasRoster) {
+      const takenDriverIds = new Set();
+      for (const id of tractorIds) {
+        const trk = this.state.equipment_units.find((x) => x.id === id);
+        let drv = findEligibleDriverForTractor(this.state, trk, clk.sim_time_min);
+        if (drv && takenDriverIds.has(drv.id)) {
+          // For slip-seat Day Cab fleets, pick another idle Local driver at the same terminal
+          drv = (this.state.drivers || []).find((d) => (
+            d.type === 'Local'
+            && d.current_terminal === trk?.current_terminal
+            && d.status === 'Available'
+            && !takenDriverIds.has(d.id)
+            && (Number(d.hos_rest_until_min) || 0) <= clk.sim_time_min
+          )) || null;
+        }
+        if (!drv) {
+          throw new Error(`No eligible driver available at ${trk?.current_terminal || '?'} for ${trk?.unit_number || `Tractor #${id}`}. Hire or wait for a driver first.`);
+        }
+        takenDriverIds.add(drv.id);
+        assignedDriverByTractor.set(id, drv);
+      }
+    }
+
     const planId = this.state.next_ids.plan++;
     const planCode = `PLN-${String(planId).padStart(4, '0')}`;
     const anchored = anchorPlanToSimTime(planResult, clk.sim_time_min);
+
+    // Stamp driver identity & settle driver_cost_usd using the actual driver's CPM
+    let recomputedDriverTotal = 0;
+    let driverCostChanged = false;
+    for (const trip of anchored.trips || []) {
+      const drv = assignedDriverByTractor.get(trip.tractor_unit_id);
+      if (drv) {
+        trip.driver_id = drv.id;
+        trip.driver_name = drv.name;
+        trip.driver_type = drv.type;
+        trip.driver_cpm = drv.driver_cpm;
+        const miles = Math.max(0, Number((trip.empty_miles || 0) + (trip.loaded_miles || 0)) || 0);
+        const exactDriverCost = Math.round(miles * Number(drv.driver_cpm || 0.65) * 100) / 100;
+        const prevCost = Number(trip.driver_cost_usd || 0);
+        trip.driver_cost_usd = exactDriverCost;
+        if (Math.abs(exactDriverCost - prevCost) > 0.005) {
+          trip.cost_usd = Math.round((Number(trip.cost_usd || 0) - prevCost + exactDriverCost) * 100) / 100;
+          driverCostChanged = true;
+        }
+        recomputedDriverTotal += exactDriverCost;
+      }
+    }
+    if (driverCostChanged) {
+      const oldTotalDrv = Number(anchored.total_driver_cost_usd || 0);
+      anchored.total_driver_cost_usd = Math.round(recomputedDriverTotal * 100) / 100;
+      if (anchored.total_cost_usd != null) {
+        anchored.total_cost_usd = Math.round((Number(anchored.total_cost_usd) - oldTotalDrv + anchored.total_driver_cost_usd) * 100) / 100;
+      }
+    }
     const activeRecord = {
       id: planId,
       plan_code: planCode,
@@ -1280,6 +1337,12 @@ export class StoreRepository {
       created_at: new Date(nowTs).toISOString(),
       ...anchored
     };
+
+    // Lock assigned drivers
+    for (const drv of assignedDriverByTractor.values()) {
+      drv.status = 'Driving';
+      drv.active_plan_code = planCode;
+    }
 
     // Lock only the assigned units & orders
     for (const id of tractorIds) {
@@ -1327,6 +1390,12 @@ export class StoreRepository {
       if (u.active_plan_code === planCode) {
         u.status = 'Available';
         delete u.active_plan_code;
+      }
+    }
+    for (const d of this.state.drivers || []) {
+      if (d.active_plan_code === planCode) {
+        d.status = 'Available';
+        delete d.active_plan_code;
       }
     }
     const orderLoadIds = new Set();
@@ -1457,6 +1526,51 @@ export class StoreRepository {
           ord.status = 'Completed';
           delete ord.active_plan_code;
         }
+      }
+
+      // V7.0.1: Release drivers, move them to final destination, and deduct HOS clocks
+      const drvStats = new Map();
+      for (const trip of sortedTrips) {
+        if (trip.driver_id == null) continue;
+        if (!drvStats.has(trip.driver_id)) {
+          drvStats.set(trip.driver_id, { dest: trip.destination_terminal, driveMin: 0, onDutyMin: 0 });
+        }
+        const st = drvStats.get(trip.driver_id);
+        st.dest = trip.destination_terminal || st.dest;
+        const dMin = Math.max(0, Math.round(Number(trip.drive_min ?? ((trip.arrive_min ?? 0) - (trip.start_min ?? 0))) || 0));
+        const totalMin = Math.max(dMin, Math.round(Number((trip.end_min ?? 0) - (trip.load_start_min ?? trip.start_min ?? 0)) || dMin));
+        st.driveMin += dMin;
+        st.onDutyMin += totalMin;
+      }
+      for (const d of this.state.drivers || []) {
+        const st = drvStats.get(d.id);
+        if (!st && d.active_plan_code !== plan.plan_code) continue;
+        if (st) {
+          d.current_terminal = st.dest || d.current_terminal;
+          d.hos_drive_used_min = Math.round((Number(d.hos_drive_used_min) || 0) + st.driveMin);
+          d.hos_window_used_min = Math.round((Number(d.hos_window_used_min) || 0) + st.onDutyMin);
+          d.hos_since_break_min = Math.round((Number(d.hos_since_break_min) || 0) + st.driveMin);
+          if (!Array.isArray(d.hos_cycle_days) || d.hos_cycle_days.length !== 8) d.hos_cycle_days = [0, 0, 0, 0, 0, 0, 0, 0];
+          d.hos_cycle_days[0] = Math.round((Number(d.hos_cycle_days[0]) || 0) + st.onDutyMin);
+
+          const cycleUsed = getCycleUsedMin(d);
+          if (cycleUsed >= HOS_CYCLE_LIMIT_MIN) {
+            d.hos_rest_until_min = nowSim + HOS_RESTART_MIN;
+            d.hos_rest_reason = '34h Restart';
+            d.hos_rest_location = `Terminal ${d.current_terminal}`;
+            d.status = 'Resting';
+          } else if (d.hos_drive_used_min >= HOS_MAX_DRIVE_MIN || d.hos_window_used_min >= HOS_MAX_WINDOW_MIN) {
+            d.hos_rest_until_min = nowSim + HOS_REST_RESET_MIN;
+            d.hos_rest_reason = '10h Off-Duty';
+            d.hos_rest_location = `Terminal ${d.current_terminal}`;
+            d.status = 'Resting';
+          } else {
+            d.status = 'Available';
+          }
+        } else {
+          d.status = 'Available';
+        }
+        delete d.active_plan_code;
       }
 
       plan.status = 'Completed';

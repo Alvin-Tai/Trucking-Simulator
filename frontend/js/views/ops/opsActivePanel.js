@@ -74,9 +74,16 @@ function buildActiveDispatchesInnerHtml(ctx) {
       const st = getTractorLiveState(plan, tid, simTime);
       const liveRoad = st.phase === 'Driving' ? getLiveLegInfo(tid) : null;
       const closureSt = (st.phase === 'Driving' && ctx.dispatchClosureStatus) ? (ctx.dispatchClosureStatus.get(tid) || null) : null;
-      const drvMatch = (ctx.repo.state.drivers || []).find((d) => Number(d.assigned_tractor_id) === Number(tid) && Number(d.hos_rest_until_min || 0) > simTime);
+      const tripForTid = (plan.trips || []).find((t) => Number(t.tractor_unit_id) === Number(tid));
+      const assignedDrv = tripForTid?.driver_id != null
+        ? (ctx.repo.state.drivers || []).find((d) => Number(d.id) === Number(tripForTid.driver_id))
+        : (ctx.repo.state.drivers || []).find((d) => Number(d.assigned_tractor_id) === Number(tid));
+      const drvLabel = tripForTid?.driver_name
+        ? `${tripForTid.driver_name}${tripForTid.driver_type ? ` (${tripForTid.driver_type})` : ''}`
+        : (assignedDrv ? `${assignedDrv.name} (${assignedDrv.type})` : '—');
+      const drvMatch = assignedDrv && Number(assignedDrv.hos_rest_until_min || 0) > simTime ? assignedDrv : null;
       const restInfo = drvMatch ? { reason: drvMatch.hos_rest_reason || '10h Off-Duty', locationText: drvMatch.hos_rest_location || '', untilMin: drvMatch.hos_rest_until_min } : null;
-      return { tNum, st, liveRoad, closureSt, restInfo };
+      return { tNum, drvLabel, st, liveRoad, closureSt, restInfo };
     });
 
     const phaseCounts = {};
@@ -128,9 +135,9 @@ function buildActiveDispatchesInnerHtml(ctx) {
         </div>`
       : `<div class="table-wrap" style="margin-top:10px;">
           <table>
-            <thead><tr><th>Tractor</th><th>Live Phase</th><th>Trailer</th>${isFreight ? '<th>Orders</th>' : ''}<th>Progress</th><th>Next Milestone</th></tr></thead>
+            <thead><tr><th>Tractor</th><th>Driver</th><th>Live Phase</th><th>Trailer</th>${isFreight ? '<th>Orders</th>' : ''}<th>Progress</th><th>Next Milestone</th></tr></thead>
             <tbody>
-              ${tractorRows.map(({ tNum, st, liveRoad, closureSt, restInfo }) => {
+              ${tractorRows.map(({ tNum, drvLabel, st, liveRoad, closureSt, restInfo }) => {
                 const restingFormatted = restInfo ? formatRestingLiveLines(restInfo) : null;
                 const badgeHtml = restingFormatted
                   ? `<span class="badge badge-info">${escapeHtml(restingFormatted.badge)}</span>`
@@ -151,6 +158,7 @@ function buildActiveDispatchesInnerHtml(ctx) {
                   : (liveRoad?.weatherText ? `<div class="muted" style="font-size:11px;margin-top:2px;">Weather: ${escapeHtml(liveRoad.weatherText)}</div>` : '');
                 return `<tr>
                 <td><strong>${tNum}</strong></td>
+                <td>${escapeHtml(drvLabel)}</td>
                 <td>${badgeHtml}${subNote ? `<div class="muted" style="font-size:11px;margin-top:3px;">${escapeHtml(subNote)}</div>` : ''}${wxLine}</td>
                 <td>${st.trailer || '<span class="muted">None</span>'}</td>
                 ${isFreight ? `<td>${st.orders && st.orders.length > 0 ? st.orders.join(', ') : '<span class="muted">—</span>'}</td>` : ''}

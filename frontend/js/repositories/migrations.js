@@ -160,7 +160,7 @@ export function migrateStateIfNeeded(data, { defaultSettings = {}, catalog = [] 
   if (copy.settings.drop_hook_minutes == null || (isPreV4 && copy.settings.drop_hook_minutes === 0)) {
     copy.settings.drop_hook_minutes = defaultSettings?.drop_hook_minutes ?? 15;
   }
-  if (copy.settings.enable_hos == null) copy.settings.enable_hos = false;
+  copy.settings.enable_hos = true; // V7.0.1: HOS is mandatory and cannot be disabled
 
   if (Array.isArray(copy.equipment_units)) {
     for (const u of copy.equipment_units) {

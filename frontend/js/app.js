@@ -5,6 +5,7 @@ import { WasmAdapter } from './adapters/wasmAdapter.js';
 import { StoreRepository } from './repositories/storeRepo.js';
 import { renderSettingsView } from './views/settingsView.js';
 import { renderDealerView } from './views/dealerView.js';
+import { renderDriversView } from './views/driversView.js';
 import { renderFleetView, updateFleetLiveCells } from './views/fleetView.js';
 import { renderOperationsView, clearOpsPreviews, refreshActiveDispatchesPanel, refreshLoadBoardPanel, refreshTrafficMapLayers } from './views/operationsView.js';
 import { applyTrafficSnapshot, advanceTrafficTo, exportTrafficSnapshot } from './services/trafficService.js';
@@ -143,12 +144,13 @@ async function bootstrap() {
     const ctx = { terminals, routing, roadGraph, roadRender, catalog, partsCatalog, reeferUnits, commodities, geoJson, repo, wasm, showBanner, clearOpsPreviews, dispatchClosureStatus: new Map(), renderAll: () => {} };
     syncTrafficNow(true);
     repo.syncLoadBoardNow({ commodities, routing, terminals });
-    const dirtyTabs = new Set(['operations', 'fleet', 'dealer', 'maintenance', 'wash', 'weather', 'calendar', 'settings']);
+    const dirtyTabs = new Set(['operations', 'fleet', 'dealer', 'drivers', 'maintenance', 'wash', 'weather', 'calendar', 'settings']);
     const renderTab = (tabName) => {
       dirtyTabs.delete(tabName);
       if (tabName === 'operations') renderOperationsView(document.getElementById('tab-operations'), ctx);
       else if (tabName === 'fleet') renderFleetView(document.getElementById('tab-fleet'), ctx);
       else if (tabName === 'dealer') renderDealerView(document.getElementById('tab-dealer'), ctx);
+      else if (tabName === 'drivers') renderDriversView(document.getElementById('tab-drivers'), ctx);
       else if (tabName === 'maintenance') renderMaintenanceView(document.getElementById('tab-maintenance'), ctx);
       else if (tabName === 'wash') renderWashView(document.getElementById('tab-wash'), ctx);
       else if (tabName === 'weather') {

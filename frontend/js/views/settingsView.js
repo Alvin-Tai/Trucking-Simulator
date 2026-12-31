@@ -36,9 +36,6 @@ export function renderSettingsView(container, ctx) {
             <label class="field">Diesel Price ($ / US gal)
               <input name="diesel_price_usd_per_gal" type="number" step="0.01" min="0" value="${s.diesel_price_usd_per_gal}" required />
             </label>
-            <label class="field">Driver Cost Per Mile ($ / mi)
-              <input name="driver_cpm_usd" type="number" step="0.01" min="0" value="${s.driver_cpm_usd}" required />
-            </label>
             <label class="field">Dry Van Rate ($ / lb / mi)
               <input name="default_rate_per_lb_mile" type="number" step="0.00001" min="0" value="${s.default_rate_per_lb_mile}" required />
             </label>
@@ -228,7 +225,6 @@ export function renderSettingsView(container, ctx) {
       kyu: String(fd.get('kyu') || '').trim(),
       hq_terminal_code: String(fd.get('hq_terminal_code') || 'LA'),
       diesel_price_usd_per_gal: Number(fd.get('diesel_price_usd_per_gal')),
-      driver_cpm_usd: Number(fd.get('driver_cpm_usd')),
       default_rate_per_lb_mile: Number(fd.get('default_rate_per_lb_mile')),
       tanker_rate_per_lb_mile: Math.max(0, Number(fd.get('tanker_rate_per_lb_mile')) || 0),
       reefer_rate_per_lb_mile: Math.max(0, Number(fd.get('reefer_rate_per_lb_mile')) || 0),

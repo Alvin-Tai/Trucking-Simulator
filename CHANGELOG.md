@@ -2,6 +2,17 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [7.0.1] - 2026-12-30
+- **新增第 10 个主板块 `Drivers`（紧挨 `Dealer` 右侧）**：创建 `frontend/js/views/driversView.js`，在 `index.html` 与 `app.js` 注册独立顶栏标签页 **`Drivers`** 承载每 `30` 分钟刷新的 `Hire Drivers` 招募池，并从 `operationsView.js` 移除原内嵌卡片。
+- **修复“无人驾驶”并打通司机全生命周期（`storeRepo.js`）**：
+  - `startDispatch()` 在修改任何状态**前**校验并分配同枢纽可用司机（支持 `Local` Day Cab 换班共开与 `OTR` 固定绑车），无司机直接报错拦截；将 `driver_id`、`driver_name`、`driver_type`、`driver_cpm` 写入每段 `trip`，**按实际开车司机自己的 `driver_cpm × 里程` 精确结算司机工资并重算总成本**，并将司机状态设为 `Driving`。
+  - `cancelActiveDispatch()` 同步释放司机回 `Available`。
+  - `settleCompletedDispatches()` 同步释放司机、迁移 `driver.current_terminal` 至实际终点、按真实驾驶/值勤时长扣除 `11h / 14h / Break / 70h-8d` 时钟；达上限时自动切入 **`Resting`**（`10h Off-Duty` 或 `34h Restart`）。
+- **强制启用 HOS & 清理全局 CPM**：`migrations.js` 与 `storeRepo.js` 锁定 `enable_hos = true`（不可关闭）；`settingsView.js` 移除全局 `Driver Cost Per Mile` 输入框。
+- **`Active Dispatches` 增强（`opsActivePanel.js`）**：`By Tractor` 表新增 **`Driver`** 列显示当前驾驶司机与类型；休息状态改为严格按 `trip.driver_id` 查找（同时兼容 `Local` 与 `OTR`）。
+- **移除 `opsRepositionPanel.js` 冗余后置拦截**（现由 `storeRepo.startDispatch()` 严格前置校验）。
+- **全面同步过期版本号与徽章**：顶栏徽章与 `<title>` 由 `V5` 升级为 **`V7`**；`package.json` 升至 **`7.0.1`**；`dispatch-worker.js` 引用更新为 `?v=7.0.1`；`frontend/index.html`、`README.md`、`CHANGELOG.md`、`project-docs/` 同步至 **`V7.0.1`**。
+
 ## [7.0.0] - 2026-12-30
 - **新增 `frontend/js/services/hosService.js`**：严格按真实 FMCSA Property-Carrying 法规（`49 CFR § 395`）实现绑定在“人”身上的 HOS 核心引擎：`11h` 驾驶 / `14h` 值勤窗口 / 满 `8h` 强制 `30m` 小休 / `10h` 连续重置 / **`70h / 8d` 周上限 + `34h Restart`**，以及 `Local` 专属 **`150 Air-Mile` 短途豁免**（`49 CFR § 395.1(e)(1)`）。
 - **新增 `frontend/js/services/driverService.js`**：独立司机名册与每 `30` 分钟刷新的候选司机池（含 `home_terminal`、`type: Local / OTR`、经验、薪资）。强制 **无司机禁发车**、**仅限驾驶当前所在 `terminal` 车辆**、**`Local` 仅限 `Day Cab` 支持换班共开（Slip-Seating）**、**`OTR` 一人一车固定绑定（异常/维修/空闲时可手动解绑重绑）**。

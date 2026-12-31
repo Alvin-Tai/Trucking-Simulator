@@ -225,16 +225,6 @@ export function renderRepositionMode(container, ctx, modeSwitcher, historyRows, 
       currentRepoPlan = null;
       resetRepoLegs();
       setOpsMode('active');
-      if (ctx.repo.state.settings?.enable_hos) {
-        const simNowChk = ctx.repo.state.sim_clock?.sim_time_min || 0;
-        for (const t of currentRepoPlan.trips || []) {
-          const trk = ctx.repo.state.equipment_units.find((u) => u.id === t.tractor_unit_id);
-          if (!findEligibleDriverForTractor(ctx.repo.state, trk, simNowChk)) {
-            ctx.showBanner(`Cannot start: no eligible driver available at ${trk?.current_terminal || '?'} for ${trk?.unit_number || 'tractor'}.`, 'error');
-            return;
-          }
-        }
-      }
       ctx.showBanner(`Started ${started.plan_code} (Reposition) at ${formatSimClock(started.started_at_min)}. Assigned units are now In Transit.`, 'success');
       ctx.renderAll();
     } catch (err) {

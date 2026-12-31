@@ -158,7 +158,6 @@ export function renderOperationsView(container, ctx) {
   container.innerHTML = `
     ${modeSwitcher}
     ${buildLoadBoardCardHtml(ctx)}
-    ${buildDriverBoardCardHtml(ctx)}
     <details class="card" id="manualCreateOrderDetails">
         <summary style="cursor:pointer;font-weight:700;font-size:16px;user-select:none;list-style-position:inside;">Create Freight Order (Manual)</summary>
         <div style="margin-top:12px;">
@@ -458,7 +457,6 @@ export function renderOperationsView(container, ctx) {
   bindLbFilter('#lbFilterType', (v) => setLoadBoardFilter('type', v));
   bindLbFilter('#lbFilterTemp', (v) => setLoadBoardFilter('temp', v));
   bindLbFilter('#lbSortBy', (v) => setLoadBoardFilter('sort', v || 'pickup'));
-  bindDriverBoardActions(container, ctx, () => renderOperationsView(container, ctx));
 
   container.querySelector('#loadBoardTbody')?.addEventListener('click', (e) => {
     const btn = e.target.closest('.accept-lb-btn');
