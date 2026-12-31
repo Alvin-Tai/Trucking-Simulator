@@ -14,7 +14,7 @@
 import { calendarFromAbsDay } from './clockService.js';
 import { getSeasonForMonth } from './seasonService.js';
 
-export const WEATHER_TICK_MINUTES = 60;
+export const WEATHER_TICK_MINUTES = 30;
 
 // V7.2.2: Seamless, mutually exclusive California Voronoi partition clipped to mainland state border (0% overlap, 100% coverage).
 export const CLIMATE_REGIONS = [

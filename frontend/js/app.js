@@ -15,7 +15,7 @@ import { renderMaintenanceView, refreshMaintenanceLivePanel } from './views/main
 import { renderWashView, refreshWashLivePanel } from './views/washView.js';
 import { renderCalendarView } from './views/calendarView.js';
 import { renderWeatherView, refreshWeatherMapSize } from './views/weatherView.js';
-import { applyWeatherToGraph } from './services/weatherService.js';
+import { applyWeatherToGraph, WEATHER_TICK_MINUTES } from './services/weatherService.js';
 import { advanceIncidentsTo, applyIncidentsToGraph, exportIncidentsSnapshot, getIncidentSpillbackSet, evaluateDispatchClosures } from './services/incidentService.js';
 import { calendarFromAbsDay } from './services/clockService.js';
 import { getSeasonForMonth } from './services/seasonService.js';
@@ -91,9 +91,9 @@ async function bootstrap() {
     // V5.1.0 / V5.3.0: Restore & advance 15-min live roadwork + traffic state machines
     const syncTrafficNow = (persist = true) => {
       const nowSim = Number(repo.ensureClockState().sim_time_min || 0);
-      const weatherHour = Math.floor(nowSim / 60);
-      const weatherChanged = typeof ctx !== 'undefined' && weatherHour !== ctx._lastWeatherHour;
-      if (typeof ctx !== 'undefined') ctx._lastWeatherHour = weatherHour;
+      const weatherTick = Math.floor(nowSim / WEATHER_TICK_MINUTES);
+      const weatherChanged = typeof ctx !== 'undefined' && weatherTick !== ctx._lastWeatherHour;
+      if (typeof ctx !== 'undefined') ctx._lastWeatherHour = weatherTick;
       applyWeatherToGraph(roadGraph, nowSim);
       const rwRes = advanceRoadworkTo(roadGraph, repo.state.roadwork, nowSim, repo.state.active_dispatches || []);
       if (rwRes.changed) {
@@ -183,9 +183,10 @@ async function bootstrap() {
     const seasonBadgeEl = document.getElementById('simSeasonBadge');
     const ntdawBannerEl = document.getElementById('ntdawBanner');
     let lastBadgeAbsDay = -1;
-    if (ctx.roadGraph && Math.floor((Number(ctx.repo.state.sim_time_min) || 0) / 60) !== ctx._lastWeatherHour) {
-      ctx._lastWeatherHour = Math.floor((Number(ctx.repo.state.sim_time_min) || 0) / 60);
-      applyWeatherToGraph(ctx.roadGraph, ctx.repo.state.sim_time_min);
+    const initSimMin = Number(ctx.repo.state.sim_clock?.sim_time_min ?? ctx.repo.state.sim_time_min ?? 0);
+    if (ctx.roadGraph && Math.floor(initSimMin / WEATHER_TICK_MINUTES) !== ctx._lastWeatherHour) {
+      ctx._lastWeatherHour = Math.floor(initSimMin / WEATHER_TICK_MINUTES);
+      applyWeatherToGraph(ctx.roadGraph, initSimMin);
     }
     const dotEl = document.getElementById('simClockDot');
     const toggleBtn = document.getElementById('clockToggleBtn');

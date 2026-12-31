@@ -1,5 +1,10 @@
 # Changelog
 
+## V7.2.5 (2026-12-31)
+- **30-Minute Road-Graph Weather Sync (`weatherService.js`, `app.js`)**: Changed `WEATHER_TICK_MINUTES` from `60` to `30` (matching real highway RWIS stations) and wired `app.js` to reuse `WEATHER_TICK_MINUTES` instead of hardcoded `/ 60`.
+- **Startup Clock Path Fix (`app.js`)**: Fixed stale `ctx.repo.state.sim_time_min` reference on initial weather sync to read `ctx.repo.state.sim_clock?.sim_time_min ?? ctx.repo.state.sim_time_min ?? 0`.
+- **Version Bump**: `?v=7.2.5` in `frontend/index.html` and `frontend/js/workers/dispatch-worker.js`, `7.2.5` in `package.json`. UI badge remains **`V7`**.
+
 ## V7.2.4 (2026-12-31)
 - **Weather Tab Split Layout (`weatherView.js`, `styles.css`)**: Switched the Weather tab from stacked top/bottom layout to a responsive side-by-side grid (map on the left at `520px` height, selected region's current weather & 3-day forecast card on the right; automatically stacks on viewports `<= 900px`).
 - **Version Bump**: `?v=7.2.4` in `frontend/index.html` (`styles.css` & `app.js`) and `frontend/js/workers/dispatch-worker.js`, `7.2.4` in `package.json`. UI badge remains **`V7`**.
