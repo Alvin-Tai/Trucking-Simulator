@@ -1,5 +1,5 @@
 import { formatMinutes, evaluateManualRepositionPlan } from '../../services/engineService.js';
-import { formatSimClock } from '../../services/clockService.js';
+import { formatSimClock, formatDurationShort } from '../../services/clockService.js';
 import { formatUsd, buildStopScheduleRows, setOpsMode, getRepoLegs, resetRepoLegs, ensureRepoLegsInitialized } from './opsShared.js';
 import { initMap } from './opsMapLayer.js';
 

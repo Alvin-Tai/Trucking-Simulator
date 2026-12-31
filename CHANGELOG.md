@@ -2,6 +2,11 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [6.4.1] - 2026-12-30
+- `frontend/js/views/ops/opsRepositionPanel.js`、`frontend/js/views/operationsView.js`: 修复 `V6.2.12` 拆分重构遗漏的 `formatDurationShort` 导入，解决手动调车点击 `Calculate Cost & Preview` 报错 `formatDurationShort is not defined` 及主调度面板相关提示隐患。
+- `frontend/js/services/loadBoardService.js`: 移除 Load Board 上的 `Rate +XX%` / `Rate -XX%` 变化量徽章，仅保留 `Holiday Only`、`Holiday Surge`、`Peak Season`、`Seasonal` 等特性标签（单笔 `±10%` 现货随机波动与 `0.90x` 保底定价逻辑不变）。
+- `frontend/index.html`、`README.md`、`CHANGELOG.md`、`project-docs/SESSION_HANDOFF.md`、`project-docs/TEST_REPORT.md`: 更新版本号至 **`6.4.1`**（顶栏徽章保持 **`V5`**）。
+
 ## [6.4.0] - 2026-12-30
 - `frontend/js/services/weatherService.js`:
   - **加州微气候分区由 `10` 个细分为 `16` 个**（完整保留原有 10 个 region ID 与主要城市归属，零破坏）：新增 **`shasta_siskiyou`**（I-5 北端 Shasta/Siskiyou 山口）、**`east_bay_altamont`**（I-580 Altamont 强风山口）、**`san_joaquin_north`**（Stockton / Modesto / Merced）、**`grapevine_tehachapi`**（I-5 Tejon Pass / CA-58 Tehachapi 山口）、**`inland_empire`**（Ontario / Riverside / San Bernardino）与 **`cajon_banning`**（I-15 Cajon Pass / I-10 Banning 强风山口）。

@@ -1,4 +1,4 @@
-# Test Report — Trucking Simulator V6.4.0
+# Test Report — Trucking Simulator V6.4.1
 
 Executed in sandbox (`gcc`, `node v18.20.4`, `Python 3 / stdlib sqlite3`) on `2026-12-30`.
 - **V6.4.0 Microclimate & Synoptic Front Verification (`2026-12-30`)**: `node tests/test_js_suite.mjs` **`54/54 PASS`** (`regions=16, affected=408, weatherClosed=0, clearETA=107m, snowETA=167m`).

@@ -2809,9 +2809,10 @@ function testV610WeatherSystemAndPolish() {
   const slowRoute = g.findShortestPath('SF', 'SAC', { mode: 'time', edgeOverrides: slowOverrides });
   assert.ok(slowRoute.travel_minutes > clearRoute.travel_minutes, `Expected weather slowdown ETA (${slowRoute.travel_minutes}m) > clear (${clearRoute.travel_minutes}m)`);
 
-  // 4. Verify Rate +/-X% polish in loadBoardService
+  // 4. Verify V6.4.1 removed Rate +/-X% delta badges while keeping Holiday/Seasonal tags
   const lbSrc = fs.readFileSync(path.join(process.cwd(), 'frontend/js/services/loadBoardService.js'), 'utf8');
-  assert.ok(lbSrc.includes('Rate +') && lbSrc.includes('Rate ${'), 'Expected Rate +/-X% label format');
+  assert.ok(!lbSrc.includes('Rate +') && !lbSrc.includes('Rate ${'), 'Rate +/-X% badge should be removed in V6.4.1');
+  assert.ok(lbSrc.includes('Holiday Surge') && lbSrc.includes('Seasonal'), 'Feature tags should remain');
 
   console.log(`[PASS] testV610WeatherSystemAndPolish (regions=${CLIMATE_REGIONS.length}, affected=${wxSummary.affectedCount}, weatherClosed=${wxSummary.closedCount}, clearETA=${clearRoute.travel_minutes}m, snowETA=${slowRoute.travel_minutes}m)`);
 }

@@ -4,6 +4,7 @@ import {
 } from '../services/engineService.js';
 import {
   formatSimClock,
+  formatDurationShort,
   buildSimDayOptions,
   simAbsMinFromDayHour,
   dayHourFromSimMin
