@@ -12,7 +12,28 @@ import { getActiveHolidayContext } from './holidayService.js';
 export const LOAD_BOARD_MIN_SIZE = 17;
 export const LOAD_BOARD_MAX_SIZE = 21;
 export const LOAD_BOARD_REFILL_INTERVAL_MIN = 15;
+export const CORRIDOR_WAVE_DURATION_MIN = 60;
+export const CORRIDOR_WAVE_SHARE = 0.70;
+export const LTL_RATE_MULTIPLIER = 1.85;   // Standard US LTL linehaul premium vs FTL per lb-mile
+export const LTL_MIN_CHARGE_USD = 185;     // Standard CA regional LTL minimum charge
 const MAX_GCWR_SAFE_PAYLOAD_LBS = 46000;
+
+export const CA_FREIGHT_CORRIDORS = [
+  { id: 'i5_nb',      label: 'I-5 / SR-99 Northbound',  origins: ['LA', 'LB'],                         dests: ['FRS', 'STK', 'SAC', 'SF', 'OAK'] },
+  { id: 'i5_sb',      label: 'I-5 / SR-99 Southbound',  origins: ['FRS', 'STK', 'SAC', 'SF', 'OAK'],   dests: ['LA', 'LB', 'SD'] },
+  { id: 'socal_port', label: 'SoCal Port & Basin',      origins: ['LA', 'LB', 'SD'],                   dests: ['LA', 'LB', 'SD'] },
+  { id: 'bay_valley', label: 'Bay Area ↔ Valley',       origins: ['SF', 'OAK', 'STK', 'SAC', 'FRS'],   dests: ['SF', 'OAK', 'STK', 'SAC', 'FRS'] },
+];
+
+export function pickActiveCorridorIds(rng = Math.random, count = 2) {
+  const pool = [...CA_FREIGHT_CORRIDORS];
+  const picked = [];
+  while (picked.length < Math.min(count, pool.length)) {
+    const idx = randInt(0, pool.length - 1, rng);
+    picked.push(pool.splice(idx, 1)[0].id);
+  }
+  return picked;
+}
 
 function randInt(min, max, rng = Math.random) {
   const lo = Math.ceil(Number(min));
@@ -103,7 +124,7 @@ export function computeLoadMinPhysicalMin(load, settings = {}) {
   return preTrip + dock + driveMin + dock;
 }
 
-export function generateLoadOffer(id, { commodities, routing, terminals, settings, simTimeMin, rng = Math.random }) {
+export function generateLoadOffer(id, { commodities, routing, terminals, settings, simTimeMin, rng = Math.random, activeCorridors = null }) {
   const validTerms = new Set((terminals || []).map((t) => t.code));
   const pool = (commodities || []).filter(Boolean);
   if (pool.length === 0) return null;
@@ -118,13 +139,41 @@ export function generateLoadOffer(id, { commodities, routing, terminals, setting
   if (!comm) return null;
 
   const origins = (comm.origin_terminals || []).filter((c) => validTerms.has(c));
-  const origin = origins.length > 0 ? origins[randInt(0, origins.length - 1, rng)] : (terminals[0]?.code || 'LA');
+  const rawDests = (comm.dest_terminals || []).filter((c) => validTerms.has(c));
+  const allValidCodes = (terminals || []).map((t) => t.code);
+  const baseOrigins = origins.length > 0 ? origins : allValidCodes;
+  const baseDests = rawDests.length > 0 ? rawDests : allValidCodes;
 
-  const dests = (comm.dest_terminals || []).filter((c) => validTerms.has(c) && c !== origin);
-  const fallbackDests = (terminals || []).map((t) => t.code).filter((c) => c !== origin);
-  const destList = dests.length > 0 ? dests : fallbackDests;
-  if (destList.length === 0) return null;
-  const dest = destList[randInt(0, destList.length - 1, rng)];
+  // V7.2.0: Route ~70% of loads along 2 active CA freight wave corridors (respecting commodity O-D bounds)
+  let origin = null;
+  let dest = null;
+  if (Array.isArray(activeCorridors) && activeCorridors.length > 0 && rng() < CORRIDOR_WAVE_SHARE) {
+    const corrMatches = [];
+    for (const cid of activeCorridors) {
+      const corr = CA_FREIGHT_CORRIDORS.find((c) => c.id === cid);
+      if (!corr) continue;
+      for (const o of corr.origins) {
+        if (!baseOrigins.includes(o)) continue;
+        for (const d of corr.dests) {
+          if (d !== o && baseDests.includes(d)) corrMatches.push([o, d]);
+        }
+      }
+    }
+    if (corrMatches.length > 0) {
+      const pair = corrMatches[randInt(0, corrMatches.length - 1, rng)];
+      origin = pair[0];
+      dest = pair[1];
+    }
+  }
+
+  if (!origin || !dest) {
+    origin = baseOrigins.length > 0 ? baseOrigins[randInt(0, baseOrigins.length - 1, rng)] : (terminals[0]?.code || 'LA');
+    const destList = baseDests.filter((c) => c !== origin);
+    const fallbackDests = allValidCodes.filter((c) => c !== origin);
+    const finalDests = destList.length > 0 ? destList : fallbackDests;
+    if (finalDests.length === 0) return null;
+    dest = finalDests[randInt(0, finalDests.length - 1, rng)];
+  }
 
   let distInfo;
   try {
@@ -203,8 +252,11 @@ export function generateLoadOffer(id, { commodities, routing, terminals, setting
   // Spot fluctuation ±10% around the seasonal/holiday base (keeps >= 0.90x floor)
   const spotJitter = 0.90 + rng() * 0.20;
   const rateMultiplier = Math.round(Math.max(RATE_MULTIPLIER_FLOOR, baseMarketMult * spotJitter) * 100) / 100;
-  const effectiveRate = baseRate * rateMultiplier;
-  const revenueUsd = Math.round(weightLbs * miles * effectiveRate * 100) / 100;
+  const isLtl = !isDedicated && chosenLoadClass === 'LTL';
+  const effectiveRate = baseRate * rateMultiplier * (isLtl ? LTL_RATE_MULTIPLIER : 1.0);
+  const rawRevenue = Math.round(weightLbs * miles * effectiveRate * 100) / 100;
+  const revenueUsd = isLtl ? Math.max(LTL_MIN_CHARGE_USD, rawRevenue) : rawRevenue;
+  const minChargeApplied = Boolean(isLtl && rawRevenue < LTL_MIN_CHARGE_USD);
 
   const marketTags = [];
   if (comm.holiday_only) marketTags.push('Holiday Only');
@@ -223,9 +275,9 @@ export function generateLoadOffer(id, { commodities, routing, terminals, setting
     volume_gal: volumeGal
   };
   const minPhys = computeLoadMinPhysicalMin(baseLoad, settings);
-  const bufferMin = miles < 200
-    ? randInt(60, 240, rng)
-    : randInt(120, 480, rng);
+  const bufferMin = isLtl
+    ? (miles < 200 ? randInt(120, 300, rng) : randInt(240, 600, rng))
+    : (miles < 200 ? randInt(60, 240, rng) : randInt(120, 480, rng));
   const deliveryDueMin = earliestPickupMin + minPhys + roundTo(bufferMin, 15);
   const dueInHours = Math.max(1, Math.round(((deliveryDueMin - simTimeMin) / 60) * 100) / 100);
 
@@ -253,6 +305,7 @@ export function generateLoadOffer(id, { commodities, routing, terminals, setting
     rate_per_lb_mile: effectiveRate,
     base_rate_per_lb_mile: baseRate,
     rate_multiplier: rateMultiplier,
+    min_charge_applied: minChargeApplied,
     season_id: season.id,
     market_tags: marketTags,
     revenue_usd: revenueUsd,
@@ -275,6 +328,12 @@ export function syncLoadBoardState(boardState, { commodities, routing, terminals
     board.target_size = randInt(LOAD_BOARD_MIN_SIZE, LOAD_BOARD_MAX_SIZE, rng);
   }
   if (!Number.isFinite(Number(board.next_refill_min))) board.next_refill_min = 0;
+  if (!Array.isArray(board.active_corridors) || board.active_corridors.length === 0
+      || !Number.isFinite(Number(board.corridor_wave_until_min))
+      || simTimeMin >= Number(board.corridor_wave_until_min)) {
+    board.active_corridors = pickActiveCorridorIds(rng, 2);
+    board.corridor_wave_until_min = simTimeMin + CORRIDOR_WAVE_DURATION_MIN;
+  }
 
   const hasBeenSynced = board.last_synced_sim_min !== null
     && board.last_synced_sim_min !== undefined
@@ -310,7 +369,7 @@ export function syncLoadBoardState(boardState, { commodities, routing, terminals
     let guard = 0;
     while (board.loads.length < target && guard < 40) {
       guard++;
-      const offer = generateLoadOffer(board.next_id++, { commodities, routing, terminals, settings, simTimeMin, rng });
+      const offer = generateLoadOffer(board.next_id++, { commodities, routing, terminals, settings, simTimeMin, rng, activeCorridors: board.active_corridors });
       if (offer) {
         board.loads.push(offer);
         addedCount++;

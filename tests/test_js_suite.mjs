@@ -15,7 +15,7 @@ import { RoadGraphService } from '../frontend/js/services/roadGraphService.js';
 import { advanceRoadworkTo, applyRoadworkToGraph, collectProtectedEdgeIds, exportRoadworkSnapshot, getRoadworkSummary, getUpstreamSpillbackSet } from '../frontend/js/services/roadworkService.js';
 import { getTrafficPeriod, advanceTrafficTo, exportTrafficSnapshot, applyTrafficSnapshot, getTrafficSummary, worseTrafficState } from '../frontend/js/services/trafficService.js';
 import { DEDICATED_TRAILER_TYPES, isDedicatedOrder } from '../frontend/js/services/engineService.js';
-import { getRateForTrailerType, generateLoadOffer } from '../frontend/js/services/loadBoardService.js';
+import { getRateForTrailerType, generateLoadOffer, syncLoadBoardState, LTL_RATE_MULTIPLIER, LTL_MIN_CHARGE_USD, CA_FREIGHT_CORRIDORS } from '../frontend/js/services/loadBoardService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -3077,3 +3077,27 @@ function testV710InTransitRestStopsAndLiveHos() {
 }
 
 testV710InTransitRestStopsAndLiveHos();
+
+function testV720CorridorWavesAndLtlPricing() {
+  const terminals = JSON.parse(fs.readFileSync('data/terminals_ca.json', 'utf8'));
+  const matrix = JSON.parse(fs.readFileSync('data/mileage_ca_matrix.json', 'utf8'));
+  const routing = new RoutingService(matrix);
+  const commodities = JSON.parse(fs.readFileSync('data/commodities.json', 'utf8')).commodities;
+  const settings = JSON.parse(fs.readFileSync('data/default_settings.json', 'utf8'));
+
+  const res = syncLoadBoardState(null, { commodities, routing, terminals, settings, simTimeMin: 0 });
+  assert.ok(Array.isArray(res.board.active_corridors) && res.board.active_corridors.length === 2, 'Expected 2 active corridor waves');
+  const activeCorrDefs = res.board.active_corridors.map((id) => CA_FREIGHT_CORRIDORS.find((c) => c.id === id)).filter(Boolean);
+  assert.strictEqual(activeCorrDefs.length, 2);
+
+  let ltlChecked = 0;
+  for (const l of res.board.loads) {
+    if (l.load_class === 'LTL' && !l.dedicated_only) {
+      assert.ok(l.revenue_usd >= LTL_MIN_CHARGE_USD, `LTL revenue ${l.revenue_usd} below min charge ${LTL_MIN_CHARGE_USD}`);
+      assert.ok(l.rate_per_lb_mile >= l.base_rate_per_lb_mile * 0.90 * LTL_RATE_MULTIPLIER * 0.99, 'Expected LTL linehaul premium');
+      ltlChecked++;
+    }
+  }
+  console.log(`[PASS] testV720CorridorWavesAndLtlPricing (waves=${res.board.active_corridors.join(',')}, loads=${res.board.loads.length}, ltl=${ltlChecked})`);
+}
+testV720CorridorWavesAndLtlPricing();

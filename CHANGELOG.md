@@ -1,5 +1,10 @@
 # Changelog
 
+## V7.2.0 (2026-12-31)
+- **Corridor-Weighted Load Board (`loadBoardService.js`)**: Rotates **2 active California freight wave corridors** every 60 minutes (`i5_nb`, `i5_sb`, `socal_port`, `bay_valley`), routing **~70%** of loads along active corridors (strictly honoring commodity `origin_terminals` / `dest_terminals`) while keeping **~30%** statewide variety for Multi-Stop / PDP consolidation.
+- **Realistic LTL Pricing (`loadBoardService.js`)**: Applied standard US trucking **`LTL_RATE_MULTIPLIER = 1.85×`** linehaul premium and **`LTL_MIN_CHARGE_USD = $185`** regional minimum charge (**`FTL` / `Tanker` / `Grain`** rates untouched), plus realistic `LTL` multi-stop buffers (`2–5h` short-haul / `4–10h` long-haul).
+- **Tests**: Added `testV720CorridorWavesAndLtlPricing`; `node tests/test_js_suite.mjs` **57/57 PASS**.
+
 ## V7.1.1 (2026-12-31)
 - **Top-Level Tab Rename**: Renamed top nav tab **`Drivers`** → **`Recruiting`** (`index.html`, `fleetView.js` hint) to avoid confusion with **`Fleet → Drivers`**.
 - **Unified Traffic Status**: Updated `roadGraphService.describeEdgePosition()` to reuse `trafficService.getEffectiveEdgeSpeedInfo()` so **`Active Dispatches → By Tractor`** and the map/popups always share the exact same traffic label (**`Free Flow` / `Slow` / `Congested` / `Closed`**) and speed calculation.
