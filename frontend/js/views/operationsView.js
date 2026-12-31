@@ -658,7 +658,7 @@ export function renderOperationsView(container, ctx) {
       currentPlan = null;
       planOptions = [];
       selectedOptionIdx = 0;
-      opsMode = 'active';
+      setOpsMode('active');
       ctx.showBanner(`Started ${started.plan_code} at ${formatSimClock(started.started_at_min)}. Assigned units are now In Transit.`, 'success');
       ctx.renderAll();
     } catch (err) {
