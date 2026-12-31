@@ -11,6 +11,45 @@ let wxMap = null;
 let wxLayer = null;
 let wxResizeObs = null;
 
+// V7.2.2: Compact mountain-pass / sub-basin zones collapse to minimal dots at zoom <= 6
+// (unless selected or under a high/severe weather alert) to keep overview maps uncluttered.
+const COMPACT_SUB_REGIONS = new Set([
+  'shasta_siskiyou',
+  'east_bay_altamont',
+  'grapevine_tehachapi',
+  'cajon_banning',
+  'inland_empire',
+  'san_joaquin_north',
+]);
+
+function severityRank(sev) {
+  if (sev === 'severe') return 4;
+  if (sev === 'high') return 3;
+  if (sev === 'moderate') return 2;
+  if (sev === 'mild') return 1;
+  return 0;
+}
+
+function rectsOverlap(a, b, pad = 4) {
+  return !(
+    a.x + a.w / 2 + pad <= b.x - b.w / 2 ||
+    a.x - a.w / 2 - pad >= b.x + b.w / 2 ||
+    a.y + a.h / 2 + pad <= b.y - b.h / 2 ||
+    a.y - a.h / 2 - pad >= b.y + b.h / 2
+  );
+}
+
+// Greedy screen-space nudging so visible temperature chips never collide at any zoom level.
+const NUDGE_OFFSETS = [
+  [0, 0],
+  [0, -24], [0, 24],
+  [44, 0], [-44, 0],
+  [44, -24], [-44, -24], [44, 24], [-44, 24],
+  [0, -48], [0, 48],
+  [74, 0], [-74, 0],
+  [74, -24], [-74, -24], [74, 24], [-74, 24],
+];
+
 function escapeHtml(s) {
   return String(s ?? '')
     .replace(/&/g, '&amp;')
@@ -89,6 +128,10 @@ function renderWeatherMap(container, current, forecast, ctx) {
   const drawZones = () => {
     wxLayer.clearLayers();
     const selId = ctx._selectedWeatherRegion;
+    const zoom = wxMap.getZoom();
+    const chipItems = [];
+    const dotItems = [];
+
     for (const r of current) {
       const isSelected = r.regionId === selId;
       const color = r.overlayColor || '#22c55e';
@@ -113,17 +156,73 @@ function renderWeatherMap(container, current, forecast, ctx) {
       };
       poly.on('click', onPick);
 
+      const isCompact = COMPACT_SUB_REGIONS.has(r.regionId);
+      const isAlert = r.severity === 'severe' || r.severity === 'high';
+      const showFullChip = zoom >= 7 || !isCompact || isSelected || isAlert;
+      if (showFullChip) {
+        chipItems.push({ r, isSelected, isCompact, onPick, color });
+      } else {
+        dotItems.push({ r, onPick, color });
+      }
+    }
+
+    // Priority: selected -> higher weather severity -> core regions -> compact regions
+    chipItems.sort((a, b) => {
+      if (a.isSelected !== b.isSelected) return a.isSelected ? -1 : 1;
+      const sd = severityRank(b.r.severity) - severityRank(a.r.severity);
+      if (sd !== 0) return sd;
+      if (a.isCompact !== b.isCompact) return a.isCompact ? 1 : -1;
+      return 0;
+    });
+
+    const placed = [];
+    const CHIP_W = 68;
+    const CHIP_H = 22;
+
+    for (const item of chipItems) {
+      const { r, isSelected, onPick } = item;
+      const basePt = wxMap.latLngToContainerPoint(r.center);
+      let chosenPt = basePt;
+      for (const [dx, dy] of NUDGE_OFFSETS) {
+        const cand = { x: basePt.x + dx, y: basePt.y + dy, w: CHIP_W, h: CHIP_H };
+        if (!placed.some((p) => rectsOverlap(cand, p, 3))) {
+          chosenPt = window.L.point(cand.x, cand.y);
+          placed.push(cand);
+          break;
+        }
+      }
+      if (chosenPt === basePt && placed.some((p) => rectsOverlap({ x: basePt.x, y: basePt.y, w: CHIP_W, h: CHIP_H }, p, 3))) {
+        placed.push({ x: basePt.x, y: basePt.y, w: CHIP_W, h: CHIP_H });
+      }
+      const markerLatLng = wxMap.containerPointToLatLng(chosenPt);
       const icon = window.L.divIcon({
         className: 'wx-map-chip-wrap',
-        html: `<div class="wx-map-chip${isSelected ? ' wx-map-chip-selected' : ''}">${escapeHtml(r.icon)} <span>${r.tempF}°F</span></div>`,
-        iconSize: [68, 22],
-        iconAnchor: [34, 11],
+        html: `<div class="wx-map-chip${isSelected ? ' wx-map-chip-selected' : ''}" title="${escapeHtml(r.regionName)}: ${escapeHtml(r.label)} ${r.tempF}°F">${escapeHtml(r.icon)} <span>${r.tempF}°F</span></div>`,
+        iconSize: [CHIP_W, CHIP_H],
+        iconAnchor: [CHIP_W / 2, CHIP_H / 2],
+      });
+      const marker = window.L.marker(markerLatLng, {
+        icon,
+        interactive: true,
+        zIndexOffset: isSelected ? 500 : severityRank(r.severity) * 50,
+      }).addTo(wxLayer);
+      marker.on('click', onPick);
+    }
+
+    for (const { r, onPick, color } of dotItems) {
+      const icon = window.L.divIcon({
+        className: 'wx-map-dot-wrap',
+        html: `<div title="${escapeHtml(r.regionName)}: ${escapeHtml(r.icon)} ${escapeHtml(r.label)} ${r.tempF}°F" style="width:10px;height:10px;border-radius:50%;background:${color};border:1.5px solid #f8fafc;box-shadow:0 1px 3px rgba(0,0,0,0.45);cursor:pointer;"></div>`,
+        iconSize: [10, 10],
+        iconAnchor: [5, 5],
       });
       const marker = window.L.marker(r.center, { icon, interactive: true }).addTo(wxLayer);
       marker.on('click', onPick);
     }
   };
 
+  wxMap.off('zoomend');
+  wxMap.on('zoomend', drawZones);
   drawZones();
 
   if (wxResizeObs) {

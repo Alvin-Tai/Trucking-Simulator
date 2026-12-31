@@ -1,5 +1,10 @@
 # Changelog
 
+## V7.2.2 (2026-12-31)
+- **Weather Map Seamless California Partition (`weatherService.js`)**: Replaced overlapping rectangular sub-region overlays with 16 mutually exclusive Voronoi climate zones clipped to the real mainland California boundary from `data/us_lower48.geojson` (`100%` coverage, `0.00%` pairwise overlap, all 16 `center` anchors strictly inside their own polygons; `LA`/`LB`/`SD` stay in `socal_coast`, `SF`/`OAK` in `bay_area`, `STK` in `san_joaquin_north`, `SAC` in `sac_valley`, `FRS` in `san_joaquin`, `Ontario`/`Riverside` in `inland_empire`, `Banning Pass` in `cajon_banning`, `Tejon`/`Grapevine` in `grapevine_tehachapi`, `Altamont Pass` in `east_bay_altamont`, `Mt. Shasta` in `shasta_siskiyou`).
+- **Weather Map Zoom-Tiered Chips & Collision Avoidance (`weatherView.js`)**: At `zoom <= 6`, compact mountain-pass/sub-basin zones collapse to minimal 10px interactive dots unless selected or under a `high`/`severe` alert; at `zoom >= 7`, all 16 temperature chips render. Added greedy screen-space pixel collision avoidance (`latLngToContainerPoint` nudging) so visible temperature chips never overlap.
+- **Version Bump**: `?v=7.2.2` in `frontend/index.html` and `frontend/js/workers/dispatch-worker.js`, `7.2.2` in `package.json`. UI badge remains **`V7`**.
+
 ## V7.2.1 (2026-12-31)
 - **Real Daily Seasonal Freight Corridors (`loadBoardService.js`)**: Replaced the 60-minute unweighted rotation with a **1 real calendar day (`1440 min`)** anchor driven by **`getSeasonalCorridorWeights(monthNumber, holidayCtx)`** (May–Oct Central Valley harvest boosts `i5_sb` & `bay_valley`; Aug–Nov port import peak & Holiday Surge boost `i5_nb` & `socal_port`; Jan–Feb post-holiday lull eases `i5_nb`).
 - **`Fastest Time` On-Time Priority (`optimizer.js`)**: `compareFastestTime()` now compares **`late_order_count`** before `makespan_min`, preventing the solver from recommending a high-deadhead late dispatch solely to shave total parallel completion time.
