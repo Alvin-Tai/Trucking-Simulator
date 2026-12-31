@@ -1474,12 +1474,20 @@ export class StoreRepository {
         drv.active_plan_code = planCode;
       }
 
-      // Lock only the assigned units & orders immediately
+      // Lock only the assigned units & orders immediately (+ V7.3.2 sim-time pre-trip stamp)
       for (const id of tractorIds) {
         const u = this.state.equipment_units.find((x) => x.id === id);
         if (u) {
           u.status = 'In Transit';
           u.active_plan_code = planCode;
+          const firstTr = sortedForHos.find((tr) => tr.tractor_unit_id === id);
+          if (firstTr && firstTr.pre_trip_end_min != null) {
+            const ptMin = Number(firstTr.pre_trip_end_min);
+            u.last_pre_trip_sim_min = ptMin;
+            u.last_pre_trip_abs_day = Math.floor(ptMin / 1440);
+            u.last_pre_trip_driver_id = assignedDriverByTractor.get(id)?.id ?? firstTr.driver_id ?? null;
+            u.last_pre_trip_trailer_id = firstTr.trailer_unit_id ?? null;
+          }
         }
       }
       for (const id of trailerIds) {
@@ -1588,6 +1596,14 @@ export class StoreRepository {
                 removeReservedWindow(u, plan.plan_code);
                 u.status = 'In Transit';
                 u.active_plan_code = plan.plan_code;
+                const firstTr = (plan.trips || []).find((tr) => tr.tractor_unit_id === id);
+                if (firstTr && firstTr.pre_trip_end_min != null) {
+                  const ptMin = Number(firstTr.pre_trip_end_min);
+                  u.last_pre_trip_sim_min = ptMin;
+                  u.last_pre_trip_abs_day = Math.floor(ptMin / 1440);
+                  u.last_pre_trip_driver_id = firstTr.driver_id ?? null;
+                  u.last_pre_trip_trailer_id = firstTr.trailer_unit_id ?? null;
+                }
               }
             }
             for (const id of trIds) {

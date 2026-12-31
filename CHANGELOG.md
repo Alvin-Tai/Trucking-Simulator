@@ -1,5 +1,14 @@
 # Changelog
 
+## V7.3.2 (2026-12-31)
+- **Sim-Time FMCSA Pre-Trip Deduplication (`timing.js`, `storeRepo.js`)**: Implemented `resolveRequiredPreTripMin()` strictly anchored to `sim_time_min` (49 CFR §396.11/§396.13):
+  - Same driver + same sim calendar day + `<10h` since last pre-trip + same trailer → **`0m`** (skip duplicate full pre-trip).
+  - Same driver + same sim calendar day + `<10h` + swapped trailer → **`5m`** trailer coupling/walk-around check.
+  - First run ever, new sim calendar day, `>=10h` off-duty gap, or different driver → full **`pre_trip_minutes` (`15m`)**.
+  - Stamped `last_pre_trip_sim_min`, `last_pre_trip_abs_day`, `last_pre_trip_driver_id`, and `last_pre_trip_trailer_id` on tractors in `storeRepo.js` upon immediate start and `Scheduled → In Progress` promotion.
+- **Tests (`tests/test_js_suite.mjs`)**: Added `testV732SimTimePreTripDedupe` (**`59/59 PASS`**).
+- **Version Bump**: `?v=7.3.2` in `frontend/index.html` and `frontend/js/workers/dispatch-worker.js`, `7.3.2` in `package.json`. UI badge remains **`V7`**.
+
 ## V7.3.1 (2026-12-31)
 - **Fix Stale Pre-Lock Prompt & Banner (`operationsView.js`)**: Updated the legacy `farOrders` confirmation dialog and post-start success banner to reflect Option B `reserved_windows` scheduling (`Scheduled` plans only reserve the future time window and keep assigned tractor(s), trailer(s), and driver(s) `Available` until 15m before start).
 - **Version Bump**: `?v=7.3.1` in `frontend/index.html` and `frontend/js/workers/dispatch-worker.js`, `7.3.1` in `package.json`. UI badge remains **`V7`**.

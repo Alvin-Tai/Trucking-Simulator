@@ -19,6 +19,42 @@ import {
   DEFAULT_LIQUID_PUMP_RATE_GPM
 } from './costRules.js';
 
+
+export const TRAILER_COUPLING_CHECK_MIN = 5;
+export const PRE_TRIP_SHIFT_RESET_MIN = 600; // 10h FMCSA off-duty reset
+
+/**
+ * V7.3.2 FMCSA 49 CFR §396.11/§396.13 pre-trip inspection check (strictly sim-time based):
+ * - Same driver, same sim calendar day, <10h since last pre-trip, same trailer -> 0m (skip)
+ * - Same driver, same sim calendar day, <10h since last pre-trip, swapped trailer -> 5m coupling check
+ * - First run ever, new sim calendar day, >=10h gap, or different driver -> full pre_trip_minutes (e.g. 15m)
+ */
+export function resolveRequiredPreTripMin(tractor, { driverId = null, trailerId = null, startSimMin = null, fullPreTripMin = 15 } = {}) {
+  const full = Math.max(0, Math.round(Number(fullPreTripMin) || 0));
+  if (full === 0) return 0;
+  if (!tractor || tractor.last_pre_trip_sim_min == null || startSimMin == null) return full;
+
+  const lastMin = Number(tractor.last_pre_trip_sim_min);
+  const nowMin = Number(startSimMin);
+  if (!Number.isFinite(lastMin) || !Number.isFinite(nowMin) || nowMin < lastMin) return full;
+
+  const lastDay = tractor.last_pre_trip_abs_day != null
+    ? Number(tractor.last_pre_trip_abs_day)
+    : Math.floor(lastMin / 1440);
+  const nowDay = Math.floor(nowMin / 1440);
+  if (nowDay !== lastDay) return full;
+  if (nowMin - lastMin >= PRE_TRIP_SHIFT_RESET_MIN) return full;
+
+  if (driverId != null && tractor.last_pre_trip_driver_id != null && Number(driverId) !== Number(tractor.last_pre_trip_driver_id)) {
+    return full;
+  }
+
+  if (trailerId != null && tractor.last_pre_trip_trailer_id != null && Number(trailerId) !== Number(tractor.last_pre_trip_trailer_id)) {
+    return Math.min(full, TRAILER_COUPLING_CHECK_MIN);
+  }
+  return 0;
+}
+
 export function compareDispatchPlans(a, b) {
   const profDiff = (b.total_estimated_profit_usd || 0) - (a.total_estimated_profit_usd || 0);
   if (Math.abs(profDiff) > 1e-6) return profDiff;
@@ -47,6 +83,7 @@ export function annotatePlanWithTiming(plan, orders, tractorsInput = [], setting
   const postTripMin = Math.round(readNonNegativeSetting(settings, 'post_trip_minutes', 0));
 
   const orderByLoadId = new Map((orders || []).map((o) => [o.load_id, o]));
+  const tractorById = new Map((tractorsInput || []).map((trk) => [trk.id, trk]));
   const tractorTimeMin = new Map();
   for (const trk of tractorsInput || []) {
     tractorTimeMin.set(trk.id, Math.max(0, Math.round(Number(trk.available_at_min) || 0)));
@@ -74,9 +111,20 @@ export function annotatePlanWithTiming(plan, orders, tractorsInput = [], setting
     let startTrk = rawStartTrk;
     if (!preTripDoneByTractor.has(trkId)) {
       preTripDoneByTractor.add(trkId);
-      if (preTripMin > 0) {
+      const trkObj = tractorById.get(trkId);
+      const simBaseMin = Number(settings?.current_sim_time_min ?? plan?.planned_at_min);
+      const absStartMin = Number.isFinite(simBaseMin) ? (simBaseMin + rawStartTrk) : null;
+      const reqPt = (trkObj && trkObj.last_pre_trip_sim_min != null && absStartMin != null)
+        ? resolveRequiredPreTripMin(trkObj, {
+            driverId: trip.driver_id ?? trkObj.assigned_driver_id ?? null,
+            trailerId: trlId ?? null,
+            startSimMin: absStartMin,
+            fullPreTripMin: preTripMin,
+          })
+        : preTripMin;
+      if (reqPt > 0) {
         preTripStartMin = rawStartTrk;
-        preTripEndMin = rawStartTrk + preTripMin;
+        preTripEndMin = rawStartTrk + reqPt;
         startTrk = preTripEndMin;
       }
     }

@@ -3149,3 +3149,26 @@ async function testV730ReservedWindowsAndTieredLoadBoard() {
   console.log(`[PASS] testV730ReservedWindowsAndTieredLoadBoard (loads=${res.board.loads.length}, 0-3h=${buckets['0-3h']}, 3-8h=${buckets['3-8h']}, 8-18h=${buckets['8-18h']})`);
 }
 await testV730ReservedWindowsAndTieredLoadBoard();
+
+async function testV732SimTimePreTripDedupe() {
+  const { resolveRequiredPreTripMin, TRAILER_COUPLING_CHECK_MIN } = await import('../frontend/js/services/engine/timing.js');
+
+  const freshTrk = { id: 1 };
+  assert.strictEqual(resolveRequiredPreTripMin(freshTrk, { driverId: 10, trailerId: 20, startSimMin: 480, fullPreTripMin: 15 }), 15, 'First run requires full 15m pre-trip');
+
+  const inspectedTrk = {
+    id: 1,
+    last_pre_trip_sim_min: 480,
+    last_pre_trip_abs_day: 0,
+    last_pre_trip_driver_id: 10,
+    last_pre_trip_trailer_id: 20,
+  };
+  assert.strictEqual(resolveRequiredPreTripMin(inspectedTrk, { driverId: 10, trailerId: 20, startSimMin: 660, fullPreTripMin: 15 }), 0, 'Same sim day + driver + trailer skips pre-trip');
+  assert.strictEqual(resolveRequiredPreTripMin(inspectedTrk, { driverId: 10, trailerId: 21, startSimMin: 660, fullPreTripMin: 15 }), TRAILER_COUPLING_CHECK_MIN, 'Swapped trailer requires 5m coupling check');
+  assert.strictEqual(resolveRequiredPreTripMin(inspectedTrk, { driverId: 11, trailerId: 20, startSimMin: 660, fullPreTripMin: 15 }), 15, 'Different driver requires full 15m pre-trip');
+  assert.strictEqual(resolveRequiredPreTripMin(inspectedTrk, { driverId: 10, trailerId: 20, startSimMin: 480 + 600, fullPreTripMin: 15 }), 15, '>=10h shift reset requires full 15m pre-trip');
+  assert.strictEqual(resolveRequiredPreTripMin(inspectedTrk, { driverId: 10, trailerId: 20, startSimMin: 1450, fullPreTripMin: 15 }), 15, 'Next sim calendar day requires full 15m pre-trip');
+
+  console.log('[PASS] testV732SimTimePreTripDedupe (fresh=15m, same=0m, swapTrailer=5m, newDriver=15m, 10hReset=15m, nextDay=15m)');
+}
+await testV732SimTimePreTripDedupe();
