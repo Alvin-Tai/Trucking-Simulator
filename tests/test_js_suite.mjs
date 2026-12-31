@@ -2886,6 +2886,8 @@ import {
   planHosRestStopsForLeg,
   findNearestLegalRestStop,
   formatRestingLiveLines,
+  buildAbsoluteRestStopsForLeg,
+  getLiveDriverHosAt,
   HOS_CYCLE_LIMIT_MIN,
 } from '../frontend/js/services/hosService.js';
 import {
@@ -3004,3 +3006,74 @@ function testV700HosAndDriverRoster() {
 }
 
 testV700HosAndDriverRoster();
+
+function testV710InTransitRestStopsAndLiveHos() {
+  const g = new RoadGraphService().loadFromStates(
+    JSON.parse(fs.readFileSync('data/roads/index.json', 'utf8')),
+    [JSON.parse(fs.readFileSync('data/roads/states/ca.json', 'utf8'))],
+    [JSON.parse(fs.readFileSync('data/roads/rest_areas/ca_rest_areas.json', 'utf8'))]
+  );
+  const terminals = JSON.parse(fs.readFileSync('data/terminals_ca.json', 'utf8'));
+  const drv = {
+    id: 99,
+    driver_code: 'DRV-99',
+    name: 'Test Driver',
+    type: 'OTR',
+    status: 'Driving',
+    hos_drive_used_min: 480, // 8h already driven -> 3h left before 11h, 0m before 30m break
+    hos_window_used_min: 500,
+    hos_since_break_min: 480,
+    hos_cycle_days: [500, 0, 0, 0, 0, 0, 0, 0],
+    hos_rest_until_min: 0,
+  };
+  const plan = buildAbsoluteRestStopsForLeg(drv, 300, 15, 100, {
+    isShortHaulExempt: false,
+    simTimeMin: 100,
+    roadGraph: g,
+    terminals,
+    fromTerminal: 'LA',
+    toTerminal: 'SAC',
+  });
+  assert.ok(plan.restStops.length >= 2, `Expected 30m Break + 10h Off-Duty, got ${plan.restStops.length}`);
+  assert.strictEqual(plan.restStops[0].reason, '30m Break');
+  assert.strictEqual(plan.restStops[1].reason, '10h Off-Duty');
+  assert.ok(plan.restStops[1].location_text.includes('I-5') || plan.restStops[1].location_text.length > 0);
+
+  const mockActive = [{
+    trips: [{
+      driver_id: 99,
+      start_min: 100,
+      arrive_min: 100 + 300 + plan.extraRestMin,
+      end_min: 100 + 300 + plan.extraRestMin + 15,
+      hos_rest_stops: plan.restStops,
+    }]
+  }];
+
+  // During 30m Break at t=100..130
+  const duringBreak = getLiveDriverHosAt(drv, mockActive, 110);
+  assert.strictEqual(duringBreak.isResting, true);
+  assert.strictEqual(duringBreak.liveStatus, 'Resting');
+  assert.strictEqual(duringBreak.restReason, '30m Break');
+  assert.strictEqual(duringBreak.activeRestRemainingMin, 20);
+
+  // Mid-drive after break (driving chunk starts at 130, 180m until 11h cap -> at t=190, 60m driven)
+  const midDrive = getLiveDriverHosAt(drv, mockActive, 190);
+  assert.strictEqual(midDrive.isResting, false);
+  assert.strictEqual(midDrive.liveStatus, 'Driving');
+  assert.strictEqual(midDrive.driveRemMin, 120, `Expected 120m left, got ${midDrive.driveRemMin}`);
+
+  // During 10h Off-Duty (starts at 310, ends at 910)
+  const during10h = getLiveDriverHosAt(drv, mockActive, 500);
+  assert.strictEqual(during10h.isResting, true);
+  assert.strictEqual(during10h.restReason, '10h Off-Duty');
+  assert.strictEqual(during10h.activeRestRemainingMin, 410);
+
+  // After 10h Off-Duty completes (t=940 -> 30m into final chunk)
+  const after10h = getLiveDriverHosAt(drv, mockActive, 940);
+  assert.strictEqual(after10h.isResting, false);
+  assert.strictEqual(after10h.driveRemMin, 630, `Expected 630m left after 10h reset + 30m drive, got ${after10h.driveRemMin}`);
+
+  console.log(`[PASS] testV710InTransitRestStopsAndLiveHos (restStops=${plan.restStops.length}, extra=${plan.extraRestMin}m, stop="${plan.restStops[1].location_text}")`);
+}
+
+testV710InTransitRestStopsAndLiveHos();

@@ -654,7 +654,7 @@ export function renderOperationsView(container, ctx) {
       if (!ok) return;
     }
     try {
-      const started = ctx.repo.startDispatch(currentPlan);
+      const started = ctx.repo.startDispatch(currentPlan, Date.now(), { roadGraph: ctx.roadGraph, terminals: ctx.terminals });
       currentPlan = null;
       planOptions = [];
       selectedOptionIdx = 0;

@@ -221,7 +221,7 @@ export function renderRepositionMode(container, ctx, modeSwitcher, historyRows, 
   container.querySelector('#repoSaveBtn')?.addEventListener('click', () => {
     if (!currentRepoPlan) return;
     try {
-      const started = ctx.repo.startDispatch(currentRepoPlan);
+      const started = ctx.repo.startDispatch(currentRepoPlan, Date.now(), { roadGraph: ctx.roadGraph, terminals: ctx.terminals });
       currentRepoPlan = null;
       resetRepoLegs();
       setOpsMode('active');

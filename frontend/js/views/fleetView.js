@@ -1,6 +1,6 @@
 import { getLiveUnitActivity } from '../services/clockService.js';
 import { getPmStatus, getTruPmStatus } from './maintenanceView.js';
-import { getDriverHosSnapshot, formatHosMinutes } from '../services/hosService.js';
+import { getLiveDriverHosAt, formatHosMinutes } from '../services/hosService.js';
 import { assignOtrDriverToTractor, unbindOtrDriver, dismissDriver, updateDriverCode, formatDefaultDriverCode } from '../services/driverService.js';
 
 let fleetMode = 'vehicles'; // 'vehicles' | 'parts' | 'drivers'
@@ -147,12 +147,13 @@ export function renderFleetView(container, ctx) {
   const simNowDrv = ctx.repo.state.sim_clock?.sim_time_min || 0;
   const drivers = Array.isArray(ctx.repo.state.drivers) ? ctx.repo.state.drivers : [];
   const allTractors = units.filter((u) => u.category === 'tractor');
+  const activePlansDrv = ctx.repo.state.active_dispatches || [];
   const driverRows = drivers.map((d) => {
-    const hos = getDriverHosSnapshot(d, simNowDrv);
+    const hos = getLiveDriverHosAt(d, activePlansDrv, simNowDrv);
     const typeBadge = d.type === 'OTR'
       ? '<span class="badge badge-info">OTR</span>'
       : '<span class="badge badge-ok">Local</span>';
-    const statusText = hos.isResting ? 'Resting' : (d.status || 'Available');
+    const statusText = hos.isResting ? 'Resting' : (hos.liveStatus || d.status || 'Available');
     const stCls = statusText === 'Available' ? 'badge-ok' : statusText === 'Resting' ? 'badge-info' : 'badge-warn';
     const assignedTrk = d.assigned_tractor_id != null
       ? allTractors.find((t) => Number(t.id) === Number(d.assigned_tractor_id))
@@ -185,8 +186,8 @@ export function renderFleetView(container, ctx) {
       <td><strong>${d.home_terminal}</strong></td>
       <td>${d.current_terminal}</td>
       <td>${assignHtml}</td>
-      <td><span class="badge ${stCls}">${statusText}</span></td>
-      <td style="font-size:11px;">
+      <td><span data-drv-status="${d.id}"><span class="badge ${stCls}">${statusText}${hos.isResting && hos.activeRestRemainingMin > 0 ? ` · ${formatHosMinutes(hos.activeRestRemainingMin)}` : ''}</span></span></td>
+      <td style="font-size:11px;" data-drv-hos="${d.id}">
         <div>11h: <strong>${formatHosMinutes(hos.driveRemMin)}</strong> · 14h: <strong>${formatHosMinutes(hos.windowRemMin)}</strong></div>
         <div class="muted">Break: ${formatHosMinutes(hos.breakRemMin)} · 70h/8d: ${formatHosMinutes(hos.cycleRemMin)}</div>
       </td>
@@ -338,7 +339,27 @@ function escapeAttr(str) {
 }
 
 export function updateFleetLiveCells(container, ctx) {
-  if (!container || fleetMode !== 'vehicles') return;
+  if (!container) return;
+  if (fleetMode === 'drivers') {
+    const activeDispatches = ctx.repo.state.active_dispatches || [];
+    const simTimeMin = ctx.repo.state.sim_clock?.sim_time_min || 0;
+    for (const d of ctx.repo.state.drivers || []) {
+      const hos = getLiveDriverHosAt(d, activeDispatches, simTimeMin);
+      const statusCell = container.querySelector(`[data-drv-status="${d.id}"]`);
+      if (statusCell) {
+        const statusText = hos.isResting ? 'Resting' : (hos.liveStatus || d.status || 'Available');
+        const stCls = statusText === 'Available' ? 'badge-ok' : statusText === 'Resting' ? 'badge-info' : 'badge-warn';
+        const suffix = hos.isResting && hos.activeRestRemainingMin > 0 ? ` · ${formatHosMinutes(hos.activeRestRemainingMin)}` : '';
+        statusCell.innerHTML = `<span class="badge ${stCls}">${statusText}${suffix}</span>`;
+      }
+      const hosCell = container.querySelector(`[data-drv-hos="${d.id}"]`);
+      if (hosCell) {
+        hosCell.innerHTML = `<div>11h: <strong>${formatHosMinutes(hos.driveRemMin)}</strong> · 14h: <strong>${formatHosMinutes(hos.windowRemMin)}</strong></div><div class="muted">Break: ${formatHosMinutes(hos.breakRemMin)} · 70h/8d: ${formatHosMinutes(hos.cycleRemMin)}</div>`;
+      }
+    }
+    return;
+  }
+  if (fleetMode !== 'vehicles') return;
   const activeDispatches = ctx.repo.state.active_dispatches || [];
   const simTimeMin = ctx.repo.state.sim_clock?.sim_time_min || 0;
   for (const u of ctx.repo.state.equipment_units) {

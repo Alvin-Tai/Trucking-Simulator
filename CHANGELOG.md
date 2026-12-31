@@ -1,5 +1,14 @@
 # Changelog
 
+## V7.1.0 (2026-12-31)
+- **Real In-Transit Legal Rest Stops (`ca_rest_areas.json`)**:
+  - Added `buildAbsoluteRestStopsForLeg()` and `getLiveDriverHosAt()` in `hosService.js`.
+  - `storeRepo.startDispatch()` now accepts `{ roadGraph, terminals }`, schedules real mandatory in-transit rest stops (`30m Break`, `10h Off-Duty`, `34h Restart`) along chained legs, shifts leg/order ETAs and `makespan_min` / `end_at_min` accordingly, and stamps `trip.hos_rest_stops` + `trip.hos_end_snapshot` so `settleCompletedDispatches()` applies exact post-trip HOS state without double counting.
+  - `Active Dispatches` (`opsActivePanel.js`) displays live `Resting (reason)` / exact highway rest area / `Until ...` during in-transit rest stops.
+- **Live 1-Second HOS Updates (`Fleet → Drivers`)**: Extended `updateFleetLiveCells()` in `fleetView.js` to refresh each driver's `Status` badge (with remaining rest countdown) and `11h / 14h / Break / 70h-8d` clocks every second alongside the global simulation clock.
+- **Bug Fix**: Fixed early-break guard in `getLiveDriverHosAt()` that would otherwise double-count active driving minutes before an upcoming rest stop.
+- **Tests**: Added `testV710InTransitRestStopsAndLiveHos`; `node tests/test_js_suite.mjs` **56/56 PASS**.
+
 ## V7.0.2 (2026-12-31)
 - **Driver Name Lexicon & Realistic Gender Weighting (`frontend/js/data/driverNames.js`)**: Replaced the small 24×24 name pool with 80 male + 80 female first names and 120 last names (19,200+ California-diverse combinations), realistic **88% Male / 12% Female** weighting, and active-roster/board deduplication.
 - **Custom Driver Employee Codes (`DRV-01`)**: Hired drivers receive sequential default codes (`DRV-01`, etc.) editable inline in **`Fleet → Drivers`** with uniqueness validation; recruiting candidates show **no** employee code; all dispatch views (`By Driver` tables and `Active Dispatches` `Driver` column) display **driver code only**.

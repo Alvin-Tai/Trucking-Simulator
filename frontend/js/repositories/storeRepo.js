@@ -1,5 +1,5 @@
 import { findEligibleDriverForTractor, syncDriverRestResets, formatDefaultDriverCode } from '../services/driverService.js';
-import { HOS_MAX_DRIVE_MIN, HOS_MAX_WINDOW_MIN, HOS_CYCLE_LIMIT_MIN, HOS_REST_RESET_MIN, HOS_RESTART_MIN, getCycleUsedMin } from '../services/hosService.js';
+import { HOS_MAX_DRIVE_MIN, HOS_MAX_WINDOW_MIN, HOS_CYCLE_LIMIT_MIN, HOS_REST_RESET_MIN, HOS_RESTART_MIN, getCycleUsedMin, buildAbsoluteRestStopsForLeg, isShortHaulEligible } from '../services/hosService.js';
 import { generateSimulatedVin } from '../services/vinService.js';
 import { anchorPlanToSimTime, findNextEventMin, computeAnchoredSimTime, canCancelActiveDispatch } from '../services/clockService.js';
 import { syncLoadBoardState, computeLoadMinPhysicalMin } from '../services/loadBoardService.js';
@@ -1232,7 +1232,7 @@ export class StoreRepository {
    * Re-anchors timestamps to current sim_time_min so no leg starts in the past.
    * Locks ONLY the assigned tractors, trailers, and orders so idle fleet units can dispatch concurrently.
    */
-  startDispatch(planResult, nowTs = Date.now()) {
+  startDispatch(planResult, nowTs = Date.now(), opts = {}) {
     this.syncClock(nowTs);
     const clk = this.ensureClockState();
     const trips = planResult?.trips || [];
@@ -1333,6 +1333,71 @@ export class StoreRepository {
         anchored.total_estimated_profit_usd = Math.round((Number(anchored.total_estimated_profit_usd) - deltaDrvCost) * 100) / 100;
       }
     }
+
+    // V7.1.0: Schedule real in-transit legal rest stops along route using ca_rest_areas.json
+    const tmList = Array.isArray(opts.terminals) && opts.terminals.length > 0 ? opts.terminals : (this.terminals || []);
+    const simDrvById = new Map();
+    const shiftByDriverId = new Map();
+    const sortedForHos = [...(anchored.trips || [])].sort((a, b) => (Number(a.start_min) || 0) - (Number(b.start_min) || 0));
+    let maxEndMin = Number(anchored.end_at_min || clk.sim_time_min);
+    for (const trip of sortedForHos) {
+      if (trip.driver_id == null) continue;
+      const realDrv = (this.state.drivers || []).find((d) => Number(d.id) === Number(trip.driver_id));
+      if (!realDrv) continue;
+      if (!simDrvById.has(realDrv.id)) {
+        simDrvById.set(realDrv.id, {
+          ...realDrv,
+          hos_cycle_days: Array.isArray(realDrv.hos_cycle_days) ? [...realDrv.hos_cycle_days] : [0, 0, 0, 0, 0, 0, 0, 0],
+        });
+      }
+      const simDrv = simDrvById.get(realDrv.id);
+      const priorShift = Number(shiftByDriverId.get(realDrv.id) || 0);
+      if (priorShift > 0) {
+        if (trip.load_start_min != null) trip.load_start_min = Number(trip.load_start_min) + priorShift;
+        if (trip.start_min != null) trip.start_min = Number(trip.start_min) + priorShift;
+        if (trip.arrive_min != null) trip.arrive_min = Number(trip.arrive_min) + priorShift;
+        if (trip.end_min != null) trip.end_min = Number(trip.end_min) + priorShift;
+      }
+      const legStart = Number(trip.start_min ?? clk.sim_time_min);
+      const driveMin = Math.max(0, Math.round(Number(trip.drive_min ?? ((trip.arrive_min ?? legStart) - legStart)) || 0));
+      const odBefore = trip.load_start_min != null && legStart > Number(trip.load_start_min)
+        ? Math.max(0, Math.round(legStart - Number(trip.load_start_min)))
+        : 0;
+      const shortHaul = isShortHaulEligible(realDrv, trip.origin_terminal, [trip.destination_terminal], tmList);
+      const res = buildAbsoluteRestStopsForLeg(simDrv, driveMin, odBefore, legStart, {
+        isShortHaulExempt: shortHaul,
+        simTimeMin: legStart,
+        roadGraph: opts.roadGraph || null,
+        terminals: tmList,
+        fromTerminal: trip.origin_terminal,
+        toTerminal: trip.destination_terminal,
+      });
+      if (res.restStops.length > 0) {
+        trip.hos_rest_stops = res.restStops;
+        trip.hos_extra_rest_min = res.extraRestMin;
+        if (trip.arrive_min != null) trip.arrive_min = Number(trip.arrive_min) + res.extraRestMin;
+        if (trip.end_min != null) trip.end_min = Number(trip.end_min) + res.extraRestMin;
+        shiftByDriverId.set(realDrv.id, priorShift + res.extraRestMin);
+      }
+      trip.hos_end_snapshot = res.endHos;
+      Object.assign(simDrv, res.endHos);
+      const tEnd = Number(trip.end_min ?? trip.arrive_min ?? maxEndMin);
+      if (tEnd > maxEndMin) maxEndMin = tEnd;
+    }
+    if (maxEndMin > Number(anchored.end_at_min || 0)) {
+      const addedTotal = maxEndMin - Number(anchored.end_at_min || clk.sim_time_min);
+      anchored.end_at_min = maxEndMin;
+      if (anchored.makespan_min != null) {
+        anchored.makespan_min = Math.round(Number(anchored.makespan_min) + addedTotal);
+      }
+      for (const os of anchored.order_schedules || []) {
+        const lastTrip = sortedForHos.filter((t) => (t.carried_order_ids || []).includes(os.load_id)).pop();
+        if (lastTrip?.end_min != null && Number(lastTrip.end_min) > Number(os.eta_min || 0)) {
+          os.eta_min = Number(lastTrip.end_min);
+        }
+      }
+    }
+
     const activeRecord = {
       id: planId,
       plan_code: planCode,
@@ -1534,15 +1599,16 @@ export class StoreRepository {
         }
       }
 
-      // V7.0.1: Release drivers, move them to final destination, and deduct HOS clocks
+      // V7.1.0: Release drivers, move to destination, and apply exact end-of-leg HOS state
       const drvStats = new Map();
       for (const trip of sortedTrips) {
         if (trip.driver_id == null) continue;
         if (!drvStats.has(trip.driver_id)) {
-          drvStats.set(trip.driver_id, { dest: trip.destination_terminal, driveMin: 0, onDutyMin: 0 });
+          drvStats.set(trip.driver_id, { dest: trip.destination_terminal, driveMin: 0, onDutyMin: 0, endHos: null });
         }
         const st = drvStats.get(trip.driver_id);
         st.dest = trip.destination_terminal || st.dest;
+        if (trip.hos_end_snapshot) st.endHos = trip.hos_end_snapshot;
         const dMin = Math.max(0, Math.round(Number(trip.drive_min ?? ((trip.arrive_min ?? 0) - (trip.start_min ?? 0))) || 0));
         const totalMin = Math.max(dMin, Math.round(Number((trip.end_min ?? 0) - (trip.load_start_min ?? trip.start_min ?? 0)) || dMin));
         st.driveMin += dMin;
@@ -1553,11 +1619,18 @@ export class StoreRepository {
         if (!st && d.active_plan_code !== plan.plan_code) continue;
         if (st) {
           d.current_terminal = st.dest || d.current_terminal;
-          d.hos_drive_used_min = Math.round((Number(d.hos_drive_used_min) || 0) + st.driveMin);
-          d.hos_window_used_min = Math.round((Number(d.hos_window_used_min) || 0) + st.onDutyMin);
-          d.hos_since_break_min = Math.round((Number(d.hos_since_break_min) || 0) + st.driveMin);
-          if (!Array.isArray(d.hos_cycle_days) || d.hos_cycle_days.length !== 8) d.hos_cycle_days = [0, 0, 0, 0, 0, 0, 0, 0];
-          d.hos_cycle_days[0] = Math.round((Number(d.hos_cycle_days[0]) || 0) + st.onDutyMin);
+          if (st.endHos) {
+            d.hos_drive_used_min = st.endHos.hos_drive_used_min;
+            d.hos_window_used_min = st.endHos.hos_window_used_min;
+            d.hos_since_break_min = st.endHos.hos_since_break_min;
+            d.hos_cycle_days = [...st.endHos.hos_cycle_days];
+          } else {
+            d.hos_drive_used_min = Math.round((Number(d.hos_drive_used_min) || 0) + st.driveMin);
+            d.hos_window_used_min = Math.round((Number(d.hos_window_used_min) || 0) + st.onDutyMin);
+            d.hos_since_break_min = Math.round((Number(d.hos_since_break_min) || 0) + st.driveMin);
+            if (!Array.isArray(d.hos_cycle_days) || d.hos_cycle_days.length !== 8) d.hos_cycle_days = [0, 0, 0, 0, 0, 0, 0, 0];
+            d.hos_cycle_days[0] = Math.round((Number(d.hos_cycle_days[0]) || 0) + st.onDutyMin);
+          }
 
           const cycleUsed = getCycleUsedMin(d);
           if (cycleUsed >= HOS_CYCLE_LIMIT_MIN) {

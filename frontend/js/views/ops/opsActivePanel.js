@@ -1,6 +1,6 @@
 import { formatMinutes, buildTractorTerminalStops } from '../../services/engineService.js';
 import { formatSimClock, formatDurationShort, getTractorLiveState, getOrderLiveState, canCancelActiveDispatch } from '../../services/clockService.js';
-import { formatRestingLiveLines } from '../../services/hosService.js';
+import { formatRestingLiveLines, getLiveDriverHosAt } from '../../services/hosService.js';
 import { formatUsd, getOpsMode, setOpsMode, ensureRepoLegsInitialized } from './opsShared.js';
 import { initMap } from './opsMapLayer.js';
 
@@ -86,8 +86,10 @@ function buildActiveDispatchesInnerHtml(ctx) {
       const drvLabel = assignedDrv?.driver_code
         ? assignedDrv.driver_code
         : (tripForTid?.driver_code || '—');
-      const drvMatch = assignedDrv && Number(assignedDrv.hos_rest_until_min || 0) > simTime ? assignedDrv : null;
-      const restInfo = drvMatch ? { reason: drvMatch.hos_rest_reason || '10h Off-Duty', locationText: drvMatch.hos_rest_location || '', untilMin: drvMatch.hos_rest_until_min } : null;
+      const liveHos = assignedDrv ? getLiveDriverHosAt(assignedDrv, active, simTime) : null;
+      const restInfo = liveHos?.isResting
+        ? { reason: liveHos.restReason || '10h Off-Duty', locationText: liveHos.restLocation || '', untilMin: liveHos.restUntilMin }
+        : null;
       return { tNum, drvLabel, st, liveRoad, closureSt, restInfo };
     });
 

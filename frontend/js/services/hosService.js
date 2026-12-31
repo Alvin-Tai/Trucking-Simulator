@@ -264,3 +264,249 @@ export function formatRestingLiveLines(restInfo) {
     line2: until
   };
 }
+
+/**
+ * Convert planned leg rest stops (relative ratios) into absolute timeline blocks,
+ * and compute the driver's resulting HOS clock state at the end of the leg.
+ *
+ * Returns:
+ *   { extraRestMin, restStops: [{ reason, duration_min, start_min, end_min, location_text, at_ratio }], endHos }
+ */
+export function buildAbsoluteRestStopsForLeg(driver, driveMin, onDutyBeforeDriveMin, legStartMin, opts = {}) {
+  const dMin = Math.max(0, Math.round(Number(driveMin) || 0));
+  const odBefore = Math.max(0, Math.round(Number(onDutyBeforeDriveMin) || 0));
+  const baseStart = Number(legStartMin) || 0;
+  const isShortHaul = Boolean(opts.isShortHaulExempt);
+
+  const snap = getDriverHosSnapshot(driver, opts.simTimeMin ?? baseStart);
+  let availDrive = snap.driveRemMin;
+  let availWindow = Math.max(0, snap.windowRemMin - odBefore);
+  let availBreak = isShortHaul ? Infinity : snap.breakRemMin;
+  let availCycle = Math.max(0, snap.cycleRemMin - odBefore);
+
+  let driveUsed = snap.driveUsedMin;
+  let windowUsed = snap.windowUsedMin + odBefore;
+  let sinceBreak = snap.sinceBreakMin;
+  const cycleDays = Array.isArray(driver?.hos_cycle_days) && driver.hos_cycle_days.length === 8
+    ? driver.hos_cycle_days.map((v) => Math.max(0, Number(v) || 0))
+    : [0, 0, 0, 0, 0, 0, 0, 0];
+  cycleDays[0] += odBefore;
+
+  const pickLoc = (ratio) => {
+    if (opts.roadGraph && Array.isArray(opts.terminals)) {
+      const fromTm = opts.terminals.find((t) => t.code === opts.fromTerminal);
+      const toTm = opts.terminals.find((t) => t.code === opts.toTerminal);
+      if (fromTm && toTm) {
+        const lat = Number(fromTm.lat) + (Number(toTm.lat) - Number(fromTm.lat)) * ratio;
+        const lng = Number(fromTm.lng) + (Number(toTm.lng) - Number(fromTm.lng)) * ratio;
+        return findNearestLegalRestStop(opts.roadGraph, opts.terminals, lat, lng, null).text;
+      }
+    }
+    return opts.toTerminal ? `Terminal ${opts.toTerminal}` : 'Legal Rest Area';
+  };
+
+  let remDrive = dMin;
+  let elapsedDrive = 0;
+  let cursorMin = baseStart;
+  let extraRestMin = 0;
+  const restStops = [];
+  let guard = 0;
+
+  while (remDrive > 0 && guard++ < 12) {
+    const ratio = dMin > 0 ? Math.min(1, Math.max(0, elapsedDrive / dMin)) : 0;
+    if (availCycle <= 0) {
+      const dur = HOS_RESTART_MIN;
+      restStops.push({ reason: '34h Restart', duration_min: dur, start_min: cursorMin, end_min: cursorMin + dur, location_text: pickLoc(ratio), at_ratio: ratio });
+      cursorMin += dur;
+      extraRestMin += dur;
+      for (let i = 0; i < 8; i++) cycleDays[i] = 0;
+      driveUsed = 0; windowUsed = 0; sinceBreak = 0;
+      availCycle = HOS_CYCLE_LIMIT_MIN;
+      availDrive = HOS_MAX_DRIVE_MIN;
+      availWindow = HOS_MAX_WINDOW_MIN;
+      availBreak = isShortHaul ? Infinity : HOS_BREAK_AFTER_MIN;
+      continue;
+    }
+    if (availDrive <= 0 || availWindow <= 0) {
+      const dur = HOS_REST_RESET_MIN;
+      restStops.push({ reason: '10h Off-Duty', duration_min: dur, start_min: cursorMin, end_min: cursorMin + dur, location_text: pickLoc(ratio), at_ratio: ratio });
+      cursorMin += dur;
+      extraRestMin += dur;
+      driveUsed = 0; windowUsed = 0; sinceBreak = 0;
+      availDrive = HOS_MAX_DRIVE_MIN;
+      availWindow = HOS_MAX_WINDOW_MIN;
+      availBreak = isShortHaul ? Infinity : HOS_BREAK_AFTER_MIN;
+      continue;
+    }
+    if (!isShortHaul && availBreak <= 0) {
+      const dur = HOS_BREAK_DURATION_MIN;
+      restStops.push({ reason: '30m Break', duration_min: dur, start_min: cursorMin, end_min: cursorMin + dur, location_text: pickLoc(ratio), at_ratio: ratio });
+      cursorMin += dur;
+      extraRestMin += dur;
+      windowUsed += dur;
+      sinceBreak = 0;
+      availWindow = Math.max(0, availWindow - dur);
+      availBreak = HOS_BREAK_AFTER_MIN;
+      continue;
+    }
+
+    const chunk = Math.min(remDrive, availDrive, availWindow, availBreak, availCycle);
+    remDrive -= chunk;
+    elapsedDrive += chunk;
+    cursorMin += chunk;
+    driveUsed += chunk;
+    windowUsed += chunk;
+    cycleDays[0] += chunk;
+    availDrive -= chunk;
+    availWindow -= chunk;
+    availCycle -= chunk;
+    if (!isShortHaul) {
+      sinceBreak += chunk;
+      availBreak -= chunk;
+    }
+  }
+
+  return {
+    extraRestMin,
+    restStops,
+    endHos: {
+      hos_drive_used_min: Math.round(driveUsed),
+      hos_window_used_min: Math.round(windowUsed),
+      hos_since_break_min: Math.round(sinceBreak),
+      hos_cycle_days: cycleDays.map((v) => Math.round(v)),
+    }
+  };
+}
+
+/**
+ * Compute real-time HOS snapshot for a driver at `simTimeMin`, accounting for active
+ * in-transit driving progress and scheduled legal rest stops (`trip.hos_rest_stops`).
+ */
+export function getLiveDriverHosAt(driver, activeDispatches = [], simTimeMin = 0) {
+  const now = Math.max(0, Number(simTimeMin) || 0);
+  const base = getDriverHosSnapshot(driver, now);
+  if (!driver || !Array.isArray(activeDispatches) || activeDispatches.length === 0) {
+    return { ...base, liveStatus: base.isResting ? 'Resting' : (driver?.status || 'Available'), activeRestRemainingMin: base.isResting ? Math.max(0, base.restUntilMin - now) : 0 };
+  }
+
+  // Collect all trips assigned to this driver across active dispatches
+  const myTrips = [];
+  for (const plan of activeDispatches) {
+    for (const t of plan?.trips || []) {
+      if (t?.driver_id != null && Number(t.driver_id) === Number(driver.id)) {
+        myTrips.push(t);
+      }
+    }
+  }
+  if (myTrips.length === 0) {
+    return { ...base, liveStatus: base.isResting ? 'Resting' : (driver.status || 'Available'), activeRestRemainingMin: base.isResting ? Math.max(0, base.restUntilMin - now) : 0 };
+  }
+
+  myTrips.sort((a, b) => (Number(a.start_min) || 0) - (Number(b.start_min) || 0));
+
+  let driveUsed = base.driveUsedMin;
+  let windowUsed = base.windowUsedMin;
+  let sinceBreak = base.sinceBreakMin;
+  let cycleUsed = base.cycleUsedMin;
+  let activeRest = null;
+  let isCurrentlyDriving = false;
+
+  for (const trip of myTrips) {
+    const dep = Number(trip.start_min ?? 0);
+    const arr = Number(trip.arrive_min ?? trip.end_min ?? dep);
+    if (now < dep) break;
+
+    const rests = Array.isArray(trip.hos_rest_stops)
+      ? [...trip.hos_rest_stops].sort((a, b) => Number(a.start_min) - Number(b.start_min))
+      : [];
+
+    let cursor = dep;
+    for (const rs of rests) {
+      const rsStart = Number(rs.start_min ?? cursor);
+      const rsEnd = Number(rs.end_min ?? (rsStart + Number(rs.duration_min || 0)));
+      // Driving chunk before this rest stop
+      const chunkEnd = Math.min(now, rsStart);
+      if (chunkEnd > cursor) {
+        const dt = chunkEnd - cursor;
+        driveUsed += dt;
+        windowUsed += dt;
+        sinceBreak += dt;
+        cycleUsed += dt;
+      }
+      if (now < rsStart) {
+        cursor = chunkEnd;
+        isCurrentlyDriving = true;
+        break;
+      }
+      if (now >= rsStart && now < rsEnd) {
+        activeRest = {
+          reason: rs.reason || '10h Off-Duty',
+          locationText: rs.location_text || '',
+          untilMin: rsEnd,
+          remainingMin: Math.max(0, rsEnd - now),
+        };
+        cursor = rsEnd;
+        break;
+      }
+      if (now >= rsEnd) {
+        if (rs.reason === '34h Restart') {
+          driveUsed = 0; windowUsed = 0; sinceBreak = 0; cycleUsed = 0;
+        } else if (rs.reason === '10h Off-Duty') {
+          driveUsed = 0; windowUsed = 0; sinceBreak = 0;
+        } else if (rs.reason === '30m Break') {
+          sinceBreak = 0;
+          windowUsed += Math.max(0, rsEnd - rsStart);
+        }
+        cursor = rsEnd;
+      }
+    }
+    if (activeRest || isCurrentlyDriving) break;
+
+    // Final driving chunk after last rest stop (up to arr or now)
+    const finalEnd = Math.min(now, arr);
+    if (finalEnd > cursor) {
+      const dt = finalEnd - cursor;
+      driveUsed += dt;
+      windowUsed += dt;
+      sinceBreak += dt;
+      cycleUsed += dt;
+      if (now < arr) isCurrentlyDriving = true;
+    }
+  }
+
+  if (activeRest) {
+    return {
+      driveUsedMin: Math.round(driveUsed),
+      driveRemMin: Math.max(0, HOS_MAX_DRIVE_MIN - Math.round(driveUsed)),
+      windowUsedMin: Math.round(windowUsed),
+      windowRemMin: Math.max(0, HOS_MAX_WINDOW_MIN - Math.round(windowUsed)),
+      sinceBreakMin: Math.round(sinceBreak),
+      breakRemMin: Math.max(0, HOS_BREAK_AFTER_MIN - Math.round(sinceBreak)),
+      cycleUsedMin: Math.round(cycleUsed),
+      cycleRemMin: Math.max(0, HOS_CYCLE_LIMIT_MIN - Math.round(cycleUsed)),
+      isResting: true,
+      restUntilMin: activeRest.untilMin,
+      restReason: activeRest.reason,
+      restLocation: activeRest.locationText,
+      activeRestRemainingMin: activeRest.remainingMin,
+      liveStatus: 'Resting',
+    };
+  }
+
+  return {
+    driveUsedMin: Math.round(driveUsed),
+    driveRemMin: Math.max(0, HOS_MAX_DRIVE_MIN - Math.round(driveUsed)),
+    windowUsedMin: Math.round(windowUsed),
+    windowRemMin: Math.max(0, HOS_MAX_WINDOW_MIN - Math.round(windowUsed)),
+    sinceBreakMin: Math.round(sinceBreak),
+    breakRemMin: Math.max(0, HOS_BREAK_AFTER_MIN - Math.round(sinceBreak)),
+    cycleUsedMin: Math.round(cycleUsed),
+    cycleRemMin: Math.max(0, HOS_CYCLE_LIMIT_MIN - Math.round(cycleUsed)),
+    isResting: false,
+    restUntilMin: 0,
+    restReason: null,
+    restLocation: null,
+    activeRestRemainingMin: 0,
+    liveStatus: isCurrentlyDriving ? 'Driving' : (driver.status || 'Available'),
+  };
+}
