@@ -1,4 +1,4 @@
-import { ensureDriverBoard } from './services/driverService.js';
+import { ensureDriverBoard, setDriverNameLexicon } from './services/driverService.js';
 import { RoutingService } from './services/routingService.js';
 import { RoadGraphService } from './services/roadGraphService.js';
 import { WasmAdapter } from './adapters/wasmAdapter.js';
@@ -36,7 +36,7 @@ async function bootstrap() {
   };
 
   try {
-    const [terminals, matrix, vehicleIndex, partsIndex, reeferUnitsIndex, defaultSettings, geoJson, commoditiesData, roadIndex] = await Promise.all([
+    const [terminals, matrix, vehicleIndex, partsIndex, reeferUnitsIndex, defaultSettings, geoJson, commoditiesData, driverNamesData, roadIndex] = await Promise.all([
       fetchJson('../data/terminals_ca.json'),
       fetchJson('../data/mileage_ca_matrix.json'),
       fetchJson('../data/vehicles/index.json'),
@@ -45,9 +45,11 @@ async function bootstrap() {
       fetchJson('../data/default_settings.json'),
       fetchJson('../data/us_lower48.geojson'),
       fetchJson('../data/commodities.json'),
+      fetchJson('../data/driver_names.json'),
       fetchJson('../data/roads/index.json')
     ]);
     const commodities = commoditiesData?.commodities || [];
+    setDriverNameLexicon(driverNamesData);
     const [catalog, partsCatalog, reeferUnits, roadStates, restAreaFiles, roadRender] = await Promise.all([
       Promise.all(vehicleIndex.models.map((rel) => fetchJson(`../data/vehicles/${rel}`))),
       Promise.all(partsIndex.parts.map((rel) => fetchJson(`../data/parts/${rel}`))),

@@ -13,7 +13,48 @@
  */
 
 import { HOS_MAX_DRIVE_MIN } from './hosService.js';
-import { pickUniqueDriverIdentity } from '../data/driverNames.js';
+let _driverLexicon = {
+  female_ratio: 0.12,
+  male_first_names: ['James', 'David', 'Carlos', 'Michael', 'Daniel', 'Marcus'],
+  female_first_names: ['Maria', 'Sarah', 'Elena', 'Ashley', 'Sofia', 'Lauren'],
+  last_names: ['Miller', 'Garcia', 'Rodriguez', 'Davis', 'Martinez', 'Wilson']
+};
+
+export function setDriverNameLexicon(lexicon) {
+  if (!lexicon || typeof lexicon !== 'object') return;
+  const male = Array.isArray(lexicon.male_first_names) && lexicon.male_first_names.length > 0
+    ? lexicon.male_first_names : _driverLexicon.male_first_names;
+  const female = Array.isArray(lexicon.female_first_names) && lexicon.female_first_names.length > 0
+    ? lexicon.female_first_names : _driverLexicon.female_first_names;
+  const last = Array.isArray(lexicon.last_names) && lexicon.last_names.length > 0
+    ? lexicon.last_names : _driverLexicon.last_names;
+  const ratio = Number.isFinite(Number(lexicon.female_ratio))
+    ? Math.max(0, Math.min(1, Number(lexicon.female_ratio)))
+    : 0.12;
+  _driverLexicon = { female_ratio: ratio, male_first_names: male, female_first_names: female, last_names: last };
+}
+
+export function pickUniqueDriverIdentity(usedNames = null, rng = Math.random, forcedGender = null) {
+  const taken = usedNames instanceof Set ? usedNames : new Set();
+  for (let attempt = 0; attempt < 120; attempt++) {
+    const gender = forcedGender === 'Female' || forcedGender === 'Male'
+      ? forcedGender
+      : (rng() < _driverLexicon.female_ratio ? 'Female' : 'Male');
+    const firstPool = gender === 'Female' ? _driverLexicon.female_first_names : _driverLexicon.male_first_names;
+    const first = firstPool[Math.floor(rng() * firstPool.length)];
+    const last = _driverLexicon.last_names[Math.floor(rng() * _driverLexicon.last_names.length)];
+    const full = `${first} ${last}`;
+    if (!taken.has(full)) {
+      taken.add(full);
+      return { name: full, gender };
+    }
+  }
+  const gender = forcedGender === 'Female' ? 'Female' : 'Male';
+  const firstPool = gender === 'Female' ? _driverLexicon.female_first_names : _driverLexicon.male_first_names;
+  const fallback = `${firstPool[Math.floor(rng() * firstPool.length)]} ${_driverLexicon.last_names[Math.floor(rng() * _driverLexicon.last_names.length)]}`;
+  taken.add(fallback);
+  return { name: fallback, gender };
+}
 
 export const DRIVER_BOARD_REFRESH_MIN = 30;
 export const DRIVER_BOARD_MIN_COUNT = 5;
