@@ -12,7 +12,7 @@ import { getActiveHolidayContext } from './holidayService.js';
 export const LOAD_BOARD_MIN_SIZE = 17;
 export const LOAD_BOARD_MAX_SIZE = 21;
 export const LOAD_BOARD_REFILL_INTERVAL_MIN = 15;
-export const CORRIDOR_WAVE_DURATION_MIN = 60;
+export const CORRIDOR_WAVE_DURATION_MIN = 1440; // 1 real calendar day (24h)
 export const CORRIDOR_WAVE_SHARE = 0.70;
 export const LTL_RATE_MULTIPLIER = 1.85;   // Standard US LTL linehaul premium vs FTL per lb-mile
 export const LTL_MIN_CHARGE_USD = 185;     // Standard CA regional LTL minimum charge
@@ -25,12 +25,38 @@ export const CA_FREIGHT_CORRIDORS = [
   { id: 'bay_valley', label: 'Bay Area ↔ Valley',       origins: ['SF', 'OAK', 'STK', 'SAC', 'FRS'],   dests: ['SF', 'OAK', 'STK', 'SAC', 'FRS'] },
 ];
 
-export function pickActiveCorridorIds(rng = Math.random, count = 2) {
-  const pool = [...CA_FREIGHT_CORRIDORS];
+export function getSeasonalCorridorWeights(monthNumber = 1, holidayCtx = null) {
+  const m = Number(monthNumber) || 1;
+  const isAgPeak = m >= 5 && m <= 10;          // Central Valley harvest peak (May-Oct)
+  const isPortPeak = m >= 8 && m <= 11;        // Back-to-school / Black Friday / Xmas imports (Aug-Nov)
+  const isWinterLull = m === 1 || m === 2;     // Post-holiday retail lull (Jan-Feb)
+  const hasHolidaySurge = Boolean(holidayCtx && (holidayCtx.surgeIds?.size > 0 || holidayCtx.rateMult > 1.02));
+
+  return {
+    i5_nb: Math.max(0.4, 1.3 + (isPortPeak ? 1.1 : 0) + (hasHolidaySurge ? 0.9 : 0) + (isWinterLull ? -0.2 : 0)),
+    i5_sb: Math.max(0.4, 1.1 + (isAgPeak ? 1.2 : 0) + (isWinterLull ? 0.1 : 0)),
+    socal_port: Math.max(0.4, 1.0 + (isPortPeak ? 0.7 : 0) + (hasHolidaySurge ? 0.5 : 0)),
+    bay_valley: Math.max(0.4, 0.9 + (isAgPeak ? 0.6 : 0)),
+  };
+}
+
+export function pickActiveCorridorIds(rng = Math.random, count = 2, simTimeMin = 0) {
+  const absDay = Math.floor(Math.max(0, Number(simTimeMin) || 0) / 1440);
+  const cal = calendarFromAbsDay(absDay);
+  const holidayCtx = getActiveHolidayContext(cal.monthNumber, cal.dayOfYear);
+  const weights = getSeasonalCorridorWeights(cal.monthNumber, holidayCtx);
+
+  const pool = CA_FREIGHT_CORRIDORS.map((c) => ({ id: c.id, w: Number(weights[c.id] || 1.0) }));
   const picked = [];
   while (picked.length < Math.min(count, pool.length)) {
-    const idx = randInt(0, pool.length - 1, rng);
-    picked.push(pool.splice(idx, 1)[0].id);
+    const total = pool.reduce((s, x) => s + x.w, 0);
+    let r = rng() * total;
+    let pickIdx = pool.length - 1;
+    for (let i = 0; i < pool.length; i++) {
+      r -= pool[i].w;
+      if (r <= 0) { pickIdx = i; break; }
+    }
+    picked.push(pool.splice(pickIdx, 1)[0].id);
   }
   return picked;
 }
@@ -328,11 +354,12 @@ export function syncLoadBoardState(boardState, { commodities, routing, terminals
     board.target_size = randInt(LOAD_BOARD_MIN_SIZE, LOAD_BOARD_MAX_SIZE, rng);
   }
   if (!Number.isFinite(Number(board.next_refill_min))) board.next_refill_min = 0;
+  const curDayBucket = Math.floor(Math.max(0, Number(simTimeMin) || 0) / CORRIDOR_WAVE_DURATION_MIN);
   if (!Array.isArray(board.active_corridors) || board.active_corridors.length === 0
-      || !Number.isFinite(Number(board.corridor_wave_until_min))
-      || simTimeMin >= Number(board.corridor_wave_until_min)) {
-    board.active_corridors = pickActiveCorridorIds(rng, 2);
-    board.corridor_wave_until_min = simTimeMin + CORRIDOR_WAVE_DURATION_MIN;
+      || board.corridor_day_bucket !== curDayBucket) {
+    board.active_corridors = pickActiveCorridorIds(rng, 2, simTimeMin);
+    board.corridor_day_bucket = curDayBucket;
+    board.corridor_wave_until_min = (curDayBucket + 1) * CORRIDOR_WAVE_DURATION_MIN;
   }
 
   const hasBeenSynced = board.last_synced_sim_min !== null

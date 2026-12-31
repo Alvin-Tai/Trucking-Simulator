@@ -363,6 +363,8 @@ export function evaluateDispatchSequence({
     return (a.late_order_count || 0) - (b.late_order_count || 0);
   };
   const compareFastestTime = (a, b) => {
+    const ld = (a.late_order_count || 0) - (b.late_order_count || 0);
+    if (ld !== 0) return ld;
     const td = calcTotalTime(a) - calcTotalTime(b);
     if (td !== 0) return td;
     const pd = (b.total_estimated_profit_usd || 0) - (a.total_estimated_profit_usd || 0);

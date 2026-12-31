@@ -1,5 +1,9 @@
 # Changelog
 
+## V7.2.1 (2026-12-31)
+- **Real Daily Seasonal Freight Corridors (`loadBoardService.js`)**: Replaced the 60-minute unweighted rotation with a **1 real calendar day (`1440 min`)** anchor driven by **`getSeasonalCorridorWeights(monthNumber, holidayCtx)`** (May–Oct Central Valley harvest boosts `i5_sb` & `bay_valley`; Aug–Nov port import peak & Holiday Surge boost `i5_nb` & `socal_port`; Jan–Feb post-holiday lull eases `i5_nb`).
+- **`Fastest Time` On-Time Priority (`optimizer.js`)**: `compareFastestTime()` now compares **`late_order_count`** before `makespan_min`, preventing the solver from recommending a high-deadhead late dispatch solely to shave total parallel completion time.
+
 ## V7.2.0 (2026-12-31)
 - **Corridor-Weighted Load Board (`loadBoardService.js`)**: Rotates **2 active California freight wave corridors** every 60 minutes (`i5_nb`, `i5_sb`, `socal_port`, `bay_valley`), routing **~70%** of loads along active corridors (strictly honoring commodity `origin_terminals` / `dest_terminals`) while keeping **~30%** statewide variety for Multi-Stop / PDP consolidation.
 - **Realistic LTL Pricing (`loadBoardService.js`)**: Applied standard US trucking **`LTL_RATE_MULTIPLIER = 1.85×`** linehaul premium and **`LTL_MIN_CHARGE_USD = $185`** regional minimum charge (**`FTL` / `Tanker` / `Grain`** rates untouched), plus realistic `LTL` multi-stop buffers (`2–5h` short-haul / `4–10h` long-haul).

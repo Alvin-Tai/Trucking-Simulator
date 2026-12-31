@@ -1,6 +1,6 @@
 # Trucking Simulator
 
-**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V7.2.0**（界面徽章显示大版本 **`V7`**，存档 **Schema `v22`**）。
+**US Trucking Company Management & Dispatch Simulator** — 当前版本：**V7.2.1**（界面徽章显示大版本 **`V7`**，存档 **Schema `v22`**）。
 
 ## 1. 项目介绍
 
@@ -43,14 +43,14 @@ Trucking Simulator 是一款基于美国真实卡车运输行业的公司管理�
 
 ## 2. 技术架构
 
-* **前端界面**：原生 HTML + CSS + JavaScript（ES Modules，无重型框架）；UI 主版本徽章显示大版本 **`V7`**；主入口 `js/app.js?v=7.2.0`
+* **前端界面**：原生 HTML + CSS + JavaScript（ES Modules，无重型框架）；UI 主版本徽章显示大版本 **`V7`**；主入口 `js/app.js?v=7.2.1`
 
 * **核心业务与服务**：
   * **JS 主引擎**（`frontend/js/services/engineService.js`）：大规模订单启发式搜索（DFS / 模拟退火 SA / 最多 5 组去重方案卡）、时间窗、`Pre-Trip / Post-Trip` 检查与实时路网 ETA。
   * **司机与 HOS 模块**：`frontend/js/data/driverNames.js`（多元化姓名词库与 `88/12` 性别加权）、`frontend/js/services/driverService.js`（招募池波动、工号管理、休息自动复位、`By Driver` 汇总）、`frontend/js/services/hosService.js`（FMCSA `11h/14h/8h-30m/10h/70h-8d/34h` 与 `150 Air-Mile`）。
   * **C11 核心库**（`core/`）：已同步至 **`V6.2.4`** 核心规则；预置 Emscripten 编译脚本（`wasm/build.sh`），未编译 `.wasm` 时由 `wasmAdapter.js` 无缝运行于 `js-mirror` 模式。
 
-* **多线程调度**：`frontend/js/workers/dispatch-worker.js?v=7.2.0`（支持实时进度上报与随时 **Stop Optimization**）
+* **多线程调度**：`frontend/js/workers/dispatch-worker.js?v=7.2.1`（支持实时进度上报与随时 **Stop Optimization**）
 
 * **数据与持久化**：
   * `database/migrations/` 提供 SQLite 版本化 Schema 与 Migration（`001` / `002`）
