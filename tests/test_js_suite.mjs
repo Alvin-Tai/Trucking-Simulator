@@ -2895,6 +2895,8 @@ import {
   unbindOtrDriver,
   findEligibleDriverForTractor,
   buildByDriverPlanRows,
+  updateDriverCode,
+  syncDriverRestResets,
   createInitialDriverForTractor,
 } from '../frontend/js/services/driverService.js';
 import { migrateStateIfNeeded } from '../frontend/js/repositories/migrations.js';
@@ -2951,14 +2953,39 @@ function testV700HosAndDriverRoster() {
 
   const board1 = ensureDriverBoard(migrated, terminals, 0);
   assert.strictEqual(board1.refreshed, true);
-  assert.strictEqual(board1.offers.length, 6);
+  assert.ok(board1.offers.length >= 5 && board1.offers.length <= 8, `Expected 5-8 candidates, got ${board1.offers.length}`);
+  assert.strictEqual(board1.offers[0].driver_code, undefined, 'Recruiting offer must not have driver_code');
+  assert.ok(board1.offers[0].gender === 'Male' || board1.offers[0].gender === 'Female', 'Expected valid gender on candidate');
   const board2 = ensureDriverBoard(migrated, terminals, 15);
   assert.strictEqual(board2.refreshed, false, 'Should not refresh before 30 min');
   const board3 = ensureDriverBoard(migrated, terminals, 30);
   assert.strictEqual(board3.refreshed, true, 'Should refresh at 30 min');
+  assert.ok(board3.offers.length >= 5 && board3.offers.length <= 8, `Expected 5-8 refreshed candidates, got ${board3.offers.length}`);
 
   const hired = hireDriverFromBoard(migrated, board3.offers[0].board_id, 30);
   assert.ok(hired.driver && migrated.drivers.length === 3);
+  assert.ok(/^DRV-\d{2,}$/.test(hired.driver.driver_code), `Expected DRV-XX code, got ${hired.driver.driver_code}`);
+  assert.ok(updateDriverCode(migrated, hired.driver.id, 'CA-88').driver?.driver_code === 'CA-88');
+  assert.ok(updateDriverCode(migrated, hired.driver.id, '').error, 'Empty driver code must fail');
+
+  // Rest auto-reset (10h Off-Duty and 34h Restart)
+  hired.driver.status = 'Resting';
+  hired.driver.hos_drive_used_min = 660;
+  hired.driver.hos_window_used_min = 840;
+  hired.driver.hos_since_break_min = 480;
+  hired.driver.hos_rest_reason = '10h Off-Duty';
+  hired.driver.hos_rest_until_min = 630;
+  assert.strictEqual(syncDriverRestResets(migrated, 600), 0);
+  assert.strictEqual(syncDriverRestResets(migrated, 630), 1);
+  assert.strictEqual(hired.driver.status, 'Available');
+  assert.strictEqual(hired.driver.hos_drive_used_min, 0);
+
+  hired.driver.status = 'Resting';
+  hired.driver.hos_cycle_days = [4200, 0, 0, 0, 0, 0, 0, 0];
+  hired.driver.hos_rest_reason = '34h Restart';
+  hired.driver.hos_rest_until_min = 2670;
+  assert.strictEqual(syncDriverRestResets(migrated, 2670), 1);
+  assert.strictEqual(hired.driver.hos_cycle_days[0], 0);
 
   // Unbind OTR driver -> tractor cannot run with no driver!
   const otr = migrated.drivers.find((d) => d.type === 'OTR');
@@ -2971,6 +2998,7 @@ function testV700HosAndDriverRoster() {
   const byDrv = buildByDriverPlanRows([{ tractor_unit_id: 10, tractor_unit_number: 'T01', origin_terminal: 'LA', destination_terminal: 'LB', leg_type: 'Bobtail', drive_min: 45 }], migrated, 30);
   assert.strictEqual(byDrv.length, 1);
   assert.strictEqual(byDrv[0].driverType, 'Local');
+  assert.ok(byDrv[0].driverCode, 'Expected driverCode in By Driver rows');
 
   console.log(`[PASS] testV700HosAndDriverRoster (rests=${legRes.rests.length}, stop="${restStop.text}", drivers=${migrated.drivers.length})`);
 }

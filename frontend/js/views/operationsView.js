@@ -12,7 +12,7 @@ import {
 import { formatUsd, buildStopScheduleRows, getOpsMode, setOpsMode, ensureRepoLegsInitialized } from './ops/opsShared.js';
 import { refreshTrafficMapLayers, initMap } from './ops/opsMapLayer.js';
 import { refreshLoadBoardPanel, buildLoadBoardCardHtml, setLoadBoardFilter } from './ops/opsLoadBoardPanel.js';
-import { buildDriverBoardCardHtml, bindDriverBoardActions, renderByDriverTableHtml } from './ops/opsDriverBoardPanel.js';
+import { renderByDriverTableHtml } from './ops/opsDriverBoardPanel.js';
 import { buildByDriverPlanRows } from '../services/driverService.js';
 import { clearRepoPreview, renderRepositionMode } from './ops/opsRepositionPanel.js';
 import { refreshActiveDispatchesPanel, renderActiveDispatchesMode } from './ops/opsActivePanel.js';
@@ -20,6 +20,7 @@ import { refreshActiveDispatchesPanel, renderActiveDispatchesMode } from './ops/
 export { refreshLoadBoardPanel, refreshTrafficMapLayers, refreshActiveDispatchesPanel };
 
 let currentPlan = null;
+let _lastOpsStateRef = null;
 let planOptions = [];
 let selectedOptionIdx = 0;
 let dispatchWorker = null;
@@ -98,6 +99,7 @@ export function renderOperationsView(container, ctx) {
     )
     .join('');
 
+  _lastOpsStateRef = ctx.repo.state;
   const planHtml = currentPlan
     ? renderPlanPanel(currentPlan, planOptions, selectedOptionIdx)
     : '<p class="muted">Add one or more open orders (with delivery deadlines), then click <strong>Run Dispatch Optimizer</strong>.</p>';
@@ -828,6 +830,7 @@ function renderPlanPanel(plan, options = [], activeIdx = 0) {
         <tbody>${tractorScheduleRows}</tbody>
       </table>
     </div>
+    ${renderByDriverTableHtml(buildByDriverPlanRows(plan.trips || [], _lastOpsStateRef, _lastOpsStateRef?.sim_clock?.sim_time_min || 0))}
     <h4 style="margin-top:14px;">Tractor Terminal Stop &amp; Wait Schedule</h4>
     <div class="table-wrap">
       <table>

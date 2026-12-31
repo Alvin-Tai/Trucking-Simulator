@@ -1,5 +1,5 @@
 /**
- * V7.0.0 Driver Roster & 30-Minute Hiring Board Service
+ * V7.0.2 Driver Roster & 30-Minute Hiring Board Service
  *
  * Enforces:
  * - Two driver types:
@@ -7,29 +7,43 @@
  *     * OTR:   fixed 1:1 assignment to a Sleeper tractor (unbind/reassign allowed only when idle/maintenance/sold)
  * - No driver -> tractor cannot be dispatched or repositioned
  * - Driver can ONLY operate tractors located at the driver's current terminal
- * - HOS clocks live strictly on the driver object
+ * - HOS clocks live strictly on the driver object and auto-reset once rest completes
+ * - Customizable driver_code (default DRV-01) assigned on hire; recruiting board has no driver_code
+ * - Fluctuating 5-8 candidate pool per 30-min refresh, deduplicated against active roster
  */
 
 import { HOS_MAX_DRIVE_MIN } from './hosService.js';
+import { pickUniqueDriverIdentity } from '../data/driverNames.js';
 
 export const DRIVER_BOARD_REFRESH_MIN = 30;
-export const DRIVER_BOARD_TARGET_COUNT = 6;
+export const DRIVER_BOARD_MIN_COUNT = 5;
+export const DRIVER_BOARD_MAX_COUNT = 8;
+export const DRIVER_BOARD_TARGET_COUNT = 6; // legacy alias
 
-const FIRST_NAMES = [
-  'James', 'Maria', 'Carlos', 'David', 'Sarah', 'Kevin', 'Elena', 'Marcus',
-  'Tyler', 'Hannah', 'Miguel', 'Rachel', 'Brian', 'Ashley', 'Daniel', 'Sofia',
-  'Robert', 'Lisa', 'Anthony', 'Nicole', 'Jose', 'Amanda', 'Ryan', 'Lauren'
-];
+export function formatDefaultDriverCode(id) {
+  return `DRV-${String(Math.max(1, Number(id) || 1)).padStart(2, '0')}`;
+}
 
-const LAST_NAMES = [
-  'Miller', 'Garcia', 'Rodriguez', 'Davis', 'Martinez', 'Hernandez', 'Lopez', 'Gonzalez',
-  'Wilson', 'Anderson', 'Thomas', 'Taylor', 'Moore', 'Jackson', 'Martin', 'Lee',
-  'Perez', 'Thompson', 'White', 'Harris', 'Sanchez', 'Clark', 'Ramirez', 'Lewis'
-];
+function collectUsedNames(state, extra = []) {
+  const used = new Set();
+  for (const d of state?.drivers || []) {
+    if (d?.name) used.add(String(d.name));
+  }
+  for (const name of extra) {
+    if (name) used.add(String(name));
+  }
+  return used;
+}
+
+function randInt(min, max, rng = Math.random) {
+  return min + Math.floor(rng() * (max - min + 1));
+}
 
 export function createDriverRecord({
   id,
+  driver_code = null,
   name,
+  gender = 'Male',
   type,
   home_terminal,
   current_terminal = null,
@@ -39,9 +53,13 @@ export function createDriverRecord({
   hired_at_min = 0
 }) {
   const normType = type === 'OTR' ? 'OTR' : 'Local';
+  const normGender = gender === 'Female' ? 'Female' : 'Male';
+  const cleanCode = String(driver_code || '').trim() || formatDefaultDriverCode(id);
   return {
     id,
+    driver_code: cleanCode,
     name: name || `Driver #${id}`,
+    gender: normGender,
     type: normType,
     home_terminal: home_terminal || 'LA',
     current_terminal: current_terminal || home_terminal || 'LA',
@@ -61,13 +79,14 @@ export function createDriverRecord({
   };
 }
 
-export function createInitialDriverForTractor(tractor, nextId, rng = Math.random) {
+export function createInitialDriverForTractor(tractor, nextId, rng = Math.random, usedNames = null) {
   const isSleeper = String(tractor?.cab_type || '').toLowerCase().includes('sleeper');
-  const first = FIRST_NAMES[nextId % FIRST_NAMES.length];
-  const last = LAST_NAMES[(nextId * 7 + 3) % LAST_NAMES.length];
+  const { name, gender } = pickUniqueDriverIdentity(usedNames, rng);
   return createDriverRecord({
     id: nextId,
-    name: `${first} ${last}`,
+    driver_code: formatDefaultDriverCode(nextId),
+    name,
+    gender,
     type: isSleeper ? 'OTR' : 'Local',
     home_terminal: tractor?.current_terminal || 'LA',
     current_terminal: tractor?.current_terminal || 'LA',
@@ -78,9 +97,8 @@ export function createInitialDriverForTractor(tractor, nextId, rng = Math.random
   });
 }
 
-export function generateDriverOffer(boardId, terminals = [], simTimeMin = 0, rng = Math.random) {
-  const first = FIRST_NAMES[Math.floor(rng() * FIRST_NAMES.length)];
-  const last = LAST_NAMES[Math.floor(rng() * LAST_NAMES.length)];
+export function generateDriverOffer(boardId, terminals = [], simTimeMin = 0, rng = Math.random, usedNames = null) {
+  const { name, gender } = pickUniqueDriverIdentity(usedNames, rng);
   const type = rng() < 0.5 ? 'Local' : 'OTR';
   const tmList = Array.isArray(terminals) && terminals.length > 0 ? terminals : [{ code: 'LA' }];
   const home = tmList[Math.floor(rng() * tmList.length)].code;
@@ -88,8 +106,9 @@ export function generateDriverOffer(boardId, terminals = [], simTimeMin = 0, rng
   const cpmBase = type === 'OTR' ? 0.62 : 0.60;
   const driver_cpm = Math.round((cpmBase + Math.min(0.18, exp * 0.01) + (rng() - 0.5) * 0.04) * 100) / 100;
   return {
-    board_id: `DRV-${String(boardId).padStart(4, '0')}`,
-    name: `${first} ${last}`,
+    board_id: `CAND-${String(boardId).padStart(4, '0')}`,
+    name,
+    gender,
     type,
     home_terminal: home,
     experience_years: exp,
@@ -112,11 +131,13 @@ export function ensureDriverBoard(state, terminals = [], simTimeMin = 0, rng = M
 
   if (!needsRefresh) return { refreshed: false, offers: board.offers };
 
+  const count = randInt(DRIVER_BOARD_MIN_COUNT, DRIVER_BOARD_MAX_COUNT, rng);
+  const usedNames = collectUsedNames(state);
   const offers = [];
-  for (let i = 0; i < DRIVER_BOARD_TARGET_COUNT; i++) {
+  for (let i = 0; i < count; i++) {
     const id = Number(board.next_id || 1);
     board.next_id = id + 1;
-    offers.push(generateDriverOffer(id, terminals, now, rng));
+    offers.push(generateDriverOffer(id, terminals, now, rng, usedNames));
   }
   board.offers = offers;
   board.last_refresh_min = now;
@@ -131,9 +152,19 @@ export function hireDriverFromBoard(state, boardId, simTimeMin = 0) {
   const [offer] = board.offers.splice(idx, 1);
   if (!Array.isArray(state.drivers)) state.drivers = [];
   const nextId = state.drivers.reduce((m, d) => Math.max(m, Number(d.id) || 0), 0) + 1;
+  // Generate unique default DRV-XX code not colliding with any custom code
+  const existingCodes = new Set(state.drivers.map((d) => String(d.driver_code || '').toUpperCase()));
+  let codeNum = nextId;
+  let code = formatDefaultDriverCode(codeNum);
+  while (existingCodes.has(code.toUpperCase())) {
+    codeNum++;
+    code = formatDefaultDriverCode(codeNum);
+  }
   const drv = createDriverRecord({
     id: nextId,
+    driver_code: code,
     name: offer.name,
+    gender: offer.gender || 'Male',
     type: offer.type,
     home_terminal: offer.home_terminal,
     current_terminal: offer.home_terminal,
@@ -146,14 +177,55 @@ export function hireDriverFromBoard(state, boardId, simTimeMin = 0) {
   return { driver: drv };
 }
 
+export function updateDriverCode(state, driverId, newCode) {
+  const drivers = Array.isArray(state?.drivers) ? state.drivers : [];
+  const drv = drivers.find((d) => Number(d.id) === Number(driverId));
+  if (!drv) return { error: 'Driver not found.' };
+  const trimmed = String(newCode || '').trim();
+  if (!trimmed) return { error: 'Driver code cannot be empty.' };
+  if (trimmed.length > 20) return { error: 'Driver code must be 20 characters or fewer.' };
+  const dup = drivers.find(
+    (d) => Number(d.id) !== Number(drv.id) && String(d.driver_code || '').toUpperCase() === trimmed.toUpperCase()
+  );
+  if (dup) return { error: `Driver code "${trimmed}" is already in use by ${dup.name}.` };
+  drv.driver_code = trimmed;
+  return { driver: drv };
+}
+
 export function dismissDriver(state, driverId) {
   if (!Array.isArray(state?.drivers)) return { error: 'No drivers found.' };
   const idx = state.drivers.findIndex((d) => Number(d.id) === Number(driverId));
   if (idx < 0) return { error: 'Driver not found.' };
   const d = state.drivers[idx];
-  if (d.status !== 'Available') return { error: `${d.name} is currently ${d.status} and cannot be dismissed.` };
+  if (d.status !== 'Available') return { error: `${d.driver_code || d.name} is currently ${d.status} and cannot be dismissed.` };
   state.drivers.splice(idx, 1);
   return { dismissed: d };
+}
+
+/**
+ * Automatically reset drivers whose mandatory HOS rest (10h Off-Duty / 34h Restart) has elapsed.
+ */
+export function syncDriverRestResets(state, simTimeMin = 0) {
+  const drivers = Array.isArray(state?.drivers) ? state.drivers : [];
+  const now = Math.max(0, Number(simTimeMin) || 0);
+  let resetCount = 0;
+  for (const d of drivers) {
+    const restUntil = Number(d.hos_rest_until_min) || 0;
+    if (restUntil > 0 && now >= restUntil) {
+      if (d.hos_rest_reason === '34h Restart') {
+        d.hos_cycle_days = [0, 0, 0, 0, 0, 0, 0, 0];
+      }
+      d.hos_drive_used_min = 0;
+      d.hos_window_used_min = 0;
+      d.hos_since_break_min = 0;
+      d.hos_rest_until_min = 0;
+      d.hos_rest_reason = null;
+      d.hos_rest_location = null;
+      if (d.status === 'Resting') d.status = 'Available';
+      resetCount++;
+    }
+  }
+  return resetCount;
 }
 
 export function assignOtrDriverToTractor(state, driverId, tractorId) {
@@ -171,7 +243,7 @@ export function assignOtrDriverToTractor(state, driverId, tractorId) {
   }
   const existing = drivers.find((d) => Number(d.id) !== Number(drv.id) && Number(d.assigned_tractor_id) === Number(trk.id));
   if (existing) {
-    return { error: `${trk.unit_number} is already assigned to ${existing.name}. Unbind first.` };
+    return { error: `${trk.unit_number} is already assigned to ${existing.driver_code || existing.name}. Unbind first.` };
   }
   drv.assigned_tractor_id = trk.id;
   return { driver: drv, tractor: trk };
@@ -181,18 +253,13 @@ export function unbindOtrDriver(state, driverId) {
   const drivers = Array.isArray(state?.drivers) ? state.drivers : [];
   const drv = drivers.find((d) => Number(d.id) === Number(driverId));
   if (!drv) return { error: 'Driver not found.' };
-  if (drv.status !== 'Available') return { error: `${drv.name} is currently ${drv.status} and cannot be unbound.` };
+  if (drv.status !== 'Available') return { error: `${drv.driver_code || drv.name} is currently ${drv.status} and cannot be unbound.` };
   drv.assigned_tractor_id = null;
   return { driver: drv };
 }
 
 /**
  * Find an eligible driver for a tractor at its current terminal.
- * Enforces:
- * - No driver -> null (cannot dispatch/reposition)
- * - Same terminal strictly required
- * - OTR -> only the fixed-bound driver
- * - Local -> Day Cab only (slip-seating: picks available Local driver with most remaining drive time)
  */
 export function findEligibleDriverForTractor(state, tractor, simTimeMin = 0) {
   if (!state || !tractor) return null;
@@ -240,6 +307,7 @@ export function buildByDriverPlanRows(trips = [], state = null, simTimeMin = 0) 
     const key = drv ? `d_${drv.id}` : `u_${trip.tractor_unit_id || 'none'}`;
     if (!grouped.has(key)) {
       grouped.set(key, {
+        driverCode: drv ? (drv.driver_code || formatDefaultDriverCode(drv.id)) : null,
         driverName: drv ? drv.name : 'Unassigned',
         driverType: drv ? drv.type : '—',
         homeTerminal: drv ? drv.home_terminal : '—',

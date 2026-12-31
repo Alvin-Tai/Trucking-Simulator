@@ -1,7 +1,7 @@
 import { getLiveUnitActivity } from '../services/clockService.js';
 import { getPmStatus, getTruPmStatus } from './maintenanceView.js';
 import { getDriverHosSnapshot, formatHosMinutes } from '../services/hosService.js';
-import { assignOtrDriverToTractor, unbindOtrDriver, dismissDriver } from '../services/driverService.js';
+import { assignOtrDriverToTractor, unbindOtrDriver, dismissDriver, updateDriverCode, formatDefaultDriverCode } from '../services/driverService.js';
 
 let fleetMode = 'vehicles'; // 'vehicles' | 'parts' | 'drivers'
 
@@ -174,7 +174,13 @@ export function renderFleetView(container, ctx) {
       }
     }
     return `<tr>
-      <td><strong>${d.name}</strong><div class="muted" style="font-size:11px;">${d.experience_years} yrs · $${Number(d.driver_cpm || 0).toFixed(2)}/mi</div></td>
+      <td>
+        <div class="row-actions" style="align-items:center;">
+          <input type="text" class="drv-code-input" data-id="${d.id}" value="${escapeAttr(d.driver_code || formatDefaultDriverCode(d.id))}" style="width:96px;padding:4px 8px;" />
+          <button class="btn btn-secondary btn-sm drv-code-save-btn" data-id="${d.id}">Save #</button>
+        </div>
+        <div class="muted" style="font-size:11px;margin-top:4px;"><strong>${escapeAttr(d.name)}</strong> · ${d.gender === 'Female' ? 'Female' : 'Male'} · ${d.experience_years} yrs · $${Number(d.driver_cpm || 0).toFixed(2)}/mi</div>
+      </td>
       <td>${typeBadge}</td>
       <td><strong>${d.home_terminal}</strong></td>
       <td>${d.current_terminal}</td>
@@ -208,7 +214,7 @@ export function renderFleetView(container, ctx) {
       <div class="table-wrap">
         <table>
           <thead><tr><th>Driver</th><th>Type</th><th>Home</th><th>Location</th><th>Assigned Tractor</th><th>Status</th><th>HOS Clocks</th><th>Actions</th></tr></thead>
-          <tbody>${driverRows || '<tr><td colspan="8" class="muted">No drivers hired yet. Visit <strong>Operations → Hire Drivers</strong> to hire.</td></tr>'}</tbody>
+          <tbody>${driverRows || '<tr><td colspan="8" class="muted">No drivers hired yet. Visit <strong>Drivers</strong> to hire.</td></tr>'}</tbody>
         </table>
       </div>`;
 
@@ -276,6 +282,17 @@ export function renderFleetView(container, ctx) {
       ctx.repo.persist();
       ctx.showBanner(`Assigned ${res.driver.name} to ${res.tractor.unit_number}.`, 'success');
       renderFleetView(container, ctx);
+    });
+  });
+  container.querySelectorAll('.drv-code-save-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = Number(btn.dataset.id);
+      const input = container.querySelector(`.drv-code-input[data-id="${id}"]`);
+      const res = updateDriverCode(ctx.repo.state, id, input?.value || '');
+      if (res.error) return ctx.showBanner(res.error, 'error');
+      ctx.repo.persist();
+      ctx.showBanner(`Updated driver code to "${res.driver.driver_code}".`, 'success');
+      ctx.renderAll();
     });
   });
   container.querySelectorAll('.dismiss-drv-btn').forEach((btn) => {

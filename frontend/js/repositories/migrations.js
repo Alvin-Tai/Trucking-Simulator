@@ -1,4 +1,4 @@
-import { createInitialDriverForTractor, createDriverRecord, DRIVER_BOARD_REFRESH_MIN } from '../services/driverService.js';
+import { createInitialDriverForTractor, createDriverRecord, formatDefaultDriverCode, DRIVER_BOARD_REFRESH_MIN } from '../services/driverService.js';
 /**
  * Non-destructive schema migration & backfill pipeline for saved game state.
  */
@@ -204,15 +204,19 @@ export function migrateStateIfNeeded(data, { defaultSettings = {}, catalog = [] 
   }
   if (copy.drivers.length === 0 && Array.isArray(copy.equipment_units)) {
     const tractors = copy.equipment_units.filter((u) => u.category === 'tractor');
+    const usedNames = new Set();
     let nextDrvId = 1;
     for (const trk of tractors) {
-      copy.drivers.push(createInitialDriverForTractor(trk, nextDrvId++));
+      copy.drivers.push(createInitialDriverForTractor(trk, nextDrvId++, Math.random, usedNames));
     }
   } else {
     copy.drivers = copy.drivers.map((d, idx) => {
+      const drvId = d.id ?? (idx + 1);
       const base = createDriverRecord({
-        id: d.id ?? (idx + 1),
+        id: drvId,
+        driver_code: d.driver_code || formatDefaultDriverCode(drvId),
         name: d.name,
+        gender: d.gender || 'Male',
         type: d.type,
         home_terminal: d.home_terminal,
         current_terminal: d.current_terminal,

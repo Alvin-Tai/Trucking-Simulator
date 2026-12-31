@@ -74,13 +74,18 @@ function buildActiveDispatchesInnerHtml(ctx) {
       const st = getTractorLiveState(plan, tid, simTime);
       const liveRoad = st.phase === 'Driving' ? getLiveLegInfo(tid) : null;
       const closureSt = (st.phase === 'Driving' && ctx.dispatchClosureStatus) ? (ctx.dispatchClosureStatus.get(tid) || null) : null;
-      const tripForTid = (plan.trips || []).find((t) => Number(t.tractor_unit_id) === Number(tid));
+      const tripsForTid = (plan.trips || [])
+        .filter((t) => Number(t.tractor_unit_id) === Number(tid))
+        .sort((a, b) => (a.start_min ?? 0) - (b.start_min ?? 0));
+      const tripForTid = tripsForTid.find((t) => t.start_min != null && t.end_min != null && simTime >= Number(t.start_min) && simTime < Number(t.end_min))
+        || tripsForTid[0]
+        || null;
       const assignedDrv = tripForTid?.driver_id != null
         ? (ctx.repo.state.drivers || []).find((d) => Number(d.id) === Number(tripForTid.driver_id))
         : (ctx.repo.state.drivers || []).find((d) => Number(d.assigned_tractor_id) === Number(tid));
-      const drvLabel = tripForTid?.driver_name
-        ? `${tripForTid.driver_name}${tripForTid.driver_type ? ` (${tripForTid.driver_type})` : ''}`
-        : (assignedDrv ? `${assignedDrv.name} (${assignedDrv.type})` : '—');
+      const drvLabel = assignedDrv?.driver_code
+        ? assignedDrv.driver_code
+        : (tripForTid?.driver_code || '—');
       const drvMatch = assignedDrv && Number(assignedDrv.hos_rest_until_min || 0) > simTime ? assignedDrv : null;
       const restInfo = drvMatch ? { reason: drvMatch.hos_rest_reason || '10h Off-Duty', locationText: drvMatch.hos_rest_location || '', untilMin: drvMatch.hos_rest_until_min } : null;
       return { tNum, drvLabel, st, liveRoad, closureSt, restInfo };

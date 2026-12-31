@@ -453,7 +453,7 @@ async function bootstrap() {
     });
   } catch (err) {
     statusEl.textContent = 'Startup Error';
-    showBanner(`Failed to initialize Trucking Simulator V5: ${err.message}`, 'error');
+    showBanner(`Failed to initialize Trucking Simulator V7: ${err.message}`, 'error');
   }
 }
 

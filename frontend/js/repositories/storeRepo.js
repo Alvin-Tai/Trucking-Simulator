@@ -1,4 +1,4 @@
-import { findEligibleDriverForTractor } from '../services/driverService.js';
+import { findEligibleDriverForTractor, syncDriverRestResets, formatDefaultDriverCode } from '../services/driverService.js';
 import { HOS_MAX_DRIVE_MIN, HOS_MAX_WINDOW_MIN, HOS_CYCLE_LIMIT_MIN, HOS_REST_RESET_MIN, HOS_RESTART_MIN, getCycleUsedMin } from '../services/hosService.js';
 import { generateSimulatedVin } from '../services/vinService.js';
 import { anchorPlanToSimTime, findNextEventMin, computeAnchoredSimTime, canCancelActiveDispatch } from '../services/clockService.js';
@@ -1307,6 +1307,7 @@ export class StoreRepository {
       const drv = assignedDriverByTractor.get(trip.tractor_unit_id);
       if (drv) {
         trip.driver_id = drv.id;
+        trip.driver_code = drv.driver_code || formatDefaultDriverCode(drv.id);
         trip.driver_name = drv.name;
         trip.driver_type = drv.type;
         trip.driver_cpm = drv.driver_cpm;
@@ -1324,8 +1325,12 @@ export class StoreRepository {
     if (driverCostChanged) {
       const oldTotalDrv = Number(anchored.total_driver_cost_usd || 0);
       anchored.total_driver_cost_usd = Math.round(recomputedDriverTotal * 100) / 100;
+      const deltaDrvCost = anchored.total_driver_cost_usd - oldTotalDrv;
       if (anchored.total_cost_usd != null) {
-        anchored.total_cost_usd = Math.round((Number(anchored.total_cost_usd) - oldTotalDrv + anchored.total_driver_cost_usd) * 100) / 100;
+        anchored.total_cost_usd = Math.round((Number(anchored.total_cost_usd) + deltaDrvCost) * 100) / 100;
+      }
+      if (anchored.total_estimated_profit_usd != null) {
+        anchored.total_estimated_profit_usd = Math.round((Number(anchored.total_estimated_profit_usd) - deltaDrvCost) * 100) / 100;
       }
     }
     const activeRecord = {
@@ -1414,8 +1419,9 @@ export class StoreRepository {
   }
 
   settleCompletedDispatches() {
-    if (!Array.isArray(this.state.active_dispatches) || this.state.active_dispatches.length === 0) return [];
     const nowSim = Number(this.state.sim_clock?.sim_time_min || 0);
+    syncDriverRestResets(this.state, nowSim);
+    if (!Array.isArray(this.state.active_dispatches) || this.state.active_dispatches.length === 0) return [];
     const stillActive = [];
     const settled = [];
     const nowIso = new Date().toISOString();

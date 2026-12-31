@@ -1,5 +1,19 @@
 # Changelog
 
+## V7.0.2 (2026-12-31)
+- **Driver Name Lexicon & Realistic Gender Weighting (`frontend/js/data/driverNames.js`)**: Replaced the small 24×24 name pool with 80 male + 80 female first names and 120 last names (19,200+ California-diverse combinations), realistic **88% Male / 12% Female** weighting, and active-roster/board deduplication.
+- **Custom Driver Employee Codes (`DRV-01`)**: Hired drivers receive sequential default codes (`DRV-01`, etc.) editable inline in **`Fleet → Drivers`** with uniqueness validation; recruiting candidates show **no** employee code; all dispatch views (`By Driver` tables and `Active Dispatches` `Driver` column) display **driver code only**.
+- **Fluctuating Recruiting Pool**: `Hire Drivers` board now fluctuates between **`5–8` candidates** per 30-minute refresh (mirroring Load Board).
+- **Drivers Tab Cleanup**: Removed summary KPI badge pills (`Total / Local / OTR / Available`) from the top of the **`Drivers`** recruiting view.
+- **Bug Fixes**:
+  - Wired missing **`By Driver`** table (`renderByDriverTableHtml`) into **Freight Dispatch** `renderPlanPanel()` (`operationsView.js`) and removed unused board imports.
+  - Added **`syncDriverRestResets()`** called inside `settleCompletedDispatches()` (before early return) so drivers automatically reset `11h/14h/8h` after `10h Off-Duty` and `70h/8d` after `34h Restart` and return to `Available`.
+  - Synced `total_estimated_profit_usd` in `storeRepo.startDispatch()` when individual `driver_cpm` changes `total_driver_cost_usd`.
+  - Updated `opsActivePanel.js` to match the **active leg at `simTime`** for slip-seat multi-leg dispatches and display live `driver_code`.
+  - Fixed stale `Operations → Hire Drivers` text in `fleetView.js` and stale `Trucking Simulator V5` startup error in `app.js`.
+- **Docs & Release**: Rewrote `README.md` covering all 9 top-level tabs and V7.0.2 capabilities; bumped `package.json`, `index.html`, and `dispatch-worker.js` to `7.0.2`.
+- **Tests**: `node --check` passed on all 11 modified/new JS modules; `node tests/test_js_suite.mjs` **55/55 PASS**.
+
 All notable changes to **Trucking Simulator** are documented here.
 
 ## [7.0.1] - 2026-12-30
