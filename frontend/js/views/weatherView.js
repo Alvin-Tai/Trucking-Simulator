@@ -145,7 +145,7 @@ function renderWeatherMap(container, current, forecast, ctx) {
 
 export function renderWeatherView(container, ctx) {
   if (!container) return;
-  const simMin = Number(ctx?.state?.sim_time_min ?? 0);
+  const simMin = Number(ctx?.state?.sim_clock?.sim_time_min ?? ctx?.state?.sim_time_min ?? 0);
   const current = getAllRegionsWeather(simMin);
   const forecast = getWeatherForecast(simMin, 3);
   const warnings = current.filter((r) => r.severity === 'severe' || r.severity === 'high');

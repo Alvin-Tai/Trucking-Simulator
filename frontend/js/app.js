@@ -156,7 +156,7 @@ async function bootstrap() {
       else if (tabName === 'maintenance') renderMaintenanceView(document.getElementById('tab-maintenance'), ctx);
       else if (tabName === 'wash') renderWashView(document.getElementById('tab-wash'), ctx);
       else if (tabName === 'weather') {
-        if (ctx.roadGraph) applyWeatherToGraph(ctx.roadGraph, ctx.repo.state.sim_time_min);
+        if (ctx.roadGraph) applyWeatherToGraph(ctx.roadGraph, ctx.repo.state.sim_clock?.sim_time_min ?? ctx.repo.state.sim_time_min ?? 0);
         renderWeatherView(document.getElementById('tab-weather'), { state: ctx.repo.state });
       } else if (tabName === 'calendar') {
         renderCalendarView(document.getElementById('tab-calendar'), {

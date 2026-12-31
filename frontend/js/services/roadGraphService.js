@@ -5,6 +5,8 @@
  * and backend truck position interpolation.
  */
 
+import { getEffectiveEdgeSpeedInfo } from './trafficService.js';
+
 export const TRAFFIC_SPEED_MULTIPLIERS = {
   clear: 1.0,      // ~55 mph (green)
   slow: 0.65,      // ~36 mph (yellow)
@@ -314,17 +316,19 @@ export class RoadGraphService {
     if (String(pos.edge_id).startsWith('CONN_')) {
       return {
         ...pos,
-        state_label: 'Clear',
+        state_label: 'Free Flow',
         speed_mph: Math.round(Number(path.start_connector?.base_speed_mph || 30)),
         text: `${pos.highway} · Local · ~${Math.round(Number(path.start_connector?.base_speed_mph || 30))} mph`
       };
     }
     const liveEdge = this.edges.get(pos.edge_id);
     const ov = edgeOverrides?.get?.(pos.edge_id) || edgeOverrides?.[pos.edge_id] || null;
-    const isClosed = Boolean((ov?.is_closed ?? liveEdge?.is_closed) || (ov?.weather_closed ?? liveEdge?.weather_closed) || (ov?.incident_closed ?? liveEdge?.incident_closed));
-    const state = isClosed ? 'closed' : (ov?.traffic_state || liveEdge?.traffic_state || pos.traffic_state || 'clear');
-    const stateLabel = TRAFFIC_STATE_LABELS[state] || 'Clear';
-    const spd = liveEdge ? Math.round(this.getEdgeEffectiveSpeedMph(liveEdge, edgeOverrides)) : 55;
+    const mergedEdge = liveEdge ? (ov ? { ...liveEdge, ...ov } : liveEdge) : null;
+    const eff = getEffectiveEdgeSpeedInfo(mergedEdge);
+    const isClosed = eff.isClosed;
+    const state = isClosed ? 'closed' : eff.state;
+    const stateLabel = isClosed ? 'Closed' : eff.label;
+    const spd = eff.mph;
     const dir = pos.direction ? ` ${pos.direction}` : '';
     return {
       ...pos,

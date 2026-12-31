@@ -332,6 +332,12 @@ export function refreshTrafficMapLayers(ctx) {
   // draw it AS-IS using the exact same dual-direction corridor logic, styling,
   // weights, offsetDeg, and popup format as the ca.json renderer below.
   const renderSegs = getMergedRenderChains(getBridgedRenderSegments(ctx?.roadRender?.segments), ctx.roadGraph);
+  const renderedLaneCoordsByEdge = new Map();
+  const recordRenderedLane = (edgeId, coords) => {
+    if (!edgeId || !Array.isArray(coords) || coords.length < 2) return;
+    const prev = renderedLaneCoordsByEdge.get(edgeId);
+    if (!prev || coords.length > prev.length) renderedLaneCoordsByEdge.set(edgeId, coords);
+  };
   if (Array.isArray(renderSegs) && renderSegs.length > 0) {
     const coveredCorridors = new Set();
     const coveredHighways = new Set(renderSegs.map((s) => s.hw).filter(Boolean));
@@ -396,6 +402,7 @@ export function refreshTrafficMapLayers(ctx) {
             lineJoin: 'round',
             interactive: false
           }).addTo(trafficLayerGroup);
+          recordRenderedLane(ed.id, offCoords);
           coloredItems.push({
             coords: offCoords,
             style: { color: col, weight: w, opacity: 0.96, lineCap: 'round', lineJoin: 'round', dashArray: showClosed ? '4, 6' : null },
@@ -456,6 +463,7 @@ export function refreshTrafficMapLayers(ctx) {
             lineJoin: 'round',
             interactive: false
           }).addTo(trafficLayerGroup);
+          recordRenderedLane(ed.id, offCoords);
           coloredItems.push({
             coords: offCoords,
             style: { color: col, weight: w, opacity: 0.96, lineCap: 'round', lineJoin: 'round', dashArray: d.anyClosed ? '4, 6' : null },
@@ -510,6 +518,7 @@ export function refreshTrafficMapLayers(ctx) {
           lineJoin: 'round',
           interactive: false
         }).addTo(trafficLayerGroup);
+        recordRenderedLane(e.id, offCoords);
         coloredItems.push({
           coords: offCoords,
           style: { color: col, weight: w, opacity: 0.96, lineCap: 'butt', lineJoin: 'round', dashArray: d.anyClosed ? '4, 6' : null },
@@ -551,14 +560,15 @@ export function refreshTrafficMapLayers(ctx) {
   const renderCoordsByEdge = new Map();
   if (Array.isArray(renderSegs)) {
     for (const seg of renderSegs) {
-      if (seg?.edge_id && Array.isArray(seg.coords) && seg.coords.length >= 2 && !renderCoordsByEdge.has(seg.edge_id)) {
-        renderCoordsByEdge.set(seg.edge_id, seg.coords);
+      if (seg?.edge_id && Array.isArray(seg.coords) && seg.coords.length >= 2) {
+        const prev = renderCoordsByEdge.get(seg.edge_id);
+        if (!prev || seg.coords.length > prev.length) renderCoordsByEdge.set(seg.edge_id, seg.coords);
       }
     }
   }
   const placedMarkers = [];
   const getEdgeMarkerPoint = (e) => {
-    const line = renderCoordsByEdge.get(e.id) || e.coords;
+    const line = renderedLaneCoordsByEdge.get(e.id) || renderCoordsByEdge.get(e.id) || e.coords;
     if (!Array.isArray(line) || line.length === 0) return null;
     const fracs = [0.50, 0.35, 0.65, 0.22, 0.78];
     let chosen = line[Math.floor((line.length - 1) * 0.50)];

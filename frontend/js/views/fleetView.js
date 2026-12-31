@@ -215,7 +215,7 @@ export function renderFleetView(container, ctx) {
       <div class="table-wrap">
         <table>
           <thead><tr><th>Driver</th><th>Type</th><th>Home</th><th>Location</th><th>Assigned Tractor</th><th>Status</th><th>HOS Clocks</th><th>Actions</th></tr></thead>
-          <tbody>${driverRows || '<tr><td colspan="8" class="muted">No drivers hired yet. Visit <strong>Drivers</strong> to hire.</td></tr>'}</tbody>
+          <tbody>${driverRows || '<tr><td colspan="8" class="muted">No drivers hired yet. Visit <strong>Recruiting</strong> to hire.</td></tr>'}</tbody>
         </table>
       </div>`;
 

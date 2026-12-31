@@ -1,5 +1,11 @@
 # Changelog
 
+## V7.1.1 (2026-12-31)
+- **Top-Level Tab Rename**: Renamed top nav tab **`Drivers`** → **`Recruiting`** (`index.html`, `fleetView.js` hint) to avoid confusion with **`Fleet → Drivers`**.
+- **Unified Traffic Status**: Updated `roadGraphService.describeEdgePosition()` to reuse `trafficService.getEffectiveEdgeSpeedInfo()` so **`Active Dispatches → By Tractor`** and the map/popups always share the exact same traffic label (**`Free Flow` / `Slow` / `Congested` / `Closed`**) and speed calculation.
+- **Calendar & Weather Today Sync Fix**: Fixed `weatherView.js`, `calendarView.js`, and `app.js` reading `state.sim_time_min` instead of `state.sim_clock.sim_time_min`, which had locked both views to **`Mon, Jan 1`**.
+- **Rendered Lane Marker Alignment**: Recorded exact offset polylines (`renderedLaneCoordsByEdge`) in `opsMapLayer.js` and kept the longest segment per `edge_id` so **traffic cones**, **circular full-closure icons**, and **red incident triangles** snap directly onto the rendered directional highway lane.
+
 ## V7.1.0 (2026-12-31)
 - **Real In-Transit Legal Rest Stops (`ca_rest_areas.json`)**:
   - Added `buildAbsoluteRestStopsForLeg()` and `getLiveDriverHosAt()` in `hosService.js`.

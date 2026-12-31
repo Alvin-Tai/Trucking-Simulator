@@ -47,7 +47,7 @@ function typeLabelFor(h) {
 
 export function renderCalendarView(container, ctx) {
   if (!container) return;
-  const simMin = Number(ctx?.state?.sim_time_min ?? 0);
+  const simMin = Number(ctx?.state?.sim_clock?.sim_time_min ?? ctx?.state?.sim_time_min ?? 0);
   const todayAbs = Math.max(0, Math.floor(simMin / 1440));
   const todayCal = calendarFromAbsDay(todayAbs);
 
