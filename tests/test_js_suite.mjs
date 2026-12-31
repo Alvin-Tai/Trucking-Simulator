@@ -2236,13 +2236,13 @@ async function testV480LoadBoardAndCommodities() {
   for (const load of synced.loads) {
     assert.ok(load.origin_terminal !== load.destination_terminal, 'Origin and destination must differ');
     assert.ok(load.road_distance_miles > 0, 'Road distance must come from routing matrix');
-    assert.ok(load.earliest_pickup_min >= simNow && load.earliest_pickup_min <= simNow + 180 + 1e-6,
-      `Earliest pickup must be within 3h: ${load.earliest_pickup_min}`);
+    assert.ok(load.earliest_pickup_min >= simNow && load.earliest_pickup_min <= simNow + 1080 + 1e-6,
+      `Earliest pickup must be within 18h: ${load.earliest_pickup_min}`);
     const minPhys = computeLoadMinPhysicalMin(load, repo.state.settings);
     assert.ok(load.delivery_due_min >= load.earliest_pickup_min + minPhys + 60 - 1e-3,
       `Delivery due must be >= earliest + minPhys + 60m for ${load.commodity}`);
-    assert.ok(load.expires_at_min >= simNow + 20 - 1e-3 && load.expires_at_min <= simNow + 90 + 1e-3,
-      `TTL must be 20-90m: ${load.expires_at_min}`);
+    assert.ok(load.expires_at_min >= simNow + 20 - 1e-3 && load.expires_at_min <= simNow + 240 + 1e-3,
+      `TTL must be 20-240m (tiered by pickup horizon): ${load.expires_at_min}`);
     assert.ok(load.weight_lbs > 0 && load.weight_lbs <= 46000,
       `Weight must be GCWR-safe (<= 46,000 lbs): ${load.weight_lbs}`);
     if (load.required_trailer_type === 'Tanker') {
@@ -3101,3 +3101,51 @@ function testV720CorridorWavesAndLtlPricing() {
   console.log(`[PASS] testV720CorridorWavesAndLtlPricing (waves=${res.board.active_corridors.join(',')}, loads=${res.board.loads.length}, ltl=${ltlChecked})`);
 }
 testV720CorridorWavesAndLtlPricing();
+
+async function testV730ReservedWindowsAndTieredLoadBoard() {
+  const {
+    hasScheduleConflict,
+    addReservedWindow,
+    removeReservedWindow,
+    computePlanWindow,
+    SCHEDULE_PRE_DISPATCH_BUFFER_MIN,
+  } = await import('../frontend/js/services/scheduleService.js');
+
+  // 1. Verify schedule conflict & turnaround buffer math
+  const mockUnit = { id: 1, status: 'Available' };
+  addReservedWindow(mockUnit, { plan_code: 'PLN-9001', start_min: 600, end_min: 840, origin_terminal: 'LA', destination_terminal: 'SAC' });
+  assert.ok(hasScheduleConflict(mockUnit, 500, 610, SCHEDULE_PRE_DISPATCH_BUFFER_MIN), 'Expected overlap conflict with 15m buffer');
+  assert.ok(hasScheduleConflict(mockUnit, 500, 590, SCHEDULE_PRE_DISPATCH_BUFFER_MIN), 'Expected turnaround buffer conflict (590+15>600)');
+  assert.strictEqual(hasScheduleConflict(mockUnit, 120, 480, SCHEDULE_PRE_DISPATCH_BUFFER_MIN), null, 'Expected non-conflicting fill-in slot to pass');
+  removeReservedWindow(mockUnit, 'PLN-9001');
+  assert.strictEqual(hasScheduleConflict(mockUnit, 600, 840, SCHEDULE_PRE_DISPATCH_BUFFER_MIN), null, 'Expected window cleared after removal');
+
+  // 2. Verify computePlanWindow across multi-leg plan
+  const win = computePlanWindow({
+    trips: [
+      { load_start_min: 300, start_min: 330, arrive_min: 480, end_min: 510 },
+      { load_start_min: 510, start_min: 540, arrive_min: 660, end_min: 690 },
+    ],
+  }, 0);
+  assert.strictEqual(win.startMin, 300);
+  assert.strictEqual(win.endMin, 690);
+
+  // 3. Verify 35-45 Load Board pool + 3-tier pickup horizon buckets
+  const terminalsRaw = JSON.parse(fs.readFileSync('data/terminals_ca.json', 'utf8'));
+  const terminals = Array.isArray(terminalsRaw) ? terminalsRaw : terminalsRaw.terminals;
+  const matrix = JSON.parse(fs.readFileSync('data/mileage_ca_matrix.json', 'utf8'));
+  const routing = new RoutingService(matrix);
+  const commodities = JSON.parse(fs.readFileSync('data/commodities.json', 'utf8')).commodities;
+  const settings = JSON.parse(fs.readFileSync('data/default_settings.json', 'utf8'));
+
+  const res = syncLoadBoardState(null, { commodities, routing, terminals, settings, simTimeMin: 0 });
+  assert.ok(res.board.loads.length >= 35 && res.board.loads.length <= 45, `Expected 35-45 loads, got ${res.board.loads.length}`);
+  const buckets = { '0-3h': 0, '3-8h': 0, '8-18h': 0 };
+  for (const l of res.board.loads) {
+    assert.ok(l.pickup_window_bucket in buckets, `Unexpected bucket ${l.pickup_window_bucket}`);
+    buckets[l.pickup_window_bucket]++;
+  }
+  assert.ok(buckets['0-3h'] > 0 && buckets['3-8h'] > 0 && buckets['8-18h'] > 0, `All 3 pickup tiers should be populated: ${JSON.stringify(buckets)}`);
+  console.log(`[PASS] testV730ReservedWindowsAndTieredLoadBoard (loads=${res.board.loads.length}, 0-3h=${buckets['0-3h']}, 3-8h=${buckets['3-8h']}, 8-18h=${buckets['8-18h']})`);
+}
+await testV730ReservedWindowsAndTieredLoadBoard();

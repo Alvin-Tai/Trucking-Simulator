@@ -194,7 +194,12 @@ function buildActiveDispatchesInnerHtml(ctx) {
           <div>
             <strong>${plan.plan_code}</strong>
             <span class="badge ${isFreight ? 'badge-info' : 'badge-warn'}" style="margin-left:6px;">${plan.plan_kind}</span>
-            <span class="muted" style="margin-left:8px;font-size:12px;">${countsText || 'In Progress'}</span>
+            ${plan.status === 'Scheduled'
+              ? `<span class="badge ${plan.delayed_start ? 'badge-bad' : 'badge-ok'}" style="margin-left:6px;">${plan.delayed_start ? 'Delayed Start' : 'Scheduled'}</span>`
+              : ''}
+            <span class="muted" style="margin-left:8px;font-size:12px;">${plan.status === 'Scheduled'
+              ? `Starts in ${formatDurationShort(Math.max(0, Math.round(Number(plan.start_at_min || 0) - simTime)))} · Reserved`
+              : (countsText || 'In Progress')}</span>
           </div>
           <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
             <span class="muted" style="font-size:12px;">ETA: <strong>${formatSimClock(endAt)}</strong> (${formatDurationShort(remainingMin)} left) · <strong>${overallPct}%</strong></span>

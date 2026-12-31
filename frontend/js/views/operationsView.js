@@ -458,6 +458,7 @@ export function renderOperationsView(container, ctx) {
   bindLbFilter('#lbFilterDest', (v) => setLoadBoardFilter('dest', v));
   bindLbFilter('#lbFilterType', (v) => setLoadBoardFilter('type', v));
   bindLbFilter('#lbFilterTemp', (v) => setLoadBoardFilter('temp', v));
+  bindLbFilter('#lbFilterWindow', (v) => setLoadBoardFilter('window', v));
   bindLbFilter('#lbSortBy', (v) => setLoadBoardFilter('sort', v || 'pickup'));
 
   container.querySelector('#loadBoardTbody')?.addEventListener('click', (e) => {

@@ -1,5 +1,11 @@
 # Changelog
 
+## V7.3.0 (2026-12-31)
+- **Option B — TMS `reserved_windows` Timeline Schedule (`scheduleService.js`, `storeRepo.js`)**: Future-pickup dispatches starting beyond `sim_time_min + 15m` are saved as `Scheduled` and reserve `[start_min, end_min]` windows on tractors, trailers, and drivers while keeping them `Available` for non-conflicting fill-in runs. Added `15m` turnaround conflict validation, automatic promotion (`Scheduled` → `In Progress`) when the pre-trip window arrives (or `Delayed Start` if delayed by a prior trip), and cleanup on cancel.
+- **Realistic Tiered Load Board (`loadBoardService.js`, `opsLoadBoardPanel.js`, `operationsView.js`)**: Expanded Load Board pool from `17–21` to **`35–45`** loads with a front-loaded 3-tier `0–18h` pickup horizon (`0–3h` `40%` / TTL `20–90m`, `3–8h` `35%` / TTL `45–120m`, `8–18h` `25%` / TTL `90–240m`). Added `#lbFilterWindow` quick filter (`All` / `0–3h` / `3–8h` / `8–18h`) and `Scheduled` / `Delayed Start` badges with countdowns in `opsActivePanel.js`.
+- **Tests (`tests/test_js_suite.mjs`)**: Updated `testV480LoadBoardAndCommodities` bounds to `18h` / `20–240m` TTL and added `testV730ReservedWindowsAndTieredLoadBoard` (**`58/58 PASS`**).
+- **Version Bump**: `?v=7.3.0` in `frontend/index.html` and `frontend/js/workers/dispatch-worker.js`, `7.3.0` in `package.json`. UI badge remains **`V7`**.
+
 ## V7.2.5 (2026-12-31)
 - **30-Minute Road-Graph Weather Sync (`weatherService.js`, `app.js`)**: Changed `WEATHER_TICK_MINUTES` from `60` to `30` (matching real highway RWIS stations) and wired `app.js` to reuse `WEATHER_TICK_MINUTES` instead of hardcoded `/ 60`.
 - **Startup Clock Path Fix (`app.js`)**: Fixed stale `ctx.repo.state.sim_time_min` reference on initial weather sync to read `ctx.repo.state.sim_clock?.sim_time_min ?? ctx.repo.state.sim_time_min ?? 0`.

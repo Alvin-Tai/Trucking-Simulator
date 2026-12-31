@@ -5,10 +5,11 @@ let lbFilterOrigin = '';
 let lbFilterDest = '';
 let lbFilterType = '';
 let lbFilterTemp = '';
+let lbFilterWindow = '';
 let lbSortBy = 'pickup'; // 'pickup' | 'revenue' | 'distance'
 
 export function getLoadBoardFilters() {
-  return { lbFilterOrigin, lbFilterDest, lbFilterType, lbFilterTemp, lbSortBy };
+  return { lbFilterOrigin, lbFilterDest, lbFilterType, lbFilterTemp, lbFilterWindow, lbSortBy };
 }
 
 export function setLoadBoardFilter(key, val) {
@@ -16,6 +17,7 @@ export function setLoadBoardFilter(key, val) {
   else if (key === 'dest') lbFilterDest = val;
   else if (key === 'type') lbFilterType = val;
   else if (key === 'temp') lbFilterTemp = val;
+  else if (key === 'window') lbFilterWindow = val;
   else if (key === 'sort') lbSortBy = val;
 }
 
@@ -26,6 +28,15 @@ function getFilteredLoadBoardLoads(ctx) {
     if (lbFilterDest && l.destination_terminal !== lbFilterDest) return false;
     if (lbFilterType && l.required_trailer_type !== lbFilterType) return false;
     if (lbFilterTemp && l.temp_mode !== lbFilterTemp) return false;
+    if (lbFilterWindow) {
+      const bucket = l.pickup_window_bucket || (() => {
+        const diff = Math.max(0, Number(l.earliest_pickup_min || 0) - Number(ctx.repo.state.sim_clock?.sim_time_min || 0));
+        if (diff <= 180) return '0-3h';
+        if (diff <= 480) return '3-8h';
+        return '8-18h';
+      })();
+      if (bucket !== lbFilterWindow) return false;
+    }
     return true;
   });
   filtered.sort((a, b) => {
@@ -139,6 +150,12 @@ export function buildLoadBoardCardHtml(ctx) {
             <option value="Ambient" ${lbFilterTemp === 'Ambient' ? 'selected' : ''}>Ambient</option>
             <option value="Chilled" ${lbFilterTemp === 'Chilled' ? 'selected' : ''}>Chilled</option>
             <option value="Frozen" ${lbFilterTemp === 'Frozen' ? 'selected' : ''}>Frozen</option>
+          </select>
+          <select id="lbFilterWindow" style="padding:4px 8px;font-size:12px;">
+            <option value="" ${lbFilterWindow === '' ? 'selected' : ''}>All Windows</option>
+            <option value="0-3h" ${lbFilterWindow === '0-3h' ? 'selected' : ''}>0–3h (Spot)</option>
+            <option value="3-8h" ${lbFilterWindow === '3-8h' ? 'selected' : ''}>3–8h (Today)</option>
+            <option value="8-18h" ${lbFilterWindow === '8-18h' ? 'selected' : ''}>8–18h (Next Day)</option>
           </select>
           <select id="lbSortBy" style="padding:4px 8px;font-size:12px;">
             <option value="pickup" ${lbSortBy === 'pickup' ? 'selected' : ''}>Sort: Soonest Pickup</option>

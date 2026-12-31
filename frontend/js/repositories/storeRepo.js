@@ -4,6 +4,13 @@ import { generateSimulatedVin } from '../services/vinService.js';
 import { anchorPlanToSimTime, findNextEventMin, computeAnchoredSimTime, canCancelActiveDispatch } from '../services/clockService.js';
 import { syncLoadBoardState, computeLoadMinPhysicalMin } from '../services/loadBoardService.js';
 import { migrateStateIfNeeded } from './migrations.js';
+import {
+  SCHEDULE_PRE_DISPATCH_BUFFER_MIN,
+  hasScheduleConflict,
+  addReservedWindow,
+  removeReservedWindow,
+  computePlanWindow,
+} from '../services/scheduleService.js';
 
 const STORAGE_KEY = 'trucking_simulator_v1_state';
 const CURRENT_SCHEMA_VERSION = 22;
@@ -1398,35 +1405,89 @@ export class StoreRepository {
       }
     }
 
-    const activeRecord = {
-      id: planId,
-      plan_code: planCode,
-      planned_at_min: planResult?.planned_at_min ?? clk.sim_time_min,
-      plan_kind: anchored.is_manual_reposition ? 'Reposition' : 'Freight',
-      status: 'In Progress',
-      created_at: new Date(nowTs).toISOString(),
-      ...anchored
-    };
+    // V7.3.0: Option B TMS reserved_windows check & future pre-plan scheduling
+    const planWin = computePlanWindow(anchored, clk.sim_time_min);
+    const isFutureScheduled = planWin.startMin > (clk.sim_time_min + SCHEDULE_PRE_DISPATCH_BUFFER_MIN);
 
-    // Lock assigned drivers
-    for (const drv of assignedDriverByTractor.values()) {
-      drv.status = 'Driving';
-      drv.active_plan_code = planCode;
-    }
-
-    // Lock only the assigned units & orders
+    // Check reserved window conflicts for all assigned tractors, trailers, and drivers
     for (const id of tractorIds) {
       const u = this.state.equipment_units.find((x) => x.id === id);
       if (u) {
-        u.status = 'In Transit';
-        u.active_plan_code = planCode;
+        const cf = hasScheduleConflict(u, planWin.startMin, planWin.endMin, SCHEDULE_PRE_DISPATCH_BUFFER_MIN);
+        if (cf) {
+          throw new Error(`Tractor ${u.unit_number} has a reserved schedule conflict with ${cf.plan_code}.`);
+        }
       }
     }
     for (const id of trailerIds) {
       const u = this.state.equipment_units.find((x) => x.id === id);
       if (u) {
-        u.status = 'In Transit';
-        u.active_plan_code = planCode;
+        const cf = hasScheduleConflict(u, planWin.startMin, planWin.endMin, SCHEDULE_PRE_DISPATCH_BUFFER_MIN);
+        if (cf) {
+          throw new Error(`Trailer ${u.unit_number} has a reserved schedule conflict with ${cf.plan_code}.`);
+        }
+      }
+    }
+    for (const drv of assignedDriverByTractor.values()) {
+      const cf = hasScheduleConflict(drv, planWin.startMin, planWin.endMin, SCHEDULE_PRE_DISPATCH_BUFFER_MIN);
+      if (cf) {
+        throw new Error(`Driver ${drv.driver_code || drv.name} has a reserved schedule conflict with ${cf.plan_code}.`);
+      }
+    }
+
+    const activeRecord = {
+      id: planId,
+      plan_code: planCode,
+      planned_at_min: planResult?.planned_at_min ?? clk.sim_time_min,
+      plan_kind: anchored.is_manual_reposition ? 'Reposition' : 'Freight',
+      status: isFutureScheduled ? 'Scheduled' : 'In Progress',
+      start_at_min: planWin.startMin,
+      delayed_start: false,
+      created_at: new Date(nowTs).toISOString(),
+      ...anchored
+    };
+
+    if (isFutureScheduled) {
+      // Reserve time window only — keep equipment & drivers Available for non-conflicting fill-in runs!
+      const firstTrip = sortedForHos[0] || (anchored.trips || [])[0] || {};
+      const lastTrip = sortedForHos[sortedForHos.length - 1] || firstTrip;
+      const winPayload = {
+        plan_code: planCode,
+        start_min: planWin.startMin,
+        end_min: planWin.endMin,
+        origin_terminal: firstTrip.origin_terminal || null,
+        destination_terminal: lastTrip.destination_terminal || null,
+      };
+      for (const drv of assignedDriverByTractor.values()) addReservedWindow(drv, winPayload);
+      for (const id of tractorIds) {
+        const u = this.state.equipment_units.find((x) => x.id === id);
+        if (u) addReservedWindow(u, winPayload);
+      }
+      for (const id of trailerIds) {
+        const u = this.state.equipment_units.find((x) => x.id === id);
+        if (u) addReservedWindow(u, winPayload);
+      }
+    } else {
+      // Lock assigned drivers immediately
+      for (const drv of assignedDriverByTractor.values()) {
+        drv.status = 'Driving';
+        drv.active_plan_code = planCode;
+      }
+
+      // Lock only the assigned units & orders immediately
+      for (const id of tractorIds) {
+        const u = this.state.equipment_units.find((x) => x.id === id);
+        if (u) {
+          u.status = 'In Transit';
+          u.active_plan_code = planCode;
+        }
+      }
+      for (const id of trailerIds) {
+        const u = this.state.equipment_units.find((x) => x.id === id);
+        if (u) {
+          u.status = 'In Transit';
+          u.active_plan_code = planCode;
+        }
       }
     }
     for (const lid of orderLoadIds) {
@@ -1457,12 +1518,14 @@ export class StoreRepository {
       throw new Error(`Cannot cancel ${planCode}: equipment has already started loading or driving.`);
     }
     for (const u of this.state.equipment_units) {
+      removeReservedWindow(u, planCode);
       if (u.active_plan_code === planCode) {
         u.status = 'Available';
         delete u.active_plan_code;
       }
     }
     for (const d of this.state.drivers || []) {
+      removeReservedWindow(d, planCode);
       if (d.active_plan_code === planCode) {
         d.status = 'Available';
         delete d.active_plan_code;
@@ -1492,6 +1555,65 @@ export class StoreRepository {
     const nowIso = new Date().toISOString();
 
     for (const plan of this.state.active_dispatches) {
+      // V7.3.0: Auto-promote due Scheduled dispatches into In Progress when pre-trip window begins
+      if (plan.status === 'Scheduled') {
+        const win = computePlanWindow(plan, nowSim);
+        if (nowSim >= win.startMin - SCHEDULE_PRE_DISPATCH_BUFFER_MIN) {
+          const tIds = new Set();
+          const trIds = new Set();
+          const dIds = new Set();
+          for (const tr of plan.trips || []) {
+            if (tr.tractor_unit_id != null) tIds.add(tr.tractor_unit_id);
+            if (tr.trailer_unit_id != null) trIds.add(tr.trailer_unit_id);
+            if (tr.driver_id != null) dIds.add(Number(tr.driver_id));
+          }
+          const tractorsFree = [...tIds].every((id) => {
+            const u = this.state.equipment_units.find((x) => x.id === id);
+            return u && u.status === 'Available';
+          });
+          const trailersFree = [...trIds].every((id) => {
+            const u = this.state.equipment_units.find((x) => x.id === id);
+            return u && u.status === 'Available';
+          });
+          const driversFree = [...dIds].every((id) => {
+            const d = (this.state.drivers || []).find((x) => Number(x.id) === id);
+            return d && d.status === 'Available';
+          });
+          if (tractorsFree && trailersFree && driversFree) {
+            plan.status = 'In Progress';
+            plan.delayed_start = false;
+            for (const id of tIds) {
+              const u = this.state.equipment_units.find((x) => x.id === id);
+              if (u) {
+                removeReservedWindow(u, plan.plan_code);
+                u.status = 'In Transit';
+                u.active_plan_code = plan.plan_code;
+              }
+            }
+            for (const id of trIds) {
+              const u = this.state.equipment_units.find((x) => x.id === id);
+              if (u) {
+                removeReservedWindow(u, plan.plan_code);
+                u.status = 'In Transit';
+                u.active_plan_code = plan.plan_code;
+              }
+            }
+            for (const id of dIds) {
+              const d = (this.state.drivers || []).find((x) => Number(x.id) === id);
+              if (d) {
+                removeReservedWindow(d, plan.plan_code);
+                d.status = 'Driving';
+                d.active_plan_code = plan.plan_code;
+              }
+            }
+          } else {
+            plan.delayed_start = true;
+          }
+        }
+        stillActive.push(plan);
+        continue;
+      }
+
       const endAt = Number(plan.end_at_min ?? 0);
       if (nowSim + 1e-6 < endAt) {
         stillActive.push(plan);

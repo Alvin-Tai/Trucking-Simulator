@@ -9,8 +9,8 @@ import { calendarFromAbsDay } from './clockService.js';
 import { getSeasonForMonth, RATE_MULTIPLIER_FLOOR } from './seasonService.js';
 import { getActiveHolidayContext } from './holidayService.js';
 
-export const LOAD_BOARD_MIN_SIZE = 17;
-export const LOAD_BOARD_MAX_SIZE = 21;
+export const LOAD_BOARD_MIN_SIZE = 35;
+export const LOAD_BOARD_MAX_SIZE = 45;
 export const LOAD_BOARD_REFILL_INTERVAL_MIN = 15;
 export const CORRIDOR_WAVE_DURATION_MIN = 1440; // 1 real calendar day (24h)
 export const CORRIDOR_WAVE_SHARE = 0.70;
@@ -290,8 +290,25 @@ export function generateLoadOffer(id, { commodities, routing, terminals, setting
   if (isPeakProduce) marketTags.push('Peak Season');
   else if (comm.season_type) marketTags.push('Seasonal');
 
-  // Earliest pickup within next 3 sim hours (15-min rounded)
-  const pickupOffsetMin = randInt(0, 12, rng) * 15;
+  // V7.3.0 Realistic front-loaded 3-tier pickup horizon (0-18h):
+  // 40% immediate spot (0-3h), 35% later today (3-8h), 25% next-day pre-book (8-18h)
+  const tierRoll = rng();
+  let pickupWindowBucket = '0-3h';
+  let pickupOffsetMin = 0;
+  let ttlMin = 60;
+  if (tierRoll < 0.40) {
+    pickupWindowBucket = '0-3h';
+    pickupOffsetMin = randInt(0, 12, rng) * 15;
+    ttlMin = randInt(20, 90, rng);
+  } else if (tierRoll < 0.75) {
+    pickupWindowBucket = '3-8h';
+    pickupOffsetMin = randInt(13, 32, rng) * 15;
+    ttlMin = randInt(45, 120, rng);
+  } else {
+    pickupWindowBucket = '8-18h';
+    pickupOffsetMin = randInt(33, 72, rng) * 15;
+    ttlMin = randInt(90, 240, rng);
+  }
   const earliestPickupMin = Math.floor(simTimeMin) + pickupOffsetMin;
 
   const baseLoad = {
@@ -307,11 +324,11 @@ export function generateLoadOffer(id, { commodities, routing, terminals, setting
   const deliveryDueMin = earliestPickupMin + minPhys + roundTo(bufferMin, 15);
   const dueInHours = Math.max(1, Math.round(((deliveryDueMin - simTimeMin) / 60) * 100) / 100);
 
-  // Competitor grab / expiry window: 20 to 90 sim minutes
-  const ttlMin = randInt(20, 90, rng);
+  // ttlMin is tiered above by pickup_window_bucket
 
   return {
     board_id: `LB-${String(id).padStart(4, '0')}`,
+    pickup_window_bucket: pickupWindowBucket,
     commodity_id: comm.id,
     commodity: comm.name,
     category: comm.category || 'Freight',
