@@ -1,5 +1,12 @@
 # Changelog
 
+## V7.3.3 (2026-12-31)
+- **Fix `Scheduled` Status Overwrite & Early Pre-Trip (`storeRepo.js`, `opsActivePanel.js`)**:
+  - Moved `...anchored` before explicit `status`/`start_at_min` fields in `storeRepo.startDispatch()` so `anchored.status` no longer overwrites `'Scheduled'` (which previously caused `Scheduled` dispatches to render without their badge and immediately fall into `Pre-Trip Check`).
+  - For future `Scheduled` dispatches, aligned `pre_trip_start_min` / `pre_trip_end_min` right before actual `load_start_min` instead of `sim_time_min` (now), matching real-world operations where drivers inspect shortly before departure rather than 16h early.
+  - Added `Scheduled` phase display guard in `opsActivePanel.js`.
+- **Version Bump**: `?v=7.3.3` in `frontend/index.html` and `frontend/js/workers/dispatch-worker.js`, `7.3.3` in `package.json`. UI badge remains **`V7`**.
+
 ## V7.3.2 (2026-12-31)
 - **Sim-Time FMCSA Pre-Trip Deduplication (`timing.js`, `storeRepo.js`)**: Implemented `resolveRequiredPreTripMin()` strictly anchored to `sim_time_min` (49 CFR §396.11/§396.13):
   - Same driver + same sim calendar day + `<10h` since last pre-trip + same trailer → **`0m`** (skip duplicate full pre-trip).

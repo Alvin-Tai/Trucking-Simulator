@@ -146,7 +146,12 @@ function buildActiveDispatchesInnerHtml(ctx) {
             <tbody>
               ${tractorRows.map(({ tNum, drvLabel, st, liveRoad, closureSt, restInfo }) => {
                 const restingFormatted = restInfo ? formatRestingLiveLines(restInfo) : null;
-                const badgeHtml = restingFormatted
+                const isPlanScheduled = plan.status === 'Scheduled';
+                const schedStartMin = Number(plan.start_at_min ?? simTime);
+                const schedWaitMin = Math.max(0, Math.round(schedStartMin - simTime));
+                const badgeHtml = isPlanScheduled
+                  ? `<span class="badge ${plan.delayed_start ? 'badge-danger' : 'badge-ok'}">${plan.delayed_start ? 'Delayed Start' : `Scheduled · ${formatSimClock(schedStartMin, false)}`}</span>`
+                  : restingFormatted
                   ? `<span class="badge badge-info">${escapeHtml(restingFormatted.badge)}</span>`
                   : closureSt?.status === 'detouring'
                   ? `<span class="badge ${st.badgeCls}">${st.label}</span> <span class="badge badge-warn" style="margin-left:4px;">Detouring</span>`
@@ -155,7 +160,9 @@ function buildActiveDispatchesInnerHtml(ctx) {
                     : closureSt?.status === 'trapped'
                       ? `<span class="badge badge-danger">Trapped</span>`
                       : `<span class="badge ${st.badgeCls}">${st.label}</span>`;
-                const subNote = restingFormatted
+                const subNote = isPlanScheduled
+                  ? (plan.delayed_start ? 'Waiting for equipment/driver from prior run' : 'Reserved window · Available for short fill-in')
+                  : restingFormatted
                   ? restingFormatted.line1
                   : (closureSt
                     ? `${closureSt.highway} (${closureSt.direction}) · ${closureSt.reason}${closureSt.end_min != null ? ` · Est. ${formatSimClock(closureSt.end_min, false)}` : ''}`
@@ -169,8 +176,8 @@ function buildActiveDispatchesInnerHtml(ctx) {
                 <td>${badgeHtml}${subNote ? `<div class="muted" style="font-size:11px;margin-top:3px;">${escapeHtml(subNote)}</div>` : ''}${wxLine}</td>
                 <td>${st.trailer || '<span class="muted">None</span>'}</td>
                 ${isFreight ? `<td>${st.orders && st.orders.length > 0 ? st.orders.join(', ') : '<span class="muted">—</span>'}</td>` : ''}
-                <td>${st.pct}%</td>
-                <td class="muted">${st.phase === 'Done' ? 'Completed' : formatDurationShort(liveRoad?.remMin ?? st.remaining_min)}</td>
+                <td>${isPlanScheduled ? 0 : st.pct}%</td>
+                <td class="muted">${isPlanScheduled ? `Starts in ${formatDurationShort(schedWaitMin)}` : (st.phase === 'Done' ? 'Completed' : formatDurationShort(liveRoad?.remMin ?? st.remaining_min))}</td>
               </tr>`;
               }).join('')}
             </tbody>

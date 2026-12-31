@@ -1435,7 +1435,24 @@ export class StoreRepository {
       }
     }
 
+    // V7.3.3: For Scheduled future dispatches, align pre-trip right before actual load start
+    // (real drivers inspect shortly before departure, never 16h early).
+    if (isFutureScheduled) {
+      for (const tr of anchored.trips || []) {
+        const depStart = Number(tr.load_start_min ?? tr.start_min);
+        if (Number.isFinite(depStart) && tr.pre_trip_start_min != null && tr.pre_trip_end_min != null) {
+          const dur = Math.max(0, Number(tr.pre_trip_end_min) - Number(tr.pre_trip_start_min));
+          if (dur > 0 && Number(tr.pre_trip_end_min) < depStart - 1) {
+            tr.pre_trip_end_min = depStart;
+            tr.pre_trip_start_min = Math.max(clk.sim_time_min, depStart - dur);
+          }
+        }
+      }
+    }
+
+    // V7.3.3: Spread ...anchored FIRST so anchored.status never overwrites 'Scheduled' / 'In Progress'.
     const activeRecord = {
+      ...anchored,
       id: planId,
       plan_code: planCode,
       planned_at_min: planResult?.planned_at_min ?? clk.sim_time_min,
@@ -1444,7 +1461,6 @@ export class StoreRepository {
       start_at_min: planWin.startMin,
       delayed_start: false,
       created_at: new Date(nowTs).toISOString(),
-      ...anchored
     };
 
     if (isFutureScheduled) {
