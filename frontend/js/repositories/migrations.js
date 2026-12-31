@@ -1,3 +1,4 @@
+import { createInitialDriverForTractor, createDriverRecord, DRIVER_BOARD_REFRESH_MIN } from '../services/driverService.js';
 /**
  * Non-destructive schema migration & backfill pipeline for saved game state.
  */
@@ -194,6 +195,43 @@ export function migrateStateIfNeeded(data, { defaultSettings = {}, catalog = [] 
         }
       }
     }
+  }
+
+  // V7.0.0 (Schema v22): Driver roster, 30-min hiring board, and strict driver-bound HOS
+  if (!Array.isArray(copy.drivers)) copy.drivers = [];
+  if (!copy.driver_board) {
+    copy.driver_board = { last_refresh_min: -DRIVER_BOARD_REFRESH_MIN, next_id: 1, offers: [] };
+  }
+  if (copy.drivers.length === 0 && Array.isArray(copy.equipment_units)) {
+    const tractors = copy.equipment_units.filter((u) => u.category === 'tractor');
+    let nextDrvId = 1;
+    for (const trk of tractors) {
+      copy.drivers.push(createInitialDriverForTractor(trk, nextDrvId++));
+    }
+  } else {
+    copy.drivers = copy.drivers.map((d, idx) => {
+      const base = createDriverRecord({
+        id: d.id ?? (idx + 1),
+        name: d.name,
+        type: d.type,
+        home_terminal: d.home_terminal,
+        current_terminal: d.current_terminal,
+        experience_years: d.experience_years,
+        driver_cpm: d.driver_cpm,
+        assigned_tractor_id: d.assigned_tractor_id,
+        hired_at_min: d.hired_at_min
+      });
+      return {
+        ...base,
+        ...d,
+        hos_cycle_days: Array.isArray(d.hos_cycle_days) && d.hos_cycle_days.length === 8
+          ? d.hos_cycle_days
+          : base.hos_cycle_days
+      };
+    });
+  }
+  if ((Number(copy.schema_version) || 0) < 22) {
+    copy.schema_version = 22;
   }
 
   return copy;

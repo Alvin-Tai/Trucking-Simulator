@@ -4,7 +4,7 @@ import { syncLoadBoardState, computeLoadMinPhysicalMin } from '../services/loadB
 import { migrateStateIfNeeded } from './migrations.js';
 
 const STORAGE_KEY = 'trucking_simulator_v1_state';
-const CURRENT_SCHEMA_VERSION = 21;
+const CURRENT_SCHEMA_VERSION = 22;
 
 export class StoreRepository {
   constructor({ terminals, catalog, defaultSettings }) {

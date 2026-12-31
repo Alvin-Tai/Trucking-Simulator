@@ -1,5 +1,7 @@
 import { formatMinutes, evaluateManualRepositionPlan } from '../../services/engineService.js';
 import { formatSimClock, formatDurationShort } from '../../services/clockService.js';
+import { buildByDriverPlanRows, findEligibleDriverForTractor } from '../../services/driverService.js';
+import { renderByDriverTableHtml } from './opsDriverBoardPanel.js';
 import { formatUsd, buildStopScheduleRows, setOpsMode, getRepoLegs, resetRepoLegs, ensureRepoLegsInitialized } from './opsShared.js';
 import { initMap } from './opsMapLayer.js';
 
@@ -92,7 +94,8 @@ export function renderRepositionMode(container, ctx, modeSwitcher, historyRows, 
         <div class="kpi"><div class="label">Makespan${currentRepoPlan._usesLiveTraffic ? ' (Live)' : ''}</div><div class="val">${formatMinutes(currentRepoPlan.makespan_min)}</div></div>
         <div class="kpi"><div class="label">Driver + Fuel${(currentRepoPlan.day_cab_recovery_cost_usd || 0) > 0 ? ' + Recovery' : ''}${(currentRepoPlan.day_cab_hotel_cost_usd || 0) > 0 ? ' + Hotel' : ''}</div><div class="val">${formatUsd(currentRepoPlan.total_driver_cost_usd)} + ${formatUsd(currentRepoPlan.total_fuel_cost_usd)}${(currentRepoPlan.day_cab_recovery_cost_usd || 0) > 0 ? ` + ${formatUsd(currentRepoPlan.day_cab_recovery_cost_usd)}` : ''}${(currentRepoPlan.day_cab_hotel_cost_usd || 0) > 0 ? ` + ${formatUsd(currentRepoPlan.day_cab_hotel_cost_usd)}` : ''}</div></div>
         <div class="kpi"><div class="label">Total Cost</div><div class="val" style="color:var(--danger);">-${formatUsd(currentRepoPlan.total_cost_usd)}</div></div>
-      </div>`
+      </div>
+      ${renderByDriverTableHtml(buildByDriverPlanRows(currentRepoPlan.trips, ctx.repo.state, ctx.repo.state.sim_clock?.sim_time_min || 0))}`
     : '<p class="muted" style="margin-top:10px;">Configure legs above, then click <strong>Calculate Cost &amp; Preview</strong>. Editing any row clears the preview until recalculated.</p>';
 
   container.innerHTML = `
@@ -222,6 +225,16 @@ export function renderRepositionMode(container, ctx, modeSwitcher, historyRows, 
       currentRepoPlan = null;
       resetRepoLegs();
       setOpsMode('active');
+      if (ctx.repo.state.settings?.enable_hos) {
+        const simNowChk = ctx.repo.state.sim_clock?.sim_time_min || 0;
+        for (const t of currentRepoPlan.trips || []) {
+          const trk = ctx.repo.state.equipment_units.find((u) => u.id === t.tractor_unit_id);
+          if (!findEligibleDriverForTractor(ctx.repo.state, trk, simNowChk)) {
+            ctx.showBanner(`Cannot start: no eligible driver available at ${trk?.current_terminal || '?'} for ${trk?.unit_number || 'tractor'}.`, 'error');
+            return;
+          }
+        }
+      }
       ctx.showBanner(`Started ${started.plan_code} (Reposition) at ${formatSimClock(started.started_at_min)}. Assigned units are now In Transit.`, 'success');
       ctx.renderAll();
     } catch (err) {

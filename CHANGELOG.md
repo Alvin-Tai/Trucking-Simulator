@@ -2,6 +2,15 @@
 
 All notable changes to **Trucking Simulator** are documented here.
 
+## [7.0.0] - 2026-12-30
+- **新增 `frontend/js/services/hosService.js`**：严格按真实 FMCSA Property-Carrying 法规（`49 CFR § 395`）实现绑定在“人”身上的 HOS 核心引擎：`11h` 驾驶 / `14h` 值勤窗口 / 满 `8h` 强制 `30m` 小休 / `10h` 连续重置 / **`70h / 8d` 周上限 + `34h Restart`**，以及 `Local` 专属 **`150 Air-Mile` 短途豁免**（`49 CFR § 395.1(e)(1)`）。
+- **新增 `frontend/js/services/driverService.js`**：独立司机名册与每 `30` 分钟刷新的候选司机池（含 `home_terminal`、`type: Local / OTR`、经验、薪资）。强制 **无司机禁发车**、**仅限驾驶当前所在 `terminal` 车辆**、**`Local` 仅限 `Day Cab` 支持换班共开（Slip-Seating）**、**`OTR` 一人一车固定绑定（异常/维修/空闲时可手动解绑重绑）**。
+- **`frontend/js/repositories/migrations.js`（`Schema v22`）**：新增 `drivers` 与 `driver_board`，升级旧存档时自动为现有每台牵引车配齐 1 名同枢纽初始司机（`Day Cab → Local`、`Sleeper → OTR` 绑定），避免开局锁死。
+- **新增 `frontend/js/views/ops/opsDriverBoardPanel.js` & 接入 `operationsView.js` / `opsRepositionPanel.js`**：主页增加每 30 分钟刷新的 **`Hire Drivers`** 招募卡片；货运与 `Reposition` 调度预览新增以司机为主体的 **`By Driver`** 表格。
+- **`frontend/js/views/fleetView.js`**：新增第 3 个子标签页 **`Drivers`**，集中查看司机状态、`Local`/`OTR`、家枢纽、绑定车辆（含 OTR 解绑/绑定/解雇）与实时 `11h / 14h / Break / 70h-8d` 时钟。
+- **`frontend/js/views/ops/opsActivePanel.js`**：仅在 `Active Dispatches` 卡片中仿照在途路况格式显示 **`Resting (Reason)`** 与具体高速/休息站或枢纽位置及预计结束时间。
+- **`frontend/js/app.js`、`frontend/index.html`、`tests/test_js_suite.mjs`、`README.md`、`CHANGELOG.md`、`project-docs/`**：升级至 **`V7.0.0`**（`js/app.js?v=7.0.0`，顶栏徽章保持 **`V5`**），新增 `testV700HosAndDriverRoster` 测试。
+
 ## [6.4.1] - 2026-12-30
 - `frontend/js/views/ops/opsRepositionPanel.js`、`frontend/js/views/operationsView.js`: 修复 `V6.2.12` 拆分重构遗漏的 `formatDurationShort` 导入，解决手动调车点击 `Calculate Cost & Preview` 报错 `formatDurationShort is not defined` 及主调度面板相关提示隐患。
 - `frontend/js/services/loadBoardService.js`: 移除 Load Board 上的 `Rate +XX%` / `Rate -XX%` 变化量徽章，仅保留 `Holiday Only`、`Holiday Surge`、`Peak Season`、`Seasonal` 等特性标签（单笔 `±10%` 现货随机波动与 `0.90x` 保底定价逻辑不变）。

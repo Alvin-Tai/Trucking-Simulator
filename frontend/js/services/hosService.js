@@ -1,0 +1,266 @@
+/**
+ * V7.0.0 Real FMCSA Hours of Service (HOS) Engine — Property-Carrying (49 CFR § 395)
+ *
+ * Strictly bound to the DRIVER (person), never the truck:
+ * - 11-Hour Driving Limit (660 min)
+ * - 14-Hour On-Duty Window (840 min — runs continuously once shift starts)
+ * - 30-Minute Break after 8 hours (480 min) of driving
+ * - 10-Hour Off-Duty / Sleeper Berth Reset (600 min)
+ * - 70-Hour / 8-Day Rolling Cycle Limit (4,200 min) + 34-Hour Restart (2,040 min)
+ * - 150 Air-Mile Short-Haul Exemption for Local drivers (49 CFR § 395.1(e)(1)):
+ *     starts & returns to home_terminal within 150 statute air-miles & 14h -> exempt from 30m break.
+ */
+
+import { formatSimClock } from './clockService.js';
+
+export const HOS_MAX_DRIVE_MIN = 660;       // 11h
+export const HOS_MAX_WINDOW_MIN = 840;      // 14h
+export const HOS_BREAK_AFTER_MIN = 480;     // 8h driving
+export const HOS_BREAK_DURATION_MIN = 30;   // 30m break
+export const HOS_REST_RESET_MIN = 600;      // 10h off-duty / sleeper reset
+export const HOS_CYCLE_LIMIT_MIN = 4200;    // 70h / 8 days
+export const HOS_RESTART_MIN = 2040;        // 34h continuous restart
+export const HOS_SHORT_HAUL_AIR_MILES = 150;
+
+export function formatHosMinutes(minutes) {
+  const m = Math.max(0, Math.round(Number(minutes) || 0));
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  return `${h}h ${String(r).padStart(2, '0')}m`;
+}
+
+export function haversineAirMiles(lat1, lng1, lat2, lng2) {
+  const R = 3958.7613; // Earth radius in statute miles
+  const toRad = (d) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a = Math.sin(dLat / 2) ** 2
+    + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export function getCycleUsedMin(driver) {
+  const days = Array.isArray(driver?.hos_cycle_days) ? driver.hos_cycle_days : [];
+  let sum = 0;
+  for (let i = 0; i < Math.min(8, days.length); i++) {
+    sum += Math.max(0, Number(days[i]) || 0);
+  }
+  return sum;
+}
+
+export function isShortHaulEligible(driver, originCode, stopCodes = [], terminals = []) {
+  if (!driver || driver.type !== 'Local') return false;
+  const homeCode = driver.home_terminal;
+  if (!homeCode || originCode !== homeCode) return false;
+  const list = Array.isArray(stopCodes) ? stopCodes.filter(Boolean) : [];
+  if (list.length > 0 && list[list.length - 1] !== homeCode) return false;
+
+  const tmByCode = new Map((terminals || []).map((t) => [t.code, t]));
+  const homeTm = tmByCode.get(homeCode);
+  if (!homeTm || !Number.isFinite(Number(homeTm.lat)) || !Number.isFinite(Number(homeTm.lng))) {
+    return false;
+  }
+  for (const code of list) {
+    const tm = tmByCode.get(code);
+    if (!tm || !Number.isFinite(Number(tm.lat)) || !Number.isFinite(Number(tm.lng))) return false;
+    const dist = haversineAirMiles(Number(homeTm.lat), Number(homeTm.lng), Number(tm.lat), Number(tm.lng));
+    if (dist > HOS_SHORT_HAUL_AIR_MILES) return false;
+  }
+  return true;
+}
+
+export function getDriverHosSnapshot(driver, simTimeMin = 0) {
+  const now = Math.max(0, Number(simTimeMin) || 0);
+  const driveUsed = Math.max(0, Number(driver?.hos_drive_used_min) || 0);
+  const windowUsed = Math.max(0, Number(driver?.hos_window_used_min) || 0);
+  const sinceBreak = Math.max(0, Number(driver?.hos_since_break_min) || 0);
+  const cycleUsed = getCycleUsedMin(driver);
+  const restUntil = Number(driver?.hos_rest_until_min) || 0;
+  const isResting = restUntil > now;
+
+  return {
+    driveUsedMin: driveUsed,
+    driveRemMin: Math.max(0, HOS_MAX_DRIVE_MIN - driveUsed),
+    windowUsedMin: windowUsed,
+    windowRemMin: Math.max(0, HOS_MAX_WINDOW_MIN - windowUsed),
+    sinceBreakMin: sinceBreak,
+    breakRemMin: Math.max(0, HOS_BREAK_AFTER_MIN - sinceBreak),
+    cycleUsedMin: cycleUsed,
+    cycleRemMin: Math.max(0, HOS_CYCLE_LIMIT_MIN - cycleUsed),
+    isResting,
+    restUntilMin: isResting ? restUntil : 0,
+    restReason: isResting ? (driver?.hos_rest_reason || '10h Off-Duty') : null,
+    restLocation: isResting ? (driver?.hos_rest_location || null) : null,
+  };
+}
+
+/**
+ * Find the nearest legal rest location (rest area / truck stop from ca_rest_areas.json, or terminal).
+ * Formats location text to mirror Active Dispatches live highway format:
+ *   e.g. "I-5 NB · Tejon Pass / Lebec Rest Area" or "Terminal LA · Los Angeles Hub"
+ */
+export function findNearestLegalRestStop(roadGraph, terminals = [], lat = null, lng = null, terminalCode = null) {
+  if (terminalCode) {
+    const tm = (terminals || []).find((t) => t.code === terminalCode);
+    if (tm) {
+      return {
+        kind: 'terminal',
+        id: tm.code,
+        highway: null,
+        name: tm.name || tm.code,
+        text: `Terminal ${tm.code} · ${tm.name || tm.code}`
+      };
+    }
+  }
+  const restAreas = Array.isArray(roadGraph?.restAreas)
+    ? roadGraph.restAreas
+    : (roadGraph?.restAreas instanceof Map ? [...roadGraph.restAreas.values()] : []);
+
+  if (restAreas.length > 0 && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))) {
+    let best = null;
+    let bestD2 = Infinity;
+    for (const ra of restAreas) {
+      const rLat = Number(ra.lat);
+      const rLng = Number(ra.lng);
+      if (!Number.isFinite(rLat) || !Number.isFinite(rLng)) continue;
+      const d2 = (rLat - Number(lat)) ** 2 + (rLng - Number(lng)) ** 2;
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        best = ra;
+      }
+    }
+    if (best) {
+      const hw = best.highway || 'Hwy';
+      const dir = best.direction ? ` ${best.direction}` : '';
+      return {
+        kind: 'rest_area',
+        id: best.id,
+        highway: hw,
+        name: best.name,
+        text: `${hw}${dir} · ${best.name}`
+      };
+    }
+  }
+
+  // Fallback: nearest terminal
+  if (Array.isArray(terminals) && terminals.length > 0 && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))) {
+    let bestTm = terminals[0];
+    let bestD2 = Infinity;
+    for (const tm of terminals) {
+      const d2 = (Number(tm.lat) - Number(lat)) ** 2 + (Number(tm.lng) - Number(lng)) ** 2;
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        bestTm = tm;
+      }
+    }
+    return {
+      kind: 'terminal',
+      id: bestTm.code,
+      highway: null,
+      name: bestTm.name || bestTm.code,
+      text: `Terminal ${bestTm.code} · ${bestTm.name || bestTm.code}`
+    };
+  }
+
+  return {
+    kind: 'terminal',
+    id: 'LA',
+    highway: null,
+    name: 'Terminal',
+    text: 'Terminal LA'
+  };
+}
+
+/**
+ * Compute required HOS rest stops for a planned leg (never driving past legal limits).
+ * Returns { extraRestMin, rests: [{ reason, durationMin, atRatio, locationText }] }.
+ */
+export function planHosRestStopsForLeg(driver, driveMin, onDutyMin = 0, opts = {}) {
+  const dMin = Math.max(0, Math.round(Number(driveMin) || 0));
+  const odMin = Math.max(0, Math.round(Number(onDutyMin) || 0));
+  if (!driver || dMin <= 0) return { extraRestMin: 0, rests: [] };
+
+  const isShortHaul = Boolean(opts.isShortHaulExempt);
+  const snap = getDriverHosSnapshot(driver, opts.simTimeMin || 0);
+  const rests = [];
+  let extraRestMin = 0;
+
+  let remDrive = dMin;
+  let availDrive = snap.driveRemMin;
+  let availWindow = snap.windowRemMin;
+  let availBreak = isShortHaul ? Infinity : snap.breakRemMin;
+  let availCycle = snap.cycleRemMin;
+  let elapsedDrive = 0;
+
+  const pickLoc = (ratio) => {
+    if (opts.roadGraph && Array.isArray(opts.terminals)) {
+      const fromTm = opts.terminals.find((t) => t.code === opts.fromTerminal);
+      const toTm = opts.terminals.find((t) => t.code === opts.toTerminal);
+      if (fromTm && toTm) {
+        const lat = Number(fromTm.lat) + (Number(toTm.lat) - Number(fromTm.lat)) * ratio;
+        const lng = Number(fromTm.lng) + (Number(toTm.lng) - Number(fromTm.lng)) * ratio;
+        return findNearestLegalRestStop(opts.roadGraph, opts.terminals, lat, lng, null).text;
+      }
+    }
+    return opts.toTerminal ? `Terminal ${opts.toTerminal}` : 'Legal Rest Area';
+  };
+
+  // Initial on-duty work (e.g. Pre-Trip) consumes 14h window & 70h cycle
+  availWindow = Math.max(0, availWindow - odMin);
+  availCycle = Math.max(0, availCycle - odMin);
+
+  let guard = 0;
+  while (remDrive > 0 && guard++ < 12) {
+    if (availCycle <= 0) {
+      extraRestMin += HOS_RESTART_MIN;
+      rests.push({ reason: '34h Restart', durationMin: HOS_RESTART_MIN, atRatio: elapsedDrive / dMin, locationText: pickLoc(elapsedDrive / dMin) });
+      availCycle = HOS_CYCLE_LIMIT_MIN;
+      availDrive = HOS_MAX_DRIVE_MIN;
+      availWindow = HOS_MAX_WINDOW_MIN;
+      availBreak = isShortHaul ? Infinity : HOS_BREAK_AFTER_MIN;
+      continue;
+    }
+    if (availDrive <= 0 || availWindow <= 0) {
+      extraRestMin += HOS_REST_RESET_MIN;
+      rests.push({ reason: '10h Off-Duty', durationMin: HOS_REST_RESET_MIN, atRatio: elapsedDrive / dMin, locationText: pickLoc(elapsedDrive / dMin) });
+      availDrive = HOS_MAX_DRIVE_MIN;
+      availWindow = HOS_MAX_WINDOW_MIN;
+      availBreak = isShortHaul ? Infinity : HOS_BREAK_AFTER_MIN;
+      continue;
+    }
+    if (!isShortHaul && availBreak <= 0) {
+      extraRestMin += HOS_BREAK_DURATION_MIN;
+      rests.push({ reason: '30m Break', durationMin: HOS_BREAK_DURATION_MIN, atRatio: elapsedDrive / dMin, locationText: pickLoc(elapsedDrive / dMin) });
+      availWindow = Math.max(0, availWindow - HOS_BREAK_DURATION_MIN);
+      availBreak = HOS_BREAK_AFTER_MIN;
+      continue;
+    }
+
+    const chunk = Math.min(remDrive, availDrive, availWindow, availBreak, availCycle);
+    remDrive -= chunk;
+    elapsedDrive += chunk;
+    availDrive -= chunk;
+    availWindow -= chunk;
+    availCycle -= chunk;
+    if (!isShortHaul) availBreak -= chunk;
+  }
+
+  return { extraRestMin, rests };
+}
+
+/**
+ * Format the Active Dispatches Live Phase sub-lines when a unit is resting.
+ */
+export function formatRestingLiveLines(restInfo) {
+  if (!restInfo) return { badge: 'Resting', line1: '', line2: '' };
+  const reason = restInfo.reason || '10h Off-Duty';
+  const loc = restInfo.locationText || '';
+  const until = Number.isFinite(Number(restInfo.untilMin)) && Number(restInfo.untilMin) > 0
+    ? `Until ${formatSimClock(Number(restInfo.untilMin), false)}`
+    : '';
+  return {
+    badge: `Resting (${reason})`,
+    line1: loc,
+    line2: until
+  };
+}

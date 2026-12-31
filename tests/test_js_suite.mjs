@@ -450,7 +450,7 @@ function testV2TimingAndDualSchedules() {
     equipment_units: [{ id: 1, category: 'tractor', model_code: 'FC-2018-DC', status: 'Available' }],
     freight_orders: [{ id: 1, load_id: 'LD-OLD', origin_terminal: 'LA', destination_terminal: 'SD', weight_lbs: 10000, status: 'Open' }]
   });
-  assert.equal(migrated.schema_version, 21);
+  assert.equal(migrated.schema_version, 22);
   assert.equal(migrated.settings.avg_speed_mph, 45);
   assert.equal(migrated.settings.diesel_price_usd_per_gal, 4.1);
   assert.equal(migrated.freight_orders[0].due_in_hours, 24);
@@ -556,7 +556,7 @@ function testV220DockPreloadPenaltyAndRejects() {
     equipment_units: [{ id: 1, category: 'tractor', model_code: 'TRAC-FL-CAS-2018-DC', mpg: 5.9, status: 'Available' }],
     freight_orders: []
   });
-  assert.equal(mig.schema_version, 21);
+  assert.equal(mig.schema_version, 22);
   assert.equal(mig.equipment_units[0].mpg, 6.8);
   assert.equal(mig.settings.late_penalty_usd_per_order, 300);
   assert.equal(mig.settings.base_dock_minutes, 15);
@@ -791,7 +791,7 @@ function testV250ReturnHomeBobtailAndLateCountPriority() {
 
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 21);
+  assert.equal(repo.state.schema_version, 22);
   assert.equal(repo.state.settings.day_cab_hard_max_miles, 450);
   assert.equal(repo.state.settings.day_cab_return_home_threshold_miles, 150);
 
@@ -888,7 +888,7 @@ function testV260ManualRecoveryCapNo300AndLoadStart() {
 
   const migrated7 = new StoreRepository({ terminals, catalog, defaultSettings });
   migrated7.load();
-  assert.equal(migrated7.state.schema_version, 21);
+  assert.equal(migrated7.state.schema_version, 22);
   assert.equal(migrated7.state.settings.day_cab_max_miles, undefined);
   assert.equal(migrated7.state.settings.day_cab_short_recovery_miles, 100);
   assert.equal(migrated7.state.settings.day_cab_short_recovery_rate_usd_per_mile, 2);
@@ -989,7 +989,7 @@ function testV270BreakdownOrderAndMaintenanceModule() {
 
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 21);
+  assert.equal(repo.state.schema_version, 22);
   assert.ok(Array.isArray(repo.state.maintenance_records));
 
   const unit = repo.state.equipment_units[0];
@@ -1050,7 +1050,7 @@ function testV280WabashBrennerTankerRules() {
 
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 21);
+  assert.equal(repo.state.schema_version, 22);
   assert.equal(repo.state.settings.liquid_pump_rate_gpm, 100);
   assert.equal(repo.state.settings.tanker_rate_per_lb_mile, 0.000155);
 
@@ -1405,7 +1405,7 @@ function testV330PartsInventoryAndSideSkirts() {
   globalThis.localStorage._map.clear();
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 21);
+  assert.equal(repo.state.schema_version, 22);
 
   // Buy 1x Wabash AeroSkirt CX
   const row = repo.buyPart(cx, 1);
@@ -1479,7 +1479,7 @@ function testV340ReeferTrailersAndTruConfig() {
   globalThis.localStorage._map.clear();
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 21);
+  assert.equal(repo.state.schema_version, 22);
 
   const u1 = repo.acquireEquipment(utilReefer, 'RF-001', { reeferUnit: tkS600 });
   assert.equal(u1.trailer_type, 'Reefer');
@@ -1523,7 +1523,7 @@ function testV350ReeferOperationsAndTempModes() {
   globalThis.localStorage._map.clear();
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 21);
+  assert.equal(repo.state.schema_version, 22);
 
   const utilReefer = catalog.find((m) => m.model_code === 'TRL-UTIL-3000R-2022-53-RF');
   const rfUnit = repo.acquireEquipment(utilReefer, 'RF-101', { reeferUnit: tkS600 });
@@ -1593,7 +1593,7 @@ function testV400SimClockAndActiveDispatches() {
   globalThis.localStorage._map.clear();
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.load();
-  assert.equal(repo.state.schema_version, 21);
+  assert.equal(repo.state.schema_version, 22);
   assert.equal(repo.state.sim_clock.time_scale, 1);
   assert.equal(repo.state.sim_clock.is_paused, false);
   assert.equal(formatSimClock(0), 'Mon, Jan 1 · 00:00');
@@ -1726,7 +1726,7 @@ function testV430TimedExteriorTruckWash() {
   repo.load();
   const baseTs = 1_700_000_000_000;
   repo._reanchorClock(0, baseTs);
-  assert.equal(repo.state.schema_version, 21);
+  assert.equal(repo.state.schema_version, 22);
   assert.equal(repo.state.settings.tractor_wash_minutes, 30);
   assert.equal(repo.state.settings.tractor_wash_cost_usd, 52);
   assert.equal(repo.state.settings.trailer_wash_minutes, 25);
@@ -1792,7 +1792,7 @@ function testV440TimeWindowsPreTripAndCancel() {
   repo.load();
   const baseTs = 1_700_000_000_000;
   repo._reanchorClock(0, baseTs); // Mon · 00:00
-  assert.equal(repo.state.schema_version, 21);
+  assert.equal(repo.state.schema_version, 22);
   assert.equal(repo.state.settings.pre_trip_minutes, 15);
 
   const dayOpts = buildSimDayOptions(0, 8);
@@ -1876,7 +1876,7 @@ function testV450PostTripInspection() {
   repo.load();
   const baseTs = 1_700_000_000_000;
   repo._reanchorClock(0, baseTs);
-  assert.equal(repo.state.schema_version, 21);
+  assert.equal(repo.state.schema_version, 22);
   assert.equal(repo.state.settings.post_trip_minutes, 15);
 
   const routing = new RoutingService(matrix);
@@ -1992,7 +1992,7 @@ function testV460OdometerPmAndTruService() {
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.state = repo.createInitialState();
   repo.save();
-  assert.equal(repo.state.schema_version, 21);
+  assert.equal(repo.state.schema_version, 22);
   assert.equal(repo.state.settings.tractor_pm_minutes, 180);
   assert.equal(repo.state.settings.tractor_pm_cost_usd, 450);
   assert.equal(repo.state.settings.trailer_pm_minutes, 120);
@@ -2148,7 +2148,7 @@ function testV470CalendarSkipCargoValueAndLoadId() {
   const repo = new StoreRepository({ terminals, catalog, defaultSettings });
   repo.state = repo.createInitialState();
   repo.save();
-  assert.equal(repo.state.schema_version, 21);
+  assert.equal(repo.state.schema_version, 22);
 
   const ord1 = repo.addOrder({
     commodity: 'Electronics',
@@ -2226,7 +2226,7 @@ async function testV480LoadBoardAndCommodities() {
   repo.state.sim_clock.is_paused = true;
   repo.save();
 
-  assert.equal(repo.state.schema_version, 21);
+  assert.equal(repo.state.schema_version, 22);
 
   const synced = repo.syncLoadBoardNow({ commodities, routing, terminals, rng }).board;
   assert.ok(synced.loads.length >= LOAD_BOARD_MIN_SIZE && synced.loads.length <= LOAD_BOARD_MAX_SIZE,
@@ -2880,3 +2880,99 @@ function testV620IncidentsAndAutoClosureHandling() {
 }
 
 testV620IncidentsAndAutoClosureHandling();
+
+import {
+  isShortHaulEligible,
+  planHosRestStopsForLeg,
+  findNearestLegalRestStop,
+  formatRestingLiveLines,
+  HOS_CYCLE_LIMIT_MIN,
+} from '../frontend/js/services/hosService.js';
+import {
+  ensureDriverBoard,
+  hireDriverFromBoard,
+  assignOtrDriverToTractor,
+  unbindOtrDriver,
+  findEligibleDriverForTractor,
+  buildByDriverPlanRows,
+  createInitialDriverForTractor,
+} from '../frontend/js/services/driverService.js';
+import { migrateStateIfNeeded } from '../frontend/js/repositories/migrations.js';
+
+function testV700HosAndDriverRoster() {
+  const terminals = loadJson('data/terminals_ca.json');
+  const roadIndex = loadJson('data/roads/index.json');
+  const roadStates = roadIndex.states.map((st) => loadJson(`data/roads/states/${st}.json`));
+  const restAreaFiles = roadIndex.rest_areas_files.map((rf) => loadJson(`data/roads/${rf}`));
+  const g = new RoadGraphService().loadFromStates(roadIndex, roadStates, restAreaFiles);
+
+  // 1. 150 air-mile short-haul exemption (49 CFR 395.1(e)(1))
+  const localLa = createInitialDriverForTractor({ id: 1, cab_type: 'Day Cab', current_terminal: 'LA' }, 1);
+  assert.strictEqual(isShortHaulEligible(localLa, 'LA', ['LB', 'LA'], terminals), true, 'LA->LB->LA should qualify for 150 air-mile');
+  assert.strictEqual(isShortHaulEligible(localLa, 'LA', ['SF', 'LA'], terminals), false, 'LA->SF->LA exceeds 150 air-miles');
+
+  // 2. Plan HOS rests: 12h drive requires 30m break (at 8h) + 10h reset (at 11h)
+  const otrDriver = createInitialDriverForTractor({ id: 2, cab_type: 'Sleeper', current_terminal: 'LA' }, 2);
+  const legRes = planHosRestStopsForLeg(otrDriver, 720, 15, {
+    isShortHaulExempt: false,
+    roadGraph: g,
+    terminals,
+    fromTerminal: 'LA',
+    toTerminal: 'SAC',
+  });
+  assert.ok(legRes.rests.some((r) => r.reason === '30m Break'), 'Expected 30m Break after 8h');
+  assert.ok(legRes.rests.some((r) => r.reason === '10h Off-Duty'), 'Expected 10h Off-Duty after 11h');
+
+  // 3. 70h/8d cycle exhaustion triggers 34h Restart
+  otrDriver.hos_cycle_days = [HOS_CYCLE_LIMIT_MIN, 0, 0, 0, 0, 0, 0, 0];
+  const cycRes = planHosRestStopsForLeg(otrDriver, 120, 0, { isShortHaulExempt: false });
+  assert.strictEqual(cycRes.rests[0]?.reason, '34h Restart', 'Expected 34h Restart when 70h/8d exhausted');
+
+  // 4. Rest stop lookup & Active Dispatches live resting lines
+  const restStop = findNearestLegalRestStop(g, terminals, 34.9788, -118.9431, null);
+  assert.ok(restStop.text.includes('I-5'), `Expected rest area on I-5, got ${restStop.text}`);
+  const rl = formatRestingLiveLines({ reason: '10h Off-Duty', locationText: restStop.text, untilMin: 1200 });
+  assert.strictEqual(rl.badge, 'Resting (10h Off-Duty)');
+  assert.ok(rl.line2.startsWith('Until '));
+
+  // 5. Driver board 30-min refresh, hiring, slip-seating, OTR 1:1, same-terminal & no-driver enforcement
+  const mockState = {
+    schema_version: 21,
+    settings: { enable_hos: true },
+    equipment_units: [
+      { id: 10, unit_number: 'T01', category: 'tractor', cab_type: 'Day Cab', current_terminal: 'LA', status: 'Available' },
+      { id: 11, unit_number: 'T02', category: 'tractor', cab_type: 'Sleeper', current_terminal: 'LA', status: 'Available' },
+    ],
+    drivers: [],
+  };
+  const migrated = migrateStateIfNeeded(mockState, {}, []);
+  assert.strictEqual(migrated.schema_version, 22, 'Expected Schema v22');
+  assert.strictEqual(migrated.drivers.length, 2, 'Expected auto-seeded drivers for existing tractors');
+
+  const board1 = ensureDriverBoard(migrated, terminals, 0);
+  assert.strictEqual(board1.refreshed, true);
+  assert.strictEqual(board1.offers.length, 6);
+  const board2 = ensureDriverBoard(migrated, terminals, 15);
+  assert.strictEqual(board2.refreshed, false, 'Should not refresh before 30 min');
+  const board3 = ensureDriverBoard(migrated, terminals, 30);
+  assert.strictEqual(board3.refreshed, true, 'Should refresh at 30 min');
+
+  const hired = hireDriverFromBoard(migrated, board3.offers[0].board_id, 30);
+  assert.ok(hired.driver && migrated.drivers.length === 3);
+
+  // Unbind OTR driver -> tractor cannot run with no driver!
+  const otr = migrated.drivers.find((d) => d.type === 'OTR');
+  assert.ok(findEligibleDriverForTractor(migrated, migrated.equipment_units[1], 30));
+  assert.ok(unbindOtrDriver(migrated, otr.id).driver);
+  assert.strictEqual(findEligibleDriverForTractor(migrated, migrated.equipment_units[1], 30), null, 'Unassigned Sleeper must have no eligible driver');
+  assert.ok(assignOtrDriverToTractor(migrated, otr.id, 11).driver);
+
+  // By Driver table rows
+  const byDrv = buildByDriverPlanRows([{ tractor_unit_id: 10, tractor_unit_number: 'T01', origin_terminal: 'LA', destination_terminal: 'LB', leg_type: 'Bobtail', drive_min: 45 }], migrated, 30);
+  assert.strictEqual(byDrv.length, 1);
+  assert.strictEqual(byDrv[0].driverType, 'Local');
+
+  console.log(`[PASS] testV700HosAndDriverRoster (rests=${legRes.rests.length}, stop="${restStop.text}", drivers=${migrated.drivers.length})`);
+}
+
+testV700HosAndDriverRoster();

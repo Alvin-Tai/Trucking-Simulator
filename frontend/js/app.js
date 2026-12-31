@@ -1,3 +1,4 @@
+import { ensureDriverBoard } from './services/driverService.js';
 import { RoutingService } from './services/routingService.js';
 import { RoadGraphService } from './services/roadGraphService.js';
 import { WasmAdapter } from './adapters/wasmAdapter.js';
@@ -217,6 +218,7 @@ async function bootstrap() {
     const ICON_PLAY_SVG = '<svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M2.5 1.5L10.2 6L2.5 10.5V1.5Z"/></svg>';
 
     const syncClockUi = () => {
+      try { ensureDriverBoard(repo.state, terminals, repo.state.sim_clock?.sim_time_min || 0); } catch (_) {}
       const clk = repo.ensureClockState();
       if (readoutEl) readoutEl.textContent = formatSimClock(clk.sim_time_min, false);
       const absDay = Math.max(0, Math.floor((Number(clk.sim_time_min) || 0) / 1440));

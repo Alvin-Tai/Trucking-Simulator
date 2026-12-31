@@ -1,10 +1,14 @@
 import { getLiveUnitActivity } from '../services/clockService.js';
 import { getPmStatus, getTruPmStatus } from './maintenanceView.js';
+import { getDriverHosSnapshot, formatHosMinutes } from '../services/hosService.js';
+import { assignOtrDriverToTractor, unbindOtrDriver, dismissDriver } from '../services/driverService.js';
 
-let fleetMode = 'vehicles'; // 'vehicles' | 'parts'
+let fleetMode = 'vehicles'; // 'vehicles' | 'parts' | 'drivers'
 
 export function renderFleetView(container, ctx) {
   const isVehicles = fleetMode === 'vehicles';
+  const isParts = fleetMode === 'parts';
+  const isDrivers = fleetMode === 'drivers';
   const units = ctx.repo.state.equipment_units;
   const partsInv = ctx.repo.state.parts_inventory || [];
   const history = ctx.repo.state.location_history.slice().reverse();
@@ -140,6 +144,50 @@ export function renderFleetView(container, ctx) {
     )
     .join('');
 
+  const simNowDrv = ctx.repo.state.sim_clock?.sim_time_min || 0;
+  const drivers = Array.isArray(ctx.repo.state.drivers) ? ctx.repo.state.drivers : [];
+  const allTractors = units.filter((u) => u.category === 'tractor');
+  const driverRows = drivers.map((d) => {
+    const hos = getDriverHosSnapshot(d, simNowDrv);
+    const typeBadge = d.type === 'OTR'
+      ? '<span class="badge badge-info">OTR</span>'
+      : '<span class="badge badge-ok">Local</span>';
+    const statusText = hos.isResting ? 'Resting' : (d.status || 'Available');
+    const stCls = statusText === 'Available' ? 'badge-ok' : statusText === 'Resting' ? 'badge-info' : 'badge-warn';
+    const assignedTrk = d.assigned_tractor_id != null
+      ? allTractors.find((t) => Number(t.id) === Number(d.assigned_tractor_id))
+      : null;
+
+    let assignHtml = '<span class="muted">Slip-Seat (Day Cab)</span>';
+    if (d.type === 'OTR') {
+      if (assignedTrk) {
+        assignHtml = `<strong>${assignedTrk.unit_number}</strong> <button class="btn btn-secondary btn-sm unbind-drv-btn" data-id="${d.id}" ${d.status !== 'Available' ? 'disabled' : ''}>Unbind</button>`;
+      } else {
+        const eligibleSleepers = allTractors.filter((t) => (
+          String(t.cab_type || '').toLowerCase().includes('sleeper')
+          && t.current_terminal === d.current_terminal
+          && !drivers.some((od) => Number(od.assigned_tractor_id) === Number(t.id))
+        ));
+        assignHtml = eligibleSleepers.length > 0
+          ? `<select class="assign-drv-sel" data-id="${d.id}" style="font-size:12px;"><option value="">Assign Sleeper…</option>${eligibleSleepers.map((t) => `<option value="${t.id}">${t.unit_number} (${t.current_terminal})</option>`).join('')}</select> <button class="btn btn-primary btn-sm assign-drv-btn" data-id="${d.id}">Bind</button>`
+          : '<span class="muted">No idle Sleeper at terminal</span>';
+      }
+    }
+    return `<tr>
+      <td><strong>${d.name}</strong><div class="muted" style="font-size:11px;">${d.experience_years} yrs · $${Number(d.driver_cpm || 0).toFixed(2)}/mi</div></td>
+      <td>${typeBadge}</td>
+      <td><strong>${d.home_terminal}</strong></td>
+      <td>${d.current_terminal}</td>
+      <td>${assignHtml}</td>
+      <td><span class="badge ${stCls}">${statusText}</span></td>
+      <td style="font-size:11px;">
+        <div>11h: <strong>${formatHosMinutes(hos.driveRemMin)}</strong> · 14h: <strong>${formatHosMinutes(hos.windowRemMin)}</strong></div>
+        <div class="muted">Break: ${formatHosMinutes(hos.breakRemMin)} · 70h/8d: ${formatHosMinutes(hos.cycleRemMin)}</div>
+      </td>
+      <td><button class="btn btn-danger btn-sm dismiss-drv-btn" data-id="${d.id}" ${d.status !== 'Available' ? 'disabled' : ''}>Dismiss</button></td>
+    </tr>`;
+  }).join('');
+
   const bodyHtml = isVehicles
     ? `
       <div class="table-wrap">
@@ -148,11 +196,19 @@ export function renderFleetView(container, ctx) {
           <tbody>${rows || '<tr><td colspan="8" class="muted">No equipment acquired yet. Visit Dealer to add units.</td></tr>'}</tbody>
         </table>
       </div>`
-    : `
+    : isParts
+      ? `
       <div class="table-wrap">
         <table>
           <thead><tr><th>Part &amp; Code</th><th>Type</th><th>Compatible Trailers</th><th>Weight</th><th>Fuel Savings</th><th>Qty</th><th>Unit Price (Ref)</th></tr></thead>
           <tbody>${partRows || '<tr><td colspan="7" class="muted">No parts in inventory yet. Visit <strong>Dealer → Parts &amp; Accessories</strong> to purchase.</td></tr>'}</tbody>
+        </table>
+      </div>`
+      : `
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Driver</th><th>Type</th><th>Home</th><th>Location</th><th>Assigned Tractor</th><th>Status</th><th>HOS Clocks</th><th>Actions</th></tr></thead>
+          <tbody>${driverRows || '<tr><td colspan="8" class="muted">No drivers hired yet. Visit <strong>Operations → Hire Drivers</strong> to hire.</td></tr>'}</tbody>
         </table>
       </div>`;
 
@@ -162,13 +218,16 @@ export function renderFleetView(container, ctx) {
         <h2 style="margin:0;white-space:nowrap;">Fleet Management</h2>
         <div style="display:flex;gap:8px;flex-shrink:0;white-space:nowrap;">
           <button id="fleetVehiclesBtn" class="btn ${isVehicles ? 'btn-primary' : 'btn-secondary'}">Vehicles</button>
-          <button id="fleetPartsBtn" class="btn ${!isVehicles ? 'btn-primary' : 'btn-secondary'}">Parts Inventory</button>
+          <button id="fleetPartsBtn" class="btn ${isParts ? 'btn-primary' : 'btn-secondary'}">Parts Inventory</button>
+          <button id="fleetDriversBtn" class="btn ${isDrivers ? 'btn-primary' : 'btn-secondary'}">Drivers (${drivers.length})</button>
         </div>
       </div>
       <p class="muted" style="margin:8px 0 10px;">
         ${isVehicles
           ? 'Tractors and Trailers have independent locations and statuses. Edit any Unit # inline and click <strong>Save #</strong> anytime. Equipment locations are locked to real dispatches; use <strong>Operations → Equipment Repositioning</strong> to move empty units.'
-          : 'Global company parts inventory. Move an eligible Dry Van / Reefer into <strong>Maintenance</strong> to install or remove Side Skirts.'}
+          : isParts
+            ? 'Global company parts inventory. Move an eligible Dry Van / Reefer into <strong>Maintenance</strong> to install or remove Side Skirts.'
+            : 'HOS clocks are bound strictly to each driver (11h drive / 14h window / 30m break after 8h / 70h-8d cycle). <strong>Local</strong> drivers slip-seat Day Cabs at their home terminal; <strong>OTR</strong> drivers stay assigned 1:1 to a Sleeper.'}
       </p>
       ${bodyHtml}
     </div>
@@ -192,6 +251,41 @@ export function renderFleetView(container, ctx) {
   container.querySelector('#fleetPartsBtn')?.addEventListener('click', () => {
     fleetMode = 'parts';
     renderFleetView(container, ctx);
+  });
+  container.querySelector('#fleetDriversBtn')?.addEventListener('click', () => {
+    fleetMode = 'drivers';
+    renderFleetView(container, ctx);
+  });
+  container.querySelectorAll('.unbind-drv-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const res = unbindOtrDriver(ctx.repo.state, Number(btn.dataset.id));
+      if (res.error) return ctx.showBanner(res.error, 'error');
+      ctx.repo.persist();
+      ctx.showBanner(`Unbound ${res.driver.name}. Reassign at ${res.driver.current_terminal}.`, 'info');
+      renderFleetView(container, ctx);
+    });
+  });
+  container.querySelectorAll('.assign-drv-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = Number(btn.dataset.id);
+      const sel = container.querySelector(`.assign-drv-sel[data-id="${id}"]`);
+      const trkId = Number(sel?.value || 0);
+      if (!trkId) return ctx.showBanner('Select a Sleeper tractor first.', 'error');
+      const res = assignOtrDriverToTractor(ctx.repo.state, id, trkId);
+      if (res.error) return ctx.showBanner(res.error, 'error');
+      ctx.repo.persist();
+      ctx.showBanner(`Assigned ${res.driver.name} to ${res.tractor.unit_number}.`, 'success');
+      renderFleetView(container, ctx);
+    });
+  });
+  container.querySelectorAll('.dismiss-drv-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const res = dismissDriver(ctx.repo.state, Number(btn.dataset.id));
+      if (res.error) return ctx.showBanner(res.error, 'error');
+      ctx.repo.persist();
+      ctx.showBanner(`Dismissed ${res.dismissed.name}.`, 'info');
+      renderFleetView(container, ctx);
+    });
   });
 
   container.querySelectorAll('.rename-btn').forEach((btn) => {

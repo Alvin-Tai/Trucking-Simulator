@@ -1,5 +1,6 @@
 import { formatMinutes, buildTractorTerminalStops } from '../../services/engineService.js';
 import { formatSimClock, formatDurationShort, getTractorLiveState, getOrderLiveState, canCancelActiveDispatch } from '../../services/clockService.js';
+import { formatRestingLiveLines } from '../../services/hosService.js';
 import { formatUsd, getOpsMode, setOpsMode, ensureRepoLegsInitialized } from './opsShared.js';
 import { initMap } from './opsMapLayer.js';
 
@@ -73,7 +74,9 @@ function buildActiveDispatchesInnerHtml(ctx) {
       const st = getTractorLiveState(plan, tid, simTime);
       const liveRoad = st.phase === 'Driving' ? getLiveLegInfo(tid) : null;
       const closureSt = (st.phase === 'Driving' && ctx.dispatchClosureStatus) ? (ctx.dispatchClosureStatus.get(tid) || null) : null;
-      return { tNum, st, liveRoad, closureSt };
+      const drvMatch = (ctx.repo.state.drivers || []).find((d) => Number(d.assigned_tractor_id) === Number(tid) && Number(d.hos_rest_until_min || 0) > simTime);
+      const restInfo = drvMatch ? { reason: drvMatch.hos_rest_reason || '10h Off-Duty', locationText: drvMatch.hos_rest_location || '', untilMin: drvMatch.hos_rest_until_min } : null;
+      return { tNum, st, liveRoad, closureSt, restInfo };
     });
 
     const phaseCounts = {};
@@ -127,18 +130,25 @@ function buildActiveDispatchesInnerHtml(ctx) {
           <table>
             <thead><tr><th>Tractor</th><th>Live Phase</th><th>Trailer</th>${isFreight ? '<th>Orders</th>' : ''}<th>Progress</th><th>Next Milestone</th></tr></thead>
             <tbody>
-              ${tractorRows.map(({ tNum, st, liveRoad, closureSt }) => {
-                const badgeHtml = closureSt?.status === 'detouring'
+              ${tractorRows.map(({ tNum, st, liveRoad, closureSt, restInfo }) => {
+                const restingFormatted = restInfo ? formatRestingLiveLines(restInfo) : null;
+                const badgeHtml = restingFormatted
+                  ? `<span class="badge badge-info">${escapeHtml(restingFormatted.badge)}</span>`
+                  : closureSt?.status === 'detouring'
                   ? `<span class="badge ${st.badgeCls}">${st.label}</span> <span class="badge badge-warn" style="margin-left:4px;">Detouring</span>`
                   : closureSt?.status === 'holding'
                     ? `<span class="badge badge-warn">Holding</span>`
                     : closureSt?.status === 'trapped'
                       ? `<span class="badge badge-danger">Trapped</span>`
                       : `<span class="badge ${st.badgeCls}">${st.label}</span>`;
-                const subNote = closureSt
-                  ? `${closureSt.highway} (${closureSt.direction}) · ${closureSt.reason}${closureSt.end_min != null ? ` · Est. ${formatSimClock(closureSt.end_min, false)}` : ''}`
-                  : (liveRoad?.pos?.text || '');
-                const wxLine = liveRoad?.weatherText ? `<div class="muted" style="font-size:11px;margin-top:2px;">Weather: ${escapeHtml(liveRoad.weatherText)}</div>` : '';
+                const subNote = restingFormatted
+                  ? restingFormatted.line1
+                  : (closureSt
+                    ? `${closureSt.highway} (${closureSt.direction}) · ${closureSt.reason}${closureSt.end_min != null ? ` · Est. ${formatSimClock(closureSt.end_min, false)}` : ''}`
+                    : (liveRoad?.pos?.text || ''));
+                const wxLine = restingFormatted
+                  ? (restingFormatted.line2 ? `<div class="muted" style="font-size:11px;margin-top:2px;">${escapeHtml(restingFormatted.line2)}</div>` : '')
+                  : (liveRoad?.weatherText ? `<div class="muted" style="font-size:11px;margin-top:2px;">Weather: ${escapeHtml(liveRoad.weatherText)}</div>` : '');
                 return `<tr>
                 <td><strong>${tNum}</strong></td>
                 <td>${badgeHtml}${subNote ? `<div class="muted" style="font-size:11px;margin-top:3px;">${escapeHtml(subNote)}</div>` : ''}${wxLine}</td>
