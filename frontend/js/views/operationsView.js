@@ -650,7 +650,7 @@ export function renderOperationsView(container, ctx) {
     if (farOrders.length > 0) {
       const maxWait = Math.max(...farOrders.map((o) => o.pickup_at_min - nowMin));
       const ok = window.confirm(
-        `Earliest pickup for ${farOrders.map((o) => o.load_id).join(', ')} is in ${formatDurationShort(maxWait)}.\nStarting dispatch now will lock the assigned tractor(s) and trailer(s) early. Continue?`
+        `Earliest pickup for ${farOrders.map((o) => o.load_id).join(', ')} is in ${formatDurationShort(maxWait)}.\nThis dispatch will be saved as Scheduled and only reserve that future time window — assigned tractor(s), trailer(s), and driver(s) stay Available for non-conflicting fill-in runs until 15m before start. Continue?`
       );
       if (!ok) return;
     }
@@ -660,7 +660,11 @@ export function renderOperationsView(container, ctx) {
       planOptions = [];
       selectedOptionIdx = 0;
       setOpsMode('active');
-      ctx.showBanner(`Started ${started.plan_code} at ${formatSimClock(started.started_at_min)}. Assigned units are now In Transit.`, 'success');
+      if (started.status === 'Scheduled') {
+        ctx.showBanner(`Scheduled ${started.plan_code} (starts ${formatSimClock(started.start_at_min)}). Equipment and driver remain Available until 15m before start.`, 'success');
+      } else {
+        ctx.showBanner(`Started ${started.plan_code} at ${formatSimClock(started.started_at_min)}. Assigned units are now In Transit.`, 'success');
+      }
       ctx.renderAll();
     } catch (err) {
       ctx.showBanner(err.message, 'error');

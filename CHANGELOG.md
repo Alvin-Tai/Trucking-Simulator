@@ -1,5 +1,9 @@
 # Changelog
 
+## V7.3.1 (2026-12-31)
+- **Fix Stale Pre-Lock Prompt & Banner (`operationsView.js`)**: Updated the legacy `farOrders` confirmation dialog and post-start success banner to reflect Option B `reserved_windows` scheduling (`Scheduled` plans only reserve the future time window and keep assigned tractor(s), trailer(s), and driver(s) `Available` until 15m before start).
+- **Version Bump**: `?v=7.3.1` in `frontend/index.html` and `frontend/js/workers/dispatch-worker.js`, `7.3.1` in `package.json`. UI badge remains **`V7`**.
+
 ## V7.3.0 (2026-12-31)
 - **Option B — TMS `reserved_windows` Timeline Schedule (`scheduleService.js`, `storeRepo.js`)**: Future-pickup dispatches starting beyond `sim_time_min + 15m` are saved as `Scheduled` and reserve `[start_min, end_min]` windows on tractors, trailers, and drivers while keeping them `Available` for non-conflicting fill-in runs. Added `15m` turnaround conflict validation, automatic promotion (`Scheduled` → `In Progress`) when the pre-trip window arrives (or `Delayed Start` if delayed by a prior trip), and cleanup on cancel.
 - **Realistic Tiered Load Board (`loadBoardService.js`, `opsLoadBoardPanel.js`, `operationsView.js`)**: Expanded Load Board pool from `17–21` to **`35–45`** loads with a front-loaded 3-tier `0–18h` pickup horizon (`0–3h` `40%` / TTL `20–90m`, `3–8h` `35%` / TTL `45–120m`, `8–18h` `25%` / TTL `90–240m`). Added `#lbFilterWindow` quick filter (`All` / `0–3h` / `3–8h` / `8–18h`) and `Scheduled` / `Delayed Start` badges with countdowns in `opsActivePanel.js`.

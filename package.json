@@ -1,8 +1,8 @@
 {
   "name": "trucking-simulator-v1",
-  "version": "7.3.0",
+  "version": "7.3.1",
   "private": true,
-  "description": "US Trucking Company Management & Dispatch Simulator (V7.3.0)",
+  "description": "US Trucking Company Management & Dispatch Simulator (V7.3.1)",
   "type": "module",
   "scripts": {
     "start": "node scripts/serve.js",
