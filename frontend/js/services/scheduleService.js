@@ -45,6 +45,8 @@ export function addReservedWindow(entity, win) {
     start_min: Number(win.start_min),
     end_min: Number(win.end_min),
     origin_terminal: win.origin_terminal || null,
+    first_loaded_origin: win.first_loaded_origin || null,
+    first_loaded_start_min: win.first_loaded_start_min != null ? Number(win.first_loaded_start_min) : null,
     destination_terminal: win.destination_terminal || null,
   });
   entity.reserved_windows.sort((a, b) => Number(a.start_min) - Number(b.start_min));
@@ -77,6 +79,7 @@ export function computePlanWindow(plan, fallbackNowMin = 0) {
 
 export const FILL_IN_MAX_DEADHEAD_MI = 100; // Standard US deadhead radius (mi)
 export const FILL_IN_BUFFER_MIN = 30;       // User-locked turnaround buffer (min)
+export const FILL_IN_EST_AVG_SPEED_MPH = 45; // Real CA effective truck avg speed (grades/traffic/city)
 
 function safeRoadMiles(routing, fromTerm, toTerm) {
   if (!fromTerm || !toTerm) return Infinity;
@@ -140,9 +143,9 @@ export function evaluateFillInLoad({ load, tractor, plan, nowSimMin = 0, routing
   }
 
   const origToTargetMiles = safeRoadMiles(routing, origTerm, targetTerm);
-  const avgSpeed = Math.max(25, Number(settings?.default_avg_speed_mph ?? 55));
+  const avgSpeed = FILL_IN_EST_AVG_SPEED_MPH;
   const minPhys = typeof minPhysFn === 'function'
-    ? Math.max(0, Number(minPhysFn(load, settings)) || 0)
+    ? Math.max(0, Number(minPhysFn(load, { ...(settings || {}), default_avg_speed_mph: avgSpeed })) || 0)
     : Math.round((Number(load.road_distance_miles || 0) / avgSpeed) * 60) + 60;
   const dhAfterDriveMin = dhAfterMiles > 0 ? Math.round((dhAfterMiles / avgSpeed) * 60) : 0;
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## V7.4.1 (2027-01-01)
+- **Sync `tractor_schedules`, `order_schedules`, and `post_trip_*` with HOS Rest Stops (`storeRepo.js`)**: Fixed the mismatch where a Sleeper resting in transit (e.g., `10h Off-Duty` between `FRS → SF`) shifted `plan.end_at_min` while `By Order` (`Delivered 100%`), `By Tractor` (`100% Completed`), and `Fleet` (`Done · PLN-0050`) still read unshifted timestamps. Same sync applied on `Delayed Start` promotion.
+- **Match Reserved Plan `45 mph` Effective Speed & Empty-Reposition Replacement (`scheduleService.js`, `storeRepo.js`)**:
+  - Updated Fill-In load ETA estimation speed to **`45 mph`** (`FILL_IN_EST_AVG_SPEED_MPH = 45`) reflecting realistic California truck effective speed.
+  - Stored `first_loaded_start_min` on `reserved_windows`; `storeRepo.startDispatch()` now allows a player-chosen Fill-In trip to replace a `Scheduled` plan's leading empty reposition window when ending within **`100 mi`** of `first_loaded_origin` and finishing **`>= 30m`** before `first_loaded_start_min` (fixing false `reserved schedule conflict` blocks).
+- **Version Bump**: `?v=7.4.1` in `frontend/index.html` and `frontend/js/workers/dispatch-worker.js`, `7.4.1` in `package.json`. UI badge remains **`V7`**.
+
 ## V7.4.0 (2027-01-01)
 - **Regional Fill-In Load Matching (`scheduleService.js`, `storeRepo.js`, `opsLoadBoardPanel.js`, `operationsView.js`)**:
   - Player-driven **Match Reserved Plan** filter (`#lbFilterMatchPlan`) on the Load Board (never auto-accepts or auto-dispatches).

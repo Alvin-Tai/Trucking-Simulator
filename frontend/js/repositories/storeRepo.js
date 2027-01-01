@@ -8,6 +8,7 @@ import { migrateStateIfNeeded } from './migrations.js';
 import {
   SCHEDULE_PRE_DISPATCH_BUFFER_MIN,
   FILL_IN_MAX_DEADHEAD_MI,
+  FILL_IN_BUFFER_MIN,
   hasScheduleConflict,
   addReservedWindow,
   removeReservedWindow,
@@ -1362,10 +1363,14 @@ export class StoreRepository {
       const simDrv = simDrvById.get(realDrv.id);
       const priorShift = Number(shiftByDriverId.get(realDrv.id) || 0);
       if (priorShift > 0) {
+        if (trip.pre_trip_start_min != null) trip.pre_trip_start_min = Number(trip.pre_trip_start_min) + priorShift;
+        if (trip.pre_trip_end_min != null) trip.pre_trip_end_min = Number(trip.pre_trip_end_min) + priorShift;
         if (trip.load_start_min != null) trip.load_start_min = Number(trip.load_start_min) + priorShift;
         if (trip.start_min != null) trip.start_min = Number(trip.start_min) + priorShift;
         if (trip.arrive_min != null) trip.arrive_min = Number(trip.arrive_min) + priorShift;
         if (trip.end_min != null) trip.end_min = Number(trip.end_min) + priorShift;
+        if (trip.post_trip_start_min != null) trip.post_trip_start_min = Number(trip.post_trip_start_min) + priorShift;
+        if (trip.post_trip_end_min != null) trip.post_trip_end_min = Number(trip.post_trip_end_min) + priorShift;
       }
       const legStart = Number(trip.start_min ?? clk.sim_time_min);
       const driveMin = Math.max(0, Math.round(Number(trip.drive_min ?? ((trip.arrive_min ?? legStart) - legStart)) || 0));
@@ -1386,24 +1391,59 @@ export class StoreRepository {
         trip.hos_extra_rest_min = res.extraRestMin;
         if (trip.arrive_min != null) trip.arrive_min = Number(trip.arrive_min) + res.extraRestMin;
         if (trip.end_min != null) trip.end_min = Number(trip.end_min) + res.extraRestMin;
+        if (trip.post_trip_start_min != null) trip.post_trip_start_min = Number(trip.post_trip_start_min) + res.extraRestMin;
+        if (trip.post_trip_end_min != null) trip.post_trip_end_min = Number(trip.post_trip_end_min) + res.extraRestMin;
         shiftByDriverId.set(realDrv.id, priorShift + res.extraRestMin);
       }
       trip.hos_end_snapshot = res.endHos;
       Object.assign(simDrv, res.endHos);
-      const tEnd = Number(trip.end_min ?? trip.arrive_min ?? maxEndMin);
+      const tEnd = Number(trip.post_trip_end_min ?? trip.end_min ?? trip.arrive_min ?? maxEndMin);
       if (tEnd > maxEndMin) maxEndMin = tEnd;
+    }
+    // V7.4.1: Keep tractor_schedules & order_schedules strictly synchronized when HOS rest stops shift trips
+    const hasAnyHosShift = sortedForHos.some((t) => Number(t.hos_extra_rest_min || 0) > 0);
+    if (hasAnyHosShift) {
+      for (const ts of anchored.tractor_schedules || []) {
+        const tTrips = sortedForHos.filter((t) => t.tractor_unit_id === ts.tractor_unit_id);
+        if (tTrips.length > 0) {
+          let tsEnd = Number(ts.end_min || 0);
+          for (let li = 0; li < Math.min(tTrips.length, (ts.legs || []).length); li++) {
+            const srcT = tTrips[li];
+            const dstL = ts.legs[li];
+            for (const k of ['pre_trip_start_min', 'pre_trip_end_min', 'load_start_min', 'start_min', 'arrive_min', 'end_min', 'post_trip_start_min', 'post_trip_end_min']) {
+              if (srcT[k] != null) dstL[k] = srcT[k];
+            }
+            const legEnd = Number(dstL.post_trip_end_min ?? dstL.end_min ?? 0);
+            if (legEnd > tsEnd) tsEnd = legEnd;
+          }
+          ts.end_min = tsEnd;
+        }
+      }
+    }
+    if (hasAnyHosShift) for (const os of anchored.order_schedules || []) {
+      const oTrips = sortedForHos.filter((t) => (t.order_ids || []).includes(os.load_id) || (t.carried_order_ids || []).includes(os.load_id));
+      const lastTrip = oTrips[oTrips.length - 1];
+      if (lastTrip?.end_min != null) {
+        if (Number(lastTrip.end_min) > Number(os.delivery_min || 0)) {
+          os.delivery_min = Number(lastTrip.end_min);
+        }
+        if (Number(lastTrip.end_min) > Number(os.eta_min || 0)) {
+          os.eta_min = Number(lastTrip.end_min);
+        }
+      }
+      if (Array.isArray(os.legs)) {
+        for (let li = 0; li < Math.min(oTrips.length, os.legs.length); li++) {
+          for (const k of ['load_start_min', 'start_min', 'arrive_min', 'end_min']) {
+            if (oTrips[li][k] != null) os.legs[li][k] = oTrips[li][k];
+          }
+        }
+      }
     }
     if (maxEndMin > Number(anchored.end_at_min || 0)) {
       const addedTotal = maxEndMin - Number(anchored.end_at_min || clk.sim_time_min);
       anchored.end_at_min = maxEndMin;
       if (anchored.makespan_min != null) {
         anchored.makespan_min = Math.round(Number(anchored.makespan_min) + addedTotal);
-      }
-      for (const os of anchored.order_schedules || []) {
-        const lastTrip = sortedForHos.filter((t) => (t.carried_order_ids || []).includes(os.load_id)).pop();
-        if (lastTrip?.end_min != null && Number(lastTrip.end_min) > Number(os.eta_min || 0)) {
-          os.eta_min = Number(lastTrip.end_min);
-        }
       }
     }
 
@@ -1422,7 +1462,25 @@ export class StoreRepository {
       if (u) {
         const cf = hasScheduleConflict(u, planWin.startMin, planWin.endMin, SCHEDULE_PRE_DISPATCH_BUFFER_MIN);
         if (cf) {
-          throw new Error(`Tractor ${u.unit_number} has a reserved schedule conflict with ${cf.plan_code}.`);
+          // V7.4.1: Allow a Fill-In load to replace a Scheduled plan's leading empty reposition window
+          // if the fill-in ends within 100 mi of first_loaded_origin and arrives >= 30m before first_loaded_start_min.
+          const targetAnchor = cf.first_loaded_origin || cf.origin_terminal;
+          const loadedStart = Number(cf.first_loaded_start_min ?? cf.start_min);
+          let dhMi = Infinity;
+          if (thisEndTerm && targetAnchor) {
+            if (thisEndTerm === targetAnchor) dhMi = 0;
+            else if (opts.routing && typeof opts.routing.getDistance === 'function') {
+              try { dhMi = Number(opts.routing.getDistance(thisEndTerm, targetAnchor)?.distance_miles); } catch { dhMi = Infinity; }
+            }
+          }
+          const dhDriveMin = (Number.isFinite(dhMi) && dhMi > 0) ? Math.round((dhMi / 45) * 60) : 0;
+          const canReplaceEmpty = cf.first_loaded_start_min != null
+            && Number.isFinite(dhMi)
+            && dhMi <= FILL_IN_MAX_DEADHEAD_MI + 1e-6
+            && (planWin.endMin + dhDriveMin + FILL_IN_BUFFER_MIN) <= loadedStart + 1e-6;
+          if (!canReplaceEmpty) {
+            throw new Error(`Tractor ${u.unit_number} has a reserved schedule conflict with ${cf.plan_code}.`);
+          }
         }
         // V7.4.0: Allow fill-in run ending at reservation origin/pickup OR within fixed 100 mi deadhead radius
         const nextWin = (u.reserved_windows || []).find((w) => Number(w.start_min) >= planWin.endMin);
@@ -1500,6 +1558,7 @@ export class StoreRepository {
         end_min: planWin.endMin,
         origin_terminal: firstTrip.origin_terminal || null,
         first_loaded_origin: firstLoaded.origin_terminal || null,
+        first_loaded_start_min: Number(firstLoaded.load_start_min ?? firstLoaded.start_min ?? planWin.startMin),
         destination_terminal: lastTrip.destination_terminal || null,
       };
       for (const drv of assignedDriverByTractor.values()) addReservedWindow(drv, winPayload);
@@ -1645,8 +1704,22 @@ export class StoreRepository {
                   if (tr[k] != null && Number.isFinite(Number(tr[k]))) tr[k] = Number(tr[k]) + delayShift;
                 }
               }
+              for (const ts of plan.tractor_schedules || []) {
+                if (ts.end_min != null) ts.end_min = Number(ts.end_min) + delayShift;
+                for (const leg of ts.legs || []) {
+                  for (const k of ['pre_trip_start_min', 'pre_trip_end_min', 'load_start_min', 'start_min', 'arrive_min', 'end_min', 'post_trip_start_min', 'post_trip_end_min']) {
+                    if (leg[k] != null && Number.isFinite(Number(leg[k]))) leg[k] = Number(leg[k]) + delayShift;
+                  }
+                }
+              }
               for (const os of plan.order_schedules || []) {
                 if (os.eta_min != null) os.eta_min = Number(os.eta_min) + delayShift;
+                if (os.delivery_min != null) os.delivery_min = Number(os.delivery_min) + delayShift;
+                for (const leg of os.legs || []) {
+                  for (const k of ['load_start_min', 'start_min', 'arrive_min', 'end_min']) {
+                    if (leg[k] != null && Number.isFinite(Number(leg[k]))) leg[k] = Number(leg[k]) + delayShift;
+                  }
+                }
               }
             }
             for (const id of tIds) {

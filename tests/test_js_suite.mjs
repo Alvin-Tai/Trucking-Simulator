@@ -1915,7 +1915,8 @@ function testV450PostTripInspection() {
   assert.ok(ptStop && ptStop.wait_min === 15, 'Expected Post-Trip stop row with 15 min');
 
   const active = repo.startDispatch(planWithPost, baseTs);
-  const midPost = lastTrip.post_trip_start_min + 7.5;
+  const activeLast = active.trips[active.trips.length - 1];
+  const midPost = activeLast.post_trip_start_min + 7.5;
   const liveBadge = getLiveUnitActivity(tractors[0], repo.state.active_dispatches, midPost);
   assert.ok(liveBadge && liveBadge.text.startsWith('Post-Trip Check'), `Expected Post-Trip Check badge, got ${liveBadge?.text}`);
   assert.equal(canCancelActiveDispatch(active, midPost), false);
