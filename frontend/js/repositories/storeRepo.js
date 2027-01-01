@@ -1,4 +1,5 @@
 import { findEligibleDriverForTractor, syncDriverRestResets, formatDefaultDriverCode } from '../services/driverService.js';
+import { applyJitRepositionBackschedule } from '../services/engine/timing.js';
 import { HOS_MAX_DRIVE_MIN, HOS_MAX_WINDOW_MIN, HOS_CYCLE_LIMIT_MIN, HOS_REST_RESET_MIN, HOS_RESTART_MIN, getCycleUsedMin, buildAbsoluteRestStopsForLeg, isShortHaulEligible } from '../services/hosService.js';
 import { generateSimulatedVin } from '../services/vinService.js';
 import { anchorPlanToSimTime, findNextEventMin, computeAnchoredSimTime, canCancelActiveDispatch } from '../services/clockService.js';
@@ -1405,17 +1406,30 @@ export class StoreRepository {
       }
     }
 
+    // V7.3.4: Just-in-Time back-schedule leading empty reposition legs ahead of future pickups
+    applyJitRepositionBackschedule(anchored.trips, 30);
+
     // V7.3.0: Option B TMS reserved_windows check & future pre-plan scheduling
     const planWin = computePlanWindow(anchored, clk.sim_time_min);
     const isFutureScheduled = planWin.startMin > (clk.sim_time_min + SCHEDULE_PRE_DISPATCH_BUFFER_MIN);
 
-    // Check reserved window conflicts for all assigned tractors, trailers, and drivers
+    // Check reserved window conflicts & geographic continuity for all assigned tractors, trailers, and drivers
+    const thisLastTrip = sortedForHos[sortedForHos.length - 1] || (anchored.trips || [])[0] || {};
+    const thisEndTerm = thisLastTrip.destination_terminal || null;
     for (const id of tractorIds) {
       const u = this.state.equipment_units.find((x) => x.id === id);
       if (u) {
         const cf = hasScheduleConflict(u, planWin.startMin, planWin.endMin, SCHEDULE_PRE_DISPATCH_BUFFER_MIN);
         if (cf) {
           throw new Error(`Tractor ${u.unit_number} has a reserved schedule conflict with ${cf.plan_code}.`);
+        }
+        // V7.3.4: Prevent teleporting — a fill-in run finishing before a reserved plan must end at that plan's origin or first loaded pickup
+        const nextWin = (u.reserved_windows || []).find((w) => Number(w.start_min) >= planWin.endMin);
+        if (nextWin && thisEndTerm) {
+          const okTerms = new Set([nextWin.origin_terminal, nextWin.first_loaded_origin].filter(Boolean));
+          if (okTerms.size > 0 && !okTerms.has(thisEndTerm)) {
+            throw new Error(`Tractor ${u.unit_number} cannot end at ${thisEndTerm} before reserved plan ${nextWin.plan_code} starting at ${[...okTerms].join('/')}.`);
+          }
         }
       }
     }
@@ -1467,11 +1481,13 @@ export class StoreRepository {
       // Reserve time window only — keep equipment & drivers Available for non-conflicting fill-in runs!
       const firstTrip = sortedForHos[0] || (anchored.trips || [])[0] || {};
       const lastTrip = sortedForHos[sortedForHos.length - 1] || firstTrip;
+      const firstLoaded = sortedForHos.find((t) => (t.leg_type || 'Loaded') === 'Loaded') || firstTrip;
       const winPayload = {
         plan_code: planCode,
         start_min: planWin.startMin,
         end_min: planWin.endMin,
         origin_terminal: firstTrip.origin_terminal || null,
+        first_loaded_origin: firstLoaded.origin_terminal || null,
         destination_terminal: lastTrip.destination_terminal || null,
       };
       for (const drv of assignedDriverByTractor.values()) addReservedWindow(drv, winPayload);
@@ -1606,6 +1622,21 @@ export class StoreRepository {
           if (tractorsFree && trailersFree && driversFree) {
             plan.status = 'In Progress';
             plan.delayed_start = false;
+            plan.delayed_reason = null;
+            // V7.3.4: If promoted late due to a prior run/maintenance, shift plan timestamps forward (no time teleport)
+            const delayShift = Math.max(0, Math.round(nowSim - (win.startMin - SCHEDULE_PRE_DISPATCH_BUFFER_MIN)));
+            if (delayShift > 0) {
+              plan.start_at_min = Number(plan.start_at_min ?? win.startMin) + delayShift;
+              if (plan.end_at_min != null) plan.end_at_min = Number(plan.end_at_min) + delayShift;
+              for (const tr of plan.trips || []) {
+                for (const k of ['pre_trip_start_min', 'pre_trip_end_min', 'load_start_min', 'start_min', 'arrive_min', 'end_min']) {
+                  if (tr[k] != null && Number.isFinite(Number(tr[k]))) tr[k] = Number(tr[k]) + delayShift;
+                }
+              }
+              for (const os of plan.order_schedules || []) {
+                if (os.eta_min != null) os.eta_min = Number(os.eta_min) + delayShift;
+              }
+            }
             for (const id of tIds) {
               const u = this.state.equipment_units.find((x) => x.id === id);
               if (u) {
@@ -1640,6 +1671,20 @@ export class StoreRepository {
             }
           } else {
             plan.delayed_start = true;
+            const blockers = [];
+            for (const id of tIds) {
+              const u = this.state.equipment_units.find((x) => x.id === id);
+              if (u && u.status !== 'Available') blockers.push(`${u.unit_number} (${u.status})`);
+            }
+            for (const id of trIds) {
+              const u = this.state.equipment_units.find((x) => x.id === id);
+              if (u && u.status !== 'Available') blockers.push(`${u.unit_number} (${u.status})`);
+            }
+            for (const id of dIds) {
+              const d = (this.state.drivers || []).find((x) => Number(x.id) === id);
+              if (d && d.status !== 'Available') blockers.push(`${d.driver_code || d.name} (${d.status})`);
+            }
+            plan.delayed_reason = blockers.length > 0 ? `Waiting: ${blockers.join(', ')}` : 'Waiting for equipment/driver';
           }
         }
         stillActive.push(plan);

@@ -1,5 +1,12 @@
 # Changelog
 
+## V7.3.4 (2027-01-01)
+- **Just-in-Time Empty Reposition Back-Scheduling (`timing.js`, `storeRepo.js`)**: Added `applyJitRepositionBackschedule()` so leading `Empty`/`Bobtail` reposition legs ahead of a future loaded pickup (e.g., `LA → SAC` ahead of a `+16h` SAC pickup) shift forward to arrive `30m` before loading begins instead of leaving immediately and waiting 9+ hours idle.
+- **`Delayed Start` Timestamp Shift & Dynamic Blocker Reason (`storeRepo.js`, `opsActivePanel.js`)**: When a delayed `Scheduled` plan finally promotes to `In Progress`, all plan/trip/order-ETA timestamps shift forward by the actual delay (no time teleportation). Records exact blocking resource/status (`Waiting: TRK-001 (In Maintenance)`) and unifies `badge-bad` → `badge-danger`.
+- **Geographic Continuity Guard (`storeRepo.js`)**: Fill-in trips completing ahead of a reserved window must end at either the reservation's `origin_terminal` or `first_loaded_origin`, preventing physical teleportation across terminals.
+- **Tests (`tests/test_js_suite.mjs`)**: Added `testV734JitAndScheduleFixes` (**`60/60 PASS`**).
+- **Version Bump**: `?v=7.3.4` in `frontend/index.html` and `frontend/js/workers/dispatch-worker.js`, `7.3.4` in `package.json`. UI badge remains **`V7`**.
+
 ## V7.3.3 (2026-12-31)
 - **Fix `Scheduled` Status Overwrite & Early Pre-Trip (`storeRepo.js`, `opsActivePanel.js`)**:
   - Moved `...anchored` before explicit `status`/`start_at_min` fields in `storeRepo.startDispatch()` so `anchored.status` no longer overwrites `'Scheduled'` (which previously caused `Scheduled` dispatches to render without their badge and immediately fall into `Pre-Trip Check`).

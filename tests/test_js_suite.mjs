@@ -3172,3 +3172,38 @@ async function testV732SimTimePreTripDedupe() {
   console.log('[PASS] testV732SimTimePreTripDedupe (fresh=15m, same=0m, swapTrailer=5m, newDriver=15m, 10hReset=15m, nextDay=15m)');
 }
 await testV732SimTimePreTripDedupe();
+
+async function testV734JitAndScheduleFixes() {
+  const { applyJitRepositionBackschedule } = await import('../frontend/js/services/engine/timing.js');
+  const trips = [
+    {
+      tractor_unit_id: 1,
+      leg_type: 'Empty',
+      origin_terminal: 'LA',
+      destination_terminal: 'SAC',
+      pre_trip_start_min: 0,
+      pre_trip_end_min: 15,
+      start_min: 15,
+      arrive_min: 435,
+      end_min: 435,
+    },
+    {
+      tractor_unit_id: 1,
+      leg_type: 'Loaded',
+      origin_terminal: 'SAC',
+      destination_terminal: 'OAK',
+      load_start_min: 1000,
+      start_min: 1030,
+      arrive_min: 1120,
+      end_min: 1150,
+    },
+  ];
+  const shifted = applyJitRepositionBackschedule(trips, 30);
+  assert.strictEqual(shifted, 1);
+  // Empty leg should now arrive at 1000 - 30 = 970 (shift = +535m)
+  assert.strictEqual(trips[0].arrive_min, 970);
+  assert.strictEqual(trips[0].pre_trip_start_min, 535);
+  assert.strictEqual(trips[0].pre_trip_end_min, 550);
+  console.log(`[PASS] testV734JitAndScheduleFixes (jitShift=${trips[0].jit_shifted_min}m, newStart=${trips[0].pre_trip_start_min}, arrive=${trips[0].arrive_min})`);
+}
+await testV734JitAndScheduleFixes();

@@ -161,7 +161,7 @@ function buildActiveDispatchesInnerHtml(ctx) {
                       ? `<span class="badge badge-danger">Trapped</span>`
                       : `<span class="badge ${st.badgeCls}">${st.label}</span>`;
                 const subNote = isPlanScheduled
-                  ? (plan.delayed_start ? 'Waiting for equipment/driver from prior run' : 'Reserved window · Available for short fill-in')
+                  ? (plan.delayed_start ? (plan.delayed_reason || 'Waiting for equipment/driver from prior run') : 'Reserved window · Available for short fill-in')
                   : restingFormatted
                   ? restingFormatted.line1
                   : (closureSt
@@ -202,7 +202,7 @@ function buildActiveDispatchesInnerHtml(ctx) {
             <strong>${plan.plan_code}</strong>
             <span class="badge ${isFreight ? 'badge-info' : 'badge-warn'}" style="margin-left:6px;">${plan.plan_kind}</span>
             ${plan.status === 'Scheduled'
-              ? `<span class="badge ${plan.delayed_start ? 'badge-bad' : 'badge-ok'}" style="margin-left:6px;">${plan.delayed_start ? 'Delayed Start' : 'Scheduled'}</span>`
+              ? `<span class="badge ${plan.delayed_start ? 'badge-danger' : 'badge-ok'}" style="margin-left:6px;">${plan.delayed_start ? 'Delayed Start' : 'Scheduled'}</span>`
               : ''}
             <span class="muted" style="margin-left:8px;font-size:12px;">${plan.status === 'Scheduled'
               ? `Starts in ${formatDurationShort(Math.max(0, Math.round(Number(plan.start_at_min || 0) - simTime)))} · Reserved`

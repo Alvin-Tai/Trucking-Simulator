@@ -832,3 +832,46 @@ export function evaluateManualRepositionPlan({ legs, tractorsInput, trailersInpu
     recommended_rejects: []
   };
 }
+
+
+export const JIT_ARRIVAL_BUFFER_MIN = 30;
+
+/**
+ * V7.3.4 Just-in-Time back-scheduling for leading Empty/Bobtail reposition legs:
+ * If a tractor's first leg is empty reposition followed by a loaded pickup with idle wait > bufferMin,
+ * shift the empty leg forward so the tractor arrives bufferMin before loading begins (no 9h yard wait).
+ */
+export function applyJitRepositionBackschedule(trips, bufferMin = JIT_ARRIVAL_BUFFER_MIN) {
+  if (!Array.isArray(trips) || trips.length < 2) return 0;
+  const buf = Math.max(0, Math.round(Number(bufferMin) || 0));
+  const byTractor = new Map();
+  for (const t of trips) {
+    if (t?.tractor_unit_id == null) continue;
+    if (!byTractor.has(t.tractor_unit_id)) byTractor.set(t.tractor_unit_id, []);
+    byTractor.get(t.tractor_unit_id).push(t);
+  }
+  let shiftedCount = 0;
+  for (const list of byTractor.values()) {
+    list.sort((a, b) => Number(a.start_min ?? a.load_start_min ?? 0) - Number(b.start_min ?? b.load_start_min ?? 0));
+    const first = list[0];
+    const second = list[1];
+    if (!first || !second) continue;
+    const firstType = first.leg_type || (first.is_empty_reposition ? (first.trailer_unit_id != null ? 'Empty' : 'Bobtail') : 'Loaded');
+    const secondType = second.leg_type || (second.is_empty_reposition ? (second.trailer_unit_id != null ? 'Empty' : 'Bobtail') : 'Loaded');
+    if (firstType === 'Loaded' || secondType !== 'Loaded') continue;
+    const firstEnd = Number(first.end_min ?? first.arrive_min);
+    const secondStart = Number(second.load_start_min ?? second.start_min);
+    if (!Number.isFinite(firstEnd) || !Number.isFinite(secondStart)) continue;
+    const idleGap = secondStart - firstEnd;
+    if (idleGap <= buf) continue;
+    const shift = Math.round(idleGap - buf);
+    for (const k of ['pre_trip_start_min', 'pre_trip_end_min', 'load_start_min', 'start_min', 'arrive_min', 'end_min']) {
+      if (first[k] != null && Number.isFinite(Number(first[k]))) {
+        first[k] = Number(first[k]) + shift;
+      }
+    }
+    first.jit_shifted_min = (Number(first.jit_shifted_min) || 0) + shift;
+    shiftedCount++;
+  }
+  return shiftedCount;
+}
