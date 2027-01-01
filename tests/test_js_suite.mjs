@@ -3207,3 +3207,60 @@ async function testV734JitAndScheduleFixes() {
   console.log(`[PASS] testV734JitAndScheduleFixes (jitShift=${trips[0].jit_shifted_min}m, newStart=${trips[0].pre_trip_start_min}, arrive=${trips[0].arrive_min})`);
 }
 await testV734JitAndScheduleFixes();
+
+async function testV740FillInLoadMatching() {
+  const { evaluateFillInLoad, FILL_IN_MAX_DEADHEAD_MI, FILL_IN_BUFFER_MIN } = await import('../frontend/js/services/scheduleService.js');
+  const { computeLoadMinPhysicalMin } = await import('../frontend/js/services/loadBoardService.js');
+  assert.strictEqual(FILL_IN_MAX_DEADHEAD_MI, 100);
+  assert.strictEqual(FILL_IN_BUFFER_MIN, 30);
+
+  const matrix = JSON.parse(fs.readFileSync('data/mileage_ca_matrix.json', 'utf8'));
+  const routing = new RoutingService(matrix);
+  const settings = JSON.parse(fs.readFileSync('data/default_settings.json', 'utf8'));
+  const tractor = { id: 1, unit_number: 'T06', current_terminal: 'LA', status: 'Available' };
+  const plan = {
+    plan_code: 'PLN-0051',
+    status: 'Scheduled',
+    start_at_min: 1000,
+    trips: [{ tractor_unit_id: 1, leg_type: 'Loaded', origin_terminal: 'SAC', destination_terminal: 'LA', load_start_min: 1000, start_min: 1030 }],
+  };
+
+  const makeLoad = (dest, dist) => ({
+    board_id: `LB-${dest}`,
+    origin_terminal: 'LA',
+    destination_terminal: dest,
+    road_distance_miles: dist,
+    earliest_pickup_min: 0,
+    required_trailer_type: 'Dry Van',
+  });
+
+  const sacRes = evaluateFillInLoad({ load: makeLoad('SAC', 380), tractor, plan, nowSimMin: 0, routing, settings, minPhysFn: computeLoadMinPhysicalMin });
+  assert.strictEqual(sacRes.ok, true);
+  assert.strictEqual(sacRes.dh_after_miles, 0);
+  assert.strictEqual(sacRes.saved_deadhead_miles, 380);
+
+  const stkRes = evaluateFillInLoad({ load: makeLoad('STK', 335), tractor, plan, nowSimMin: 0, routing, settings, minPhysFn: computeLoadMinPhysicalMin });
+  assert.strictEqual(stkRes.ok, true);
+  assert.strictEqual(stkRes.dh_after_miles, 48);
+
+  const oakRes = evaluateFillInLoad({ load: makeLoad('OAK', 370), tractor, plan, nowSimMin: 0, routing, settings, minPhysFn: computeLoadMinPhysicalMin });
+  assert.strictEqual(oakRes.ok, true);
+  assert.strictEqual(oakRes.dh_after_miles, 81.1);
+
+  const sfRes = evaluateFillInLoad({ load: makeLoad('SF', 382), tractor, plan, nowSimMin: 0, routing, settings, minPhysFn: computeLoadMinPhysicalMin });
+  assert.strictEqual(sfRes.ok, true);
+  assert.strictEqual(sfRes.dh_after_miles, 93.3);
+
+  const frsRes = evaluateFillInLoad({ load: makeLoad('FRS', 220), tractor, plan, nowSimMin: 0, routing, settings, minPhysFn: computeLoadMinPhysicalMin });
+  assert.strictEqual(frsRes.ok, false);
+  assert.strictEqual(frsRes.reason, 'outside_radius');
+
+  // Tight window failing 30m buffer must be rejected
+  const tightPlan = { ...plan, start_at_min: 480, trips: [{ ...plan.trips[0], load_start_min: 480 }] };
+  const tightRes = evaluateFillInLoad({ load: makeLoad('SAC', 380), tractor, plan: tightPlan, nowSimMin: 0, routing, settings, minPhysFn: computeLoadMinPhysicalMin });
+  assert.strictEqual(tightRes.ok, false);
+  assert.strictEqual(tightRes.reason, 'insufficient_time');
+
+  console.log(`[PASS] testV740FillInLoadMatching (SAC=0mi, STK=48mi, OAK=81.1mi, SF=93.3mi, FRS=rejected, tight30m=rejected)`);
+}
+await testV740FillInLoadMatching();

@@ -1,15 +1,18 @@
 import { formatSimClock } from '../../services/clockService.js';
 import { formatUsd } from './opsShared.js';
+import { computeLoadMinPhysicalMin } from '../../services/loadBoardService.js';
+import { getScheduledPlansForMatch, evaluateFillInLoad } from '../../services/scheduleService.js';
 
 let lbFilterOrigin = '';
 let lbFilterDest = '';
 let lbFilterType = '';
 let lbFilterTemp = '';
 let lbFilterWindow = '';
+let lbFilterMatchPlan = '';
 let lbSortBy = 'pickup'; // 'pickup' | 'revenue' | 'distance'
 
 export function getLoadBoardFilters() {
-  return { lbFilterOrigin, lbFilterDest, lbFilterType, lbFilterTemp, lbFilterWindow, lbSortBy };
+  return { lbFilterOrigin, lbFilterDest, lbFilterType, lbFilterTemp, lbFilterWindow, lbFilterMatchPlan, lbSortBy };
 }
 
 export function setLoadBoardFilter(key, val) {
@@ -18,11 +21,18 @@ export function setLoadBoardFilter(key, val) {
   else if (key === 'type') lbFilterType = val;
   else if (key === 'temp') lbFilterTemp = val;
   else if (key === 'window') lbFilterWindow = val;
+  else if (key === 'matchPlan') lbFilterMatchPlan = val;
   else if (key === 'sort') lbSortBy = val;
 }
 
 function getFilteredLoadBoardLoads(ctx) {
   const raw = ctx.repo.state.load_board?.loads || [];
+  const nowSim = Number(ctx.repo.state.sim_clock?.sim_time_min || 0);
+  const matchPlans = getScheduledPlansForMatch(ctx.repo.state);
+  const activeMatch = lbFilterMatchPlan ? matchPlans.find((m) => m.plan_code === lbFilterMatchPlan) : null;
+  if (lbFilterMatchPlan && !activeMatch) lbFilterMatchPlan = '';
+  const matchMetaById = new Map();
+
   const filtered = raw.filter((l) => {
     if (lbFilterOrigin && l.origin_terminal !== lbFilterOrigin) return false;
     if (lbFilterDest && l.destination_terminal !== lbFilterDest) return false;
@@ -37,6 +47,19 @@ function getFilteredLoadBoardLoads(ctx) {
       })();
       if (bucket !== lbFilterWindow) return false;
     }
+    if (activeMatch) {
+      const evalRes = evaluateFillInLoad({
+        load: l,
+        tractor: activeMatch.tractor,
+        plan: activeMatch.plan,
+        nowSimMin: nowSim,
+        routing: ctx.routing,
+        settings: ctx.repo.state.settings,
+        minPhysFn: computeLoadMinPhysicalMin,
+      });
+      if (!evalRes.ok) return false;
+      matchMetaById.set(l.board_id, evalRes);
+    }
     return true;
   });
   filtered.sort((a, b) => {
@@ -44,12 +67,12 @@ function getFilteredLoadBoardLoads(ctx) {
     if (lbSortBy === 'distance') return Number(a.road_distance_miles || 0) - Number(b.road_distance_miles || 0);
     return Number(a.earliest_pickup_min || 0) - Number(b.earliest_pickup_min || 0);
   });
-  return filtered;
+  return { loads: filtered, matchMetaById, activeMatch };
 }
 
 function buildLoadBoardRowsHtml(ctx) {
   const nowSim = Number(ctx.repo.state.sim_clock?.sim_time_min || 0);
-  const loads = getFilteredLoadBoardLoads(ctx);
+  const { loads, matchMetaById } = getFilteredLoadBoardLoads(ctx);
   if (loads.length === 0) {
     return '<tr><td colspan="7" class="muted">No matching loads available right now. Adjust filters or wait for the next refresh.</td></tr>';
   }
@@ -86,7 +109,17 @@ function buildLoadBoardRowsHtml(ctx) {
           <strong>${l.commodity}</strong>${Array.isArray(l.market_tags) && l.market_tags.length ? ' ' + l.market_tags.map((t) => `<span class="market-tag">${t}</span>`).join(' ') : ''}
           <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:3px;">${typeBadge} ${classBadge}</div>
         </td>
-        <td><strong>${l.origin_terminal} → ${l.destination_terminal}</strong><div class="muted" style="font-size:11px;">${l.road_distance_miles} mi</div></td>
+        <td><strong>${l.origin_terminal} → ${l.destination_terminal}</strong><div class="muted" style="font-size:11px;">${l.road_distance_miles} mi</div>${(() => {
+          const fm = matchMetaById.get(l.board_id);
+          if (!fm) return '';
+          const slackH = Math.floor(fm.slack_min / 60);
+          const slackM = fm.slack_min % 60;
+          const slackTxt = slackH > 0 ? `${slackH}h ${slackM}m` : `${slackM}m`;
+          const dhTxt = fm.dh_after_miles === 0
+            ? `0 mi DH to ${fm.target_terminal}`
+            : `DH ${fm.dh_after_miles} mi → ${fm.target_terminal}${fm.saved_deadhead_miles > 0 ? ` (saves ${fm.saved_deadhead_miles} mi)` : ''}`;
+          return `<div style="margin-top:3px;"><span class="badge badge-ok" style="font-size:10px;">${dhTxt} · Slack ${slackTxt}</span></div>`;
+        })()}</td>
         <td>${cargoTxt}<div class="muted" style="font-size:11px;">Value: $${Number(l.declared_value_usd || 0).toLocaleString()}</div></td>
         <td style="font-size:12px;">${formatSimClock(l.earliest_pickup_min)}<br/><span class="muted">Due ${formatSimClock(l.delivery_due_min)}</span></td>
         <td><strong>${formatUsd(l.revenue_usd)}</strong><div class="muted" style="font-size:11px;">$${rpm}/mi</div></td>
@@ -150,6 +183,14 @@ export function buildLoadBoardCardHtml(ctx) {
             <option value="Ambient" ${lbFilterTemp === 'Ambient' ? 'selected' : ''}>Ambient</option>
             <option value="Chilled" ${lbFilterTemp === 'Chilled' ? 'selected' : ''}>Chilled</option>
             <option value="Frozen" ${lbFilterTemp === 'Frozen' ? 'selected' : ''}>Frozen</option>
+          </select>
+          <select id="lbFilterMatchPlan" style="padding:4px 8px;font-size:12px;">
+            <option value="">Match Plan: Off</option>
+            ${getScheduledPlansForMatch(ctx.repo.state).map((m) => {
+              const inMin = Math.max(0, Math.round(m.target_start_min - nowSim));
+              const inTxt = inMin >= 60 ? `${Math.floor(inMin / 60)}h ${inMin % 60}m` : `${inMin}m`;
+              return `<option value="${m.plan_code}" ${lbFilterMatchPlan === m.plan_code ? 'selected' : ''}>${m.tractor.unit_number} · ${m.plan_code} (${m.target_terminal} in ${inTxt})</option>`;
+            }).join('')}
           </select>
           <select id="lbFilterWindow" style="padding:4px 8px;font-size:12px;">
             <option value="" ${lbFilterWindow === '' ? 'selected' : ''}>All Windows</option>

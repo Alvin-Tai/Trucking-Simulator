@@ -73,3 +73,97 @@ export function computePlanWindow(plan, fallbackNowMin = 0) {
   }
   return { startMin: minStart, endMin: Math.max(minStart, maxEnd) };
 }
+
+
+export const FILL_IN_MAX_DEADHEAD_MI = 100; // Standard US deadhead radius (mi)
+export const FILL_IN_BUFFER_MIN = 30;       // User-locked turnaround buffer (min)
+
+function safeRoadMiles(routing, fromTerm, toTerm) {
+  if (!fromTerm || !toTerm) return Infinity;
+  if (fromTerm === toTerm) return 0;
+  try {
+    if (routing && typeof routing.getDistance === 'function') {
+      const d = Number(routing.getDistance(fromTerm, toTerm)?.distance_miles);
+      if (Number.isFinite(d) && d >= 0) return d;
+    }
+  } catch {
+    return Infinity;
+  }
+  return Infinity;
+}
+
+export function getScheduledPlansForMatch(state) {
+  const active = Array.isArray(state?.active_dispatches) ? state.active_dispatches : [];
+  const units = Array.isArray(state?.equipment_units) ? state.equipment_units : [];
+  const out = [];
+  for (const plan of active) {
+    if (!plan || plan.status !== 'Scheduled') continue;
+    const trips = Array.isArray(plan.trips) ? plan.trips.slice() : [];
+    if (trips.length === 0) continue;
+    trips.sort((a, b) => Number(a.start_min ?? a.load_start_min ?? 0) - Number(b.start_min ?? b.load_start_min ?? 0));
+    const firstLoaded = trips.find((t) => (t.leg_type || 'Loaded') === 'Loaded') || trips[0];
+    const tractor = units.find((u) => u.id === firstLoaded.tractor_unit_id) || units.find((u) => u.id === trips[0].tractor_unit_id);
+    if (!tractor || tractor.status !== 'Available') continue;
+    const targetStartMin = Number(firstLoaded.load_start_min ?? firstLoaded.start_min ?? plan.start_at_min ?? 0);
+    const targetTerm = firstLoaded.origin_terminal || trips[0].origin_terminal;
+    if (!targetTerm) continue;
+    out.push({
+      plan_code: plan.plan_code,
+      plan,
+      tractor,
+      target_terminal: targetTerm,
+      target_start_min: targetStartMin,
+    });
+  }
+  return out;
+}
+
+/**
+ * V7.4.0 Evaluate whether a Load Board offer can serve as a realistic Fill-In load
+ * before a tractor's upcoming Scheduled plan (fixed 100 mi deadhead radius, 30m turnaround buffer).
+ */
+export function evaluateFillInLoad({ load, tractor, plan, nowSimMin = 0, routing, settings, minPhysFn }) {
+  if (!load || !tractor || !plan) return { ok: false, reason: 'missing_input' };
+  const trips = Array.isArray(plan.trips) ? plan.trips.slice() : [];
+  if (trips.length === 0) return { ok: false, reason: 'empty_plan' };
+  trips.sort((a, b) => Number(a.start_min ?? a.load_start_min ?? 0) - Number(b.start_min ?? b.load_start_min ?? 0));
+  const firstLoaded = trips.find((t) => (t.leg_type || 'Loaded') === 'Loaded') || trips[0];
+  const targetTerm = firstLoaded.origin_terminal || trips[0].origin_terminal;
+  const targetStartMin = Number(firstLoaded.load_start_min ?? firstLoaded.start_min ?? plan.start_at_min ?? 0);
+  const origTerm = tractor.current_terminal;
+
+  if (load.origin_terminal !== origTerm) return { ok: false, reason: 'wrong_origin' };
+
+  const dhAfterMiles = safeRoadMiles(routing, load.destination_terminal, targetTerm);
+  if (!Number.isFinite(dhAfterMiles) || dhAfterMiles > FILL_IN_MAX_DEADHEAD_MI + 1e-6) {
+    return { ok: false, reason: 'outside_radius', dhAfterMiles };
+  }
+
+  const origToTargetMiles = safeRoadMiles(routing, origTerm, targetTerm);
+  const avgSpeed = Math.max(25, Number(settings?.default_avg_speed_mph ?? 55));
+  const minPhys = typeof minPhysFn === 'function'
+    ? Math.max(0, Number(minPhysFn(load, settings)) || 0)
+    : Math.round((Number(load.road_distance_miles || 0) / avgSpeed) * 60) + 60;
+  const dhAfterDriveMin = dhAfterMiles > 0 ? Math.round((dhAfterMiles / avgSpeed) * 60) : 0;
+
+  const earliestStart = Math.max(Number(nowSimMin) || 0, Number(load.earliest_pickup_min ?? nowSimMin));
+  const finishWithRepoMin = earliestStart + minPhys + dhAfterDriveMin + FILL_IN_BUFFER_MIN;
+  const slackMin = Math.round(targetStartMin - finishWithRepoMin);
+  if (slackMin < 0) {
+    return { ok: false, reason: 'insufficient_time', slackMin, dhAfterMiles };
+  }
+
+  const savedDeadheadMiles = Number.isFinite(origToTargetMiles)
+    ? Math.max(0, Math.round((origToTargetMiles - dhAfterMiles) * 10) / 10)
+    : 0;
+
+  return {
+    ok: true,
+    target_terminal: targetTerm,
+    dh_after_miles: Math.round(dhAfterMiles * 10) / 10,
+    saved_deadhead_miles: savedDeadheadMiles,
+    orig_to_target_miles: Number.isFinite(origToTargetMiles) ? Math.round(origToTargetMiles * 10) / 10 : null,
+    finish_with_repo_min: finishWithRepoMin,
+    slack_min: slackMin,
+  };
+}

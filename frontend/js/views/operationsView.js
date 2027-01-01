@@ -459,6 +459,7 @@ export function renderOperationsView(container, ctx) {
   bindLbFilter('#lbFilterType', (v) => setLoadBoardFilter('type', v));
   bindLbFilter('#lbFilterTemp', (v) => setLoadBoardFilter('temp', v));
   bindLbFilter('#lbFilterWindow', (v) => setLoadBoardFilter('window', v));
+  bindLbFilter('#lbFilterMatchPlan', (v) => setLoadBoardFilter('matchPlan', v));
   bindLbFilter('#lbSortBy', (v) => setLoadBoardFilter('sort', v || 'pickup'));
 
   container.querySelector('#loadBoardTbody')?.addEventListener('click', (e) => {
@@ -655,7 +656,7 @@ export function renderOperationsView(container, ctx) {
       if (!ok) return;
     }
     try {
-      const started = ctx.repo.startDispatch(currentPlan, Date.now(), { roadGraph: ctx.roadGraph, terminals: ctx.terminals });
+      const started = ctx.repo.startDispatch(currentPlan, Date.now(), { roadGraph: ctx.roadGraph, terminals: ctx.terminals, routing: ctx.routing });
       currentPlan = null;
       planOptions = [];
       selectedOptionIdx = 0;

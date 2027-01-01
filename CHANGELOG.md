@@ -1,5 +1,14 @@
 # Changelog
 
+## V7.4.0 (2027-01-01)
+- **Regional Fill-In Load Matching (`scheduleService.js`, `storeRepo.js`, `opsLoadBoardPanel.js`, `operationsView.js`)**:
+  - Player-driven **Match Reserved Plan** filter (`#lbFilterMatchPlan`) on the Load Board (never auto-accepts or auto-dispatches).
+  - Fixed **`100 mi` deadhead radius** (`FILL_IN_MAX_DEADHEAD_MI = 100`) and **`30 min` turnaround buffer** (`FILL_IN_BUFFER_MIN = 30`). For a `SAC` reservation, `SAC (0 mi)`, `STK (48.0 mi)`, `OAK (81.1 mi)`, and `SF (93.3 mi)` all qualify while `FRS (169.6 mi)` is excluded.
+  - Displays green deadhead-savings & slack badge directly on each matching Load Board row (`DH 48 mi → SAC (saves 332 mi) · Slack ...`).
+  - Relaxed `storeRepo.startDispatch()` geographic continuity guard to allow fill-in trips ending within `100 mi` of the reservation's `first_loaded_origin` / `origin_terminal` when `opts.routing` is supplied.
+- **Tests (`tests/test_js_suite.mjs`)**: Added `testV740FillInLoadMatching` (**`61/61 PASS`**).
+- **Version Bump**: `?v=7.4.0` in `frontend/index.html` and `frontend/js/workers/dispatch-worker.js`, `7.4.0` in `package.json`. UI badge remains **`V7`**.
+
 ## V7.3.4 (2027-01-01)
 - **Just-in-Time Empty Reposition Back-Scheduling (`timing.js`, `storeRepo.js`)**: Added `applyJitRepositionBackschedule()` so leading `Empty`/`Bobtail` reposition legs ahead of a future loaded pickup (e.g., `LA → SAC` ahead of a `+16h` SAC pickup) shift forward to arrive `30m` before loading begins instead of leaving immediately and waiting 9+ hours idle.
 - **`Delayed Start` Timestamp Shift & Dynamic Blocker Reason (`storeRepo.js`, `opsActivePanel.js`)**: When a delayed `Scheduled` plan finally promotes to `In Progress`, all plan/trip/order-ETA timestamps shift forward by the actual delay (no time teleportation). Records exact blocking resource/status (`Waiting: TRK-001 (In Maintenance)`) and unifies `badge-bad` → `badge-danger`.

@@ -7,6 +7,7 @@ import { syncLoadBoardState, computeLoadMinPhysicalMin } from '../services/loadB
 import { migrateStateIfNeeded } from './migrations.js';
 import {
   SCHEDULE_PRE_DISPATCH_BUFFER_MIN,
+  FILL_IN_MAX_DEADHEAD_MI,
   hasScheduleConflict,
   addReservedWindow,
   removeReservedWindow,
@@ -1423,12 +1424,23 @@ export class StoreRepository {
         if (cf) {
           throw new Error(`Tractor ${u.unit_number} has a reserved schedule conflict with ${cf.plan_code}.`);
         }
-        // V7.3.4: Prevent teleporting — a fill-in run finishing before a reserved plan must end at that plan's origin or first loaded pickup
+        // V7.4.0: Allow fill-in run ending at reservation origin/pickup OR within fixed 100 mi deadhead radius
         const nextWin = (u.reserved_windows || []).find((w) => Number(w.start_min) >= planWin.endMin);
         if (nextWin && thisEndTerm) {
           const okTerms = new Set([nextWin.origin_terminal, nextWin.first_loaded_origin].filter(Boolean));
           if (okTerms.size > 0 && !okTerms.has(thisEndTerm)) {
-            throw new Error(`Tractor ${u.unit_number} cannot end at ${thisEndTerm} before reserved plan ${nextWin.plan_code} starting at ${[...okTerms].join('/')}.`);
+            const targetAnchor = nextWin.first_loaded_origin || nextWin.origin_terminal;
+            let dhMi = Infinity;
+            try {
+              if (opts.routing && typeof opts.routing.getDistance === 'function') {
+                dhMi = Number(opts.routing.getDistance(thisEndTerm, targetAnchor)?.distance_miles);
+              }
+            } catch {
+              dhMi = Infinity;
+            }
+            if (!Number.isFinite(dhMi) || dhMi > FILL_IN_MAX_DEADHEAD_MI + 1e-6) {
+              throw new Error(`Tractor ${u.unit_number} cannot end at ${thisEndTerm} (>${FILL_IN_MAX_DEADHEAD_MI} mi from ${targetAnchor}) before reserved plan ${nextWin.plan_code}.`);
+            }
           }
         }
       }
