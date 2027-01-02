@@ -3364,3 +3364,84 @@ async function testV742GateQueuesConnectorsAndDriverGuard() {
   console.log('[PASS] testV742GateQueuesConnectorsAndDriverGuard (guard=OK, SD=24/7, LB/OAK=dual-shift, inertia=OK, endConn=OK, snapshot=OK, avgSpd=45)');
 }
 await testV742GateQueuesConnectorsAndDriverGuard();
+
+async function testV743FmcsaRealismUpgrades() {
+  const {
+    rollDriverCycleDays,
+    getDriverHosSnapshot,
+    buildAbsoluteRestStopsForLeg,
+    routeHasAdverseConditions,
+    HOS_BREAK_AFTER_MIN,
+    HOS_MAX_DRIVE_MIN,
+    HOS_ADVERSE_EXTRA_MIN,
+  } = await import('../frontend/js/services/hosService.js');
+  const { RoadGraphService } = await import('../frontend/js/services/roadGraphService.js');
+
+  // 1. 8-day rolling cycle recap drops days > 7 days old at midnight
+  const drv = {
+    hos_drive_used_min: 0,
+    hos_window_used_min: 0,
+    hos_since_break_min: 0,
+    hos_cycle_days: [600, 600, 600, 600, 600, 600, 600, 0], // 70h used across 7 days
+    hos_last_cycle_day: 7,
+  };
+  const snapDay8 = getDriverHosSnapshot(drv, 9 * 1440); // advance 2 days
+  assert.strictEqual(snapDay8.cycleUsedMin, 3600, `Expected 3600m after rolling 2 days off, got ${snapDay8.cycleUsedMin}`);
+  const rolled = rollDriverCycleDays(drv, 9 * 1440);
+  assert.strictEqual(rolled, 2);
+  assert.strictEqual(drv.hos_cycle_days[0], 0);
+  assert.strictEqual(drv.hos_cycle_days[2], 600);
+  assert.strictEqual(drv.hos_cycle_days[7], 600);
+
+  // 2. Any >= 30m consecutive non-driving resets 30m break clock (49 CFR § 395.3(a)(3)(ii))
+  const breakDrv = {
+    hos_drive_used_min: 480,
+    hos_window_used_min: 480,
+    hos_since_break_min: 480, // due for 30m break
+    hos_cycle_days: [480, 0, 0, 0, 0, 0, 0, 0],
+    hos_last_cycle_day: 0,
+  };
+  const afterDockRes = buildAbsoluteRestStopsForLeg(breakDrv, 120, 45, 525, { simTimeMin: 525 });
+  assert.strictEqual(afterDockRes.restStops.length, 0, '45m loading should satisfy 30m break requirement');
+  assert.strictEqual(afterDockRes.endHos.hos_since_break_min, 120);
+
+  // 3. Post-drive on-duty (unload + gate queue + post-trip) consumes 14h window & 70h cycle and resets break if >= 30m
+  const postRes = buildAbsoluteRestStopsForLeg(
+    { hos_drive_used_min: 0, hos_window_used_min: 0, hos_since_break_min: 0, hos_cycle_days: [0,0,0,0,0,0,0,0], hos_last_cycle_day: 0 },
+    300, 15, 15, { simTimeMin: 15, onDutyAfterDriveMin: 50 }
+  );
+  assert.strictEqual(postRes.endHos.hos_window_used_min, 365);
+  assert.strictEqual(postRes.endHos.hos_cycle_days[0], 365);
+  assert.strictEqual(postRes.endHos.hos_since_break_min, 0, '50m post-drive non-driving should reset break clock');
+
+  // 4. Adverse Driving Conditions (+2h drive / +2h window, 49 CFR § 395.1(b)(1))
+  const advRes = buildAbsoluteRestStopsForLeg(
+    { hos_drive_used_min: 0, hos_window_used_min: 0, hos_since_break_min: 0, hos_cycle_days: [0,0,0,0,0,0,0,0], hos_last_cycle_day: 0 },
+    HOS_MAX_DRIVE_MIN + 60, 0, 0, { simTimeMin: 0, adverseDriving: true }
+  );
+  assert.strictEqual(advRes.adverseDrivingUsed, true);
+  assert.strictEqual(advRes.restStops.filter((r) => r.reason === '10h Off-Duty').length, 0, 'Adverse +2h avoids 10h reset at 12h drive');
+  assert.strictEqual(advRes.restStops.filter((r) => r.reason === '30m Break').length, 1, '30m break still strictly required after 8h');
+
+  // 5. routeHasAdverseConditions detects severe weather speed drop
+  const advRg = new RoadGraphService().loadFromStates(
+    { states: ['CA'] },
+    [{
+      nodes: [{ id: 'A', lat: 34, lng: -118 }, { id: 'B', lat: 35, lng: -119 }],
+      edges: [{ id: 'E1', from: 'A', to: 'B', length_mi: 60, base_speed_mph: 55, highway: 'I-5', direction: 'NB', weather_speed_mult: 0.72, coords: [[34,-118],[35,-119]] }],
+      terminal_connectors: [],
+    }],
+    []
+  );
+  assert.strictEqual(routeHasAdverseConditions({ edges: [{ id: 'E1' }] }, advRg), true);
+
+  // 6. Rest stop near destination terminal snaps to Terminal <dest>
+  const termRes = buildAbsoluteRestStopsForLeg(
+    { hos_drive_used_min: 650, hos_window_used_min: 650, hos_since_break_min: 0, hos_cycle_days: [650,0,0,0,0,0,0,0], hos_last_cycle_day: 0 },
+    25, 0, 650, { simTimeMin: 650, fromTerminal: 'LA', toTerminal: 'SAC', roadGraph: advRg, terminals: [{ code: 'LA', lat: 34, lng: -118 }, { code: 'SAC', lat: 38.5, lng: -121.5 }] }
+  );
+  assert.ok(termRes.restStops.some((r) => r.location_text === 'Terminal SAC'), `Expected Terminal SAC near destination, got ${JSON.stringify(termRes.restStops)}`);
+
+  console.log(`[PASS] testV743FmcsaRealismUpgrades (8dRecap=OK, 30mNonDrive=OK, odAfter=OK, adverse+2h=${HOS_ADVERSE_EXTRA_MIN}m, nearDest=Terminal)`);
+}
+await testV743FmcsaRealismUpgrades();

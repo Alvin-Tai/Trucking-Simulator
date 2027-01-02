@@ -12,7 +12,7 @@
  * - Fluctuating 5-8 candidate pool per 30-min refresh, deduplicated against active roster
  */
 
-import { HOS_MAX_DRIVE_MIN } from './hosService.js';
+import { HOS_MAX_DRIVE_MIN, rollDriverCycleDays } from './hosService.js';
 import { getActiveReservedWindows } from './scheduleService.js';
 let _driverLexicon = {
   female_ratio: 0.12,
@@ -115,6 +115,7 @@ export function createDriverRecord({
     hos_window_used_min: 0,
     hos_since_break_min: 0,
     hos_cycle_days: [0, 0, 0, 0, 0, 0, 0, 0],
+    hos_last_cycle_day: Math.max(0, Math.floor((Number(hired_at_min) || 0) / 1440)),
     hos_rest_until_min: 0,
     hos_rest_reason: null,
     hos_rest_location: null,
@@ -254,6 +255,7 @@ export function syncDriverRestResets(state, simTimeMin = 0) {
   const now = Math.max(0, Number(simTimeMin) || 0);
   let resetCount = 0;
   for (const d of drivers) {
+    rollDriverCycleDays(d, now);
     const restUntil = Number(d.hos_rest_until_min) || 0;
     if (restUntil > 0 && now >= restUntil) {
       if (d.hos_rest_reason === '34h Restart') {

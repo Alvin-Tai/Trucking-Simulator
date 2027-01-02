@@ -1,6 +1,6 @@
-# Session Handoff — Trucking Simulator V7.4.2
+# Session Handoff — Trucking Simulator V7.4.3
 
-- **Current Version**: **`V7.4.2`** (`Schema v22`, `js/app.js?v=7.4.1`, UI header badge displays major version **`V7`** only).
+- **Current Version**: **`V7.4.3`** (`Schema v22`, `js/app.js?v=7.4.1`, UI header badge displays major version **`V7`** only).
 - **Road Graph (`data/roads/states/ca.json`)**: **`496` nodes / `1,076` directed edges** (`8` CA terminals, `20` rest areas, `10` tractors, `8` trailers, `128` commodities, `20` holidays, `16` CA microclimate regions).
 - **Verified Tests (2026-12-30)**: JS integration **`54/54 PASS`**, C11 core (`core/`, synced through `V6.2.4`) **`17/17 PASS`** (zero warnings under `-std=c11 -O2 -Wall -Wextra -Werror`), SQLite migration **`PASS`**.
 - **Environment Target**: macOS Intel (`x86_64`) + VS Code + Python 3 / Node.js 18+ (`bash start.command` or `npm start`).

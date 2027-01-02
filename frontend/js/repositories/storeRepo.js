@@ -1,7 +1,7 @@
 import { findEligibleDriverForTractor, syncDriverRestResets, formatDefaultDriverCode } from '../services/driverService.js';
 import { applyJitRepositionBackschedule } from '../services/engine/timing.js';
 import { getTerminalQueueWait } from '../services/terminalGateService.js';
-import { HOS_MAX_DRIVE_MIN, HOS_MAX_WINDOW_MIN, HOS_CYCLE_LIMIT_MIN, HOS_REST_RESET_MIN, HOS_RESTART_MIN, getCycleUsedMin, buildAbsoluteRestStopsForLeg, isShortHaulEligible } from '../services/hosService.js';
+import { HOS_MAX_DRIVE_MIN, HOS_MAX_WINDOW_MIN, HOS_CYCLE_LIMIT_MIN, HOS_REST_RESET_MIN, HOS_RESTART_MIN, getCycleUsedMin, rollDriverCycleDays, routeHasAdverseConditions, buildAbsoluteRestStopsForLeg, isShortHaulEligible } from '../services/hosService.js';
 import { generateSimulatedVin } from '../services/vinService.js';
 import { anchorPlanToSimTime, findNextEventMin, computeAnchoredSimTime, canCancelActiveDispatch } from '../services/clockService.js';
 import { syncLoadBoardState, computeLoadMinPhysicalMin } from '../services/loadBoardService.js';
@@ -1345,7 +1345,23 @@ export class StoreRepository {
       }
     }
 
-    // V7.1.0: Schedule real in-transit legal rest stops along route using ca_rest_areas.json
+    // V7.4.2: Arrival Queue Snapshot — lock origin/dest gate queue wait BEFORE HOS calculation
+    // so subsequent 10-min terminal queue updates never mutate in-progress trips or cause progress jumps.
+    if (this.state.terminal_queues?.queues) {
+      for (const trip of anchored.trips || []) {
+        if ((trip.leg_type || 'Loaded') !== 'Loaded') continue;
+        if (trip.origin_gate_queue_min == null) {
+          const origRef = Number(trip.load_start_min ?? trip.start_min ?? clk.sim_time_min);
+          trip.origin_gate_queue_min = getTerminalQueueWait(this.state, trip.origin_terminal, origRef);
+        }
+        if (trip.dest_gate_queue_min == null) {
+          const destRef = Number(trip.arrive_min ?? trip.end_min ?? clk.sim_time_min);
+          trip.dest_gate_queue_min = getTerminalQueueWait(this.state, trip.destination_terminal, destRef);
+        }
+      }
+    }
+
+    // V7.1.0 / V7.4.3: Schedule real in-transit legal rest stops along actual highway route
     const tmList = Array.isArray(opts.terminals) && opts.terminals.length > 0 ? opts.terminals : (this.terminals || []);
     const simDrvById = new Map();
     const shiftByDriverId = new Map();
@@ -1379,14 +1395,29 @@ export class StoreRepository {
         ? Math.max(0, Math.round(legStart - Number(trip.load_start_min)))
         : 0;
       const shortHaul = isShortHaulEligible(realDrv, trip.origin_terminal, [trip.destination_terminal], tmList);
+      let routePath = null;
+      if (opts.roadGraph && typeof opts.roadGraph.findShortestPath === 'function' && trip.origin_terminal && trip.destination_terminal && trip.origin_terminal !== trip.destination_terminal) {
+        try { routePath = opts.roadGraph.findShortestPath(trip.origin_terminal, trip.destination_terminal, { mode: 'time' }); } catch { routePath = null; }
+      }
+      const adverseDriving = routeHasAdverseConditions(routePath, opts.roadGraph || null);
+      const odAfter = Math.max(
+        0,
+        Math.round(Number(trip.unload_min || 0) + Math.max(0, Number(trip.post_trip_end_min ?? 0) - Number(trip.post_trip_start_min ?? 0)))
+      );
       const res = buildAbsoluteRestStopsForLeg(simDrv, driveMin, odBefore, legStart, {
         isShortHaulExempt: shortHaul,
+        onDutyAfterDriveMin: odAfter,
+        adverseDriving,
+        routePath,
         simTimeMin: legStart,
         roadGraph: opts.roadGraph || null,
         terminals: tmList,
         fromTerminal: trip.origin_terminal,
         toTerminal: trip.destination_terminal,
       });
+      if (res.adverseDrivingUsed) {
+        trip.hos_adverse_driving = true;
+      }
       if (res.restStops.length > 0) {
         trip.hos_rest_stops = res.restStops;
         trip.hos_extra_rest_min = res.extraRestMin;
@@ -1445,22 +1476,6 @@ export class StoreRepository {
       anchored.end_at_min = maxEndMin;
       if (anchored.makespan_min != null) {
         anchored.makespan_min = Math.round(Number(anchored.makespan_min) + addedTotal);
-      }
-    }
-
-    // V7.4.2: Arrival Queue Snapshot — lock origin/dest gate queue wait at dispatch commit time
-    // so subsequent 10-min terminal queue updates never mutate in-progress trips or cause progress jumps.
-    if (this.state.terminal_queues?.queues) {
-      for (const trip of anchored.trips || []) {
-        if ((trip.leg_type || 'Loaded') !== 'Loaded') continue;
-        if (trip.origin_gate_queue_min == null) {
-          const origRef = Number(trip.load_start_min ?? trip.start_min ?? clk.sim_time_min);
-          trip.origin_gate_queue_min = getTerminalQueueWait(this.state, trip.origin_terminal, origRef);
-        }
-        if (trip.dest_gate_queue_min == null) {
-          const destRef = Number(trip.arrive_min ?? trip.end_min ?? clk.sim_time_min);
-          trip.dest_gate_queue_min = getTerminalQueueWait(this.state, trip.destination_terminal, destRef);
-        }
       }
     }
 
@@ -1925,6 +1940,8 @@ export class StoreRepository {
             d.hos_window_used_min = st.endHos.hos_window_used_min;
             d.hos_since_break_min = st.endHos.hos_since_break_min;
             d.hos_cycle_days = [...st.endHos.hos_cycle_days];
+            d.hos_last_cycle_day = st.endHos.hos_last_cycle_day ?? Math.max(0, Math.floor(nowSim / 1440));
+            rollDriverCycleDays(d, nowSim);
           } else {
             d.hos_drive_used_min = Math.round((Number(d.hos_drive_used_min) || 0) + st.driveMin);
             d.hos_window_used_min = Math.round((Number(d.hos_window_used_min) || 0) + st.onDutyMin);

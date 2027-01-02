@@ -1,5 +1,14 @@
 # Changelog
 
+## V7.4.3 (2027-01-02)
+- **FMCSA HOS Realism Upgrades (49 CFR § 395, excl. Sleeper Berth Split & PC/YM)**:
+  - **8-Day Rolling Cycle Recap (`rollDriverCycleDays`, `hos_last_cycle_day`)**: Automatically rolls `hos_cycle_days` right past midnight so old work hours drop off on day 8 instead of accumulating forever.
+  - **30-Minute Break via Any Consecutive Non-Driving (`49 CFR § 395.3(a)(3)(ii)`)**: Loading, unloading, gate queues, and `post-trip` lasting `>= 30 min` reset `hos_since_break_min` to `0`.
+  - **14h Window & Post-Drive On-Duty (`onDutyAfterDriveMin`)**: Unloading, `dest_gate_queue_min`, and `post-trip` consume the 14h window and 70h/8d cycle accurately; Arrival Queue Snapshot locking moved ahead of HOS calculation in `storeRepo.startDispatch()`.
+  - **Adverse Driving Conditions Exception (`49 CFR § 395.1(b)(1)`)**: `routeHasAdverseConditions()` enables `+2h` driving (`13h`) and `+2h` window (`16h`) on severe weather/incident routes while strictly keeping the 30m break and 70h/8d cycle.
+  - **Highway-Path Rest Area Lookup & Terminal Proximity**: `buildAbsoluteRestStopsForLeg()` / `planHosRestStopsForLeg()` now interpolate along `roadGraph` actual route geometry (`routePath`) and snap rest stops to `Terminal <dest>` when within `20 min` or `>= 92%` of destination.
+- **Verification**: `63/63 PASS` (`node tests/test_js_suite.mjs`), `node --check` clean on all modified modules.
+
 ## V7.4.2 (2027-01-02)
 - **Dynamic Terminal Gate Queue & Operating Hours (`terminalGateService.js`, `app.js`, `loadBoardService.js`, `opsMapLayer.js`)**:
   - Synced every `10` sim minutes alongside live traffic (`TERMINAL_QUEUE_TICK_MINUTES = 10`) with physical inertia (`EMA + ±10 min` max step per tick).
