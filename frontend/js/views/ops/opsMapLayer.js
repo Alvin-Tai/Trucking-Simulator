@@ -1,5 +1,6 @@
 import { TRAFFIC_COLORS, worseTrafficState, getTrafficSummary, getEffectiveEdgeSpeedInfo } from '../../services/trafficService.js';
 import { formatSimClock } from '../../services/clockService.js';
+import { getTerminalGateStatus, getTerminalQueueWait, getTerminalQueueLevel } from '../../services/terminalGateService.js';
 
 let leafletMap = null;
 let trafficLayerGroup = null;
@@ -703,7 +704,16 @@ export function initMap(mapEl, ctx) {
           weight: t.is_hq ? 2.0 : 1.5
         })
           .addTo(leafletMap)
-          .bindPopup(`<strong>${t.code} — ${t.name}</strong>${t.logistics_zone ? `<br/>${t.logistics_zone}` : ''}<br/>Active Units: ${count}`);
+          .bindPopup(() => {
+            const simNow = Number(ctx.repo?.state?.sim_clock?.sim_time_min ?? 0);
+            const g = getTerminalGateStatus(t.code, simNow);
+            const qMin = getTerminalQueueWait(ctx.repo?.state, t.code, simNow);
+            const qLvl = getTerminalQueueLevel(qMin, g.isOpen);
+            const gateLine = g.isOpen
+              ? `Gate Queue: <strong>~${qMin} min</strong> (${qLvl.label})`
+              : `Gate Status: <strong>${g.label}</strong>`;
+            return `<strong>${t.code} — ${t.name}</strong>${t.logistics_zone ? `<br/>${t.logistics_zone}` : ''}<br/>Hours: ${g.hoursLabel}<br/>${gateLine}<br/>Active Units: ${count}`;
+          });
         if (t.is_hq && typeof m.bringToFront === 'function') m.bringToFront();
       }
       return;

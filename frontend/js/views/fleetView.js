@@ -1,6 +1,7 @@
 import { getLiveUnitActivity } from '../services/clockService.js';
 import { getPmStatus, getTruPmStatus } from './maintenanceView.js';
 import { getLiveDriverHosAt, formatHosMinutes } from '../services/hosService.js';
+import { getActiveReservedWindows } from '../services/scheduleService.js';
 import { assignOtrDriverToTractor, unbindOtrDriver, dismissDriver, updateDriverCode, formatDefaultDriverCode } from '../services/driverService.js';
 
 let fleetMode = 'vehicles'; // 'vehicles' | 'parts' | 'drivers'
@@ -154,6 +155,8 @@ export function renderFleetView(container, ctx) {
       ? '<span class="badge badge-info">OTR</span>'
       : '<span class="badge badge-ok">Local</span>';
     const statusText = hos.isResting ? 'Resting' : (hos.liveStatus || d.status || 'Available');
+    const hasReserved = getActiveReservedWindows(d).length > 0;
+    const canModifyDriver = d.status === 'Available' && !hasReserved;
     const stCls = statusText === 'Available' ? 'badge-ok' : statusText === 'Resting' ? 'badge-info' : 'badge-warn';
     const assignedTrk = d.assigned_tractor_id != null
       ? allTractors.find((t) => Number(t.id) === Number(d.assigned_tractor_id))
@@ -162,7 +165,7 @@ export function renderFleetView(container, ctx) {
     let assignHtml = '<span class="muted">Slip-Seat (Day Cab)</span>';
     if (d.type === 'OTR') {
       if (assignedTrk) {
-        assignHtml = `<strong>${assignedTrk.unit_number}</strong> <button class="btn btn-secondary btn-sm unbind-drv-btn" data-id="${d.id}" ${d.status !== 'Available' ? 'disabled' : ''}>Unbind</button>`;
+        assignHtml = `<strong>${assignedTrk.unit_number}</strong> <button class="btn btn-secondary btn-sm unbind-drv-btn" data-id="${d.id}" ${canModifyDriver ? '' : 'disabled'}>Unbind</button>`;
       } else {
         const eligibleSleepers = allTractors.filter((t) => (
           String(t.cab_type || '').toLowerCase().includes('sleeper')
@@ -191,7 +194,7 @@ export function renderFleetView(container, ctx) {
         <div>11h: <strong>${formatHosMinutes(hos.driveRemMin)}</strong> · 14h: <strong>${formatHosMinutes(hos.windowRemMin)}</strong></div>
         <div class="muted">Break: ${formatHosMinutes(hos.breakRemMin)} · 70h/8d: ${formatHosMinutes(hos.cycleRemMin)}</div>
       </td>
-      <td><button class="btn btn-danger btn-sm dismiss-drv-btn" data-id="${d.id}" ${d.status !== 'Available' ? 'disabled' : ''}>Dismiss</button></td>
+      <td><button class="btn btn-danger btn-sm dismiss-drv-btn" data-id="${d.id}" ${canModifyDriver ? '' : 'disabled'}>Dismiss</button></td>
     </tr>`;
   }).join('');
 
@@ -356,6 +359,11 @@ export function updateFleetLiveCells(container, ctx) {
       if (hosCell) {
         hosCell.innerHTML = `<div>11h: <strong>${formatHosMinutes(hos.driveRemMin)}</strong> · 14h: <strong>${formatHosMinutes(hos.windowRemMin)}</strong></div><div class="muted">Break: ${formatHosMinutes(hos.breakRemMin)} · 70h/8d: ${formatHosMinutes(hos.cycleRemMin)}</div>`;
       }
+      const canModify = d.status === 'Available' && !hos.isResting && getActiveReservedWindows(d).length === 0;
+      const unbindBtn = container.querySelector(`.unbind-drv-btn[data-id="${d.id}"]`);
+      if (unbindBtn) unbindBtn.disabled = !canModify;
+      const dismissBtn = container.querySelector(`.dismiss-drv-btn[data-id="${d.id}"]`);
+      if (dismissBtn) dismissBtn.disabled = !canModify;
     }
     return;
   }

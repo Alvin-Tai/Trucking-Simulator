@@ -2,6 +2,7 @@ import { formatMinutes, buildTractorTerminalStops } from '../../services/engineS
 import { formatSimClock, formatDurationShort, getTractorLiveState, getOrderLiveState, canCancelActiveDispatch } from '../../services/clockService.js';
 import { formatRestingLiveLines, getLiveDriverHosAt } from '../../services/hosService.js';
 import { formatUsd, getOpsMode, setOpsMode, ensureRepoLegsInitialized } from './opsShared.js';
+import { getTerminalQueueWait } from '../../services/terminalGateService.js';
 import { initMap } from './opsMapLayer.js';
 
 const activeCardViewMode = {}; // { [planCode]: 'tractor' | 'order' }
@@ -57,7 +58,8 @@ function buildActiveDispatchesInnerHtml(ctx) {
           if (!p) return null;
           const frac = Math.min(1, Math.max(0, (simTime - dep) / (arr - dep)));
           const distMi = p.distance_miles * frac;
-          const pos = roadGraph.describeEdgePosition(p, distMi);
+          const destQueueMin = getTerminalQueueWait(ctx.repo.state, leg.destination_terminal, simTime);
+          const pos = roadGraph.describeEdgePosition(p, distMi, null, destQueueMin);
           const remMin = roadGraph.estimateRemainingMinutes(p, distMi);
           const edgePos = roadGraph.getPositionAlongPath(p, distMi);
           const liveEdge = edgePos?.edge_id ? roadGraph.edges.get(edgePos.edge_id) : null;

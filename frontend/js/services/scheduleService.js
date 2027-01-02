@@ -145,7 +145,7 @@ export function evaluateFillInLoad({ load, tractor, plan, nowSimMin = 0, routing
   const origToTargetMiles = safeRoadMiles(routing, origTerm, targetTerm);
   const avgSpeed = FILL_IN_EST_AVG_SPEED_MPH;
   const minPhys = typeof minPhysFn === 'function'
-    ? Math.max(0, Number(minPhysFn(load, { ...(settings || {}), default_avg_speed_mph: avgSpeed })) || 0)
+    ? Math.max(0, Number(minPhysFn(load, { ...(settings || {}), avg_speed_mph: avgSpeed })) || 0)
     : Math.round((Number(load.road_distance_miles || 0) / avgSpeed) * 60) + 60;
   const dhAfterDriveMin = dhAfterMiles > 0 ? Math.round((dhAfterMiles / avgSpeed) * 60) : 0;
 

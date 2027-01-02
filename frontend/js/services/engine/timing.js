@@ -160,13 +160,19 @@ export function annotatePlanWithTiming(plan, orders, tractorsInput = [], setting
       prevStop.terminal === trip.origin_terminal &&
       prevStop.had_unload_check_in
     );
+    const gateQueuesMap = (settings && settings.terminal_queues && typeof settings.terminal_queues === 'object')
+      ? settings.terminal_queues
+      : null;
+    const originGateQueueMin = (isLoadedLeg && !sameTerminalAfterUnload && gateQueuesMap)
+      ? Math.max(0, Math.round(Number(trip.origin_gate_queue_min ?? gateQueuesMap[trip.origin_terminal] ?? 0) || 0))
+      : 0;
     const loadDockBaseMin = isLoadedLeg && !sameTerminalAfterUnload && (loadPallets > 0 || loadGal > 0 || pickupIds.length > 0)
       ? Math.round(baseDockMin)
       : 0;
     const loadPalletMin = isLoadedLeg
       ? (isTankerLeg ? Math.ceil(loadGal / liquidPumpRateGpm) : Math.round(loadPallets * minPerPallet))
       : 0;
-    const loadMin = isLoadedLeg ? (loadDockBaseMin + loadPalletMin) : 0;
+    const loadMin = isLoadedLeg ? (originGateQueueMin + loadDockBaseMin + loadPalletMin) : 0;
 
     // Pre-load logic: if trailer is already at origin before tractor arrives and cargo is empty,
     // loading begins at startTrl (earliest t = 0). If finished before tractor arrives, tractor only pays drop_hook_minutes.
@@ -220,11 +226,14 @@ export function annotatePlanWithTiming(plan, orders, tractorsInput = [], setting
     const unloadGal = isTankerLeg
       ? dropIds.reduce((sum, oid) => sum + Math.max(0, Number(orderByLoadId.get(oid)?.volume_gal) || 0), 0)
       : 0;
+    const destGateQueueMin = (isLoadedLeg && gateQueuesMap)
+      ? Math.max(0, Math.round(Number(trip.dest_gate_queue_min ?? gateQueuesMap[trip.destination_terminal] ?? 0) || 0))
+      : 0;
     const unloadDockBaseMin = isLoadedLeg && (unloadPallets > 0 || unloadGal > 0 || dropIds.length > 0) ? Math.round(baseDockMin) : 0;
     const unloadPalletMin = isLoadedLeg
       ? (isTankerLeg ? Math.ceil(unloadGal / liquidPumpRateGpm) : Math.round(unloadPallets * minPerPallet))
       : 0;
-    const unloadMin = isLoadedLeg ? (unloadDockBaseMin + unloadPalletMin) : 0;
+    const unloadMin = isLoadedLeg ? (destGateQueueMin + unloadDockBaseMin + unloadPalletMin) : 0;
 
     const endMin = arriveMin + unloadMin + defaultServiceMin;
     const destWaitMin = unloadMin + defaultServiceMin;
@@ -234,6 +243,8 @@ export function annotatePlanWithTiming(plan, orders, tractorsInput = [], setting
     trip.avg_speed_mph_used = (legMiles > 0 && driveMin > 0) ? round2(legMiles / (driveMin / 60)) : avgSpeedMph;
     trip.drive_min = driveMin;
     trip.load_min = loadMin;
+    trip.origin_gate_queue_min = originGateQueueMin;
+    trip.dest_gate_queue_min = destGateQueueMin;
     trip.load_dock_base_min = loadDockBaseMin;
     trip.load_pallet_min = loadPalletMin;
     trip.unload_min = unloadMin;

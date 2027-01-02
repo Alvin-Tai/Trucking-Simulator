@@ -8,6 +8,7 @@
 import { calendarFromAbsDay } from './clockService.js';
 import { getSeasonForMonth, RATE_MULTIPLIER_FLOOR } from './seasonService.js';
 import { getActiveHolidayContext } from './holidayService.js';
+import { snapMinToOpenGate } from './terminalGateService.js';
 
 export const LOAD_BOARD_MIN_SIZE = 35;
 export const LOAD_BOARD_MAX_SIZE = 45;
@@ -309,7 +310,8 @@ export function generateLoadOffer(id, { commodities, routing, terminals, setting
     pickupOffsetMin = randInt(33, 72, rng) * 15;
     ttlMin = randInt(90, 240, rng);
   }
-  const earliestPickupMin = Math.floor(simTimeMin) + pickupOffsetMin;
+  const rawEarliestPickupMin = Math.floor(simTimeMin) + pickupOffsetMin;
+  const earliestPickupMin = snapMinToOpenGate(origin, rawEarliestPickupMin);
 
   const baseLoad = {
     road_distance_miles: miles,
@@ -321,7 +323,8 @@ export function generateLoadOffer(id, { commodities, routing, terminals, setting
   const bufferMin = isLtl
     ? (miles < 200 ? randInt(120, 300, rng) : randInt(240, 600, rng))
     : (miles < 200 ? randInt(60, 240, rng) : randInt(120, 480, rng));
-  const deliveryDueMin = earliestPickupMin + minPhys + roundTo(bufferMin, 15);
+  const rawDeliveryDueMin = earliestPickupMin + minPhys + roundTo(bufferMin, 15);
+  const deliveryDueMin = snapMinToOpenGate(dest, rawDeliveryDueMin);
   const dueInHours = Math.max(1, Math.round(((deliveryDueMin - simTimeMin) / 60) * 100) / 100);
 
   // ttlMin is tiered above by pickup_window_bucket

@@ -1,5 +1,6 @@
 import { findEligibleDriverForTractor, syncDriverRestResets, formatDefaultDriverCode } from '../services/driverService.js';
 import { applyJitRepositionBackschedule } from '../services/engine/timing.js';
+import { getTerminalQueueWait } from '../services/terminalGateService.js';
 import { HOS_MAX_DRIVE_MIN, HOS_MAX_WINDOW_MIN, HOS_CYCLE_LIMIT_MIN, HOS_REST_RESET_MIN, HOS_RESTART_MIN, getCycleUsedMin, buildAbsoluteRestStopsForLeg, isShortHaulEligible } from '../services/hosService.js';
 import { generateSimulatedVin } from '../services/vinService.js';
 import { anchorPlanToSimTime, findNextEventMin, computeAnchoredSimTime, canCancelActiveDispatch } from '../services/clockService.js';
@@ -1444,6 +1445,22 @@ export class StoreRepository {
       anchored.end_at_min = maxEndMin;
       if (anchored.makespan_min != null) {
         anchored.makespan_min = Math.round(Number(anchored.makespan_min) + addedTotal);
+      }
+    }
+
+    // V7.4.2: Arrival Queue Snapshot — lock origin/dest gate queue wait at dispatch commit time
+    // so subsequent 10-min terminal queue updates never mutate in-progress trips or cause progress jumps.
+    if (this.state.terminal_queues?.queues) {
+      for (const trip of anchored.trips || []) {
+        if ((trip.leg_type || 'Loaded') !== 'Loaded') continue;
+        if (trip.origin_gate_queue_min == null) {
+          const origRef = Number(trip.load_start_min ?? trip.start_min ?? clk.sim_time_min);
+          trip.origin_gate_queue_min = getTerminalQueueWait(this.state, trip.origin_terminal, origRef);
+        }
+        if (trip.dest_gate_queue_min == null) {
+          const destRef = Number(trip.arrive_min ?? trip.end_min ?? clk.sim_time_min);
+          trip.dest_gate_queue_min = getTerminalQueueWait(this.state, trip.destination_terminal, destRef);
+        }
       }
     }
 

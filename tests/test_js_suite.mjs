@@ -3265,3 +3265,102 @@ async function testV740FillInLoadMatching() {
   console.log(`[PASS] testV740FillInLoadMatching (SAC=0mi, STK=48mi, OAK=81.1mi, SF=93.3mi, FRS=rejected, tight30m=rejected)`);
 }
 await testV740FillInLoadMatching();
+
+async function testV742GateQueuesConnectorsAndDriverGuard() {
+  const { dismissDriver, unbindOtrDriver } = await import('../frontend/js/services/driverService.js');
+  const {
+    getTerminalGateStatus,
+    snapMinToOpenGate,
+    advanceTerminalQueuesTo,
+    TERMINAL_QUEUE_TICK_MINUTES,
+    MAX_QUEUE_STEP_PER_TICK_MIN,
+  } = await import('../frontend/js/services/terminalGateService.js');
+  const { RoadGraphService } = await import('../frontend/js/services/roadGraphService.js');
+  const { annotatePlanWithTiming } = await import('../frontend/js/services/engine/timing.js');
+  const { evaluateFillInLoad } = await import('../frontend/js/services/scheduleService.js');
+
+  // 1. Driver dismiss/unbind blocked when reserved_windows is non-empty even if Available
+  const mockState = {
+    drivers: [{
+      id: 1, driver_code: 'DRV-01', name: 'Test Driver', status: 'Available',
+      assigned_tractor_id: 10,
+      reserved_windows: [{ plan_code: 'PLN-0099', start_min: 600, end_min: 900 }],
+    }],
+  };
+  const dErr = dismissDriver(mockState, 1);
+  assert.ok(dErr.error && dErr.error.includes('PLN-0099'), 'Expected dismiss blocked by reserved window');
+  const uErr = unbindOtrDriver(mockState, 1);
+  assert.ok(uErr.error && uErr.error.includes('PLN-0099'), 'Expected unbind blocked by reserved window');
+
+  // 2. SD is 24/7 inland hub; LB/OAK have dual-shift marine gates
+  assert.strictEqual(getTerminalGateStatus('SD', 210).isOpen, true);
+  assert.strictEqual(getTerminalGateStatus('SD', 210).hoursLabel, '24/7');
+  assert.strictEqual(getTerminalGateStatus('LB', 210).isOpen, false);          // 03:30 closed
+  assert.strictEqual(getTerminalGateStatus('LB', 1050).state, 'shift_change'); // 17:30 shift change
+  assert.strictEqual(getTerminalGateStatus('LB', 540).isOpen, true);           // 09:00 day gate
+  assert.strictEqual(getTerminalGateStatus('OAK', 1200).isOpen, true);         // 20:00 night gate
+  assert.strictEqual(snapMinToOpenGate('LB', 210), 420);                       // 03:30 -> 07:00
+  assert.strictEqual(snapMinToOpenGate('LB', 1050), 1080);                     // 17:30 -> 18:00
+
+  // 3. 10-min queue inertia prevents abrupt cliff drops
+  const prevSnap = { last_tick_min: 540, queues: { LB: 60, OAK: 45, LA: 25, SD: 15, SAC: 15, STK: 15, FRS: 10, SF: 15 } };
+  const nextRes = advanceTerminalQueuesTo(prevSnap, 540 + TERMINAL_QUEUE_TICK_MINUTES, () => 0.0);
+  assert.strictEqual(nextRes.changed, true);
+  assert.ok(Math.abs(nextRes.snapshot.queues.LB - 60) <= MAX_QUEUE_STEP_PER_TICK_MIN, 'LB step exceeded max inertia');
+
+  // 4. RoadGraph end_connector interpolation & queue-coupled speed label
+  const rg = new RoadGraphService().loadFromStates(
+    { states: ['CA'] },
+    [{
+      nodes: [
+        { id: 'N1', lat: 34.0, lng: -118.0 },
+        { id: 'N2', lat: 34.5, lng: -118.0 },
+      ],
+      edges: [
+        { id: 'E1', from: 'N1', to: 'N2', length_mi: 40, base_speed_mph: 55, highway: 'I-5', direction: 'NB', coords: [[34.0, -118.0], [34.5, -118.0]] },
+      ],
+      terminal_connectors: [
+        { terminal_code: 'LA', entry_node: 'N1', distance_mi: 2, base_speed_mph: 30, label: 'Telegraph Rd', coords: [[33.99, -118.0], [34.0, -118.0]] },
+        { terminal_code: 'SAC', entry_node: 'N2', distance_mi: 2, base_speed_mph: 30, label: 'Harbor Blvd', coords: [[34.5, -118.0], [34.51, -118.0]] },
+      ],
+    }],
+    []
+  );
+  const path = rg.findShortestPath('LA', 'SAC');
+  const startPos = rg.describeEdgePosition(path, 1.0);
+  assert.ok(startPos.text.includes('Local Access (Exiting LA)'), `Unexpected start label: ${startPos.text}`);
+  const endPosCong = rg.describeEdgePosition(path, 43.0, null, 35);
+  assert.ok(endPosCong.edge_id === 'CONN_END_SAC', `Expected CONN_END_SAC, got ${endPosCong.edge_id}`);
+  assert.ok(endPosCong.text.includes('Approaching Terminal (SAC)') && endPosCong.speed_mph === 15, `Unexpected end pos: ${JSON.stringify(endPosCong)}`);
+
+  // 5. Timing integration: locked origin_gate_queue_min & dest_gate_queue_min are added to load_min/unload_min
+  const plan = {
+    trips: [{
+      tractor_unit_id: 1, trailer_unit_id: 2, leg_type: 'Loaded',
+      origin_terminal: 'LA', destination_terminal: 'SAC', distance_miles: 40,
+      order_ids: ['O1'], pickup_ids: ['O1'],
+      origin_gate_queue_min: 12, dest_gate_queue_min: 18,
+    }],
+  };
+  const ordersArr = [{ load_id: 'O1', pallet_count: 5, origin_terminal: 'LA', destination_terminal: 'SAC' }];
+  annotatePlanWithTiming(plan, ordersArr, [{ id: 1, cab_type: 'Sleeper', current_terminal: 'LA' }], { base_dock_minutes: 15, minutes_per_pallet: 2, terminal_queues: { LA: 99, SAC: 99 } });
+  assert.strictEqual(plan.trips[0].origin_gate_queue_min, 12);
+  assert.strictEqual(plan.trips[0].dest_gate_queue_min, 18);
+  assert.strictEqual(plan.trips[0].load_min, 12 + 15 + 10);
+  assert.strictEqual(plan.trips[0].unload_min, 18 + 15 + 10);
+
+  // 6. scheduleService evaluateFillInLoad passes avg_speed_mph (not default_avg_speed_mph)
+  let capturedSpeed = null;
+  evaluateFillInLoad({
+    load: { origin_terminal: 'LA', destination_terminal: 'SAC', road_distance_miles: 380 },
+    tractor: { current_terminal: 'LA' },
+    plan: { start_at_min: 1000, trips: [{ leg_type: 'Loaded', origin_terminal: 'SAC', load_start_min: 1000 }] },
+    routing: { getDistance: () => ({ distance_miles: 0 }) },
+    settings: { avg_speed_mph: 65 },
+    minPhysFn: (_l, s) => { capturedSpeed = s.avg_speed_mph; return 60; },
+  });
+  assert.strictEqual(capturedSpeed, 45, `Expected avg_speed_mph override 45, got ${capturedSpeed}`);
+
+  console.log('[PASS] testV742GateQueuesConnectorsAndDriverGuard (guard=OK, SD=24/7, LB/OAK=dual-shift, inertia=OK, endConn=OK, snapshot=OK, avgSpd=45)');
+}
+await testV742GateQueuesConnectorsAndDriverGuard();

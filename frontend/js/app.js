@@ -9,6 +9,7 @@ import { renderDriversView } from './views/driversView.js';
 import { renderFleetView, updateFleetLiveCells } from './views/fleetView.js';
 import { renderOperationsView, clearOpsPreviews, refreshActiveDispatchesPanel, refreshLoadBoardPanel, refreshTrafficMapLayers } from './views/operationsView.js';
 import { applyTrafficSnapshot, advanceTrafficTo, exportTrafficSnapshot } from './services/trafficService.js';
+import { advanceTerminalQueuesTo, exportTerminalQueueSnapshot } from './services/terminalGateService.js';
 import { advanceRoadworkTo, applyRoadworkToGraph, exportRoadworkSnapshot, getUpstreamSpillbackSet } from './services/roadworkService.js';
 import { formatSimClock, computeNextMonthDeltaMinutes } from './services/clockService.js';
 import { renderMaintenanceView, refreshMaintenanceLivePanel } from './views/maintenanceView.js';
@@ -109,6 +110,10 @@ async function bootstrap() {
       if (res.changed) {
         repo.state.traffic = exportTrafficSnapshot(roadGraph, res.tickMin);
       }
+      const qRes = advanceTerminalQueuesTo(repo.state.terminal_queues, nowSim, Math.random);
+      if (qRes.changed) {
+        repo.state.terminal_queues = exportTerminalQueueSnapshot(qRes.snapshot);
+      }
       const closureEval = evaluateDispatchClosures(
         roadGraph,
         repo.state.active_dispatches || [],
@@ -129,8 +134,8 @@ async function bootstrap() {
             : `${al.tractorLabel} holding ahead of ${al.highway} (${al.direction}) ${al.reason}.`;
         showBanner(msg, al.status === 'trapped' ? 'error' : 'info');
       }
-      const anyChanged = Boolean(res.changed || rwRes.changed || incRes.changed || alertChanged || weatherChanged);
-      if ((rwRes.changed || incRes.changed || alertChanged || res.changed) && persist) repo.save();
+      const anyChanged = Boolean(res.changed || qRes.changed || rwRes.changed || incRes.changed || alertChanged || weatherChanged);
+      if ((rwRes.changed || incRes.changed || alertChanged || res.changed || qRes.changed) && persist) repo.save();
       return { ...res, changed: anyChanged };
     };
     if (repo.state.roadwork && Array.isArray(repo.state.roadwork.events)) {

@@ -13,6 +13,7 @@
  */
 
 import { HOS_MAX_DRIVE_MIN } from './hosService.js';
+import { getActiveReservedWindows } from './scheduleService.js';
 let _driverLexicon = {
   female_ratio: 0.12,
   male_first_names: ['James', 'David', 'Carlos', 'Michael', 'Daniel', 'Marcus'],
@@ -239,6 +240,8 @@ export function dismissDriver(state, driverId) {
   if (idx < 0) return { error: 'Driver not found.' };
   const d = state.drivers[idx];
   if (d.status !== 'Available') return { error: `${d.driver_code || d.name} is currently ${d.status} and cannot be dismissed.` };
+  const resWins = getActiveReservedWindows(d);
+  if (resWins.length > 0) return { error: `${d.driver_code || d.name} has a reserved schedule (${resWins[0].plan_code}) and cannot be dismissed.` };
   state.drivers.splice(idx, 1);
   return { dismissed: d };
 }
@@ -295,6 +298,8 @@ export function unbindOtrDriver(state, driverId) {
   const drv = drivers.find((d) => Number(d.id) === Number(driverId));
   if (!drv) return { error: 'Driver not found.' };
   if (drv.status !== 'Available') return { error: `${drv.driver_code || drv.name} is currently ${drv.status} and cannot be unbound.` };
+  const resWins = getActiveReservedWindows(drv);
+  if (resWins.length > 0) return { error: `${drv.driver_code || drv.name} has a reserved schedule (${resWins[0].plan_code}) and cannot be unbound.` };
   drv.assigned_tractor_id = null;
   return { driver: drv };
 }

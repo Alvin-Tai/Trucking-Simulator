@@ -243,8 +243,9 @@ export class RoadGraphService {
     }
     rem -= startMi;
 
+    const endMi = Number(path.end_connector?.distance_mi || 0);
     for (const e of path.edges) {
-      if (rem <= e.length_mi || e === path.edges[path.edges.length - 1]) {
+      if (rem <= e.length_mi || (endMi <= 0 && e === path.edges[path.edges.length - 1])) {
         const clamped = Math.min(e.length_mi, Math.max(0, rem));
         const f = e.length_mi > 0 ? clamped / e.length_mi : 0;
         const [a, b] = e.coords;
@@ -260,6 +261,21 @@ export class RoadGraphService {
         };
       }
       rem -= e.length_mi;
+    }
+    if (endMi > 0 && path.end_connector) {
+      const clamped = Math.min(endMi, Math.max(0, rem));
+      const f = endMi > 0 ? clamped / endMi : 1;
+      const [a, b] = path.end_connector.coords;
+      return {
+        edge_id: `CONN_END_${path.destination}`,
+        highway: path.end_connector.label || 'Local Connector',
+        direction: 'IN',
+        mile_offset: Math.round(clamped * 10) / 10,
+        lat: a[0] + (b[0] - a[0]) * f,
+        lng: a[1] + (b[1] - a[1]) * f,
+        traffic_state: 'clear',
+        remaining_mi: Math.round(Math.max(0, total - Math.min(total, distanceTraveledMi)) * 10) / 10
+      };
     }
     return null;
   }
@@ -310,15 +326,29 @@ export class RoadGraphService {
   /**
    * Human-readable live road & traffic status for Active Dispatches -> By Tractor.
    */
-  describeEdgePosition(path, distanceTraveledMi, edgeOverrides = null) {
+  describeEdgePosition(path, distanceTraveledMi, edgeOverrides = null, terminalQueueMin = 0) {
     const pos = this.getPositionAlongPath(path, distanceTraveledMi);
     if (!pos) return null;
     if (String(pos.edge_id).startsWith('CONN_')) {
+      const isEnd = String(pos.edge_id).startsWith('CONN_END_');
+      const conn = isEnd ? path.end_connector : path.start_connector;
+      const baseSpd = Math.round(Number(conn?.base_speed_mph || 30));
+      const adjEdge = isEnd ? path.edges?.[path.edges.length - 1] : path.edges?.[0];
+      const liveAdj = adjEdge ? (this.edges.get(adjEdge.id) || adjEdge) : null;
+      const ovAdj = liveAdj && edgeOverrides ? (edgeOverrides.get?.(liveAdj.id) || edgeOverrides[liveAdj.id] || null) : null;
+      const effAdj = liveAdj ? getEffectiveEdgeSpeedInfo(ovAdj ? { ...liveAdj, ...ovAdj } : liveAdj) : null;
+      const queueSlow = isEnd && Number(terminalQueueMin) > 25 ? 0.5 : (isEnd && Number(terminalQueueMin) > 10 ? 0.72 : 1.0);
+      const hwySlow = effAdj?.state === 'congested' ? 0.6 : (effAdj?.state === 'slow' ? 0.8 : 1.0);
+      const mult = Math.min(queueSlow, hwySlow);
+      const effSpd = Math.max(10, Math.round(baseSpd * mult));
+      const stateLabel = mult <= 0.6 ? 'Congested' : (mult < 1.0 ? 'Slow' : 'Free Flow');
+      const roleTag = isEnd ? `Approaching Terminal (${path.destination})` : `Local Access (Exiting ${path.origin})`;
       return {
         ...pos,
-        state_label: 'Free Flow',
-        speed_mph: Math.round(Number(path.start_connector?.base_speed_mph || 30)),
-        text: `${pos.highway} · Local · ~${Math.round(Number(path.start_connector?.base_speed_mph || 30))} mph`
+        traffic_state: stateLabel === 'Congested' ? 'congested' : (stateLabel === 'Slow' ? 'slow' : 'clear'),
+        state_label: stateLabel,
+        speed_mph: effSpd,
+        text: `${roleTag} · ${pos.highway} · ${stateLabel} · ~${effSpd} mph`
       };
     }
     const liveEdge = this.edges.get(pos.edge_id);

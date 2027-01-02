@@ -1,5 +1,22 @@
 # Changelog
 
+## V7.4.2 (2027-01-02)
+- **Dynamic Terminal Gate Queue & Operating Hours (`terminalGateService.js`, `app.js`, `loadBoardService.js`, `opsMapLayer.js`)**:
+  - Synced every `10` sim minutes alongside live traffic (`TERMINAL_QUEUE_TICK_MINUTES = 10`) with physical inertia (`EMA + ±10 min` max step per tick).
+  - Separated street/gate queue wait (`queue_wait_min`) from inside-terminal check-in/dock operations (`base_dock_minutes + minutes_per_pallet`) to prevent double counting.
+  - Real CA profiles: Marine Ports (`LB`, `OAK`) run dual-shift gates (`Day 07:00–17:00 · Night 18:00–03:00`, shift change `17:00–18:00`, closed `03:00–07:00`); Inland Hubs (`LA`, `SD`, `SF`, `SAC`, `STK`, `FRS`) run `24/7`.
+  - Load Board snaps generated pickup and delivery windows to open gate hours via `snapMinToOpenGate()`.
+  - Map terminal marker popups now display operating hours, live gate status (`Open` / `Shift Change (Closed)` / `Closed`), and current queue wait (`~XX min`).
+- **Arrival Queue Snapshot Locking (`engine/timing.js`, `storeRepo.js`)**:
+  - Locked `origin_gate_queue_min` and `dest_gate_queue_min` on new loaded trips at dispatch commit time (reusing `had_unload_check_in` dedup at the same terminal) so subsequent 10-min ticks never mutate in-progress trips or cause progress jumps.
+- **Terminal-to-Highway Connector Fixes & Labels (`roadGraphService.js`, `opsActivePanel.js`)**:
+  - Added missing `end_connector` interpolation (`CONN_END_${dest}`) in `getPositionAlongPath()`.
+  - Added directional labels (`Local Access (Exiting ...)` / `Approaching Terminal (...)`) and coupled connector speeds with adjacent highway congestion and destination gate queue wait.
+- **Hidden Bug Fixes (`driverService.js`, `fleetView.js`, `scheduleService.js`)**:
+  - Blocked `dismissDriver()` and `unbindOtrDriver()` on both backend and UI when `reserved_windows` is non-empty even if `status === 'Available'`, and synced button `disabled` states during 1s live refresh in `fleetView.js`.
+  - Fixed `evaluateFillInLoad()` passing `default_avg_speed_mph` instead of `avg_speed_mph` to `computeLoadMinPhysicalMin()`.
+- **Verification**: `62/62 PASS` (`node tests/test_js_suite.mjs`), `node --check` clean on all modified modules.
+
 ## V7.4.1 (2027-01-01)
 - **Sync `tractor_schedules`, `order_schedules`, and `post_trip_*` with HOS Rest Stops (`storeRepo.js`)**: Fixed the mismatch where a Sleeper resting in transit (e.g., `10h Off-Duty` between `FRS → SF`) shifted `plan.end_at_min` while `By Order` (`Delivered 100%`), `By Tractor` (`100% Completed`), and `Fleet` (`Done · PLN-0050`) still read unshifted timestamps. Same sync applied on `Delayed Start` promotion.
 - **Match Reserved Plan `45 mph` Effective Speed & Empty-Reposition Replacement (`scheduleService.js`, `storeRepo.js`)**:
