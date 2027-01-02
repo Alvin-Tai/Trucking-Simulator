@@ -99,6 +99,10 @@ export function renderSettingsView(container, ctx) {
               <input name="late_penalty_usd_per_order" type="number" step="1" min="0" value="${s.late_penalty_usd_per_order ?? 300}" required />
               <span class="muted" style="font-size:11px;">Fixed chargeback deducted per late order (set 0 to disable).</span>
             </label>
+            <label class="field">Missed Pickup Penalty ($ / Order)
+              <input name="missed_pickup_penalty_usd_per_order" type="number" step="1" min="0" value="${s.missed_pickup_penalty_usd_per_order ?? 200}" required />
+              <span class="muted" style="font-size:11px;">US broker TONU / missed pickup appt fee (typical $150–$300, set 0 to disable).</span>
+            </label>
             <label class="field">Pre-Trip Check (min)
               <input name="pre_trip_minutes" type="number" step="1" min="0" value="${s.pre_trip_minutes ?? 15}" required />
               <span class="muted" style="font-size:11px;">FMCSA pre-trip inspection before every tractor dispatch (0 to disable).</span>
@@ -245,6 +249,7 @@ export function renderSettingsView(container, ctx) {
       day_cab_short_recovery_rate_usd_per_mile: Math.max(0, Number(fd.get('day_cab_short_recovery_rate_usd_per_mile')) || 0),
       day_cab_hotel_fee_usd: Math.max(0, Number(fd.get('day_cab_hotel_fee_usd')) || 0),
       late_penalty_usd_per_order: Math.max(0, Number(fd.get('late_penalty_usd_per_order')) || 0),
+      missed_pickup_penalty_usd_per_order: Math.max(0, Number(fd.get('missed_pickup_penalty_usd_per_order')) || 0),
       base_dock_minutes: Math.max(0, Number(fd.get('base_dock_minutes')) || 0),
       minutes_per_pallet: Math.max(0, Number(fd.get('minutes_per_pallet')) || 0),
       pre_trip_minutes: Math.max(0, Number(fd.get('pre_trip_minutes')) || 0),

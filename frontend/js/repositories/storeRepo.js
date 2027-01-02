@@ -1482,6 +1482,31 @@ export class StoreRepository {
     // V7.3.4: Just-in-Time back-schedule leading empty reposition legs ahead of future pickups
     applyJitRepositionBackschedule(anchored.trips, 30);
 
+    // V7.4.5: Detect missed pickup windows & apply configurable penalty (default $200/order, US TONU/missed appt median)
+    const missedPickupPenaltyPerOrder = Math.max(0, Number(this.state.settings?.missed_pickup_penalty_usd_per_order ?? 200) || 0);
+    const missedPickupOrders = [];
+    for (const trip of anchored.trips || []) {
+      if ((trip.leg_type || 'Loaded') !== 'Loaded') continue;
+      const loadStart = Number(trip.load_start_min ?? trip.start_min);
+      for (const oid of trip.pickup_ids || trip.order_ids || []) {
+        const ord = (this.state.freight_orders || []).find((o) => o.load_id === oid);
+        const winEnd = ord?.pickup_window_end_min != null ? Number(ord.pickup_window_end_min) : null;
+        if (winEnd != null && Number.isFinite(winEnd) && Number.isFinite(loadStart) && loadStart > winEnd) {
+          const latePickupMin = Math.round(loadStart - winEnd);
+          missedPickupOrders.push({ load_id: oid, late_pickup_min: latePickupMin, penalty_usd: missedPickupPenaltyPerOrder });
+          trip.missed_pickup = true;
+          trip.missed_pickup_min = latePickupMin;
+        }
+      }
+    }
+    if (missedPickupOrders.length > 0) {
+      const totalMissedFee = Math.round(missedPickupOrders.reduce((s, m) => s + m.penalty_usd, 0) * 100) / 100;
+      anchored.missed_pickup_orders = missedPickupOrders;
+      anchored.missed_pickup_penalty_usd = totalMissedFee;
+      if (anchored.total_cost_usd != null) anchored.total_cost_usd = Math.round((Number(anchored.total_cost_usd) + totalMissedFee) * 100) / 100;
+      if (anchored.total_estimated_profit_usd != null) anchored.total_estimated_profit_usd = Math.round((Number(anchored.total_estimated_profit_usd) - totalMissedFee) * 100) / 100;
+    }
+
     // V7.3.0: Option B TMS reserved_windows check & future pre-plan scheduling
     const planWin = computePlanWindow(anchored, clk.sim_time_min);
     const isFutureScheduled = planWin.startMin > (clk.sim_time_min + SCHEDULE_PRE_DISPATCH_BUFFER_MIN);

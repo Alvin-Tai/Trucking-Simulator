@@ -32,6 +32,7 @@ const SETTINGS_DEFAULTS_FALLBACK = [
   ['day_cab_short_recovery_rate_usd_per_mile', 2.0],
   ['day_cab_hotel_fee_usd', 150],
   ['late_penalty_usd_per_order', 300],
+  ['missed_pickup_penalty_usd_per_order', 200],
   ['base_dock_minutes', 15],
   ['minutes_per_pallet', 2]
 ];

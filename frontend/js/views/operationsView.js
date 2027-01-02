@@ -687,7 +687,10 @@ export function renderOperationsView(container, ctx) {
       planOptions = [];
       selectedOptionIdx = 0;
       setOpsMode('active');
-      if (started.status === 'Scheduled') {
+      const missedList = Array.isArray(started.missed_pickup_orders) ? started.missed_pickup_orders : [];
+      if (missedList.length > 0) {
+        ctx.showBanner(`Started ${started.plan_code} — Warning: Missed pickup window on ${missedList.map((m) => m.load_id).join(', ')} (penalty $${Number(started.missed_pickup_penalty_usd || 0).toFixed(0)}).`, 'error');
+      } else if (started.status === 'Scheduled') {
         ctx.showBanner(`Scheduled ${started.plan_code} (starts ${formatSimClock(started.start_at_min)}). Equipment and driver remain Available until 15m before start.`, 'success');
       } else {
         ctx.showBanner(`Started ${started.plan_code} at ${formatSimClock(started.started_at_min)}. Assigned units are now In Transit.`, 'success');

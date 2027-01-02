@@ -139,16 +139,26 @@ export function computeLoadMinPhysicalMin(load, settings = {}) {
   const speed = Math.max(1, Number(settings.avg_speed_mph ?? 45));
   const preTrip = Math.max(0, Number(settings.pre_trip_minutes ?? 15));
   const driveMin = Math.round((Number(load.road_distance_miles || 0) / speed) * 60);
+  const origPort = load.origin_terminal === 'LB' || load.origin_terminal === 'OAK';
+  const destPort = load.destination_terminal === 'LB' || load.destination_terminal === 'OAK';
+  const estQueueMin = (load.origin_terminal ? (origPort ? 30 : 10) : 0) + (load.destination_terminal ? (destPort ? 30 : 10) : 0);
+  let baseTotal;
   if (load.required_trailer_type === 'Tanker') {
     const gpm = Math.max(1, Number(settings.liquid_pump_rate_gpm ?? 100));
     const pumpMin = Math.round(Number(load.volume_gal || 0) / gpm);
     const base = Math.max(0, Number(settings.base_dock_minutes ?? 15));
-    return preTrip + base + pumpMin + driveMin + base + pumpMin;
+    baseTotal = preTrip + base + pumpMin + driveMin + base + pumpMin + estQueueMin;
+  } else {
+    const base = Math.max(0, Number(settings.base_dock_minutes ?? 15));
+    const perPlt = Math.max(0, Number(settings.minutes_per_pallet ?? 2));
+    const dock = base + Number(load.pallet_count || 0) * perPlt;
+    baseTotal = preTrip + dock + driveMin + dock + estQueueMin;
   }
-  const base = Math.max(0, Number(settings.base_dock_minutes ?? 15));
-  const perPlt = Math.max(0, Number(settings.minutes_per_pallet ?? 2));
-  const dock = base + Number(load.pallet_count || 0) * perPlt;
-  return preTrip + dock + driveMin + dock;
+  // V7.4.5: Account for mandatory FMCSA HOS breaks/resets so long-haul Load Board deadlines are physically achievable
+  let hosExtra = 0;
+  if (driveMin > 480) hosExtra += 30;                  // 30m break after 8h driving
+  if (driveMin > 660 || baseTotal > 840) hosExtra += 600; // 10h off-duty reset when > 11h drive or > 14h window
+  return baseTotal + hosExtra;
 }
 
 export function generateLoadOffer(id, { commodities, routing, terminals, settings, simTimeMin, rng = Math.random, activeCorridors = null }) {

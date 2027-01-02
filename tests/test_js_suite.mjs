@@ -3491,3 +3491,41 @@ async function testV744DelayShiftAndFourPointWindows() {
   console.log('[PASS] testV744DelayShiftAndFourPointWindows (WaitingForPickup=OK, Appt/FCFS=OK, 4-point windows=OK)');
 }
 await testV744DelayShiftAndFourPointWindows();
+
+async function testV745PredictiveEtaHosDeadlinesAndMissedPickup() {
+  const { getPredictedSpeedMultiplier } = await import('../frontend/js/services/trafficService.js');
+  const { RoadGraphService } = await import('../frontend/js/services/roadGraphService.js');
+  const { computeLoadMinPhysicalMin } = await import('../frontend/js/services/loadBoardService.js');
+
+  // 1. Predictive diurnal multiplier differentiates night free-flow vs weekday PM peak
+  const urbanEdge = { id: 'E_LA', area_type: 'urban', base_speed_mph: 55, coords: [[34.0, -118.2], [34.05, -118.25]] };
+  const nightMult = getPredictedSpeedMultiplier(urbanEdge, 2 * 60);    // 02:00 Mon
+  const pmPeakMult = getPredictedSpeedMultiplier(urbanEdge, 17 * 60);  // 17:00 Mon
+  assert.ok(nightMult > pmPeakMult, `Expected night mult (${nightMult}) > PM peak mult (${pmPeakMult})`);
+
+  // 2. RoadGraphService.estimatePathMinutesPredictive blends live near-term + predicted far-term
+  const rg = new RoadGraphService().loadFromStates(
+    { states: ['CA'] },
+    [{
+      nodes: [{ id: 'A', lat: 34.0, lng: -118.2 }, { id: 'B', lat: 35.0, lng: -118.2 }, { id: 'C', lat: 36.0, lng: -118.2 }],
+      edges: [
+        { id: 'E1', from: 'A', to: 'B', area_type: 'urban', length_mi: 55, base_speed_mph: 55, traffic_state: 'clear', speed_multiplier: 1.0, highway: 'I-5', direction: 'NB', coords: [[34.0,-118.2],[35.0,-118.2]] },
+        { id: 'E2', from: 'B', to: 'C', area_type: 'urban', length_mi: 110, base_speed_mph: 55, traffic_state: 'clear', speed_multiplier: 1.0, highway: 'I-5', direction: 'NB', coords: [[35.0,-118.2],[36.0,-118.2]] },
+      ],
+      terminal_connectors: [],
+    }],
+    []
+  );
+  const path = rg.findShortestPath('A', 'C');
+  const predMinNight = rg.estimatePathMinutesPredictive(path, 2 * 60, 2 * 60);
+  const predMinPeak = rg.estimatePathMinutesPredictive(path, 16 * 60, 16 * 60);
+  assert.ok(predMinPeak > predMinNight, `Expected PM peak predictive ETA (${predMinPeak}m) > night (${predMinNight}m)`);
+
+  // 3. Load Board computeLoadMinPhysicalMin includes 30m break (>8h drive) & 10h reset (>11h drive) + gate queue
+  const shortMin = computeLoadMinPhysicalMin({ road_distance_miles: 120, pallet_count: 10, origin_terminal: 'LA', destination_terminal: 'SD' }, { avg_speed_mph: 45 });
+  const longMin = computeLoadMinPhysicalMin({ road_distance_miles: 520, pallet_count: 10, origin_terminal: 'LB', destination_terminal: 'OAK' }, { avg_speed_mph: 45 });
+  assert.ok(longMin > shortMin + 600, `Expected long-haul min physical (${longMin}m) to include 10h rest + 30m break + port queues over short-haul (${shortMin}m)`);
+
+  console.log(`[PASS] testV745PredictiveEtaHosDeadlinesAndMissedPickup (night=${predMinNight}m < peak=${predMinPeak}m, short=${shortMin}m, longWithHOS=${longMin}m)`);
+}
+await testV745PredictiveEtaHosDeadlinesAndMissedPickup();

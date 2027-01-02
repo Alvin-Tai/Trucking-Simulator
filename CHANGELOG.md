@@ -1,5 +1,16 @@
 # Changelog
 
+## V7.4.5 (2027-01-02)
+- **Time-Dependent Predictive ETA (`trafficService.js`, `roadGraphService.js`)**:
+  - Exported `getPredictedSpeedMultiplier(edge, arrivalSimTimeMin)` reusing Caltrans-calibrated diurnal bell curves, day-of-week, holiday, and tidal flow bias.
+  - Added `RoadGraphService.estimatePathMinutesPredictive()`: near-term segments (`< 60 min` from `nowSim`) use live edge speeds; far-term segments blend into predicted diurnal speed at the truck's estimated arrival time (keeping active roadwork/weather multipliers).
+- **HOS- & Gate-Queue-Aware Load Board Deadlines (`loadBoardService.js`)**:
+  - `computeLoadMinPhysicalMin()` now includes `30m Break` (drive `> 8h`), `10h Off-Duty` (drive `> 11h` or total shift `> 14h`), and expected gate queue (`+30m` per port `LB`/`OAK`, `+10m` per inland hub).
+- **Missed Pickup Window Warning & Configurable Penalty (`default_settings.json`, `migrations.js`, `settingsView.js`, `storeRepo.js`, `operationsView.js`)**:
+  - Added `missed_pickup_penalty_usd_per_order: 200` (US broker TONU / missed pickup appt median ~$200, range $150–$300) editable in **Settings**.
+  - Enforced in `storeRepo.startDispatch()` when `load_start_min > pickup_window_end_min`, recording `missed_pickup_orders`, deducting penalty from profit, and showing a warning banner in Operations.
+- **Verification**: `65/65 PASS` (`node tests/test_js_suite.mjs`), `node --check` clean on all modified modules.
+
 ## V7.4.4 (2027-01-02)
 - **Fixed `Scheduled` Late-Promotion `delayShift` Bug (`storeRepo.js`)**:
   - Shifted `post_trip_start_min`, `post_trip_end_min`, and nested `hos_rest_stops` (`start_min`, `end_min`) on `plan.trips` during late promotion, eliminating the bug where a delayed tractor falsely displayed `Done / 100%` while its order had not started loading yet.

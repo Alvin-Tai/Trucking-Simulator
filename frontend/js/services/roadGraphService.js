@@ -5,7 +5,7 @@
  * and backend truck position interpolation.
  */
 
-import { getEffectiveEdgeSpeedInfo } from './trafficService.js';
+import { getEffectiveEdgeSpeedInfo, getPredictedSpeedMultiplier } from './trafficService.js';
 
 export const TRAFFIC_SPEED_MULTIPLIERS = {
   clear: 1.0,      // ~55 mph (green)
@@ -375,6 +375,52 @@ export class RoadGraphService {
    * Build a lightweight { "ORIG->DEST": minutes } map using live Dijkstra (mode='time')
    * so the dispatch Web Worker can stay decoupled from the full graph geometry.
    */
+  /**
+   * V7.4.5 Time-Dependent Predictive ETA:
+   * - Near-term segments (arriving <= nowSimTimeMin + liveHorizonMin) use LIVE edge speeds.
+   * - Far-term segments blend into the predicted diurnal speed profile at the truck's
+   *   estimated arrival time on that segment (preserving active long-term roadwork/weather).
+   */
+  estimatePathMinutesPredictive(path, departSimTimeMin = 0, nowSimTimeMin = 0, edgeOverrides = null, liveHorizonMin = 60) {
+    if (!path || !Array.isArray(path.edges) || path.edges.length === 0) return 0;
+    const nowMin = Math.max(0, Number(nowSimTimeMin) || 0);
+    let cursorMin = Math.max(nowMin, Number(departSimTimeMin) || nowMin);
+    let totalMin = 0;
+
+    if (path.start_connector?.distance_mi > 0) {
+      const m = (Number(path.start_connector.distance_mi) / Math.max(1, Number(path.start_connector.base_speed_mph || 30))) * 60;
+      totalMin += m;
+      cursorMin += m;
+    }
+
+    for (const e of path.edges) {
+      const liveEdge = this.edges.get(e.id) || e;
+      const len = Math.max(0, Number(liveEdge.length_mi || e.length_mi || 0));
+      const baseSpd = Math.max(1, Number(liveEdge.base_speed_mph || 55));
+      const isNear = (cursorMin - nowMin) < liveHorizonMin;
+      let segSpd;
+      if (isNear) {
+        segSpd = this.getEdgeEffectiveSpeedMph(liveEdge, edgeOverrides) || Math.max(5, baseSpd * 0.25);
+      } else {
+        const predMult = getPredictedSpeedMultiplier(liveEdge, cursorMin);
+        const ov = edgeOverrides?.get?.(liveEdge.id) || edgeOverrides?.[liveEdge.id] || null;
+        const workMult = Number(ov?.work_zone_multiplier ?? liveEdge.work_zone_multiplier ?? 1.0);
+        const wxMult = Number(ov?.weather_speed_mult ?? liveEdge.weather_speed_mult ?? 1.0);
+        const effWork = (Number.isFinite(workMult) && workMult > 0 && workMult < 1.0) ? workMult : 1.0;
+        const effWx = (Number.isFinite(wxMult) && wxMult > 0 && wxMult < 1.0) ? wxMult : 1.0;
+        segSpd = Math.max(5, baseSpd * predMult * effWork * effWx);
+      }
+      const m = (len / segSpd) * 60;
+      totalMin += m;
+      cursorMin += m;
+    }
+
+    if (path.end_connector?.distance_mi > 0) {
+      totalMin += (Number(path.end_connector.distance_mi) / Math.max(1, Number(path.end_connector.base_speed_mph || 30))) * 60;
+    }
+    return Math.round(totalMin);
+  }
+
   buildLiveTravelMinutesMap(terminalCodes = null, edgeOverrides = null) {
     const codes = Array.isArray(terminalCodes) && terminalCodes.length > 0
       ? terminalCodes

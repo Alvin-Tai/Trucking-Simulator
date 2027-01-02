@@ -469,6 +469,23 @@ export function advanceTrafficTo(roadGraph, prevTickMin, simTimeMin, rng = Math.
  * Returns Live Traffic summary counts using the exact same effective speed ratio
  * as map line coloring and road popups (weather + incident + roadwork included).
  */
+/**
+ * V7.4.5 Time-Dependent predictive speed multiplier for a road edge at a future arrival time.
+ * Uses the same Caltrans-calibrated diurnal bell curves, day-of-week, holiday, and tidal bias
+ * as the live traffic state machine (expected value over [clear, slow, congested]).
+ */
+export function getPredictedSpeedMultiplier(edge, arrivalSimTimeMin) {
+  if (!edge) return 1.0;
+  const t = Math.max(0, Number(arrivalSimTimeMin) || 0);
+  const period = getTrafficPeriod(t);
+  const dayFactor = getDayFactor(t);
+  const peakCurveFactor = getPeakCurveFactor(t);
+  const holidayTrafficMult = getActiveHolidayContext(Math.floor(t / 1440)).trafficMult || 1.0;
+  const probs = getTargetProbs(edge, period, dayFactor, 0, holidayTrafficMult, peakCurveFactor);
+  const expected = probs[0] * TRAFFIC_SPEED_MULT.clear + probs[1] * TRAFFIC_SPEED_MULT.slow + probs[2] * TRAFFIC_SPEED_MULT.congested;
+  return Math.max(0.35, Math.min(1.0, expected));
+}
+
 export function getTrafficSummary(roadGraph) {
   const counts = { clear: 0, slow: 0, congested: 0, closed: 0, emergencyClosed: 0 };
   if (!roadGraph?.edges) return counts;

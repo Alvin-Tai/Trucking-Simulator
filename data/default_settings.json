@@ -16,6 +16,7 @@
   "confidence": "User Defined / Editable",
   "note": "Default diesel price $6.50/gal reflects December 2026 California retail diesel (EIA weekly $6.522/gal, AAA $6.80/gal). avg_speed_mph (45 mph) is kept as a fallback when the offline roadGraph is unavailable; live dispatches use per-segment highway speeds and real-time Caltrans-calibrated traffic (CA truck max 55 mph under CVC 22406). Day Cab policy: <= 450 mi hard max; Freight Dispatch ending at home incurs $0 hotel, away <= 150 mi (within 450 mi) auto-adds paid Bobtail return, away > 150 mi compares $150 hotel vs Bobtail return; Manual Repositioning ending away <= 100 mi charges driver recovery ($2.00/mi, capped at $150 hotel fee), > 100 mi charges $150 hotel fee. Default late penalty is $300/order. Dock service uses 15 min fixed + 2 min/pallet, with 15 min drop-and-hook when pre-loaded. HOS fields remain reserved for future releases.",
   "late_penalty_usd_per_order": 300,
+  "missed_pickup_penalty_usd_per_order": 200,
   "base_dock_minutes": 15,
   "minutes_per_pallet": 2,
   "day_cab_hard_max_miles": 450,
