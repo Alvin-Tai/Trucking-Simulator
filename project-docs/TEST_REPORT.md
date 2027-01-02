@@ -1,4 +1,4 @@
-# Test Report — Trucking Simulator V7.4.3
+# Test Report — Trucking Simulator V7.4.4
 
 Executed in sandbox (`gcc`, `node v18.20.4`, `Python 3 / stdlib sqlite3`) on `2026-12-30`.
 - **V6.4.0 Microclimate & Synoptic Front Verification (`2026-12-30`)**: `node tests/test_js_suite.mjs` **`54/54 PASS`** (`regions=16, affected=408, weatherClosed=0, clearETA=107m, snowETA=167m`).
@@ -43,3 +43,4 @@ Executed in sandbox (`gcc`, `node v18.20.4`, `Python 3 / stdlib sqlite3`) on `20
 
 - `testV742GateQueuesConnectorsAndDriverGuard`: PASS (driver reserved-window guard, SD=24/7, LB/OAK dual-shift gate snap, 10-min queue inertia, `end_connector` interpolation & queue-coupled speed label, locked `origin_gate_queue_min`/`dest_gate_queue_min` snapshot, `avg_speed_mph: 45` override).
 - `testV743FmcsaRealismUpgrades`: PASS (8-day rolling cycle recap, 30m non-driving break credit, post-drive `onDutyAfterDriveMin`, adverse driving `+2h`, route weather detection, near-destination `Terminal <dest>` rest snap).
+- `testV744DelayShiftAndFourPointWindows`: PASS (`Waiting for Pickup` vs `Scheduled`, delayed tractor not falsely `Done`, `Appt`/`FCFS` classification & 4-point Load Board windows).

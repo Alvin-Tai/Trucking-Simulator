@@ -3445,3 +3445,49 @@ async function testV743FmcsaRealismUpgrades() {
   console.log(`[PASS] testV743FmcsaRealismUpgrades (8dRecap=OK, 30mNonDrive=OK, odAfter=OK, adverse+2h=${HOS_ADVERSE_EXTRA_MIN}m, nearDest=Terminal)`);
 }
 await testV743FmcsaRealismUpgrades();
+
+async function testV744DelayShiftAndFourPointWindows() {
+  const { getTractorLiveState, getOrderLiveState } = await import('../frontend/js/services/clockService.js');
+  const { generateLoadOffer } = await import('../frontend/js/services/loadBoardService.js');
+
+  // 1. Order live status distinguishes active 'Waiting for Pickup' vs unstarted 'Scheduled'
+  const activePlan = {
+    status: 'In Progress',
+    trips: [{
+      tractor_unit_id: 7, origin_terminal: 'FRS', destination_terminal: 'OAK',
+      load_start_min: 1000, start_min: 1060, arrive_min: 1200, end_min: 1260,
+      post_trip_start_min: 1260, post_trip_end_min: 1275,
+    }],
+  };
+  const ordSched = { legs: [{ origin_terminal: 'FRS', destination_terminal: 'OAK', load_start_min: 1000, start_min: 1060, arrive_min: 1200, end_min: 1260 }], delivery_min: 1260 };
+  const oLiveActive = getOrderLiveState(activePlan, ordSched, 900);
+  assert.strictEqual(oLiveActive.phase, 'Waiting for Pickup', `Expected Waiting for Pickup, got ${oLiveActive.phase}`);
+  const oLiveSched = getOrderLiveState({ ...activePlan, status: 'Scheduled' }, ordSched, 900);
+  assert.strictEqual(oLiveSched.phase, 'Scheduled', `Expected Scheduled, got ${oLiveSched.phase}`);
+
+  // Tractor must NOT report Done when post_trip_end_min is properly shifted past nowSim
+  const tLive = getTractorLiveState(activePlan, 7, 900);
+  assert.notStrictEqual(tLive.phase, 'Done', 'Tractor must not report Done before delayed trip completes');
+
+  // 2. Load Board generates valid 4-point pickup & delivery windows with Appt/FCFS classification
+  const mockRouting = { getDistance: () => ({ distance_miles: 185 }) };
+  const mockTerms = [{ code: 'FRS' }, { code: 'OAK' }, { code: 'LA' }, { code: 'SAC' }];
+  const reeferOffer = generateLoadOffer(1, {
+    commodities: [{ id: 'c1', name: 'Oranges', trailer_type: 'Reefer', origin_terminals: ['FRS'], dest_terminals: ['OAK'], pallet_range: [20, 22], weight_per_pallet_lbs: [1200, 1400], cuft_per_pallet: [80, 90], load_class_options: ['FTL'] }],
+    routing: mockRouting, terminals: mockTerms, settings: {}, simTimeMin: 600, rng: () => 0.5,
+  });
+  assert.strictEqual(reeferOffer.appointment_type, 'Appt');
+  assert.ok(reeferOffer.pickup_window_end_min > reeferOffer.earliest_pickup_min);
+  assert.ok(reeferOffer.delivery_due_min > reeferOffer.delivery_earliest_min);
+
+  const dryInlandOffer = generateLoadOffer(2, {
+    commodities: [{ id: 'c2', name: 'Paper', trailer_type: 'Dry Van', origin_terminals: ['LA'], dest_terminals: ['SAC'], pallet_range: [10, 12], weight_per_pallet_lbs: [900, 1100], cuft_per_pallet: [80, 90], load_class_options: ['LTL'] }],
+    routing: mockRouting, terminals: mockTerms, settings: {}, simTimeMin: 600, rng: () => 0.5,
+  });
+  assert.strictEqual(dryInlandOffer.appointment_type, 'FCFS');
+  assert.ok(dryInlandOffer.pickup_window_end_min >= dryInlandOffer.earliest_pickup_min + 120);
+  assert.ok(dryInlandOffer.delivery_due_min >= dryInlandOffer.delivery_earliest_min + 120);
+
+  console.log('[PASS] testV744DelayShiftAndFourPointWindows (WaitingForPickup=OK, Appt/FCFS=OK, 4-point windows=OK)');
+}
+await testV744DelayShiftAndFourPointWindows();

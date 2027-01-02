@@ -121,7 +121,7 @@ function buildLoadBoardRowsHtml(ctx) {
           return `<div style="margin-top:3px;"><span class="badge badge-ok" style="font-size:10px;">${dhTxt} · Slack ${slackTxt}</span></div>`;
         })()}</td>
         <td>${cargoTxt}<div class="muted" style="font-size:11px;">Value: $${Number(l.declared_value_usd || 0).toLocaleString()}</div></td>
-        <td style="font-size:12px;">${formatSimClock(l.earliest_pickup_min)}<br/><span class="muted">Due ${formatSimClock(l.delivery_due_min)}</span></td>
+        <td style="font-size:12px;">${l.appointment_type ? `<span class="badge ${l.appointment_type === 'Appt' ? 'badge-info' : 'badge-ok'}" style="font-size:10px;margin-right:4px;">${l.appointment_type}</span>` : ''}P: ${formatSimClock(l.earliest_pickup_min)}${l.pickup_window_end_min != null ? ` – ${formatSimClock(l.pickup_window_end_min)}` : ''}<br/><span class="muted">D: ${l.delivery_earliest_min != null ? `${formatSimClock(l.delivery_earliest_min)} – ` : 'Due '}${formatSimClock(l.delivery_due_min)}</span></td>
         <td><strong>${formatUsd(l.revenue_usd)}</strong><div class="muted" style="font-size:11px;">$${rpm}/mi</div></td>
         <td>${expBadge}</td>
         <td><button type="button" class="btn btn-primary btn-sm accept-lb-btn" data-board-id="${l.board_id}">Accept Load</button></td>

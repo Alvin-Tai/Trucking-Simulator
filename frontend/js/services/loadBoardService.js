@@ -312,6 +312,10 @@ export function generateLoadOffer(id, { commodities, routing, terminals, setting
   }
   const rawEarliestPickupMin = Math.floor(simTimeMin) + pickupOffsetMin;
   const earliestPickupMin = snapMinToOpenGate(origin, rawEarliestPickupMin);
+  const isStrictAppt = comm.trailer_type === 'Reefer' || origin === 'LB' || origin === 'OAK' || dest === 'LB' || dest === 'OAK';
+  const appointmentType = isStrictAppt ? 'Appt' : 'FCFS';
+  const pickupSpanMin = isStrictAppt ? randInt(4, 8, rng) * 15 : randInt(8, 16, rng) * 15; // Appt: 1-2h, FCFS: 2-4h
+  const pickupWindowEndMin = earliestPickupMin + pickupSpanMin;
 
   const baseLoad = {
     road_distance_miles: miles,
@@ -325,6 +329,8 @@ export function generateLoadOffer(id, { commodities, routing, terminals, setting
     : (miles < 200 ? randInt(60, 240, rng) : randInt(120, 480, rng));
   const rawDeliveryDueMin = earliestPickupMin + minPhys + roundTo(bufferMin, 15);
   const deliveryDueMin = snapMinToOpenGate(dest, rawDeliveryDueMin);
+  const deliverySpanMin = isStrictAppt ? randInt(4, 8, rng) * 15 : randInt(8, 24, rng) * 15; // Appt: 1-2h, FCFS: 2-6h
+  const deliveryEarliestMin = Math.max(earliestPickupMin + Math.max(30, Math.round(minPhys * 0.5)), deliveryDueMin - deliverySpanMin);
   const dueInHours = Math.max(1, Math.round(((deliveryDueMin - simTimeMin) / 60) * 100) / 100);
 
   // ttlMin is tiered above by pickup_window_bucket
@@ -355,8 +361,11 @@ export function generateLoadOffer(id, { commodities, routing, terminals, setting
     season_id: season.id,
     market_tags: marketTags,
     revenue_usd: revenueUsd,
+    appointment_type: appointmentType,
     pickup_at_min: earliestPickupMin,
     earliest_pickup_min: earliestPickupMin,
+    pickup_window_end_min: pickupWindowEndMin,
+    delivery_earliest_min: deliveryEarliestMin,
     delivery_due_min: deliveryDueMin,
     due_in_hours: dueInHours,
     posted_at_min: simTimeMin,

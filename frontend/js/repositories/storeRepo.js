@@ -1732,8 +1732,14 @@ export class StoreRepository {
               plan.start_at_min = Number(plan.start_at_min ?? win.startMin) + delayShift;
               if (plan.end_at_min != null) plan.end_at_min = Number(plan.end_at_min) + delayShift;
               for (const tr of plan.trips || []) {
-                for (const k of ['pre_trip_start_min', 'pre_trip_end_min', 'load_start_min', 'start_min', 'arrive_min', 'end_min']) {
+                for (const k of ['pre_trip_start_min', 'pre_trip_end_min', 'load_start_min', 'start_min', 'arrive_min', 'end_min', 'post_trip_start_min', 'post_trip_end_min']) {
                   if (tr[k] != null && Number.isFinite(Number(tr[k]))) tr[k] = Number(tr[k]) + delayShift;
+                }
+                if (Array.isArray(tr.hos_rest_stops)) {
+                  for (const rs of tr.hos_rest_stops) {
+                    if (rs.start_min != null && Number.isFinite(Number(rs.start_min))) rs.start_min = Number(rs.start_min) + delayShift;
+                    if (rs.end_min != null && Number.isFinite(Number(rs.end_min))) rs.end_min = Number(rs.end_min) + delayShift;
+                  }
                 }
               }
               for (const ts of plan.tractor_schedules || []) {

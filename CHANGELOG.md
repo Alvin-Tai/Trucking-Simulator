@@ -1,5 +1,15 @@
 # Changelog
 
+## V7.4.4 (2027-01-02)
+- **Fixed `Scheduled` Late-Promotion `delayShift` Bug (`storeRepo.js`)**:
+  - Shifted `post_trip_start_min`, `post_trip_end_min`, and nested `hos_rest_stops` (`start_min`, `end_min`) on `plan.trips` during late promotion, eliminating the bug where a delayed tractor falsely displayed `Done / 100%` while its order had not started loading yet.
+- **Disambiguated Order Pre-Load Status (`clockService.js`)**:
+  - `getOrderLiveState()` now displays **`Waiting for Pickup`** for active (`In Progress`) plans before `load_start_min`, reserving **`Scheduled`** strictly for unstarted plans.
+- **4-Point Pickup & Delivery Time Windows (`loadBoardService.js`, `opsLoadBoardPanel.js`, `operationsView.js`)**:
+  - Load Board automatically generates `[earliest_pickup_min, pickup_window_end_min]` and `[delivery_earliest_min, delivery_due_min]` with `appointment_type` (`Appt` 1–2h for Reefer & marine ports `LB`/`OAK`; `FCFS` 2–4h pickup / 2–6h delivery for inland dry/bulk), aligned to open terminal gates.
+  - Manual **Create Order** now lets players pick all 4 timestamps (`Pickup Start`, `Pickup End`, `Delivery Start`, `Delivery End`) with range validation.
+- **Verification**: `64/64 PASS` (`node tests/test_js_suite.mjs`), `node --check` clean on all modified modules.
+
 ## V7.4.3 (2027-01-02)
 - **FMCSA HOS Realism Upgrades (49 CFR § 395, excl. Sleeper Berth Split & PC/YM)**:
   - **8-Day Rolling Cycle Recap (`rollDriverCycleDays`, `hos_last_cycle_day`)**: Automatically rolls `hos_cycle_days` right past midnight so old work hours drop off on day 8 instead of accumulating forever.

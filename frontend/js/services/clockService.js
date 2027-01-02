@@ -381,7 +381,14 @@ export function getOrderLiveState(plan, orderSchedule, simTimeMin) {
     return { phase: 'Delivered', badgeCls: 'badge-ok', label: 'Delivered', pct: 100, eta_min: end };
   }
   if (simTimeMin < ls) {
-    return { phase: 'Scheduled', badgeCls: 'badge-warn', label: 'Scheduled', pct: 0, eta_min: end };
+    const isPlanSched = plan?.status === 'Scheduled';
+    return {
+      phase: isPlanSched ? 'Scheduled' : 'Waiting for Pickup',
+      badgeCls: isPlanSched ? 'badge-warn' : 'badge-info',
+      label: isPlanSched ? 'Scheduled' : 'Waiting for Pickup',
+      pct: 0,
+      eta_min: end
+    };
   }
   for (const leg of legs) {
     const legLs = leg.load_start_min ?? leg.start_min ?? 0;

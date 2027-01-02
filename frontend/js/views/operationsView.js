@@ -235,14 +235,28 @@ export function renderOperationsView(container, ctx) {
             <h3>4. Schedule / Time Window</h3>
             <div class="settings-grid">
               <div class="field">
-                <span>Earliest Pickup</span>
+                <span>Pickup Start</span>
                 <div style="display:flex;gap:6px;">
                   <select name="pickup_day" id="pickupDaySel" style="flex:1.2;">${pickupDayOptsHtml}</select>
                   <select name="pickup_hour" id="pickupHourSel" style="flex:0.8;">${buildHourOptions(pickupDH.hour)}</select>
                 </div>
               </div>
               <div class="field">
-                <span>Delivery Due <span class="muted" style="font-weight:400;font-size:11px;">(Quick:
+                <span>Pickup End</span>
+                <div style="display:flex;gap:6px;">
+                  <select name="pickup_end_day" id="pickupEndDaySel" style="flex:1.2;">${pickupDayOptsHtml}</select>
+                  <select name="pickup_end_hour" id="pickupEndHourSel" style="flex:0.8;">${buildHourOptions(Math.min(23, pickupDH.hour + 2))}</select>
+                </div>
+              </div>
+              <div class="field">
+                <span>Delivery Start</span>
+                <div style="display:flex;gap:6px;">
+                  <select name="due_start_day" id="dueStartDaySel" style="flex:1.2;">${dueDayOptsHtml}</select>
+                  <select name="due_start_hour" id="dueStartHourSel" style="flex:0.8;">${buildHourOptions(Math.max(0, dueDH.hour - 2))}</select>
+                </div>
+              </div>
+              <div class="field">
+                <span>Delivery End <span class="muted" style="font-weight:400;font-size:11px;">(Quick:
                   <button type="button" class="btn btn-secondary btn-sm due-quick-btn" data-add-hours="4" style="padding:1px 6px;font-size:11px;">+4h</button>
                   <button type="button" class="btn btn-secondary btn-sm due-quick-btn" data-add-hours="12" style="padding:1px 6px;font-size:11px;">+12h</button>
                   <button type="button" class="btn btn-secondary btn-sm due-quick-btn" data-add-hours="24" style="padding:1px 6px;font-size:11px;">+24h</button>
@@ -397,9 +411,19 @@ export function renderOperationsView(container, ctx) {
     const dest = String(fd.get('destination_terminal'));
     const weight = Number(fd.get('weight_lbs'));
     const pickupAtMin = simAbsMinFromDayHour(fd.get('pickup_day'), fd.get('pickup_hour'));
+    const pickupEndMin = fd.get('pickup_end_day') != null ? simAbsMinFromDayHour(fd.get('pickup_end_day'), fd.get('pickup_end_hour')) : (pickupAtMin + 120);
+    const deliveryStartMin = fd.get('due_start_day') != null ? simAbsMinFromDayHour(fd.get('due_start_day'), fd.get('due_start_hour')) : null;
     const deliveryDueMin = simAbsMinFromDayHour(fd.get('due_day'), fd.get('due_hour'));
+    if (pickupEndMin < pickupAtMin) {
+      ctx.showBanner('Pickup End cannot be earlier than Pickup Start.', 'error');
+      return;
+    }
     if (deliveryDueMin <= pickupAtMin) {
-      ctx.showBanner('Delivery Due must be later than Earliest Pickup.', 'error');
+      ctx.showBanner('Delivery End must be later than Pickup Start.', 'error');
+      return;
+    }
+    if (deliveryStartMin != null && deliveryStartMin > deliveryDueMin) {
+      ctx.showBanner('Delivery Start cannot be later than Delivery End.', 'error');
       return;
     }
     const curNowMin = ctx.repo.state.sim_clock?.sim_time_min || 0;
@@ -431,6 +455,8 @@ export function renderOperationsView(container, ctx) {
         pallet_count: (isTanker || isGrain) ? 0 : Number(fd.get('pallet_count')),
         due_in_hours: dueInHours,
         pickup_at_min: pickupAtMin,
+        pickup_window_end_min: pickupEndMin,
+        delivery_earliest_min: deliveryStartMin != null ? deliveryStartMin : Math.max(pickupAtMin, deliveryDueMin - 120),
         delivery_due_min: deliveryDueMin,
         required_trailer_type: reqType,
         required_trailer_subtype: isTanker ? String(fd.get('required_trailer_subtype') || 'Food Grade') : null,
